@@ -92,6 +92,8 @@ public final class MachineEffects {
             Map.entry("jaw_crusher_controller", Kind.MECHANICAL),
             Map.entry("heat_treatment_furnace_controller", Kind.FURNACE),
             Map.entry("forge_press_controller", Kind.MECHANICAL),
+            Map.entry("steam_engine_controller", Kind.STEAM),
+            Map.entry("steam_hammer_controller", Kind.STEAM),
             Map.entry("drawing_bench_controller", Kind.MECHANICAL),
             Map.entry("rolling_stand_controller", Kind.MECHANICAL),
             Map.entry("flying_shear_controller", Kind.MECHANICAL),

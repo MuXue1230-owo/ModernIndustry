@@ -119,6 +119,12 @@ def main():
                 "item_inputs": [{"ingredient": ingot_ing, "count": 1}],
                 "item_outputs": [out(item_of(name, d, "plate"))], "duration": 100,
                 "energy": {"medium": "mi:mechanical", "power": 6000}})
+            # 蒸汽锤：同样 1 锭 → 1 板，直接吃低压蒸汽（100 mB ≈ 锻压机 30 kJ 轴功 ÷ 蒸汽机 300 J/mB），比锻压机快
+            write(f"steam_hammer/{name}_plate.json", {
+                "type": "mi:process", "process": "mi:steam_hammer",
+                "item_inputs": [{"ingredient": ingot_ing, "count": 1}],
+                "fluid_inputs": [{"fluid": "mi:low_pressure_steam", "amount": 100}],
+                "item_outputs": [out(item_of(name, d, "plate"))], "duration": 60})
         if ingot and "rod" in forms:
             write(f"drawing/{name}_rod.json", {
                 "type": "mi:process", "process": "mi:drawing",

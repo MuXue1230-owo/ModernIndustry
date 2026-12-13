@@ -133,6 +133,9 @@ public final class MiBlocks {
     public static final RegistryRef<ControllerBlock> CUBIC_PRESS_CONTROLLER = controller("cubic_press_controller");
     /** 大型海水取水口（环境工程）：背面一面海晶格栅泡在海里。 */
     public static final RegistryRef<ControllerBlock> SEAWATER_INTAKE_CONTROLLER = controller("seawater_intake_controller");
+    /** T1 附属结构：小型蒸汽机（蒸汽 → 120 rpm 轴功，20 kW）、蒸汽锤（蒸汽锻板）。 */
+    public static final RegistryRef<ControllerBlock> STEAM_ENGINE_CONTROLLER = controller("steam_engine_controller");
+    public static final RegistryRef<ControllerBlock> STEAM_HAMMER_CONTROLLER = controller("steam_hammer_controller");
     /** 储罐安全阀：替换罐壁外壳上的一格；没有它的储罐超压阻塞，超过爆破压强爆缸。 */
     public static final RegistryRef<CasingBlock> SAFETY_VALVE = casing("safety_valve", MapColor.COLOR_RED, SoundType.METAL, 5f);
     public static final RegistryRef<ControllerBlock> HV_SUBSTATION_CONTROLLER = controller("hv_substation_controller");

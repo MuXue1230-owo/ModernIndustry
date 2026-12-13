@@ -247,6 +247,8 @@ CONTROLLERS["tailings_pond_controller"] = (150, 120, 90)
 CONTROLLERS["cubic_press_controller"] = (120, 130, 150)  # 六面顶压机
 CONTROLLERS["seawater_intake_controller"] = (70, 160, 170)  # 大型海水取水口
 CONTROLLERS["reverse_engineering_lab_controller"] = (150, 110, 200)  # 逆向工程实验室
+CONTROLLERS["steam_engine_controller"] = (200, 170, 120)  # 小型蒸汽机（T1 附属结构）
+CONTROLLERS["steam_hammer_controller"] = (170, 150, 130)  # 蒸汽锤
 PORTS["uhv_energy_port"] = (230, 90, 140)
 PORTS["uhv_energy_output_port"] = (250, 150, 190)
 PORTS["heat_port"] = (230, 100, 40)
@@ -335,6 +337,7 @@ SIMPLE_BLOCKS = {"basic_controller": ((70, 90, 110), "cube"), "programmable_cont
                  "synchroscope": ((230, 230, 220), "cube"), "sync_check_relay": ((60, 200, 120), "cube"),
                  "generator_protection": ((200, 60, 50), "cube")}
 SIMPLE_BLOCKS["chunk_loader"] = ((90, 200, 170), "cube")
+SIMPLE_BLOCKS["water_wheel"] = ((150, 110, 70), "cube")  # 水车：art_compat 画成木轮
 SIMPLE_BLOCKS["legacy_placeholder"] = ((200, 60, 200), "cube")  # 遗留占位方块：不掉自己，拆时掉旧数据里的物品
 SIMPLE_BLOCKS["auto_builder"] = ((230, 180, 50), "cube")
 SIMPLE_BLOCKS["cleanroom_controller"] = ((225, 230, 236), "hfacing")

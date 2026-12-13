@@ -1,0 +1,47 @@
+{
+ "title": "Building the Small Steam Engine",
+ "plate": 5,
+ "height": 3,
+ "controller": [
+  2,
+  2,
+  1
+ ],
+ "ports": [
+  [
+   1,
+   2,
+   1
+  ],
+  [
+   3,
+   2,
+   1
+  ],
+  [
+   2,
+   3,
+   1
+  ]
+ ],
+ "slots": [],
+ "segment": [],
+ "texts": [
+  {
+   "en": "Build the Small Steam Engine layer by layer, starting from the bottom",
+   "at": "center"
+  },
+  {
+   "en": "The controller sits in the middle of the front face, facing outwards",
+   "at": "controller"
+  },
+  {
+   "en": "Casing in the green frames may be swapped for ports: Fluid 1–2, Shaft 1",
+   "at": "ports"
+  },
+  {
+   "en": "Once every block is in place it forms by itself; right-click the controller to see what is missing",
+   "at": "controller"
+  }
+ ]
+}

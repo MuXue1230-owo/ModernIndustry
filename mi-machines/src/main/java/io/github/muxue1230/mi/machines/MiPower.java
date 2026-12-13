@@ -101,6 +101,10 @@ public final class MiPower {
     public static final RegistryRef<ElectricMotorBlock> ELECTRIC_MOTOR = register("electric_motor",
             () -> new ElectricMotorBlock(props().noOcclusion()), Rarity.COMMON);
 
+    /** 水车：贴着流动的水，每面 500 W（最多 4 面 2 kW），60 rpm 轴功。 */
+    public static final RegistryRef<io.github.muxue1230.mi.machines.power.WaterWheelBlock> WATER_WHEEL = register("water_wheel",
+            () -> new io.github.muxue1230.mi.machines.power.WaterWheelBlock(props()), Rarity.COMMON);
+
     /** 鼓风机：LV 8 kW → 200 mB/s 压缩空气，供转炉。 */
     public static final RegistryRef<AirBlowerBlock> AIR_BLOWER = register("air_blower",
             () -> new AirBlowerBlock(props().noOcclusion()), Rarity.COMMON);
@@ -181,6 +185,9 @@ public final class MiPower {
     public static final RegistryRef<BlockEntityType<ElectricMotorBlock.MotorBlockEntity>> MOTOR_BLOCK_ENTITY =
             MiRegistries.BLOCK_ENTITIES.register("electric_motor", () -> MiPlatform.get().createBlockEntityType(
                     ElectricMotorBlock.MotorBlockEntity::new, ELECTRIC_MOTOR.get()));
+    public static final RegistryRef<BlockEntityType<io.github.muxue1230.mi.machines.power.WaterWheelBlock.WheelBlockEntity>> WATER_WHEEL_BLOCK_ENTITY =
+            MiRegistries.BLOCK_ENTITIES.register("water_wheel", () -> MiPlatform.get().createBlockEntityType(
+                    io.github.muxue1230.mi.machines.power.WaterWheelBlock.WheelBlockEntity::new, WATER_WHEEL.get()));
     public static final RegistryRef<BlockEntityType<AirBlowerBlock.BlowerBlockEntity>> BLOWER_BLOCK_ENTITY =
             MiRegistries.BLOCK_ENTITIES.register("air_blower", () -> MiPlatform.get().createBlockEntityType(
                     AirBlowerBlock.BlowerBlockEntity::new, AIR_BLOWER.get()));

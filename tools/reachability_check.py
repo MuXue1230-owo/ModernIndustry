@@ -55,7 +55,8 @@ ERAS = {
         "rolling_stand_controller", "flying_shear_controller", "coiler_controller", "copper_zinc_plant_controller",
         "acid_plant_controller", "electrolysis_plant_controller", "alumina_refinery_controller", "aluminum_smelter_controller",
         "machining_center_controller", "hand_assembly_bench", "assembly_station_controller", "oil_pump_controller",
-        "petrochemical_plant_controller", "chemical_reactor_controller", "seawater_intake_controller"],
+        "petrochemical_plant_controller", "chemical_reactor_controller", "seawater_intake_controller",
+        "steam_engine_controller", "steam_hammer_controller", "water_wheel"],
     2: ["direct_reduction_furnace_controller", "hv_substation_controller"],
     3: ["crystal_puller_controller", "wafer_fab_controller", "battery_bank_controller"],
     4: ["gas_turbine_controller", "heat_recovery_boiler_controller", "precision_casting_controller", "flow_battery_controller",
@@ -315,7 +316,9 @@ class World:
         return self.built("steam_turbine") and self.ok("fluid:mi:low_pressure_steam")
 
     def mechanical(self):
-        return self.electric() or self.ok("mi:electric_motor") and self.electric()
+        # 电动机；电力之前：水车（贴着流水）、小型蒸汽机（吃低压蒸汽）
+        return (self.electric() or self.ok("mi:electric_motor") and self.electric() or self.ok("mi:water_wheel")
+                or self.built("steam_engine") and self.ok("fluid:mi:low_pressure_steam"))
 
     def matcher_ok(self, m, slots):
         if isinstance(m, str):
@@ -357,7 +360,7 @@ class World:
                 if not (any(self.ok(f) for f in th.get("fuels", {})) or any(self.ok("fluid:" + f) for f in th.get("fluid_fuels", {}))):
                     return False
         ports = s.get("ports", {})
-        if name != "steam_turbine":
+        if name not in ("steam_turbine", "steam_engine"):
             if (ports.get("energy", {}).get("min", 0) > 0 or (th or {}).get("electric")) and not self.electric():
                 return False
             if ports.get("shaft", {}).get("min", 0) > 0 and not self.mechanical():

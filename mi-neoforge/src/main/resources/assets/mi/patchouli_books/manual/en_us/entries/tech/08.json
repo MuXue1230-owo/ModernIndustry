@@ -10,11 +10,11 @@
     },
     {
       "type": "patchouli:text",
-      "text": "Crank It (Crush iron ore by hand); Brick by Brick (Form a brick furnace); Dry Distillation (Form a coke oven); Better Than Coal (Get coke)$(li)$(l)T1$(): Iron and Steam (Make a blast furnace or boiler controller); Hot Metal (Form a blast furnace); Let There Be Power (Form a steam turbine); Step Down (Form a substation); Froth (Form a flotation plant)$(li)$(l)T2$(): The Steel Age (Get a steel ingot); "
+      "text": "Crank It (Crush iron ore by hand); Brick by Brick (Form a brick furnace); Dry Distillation (Form a coke oven); Better Than Coal (Get coke)$(li)$(l)T1$(): Iron and Steam (Make a blast furnace or boiler controller); Hot Metal (Form a blast furnace); Let There Be Power (Form a steam turbine); Full Steam Ahead (Form a small steam engine); Step Down (Form a substation); Froth (Form a flotation plant)"
     },
     {
       "type": "patchouli:text",
-      "text": "Blow Oxygen (Form a converter); Continuous (Form a continuous caster); Chips Fly (Form a machining center); Nonferrous (Form a copper-zinc plant); Crack It (Form a petrochemical plant); Solid Electricity (Get an aluminum ingot)$(li)$(l)T3$(): A Reason to Go to the Nether (Make rock wool from basalt); No Coke Needed (Form a direct reduction furnace); High Voltage (Form an HV substation)"
+      "text": "$(li)$(l)T2$(): The Steel Age (Get a steel ingot); Blow Oxygen (Form a converter); Continuous (Form a continuous caster); Chips Fly (Form a machining center); Nonferrous (Form a copper-zinc plant); Crack It (Form a petrochemical plant); Solid Electricity (Get an aluminum ingot)$(li)$(l)T3$(): A Reason to Go to the Nether (Make rock wool from basalt); No Coke Needed (Form a direct reduction furnace); High Voltage (Form an HV substation)"
     },
     {
       "type": "patchouli:text",

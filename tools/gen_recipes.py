@@ -97,6 +97,8 @@ shaped("chunk_loader", ["GEG", "ECE", "GMG"], {"G": "mi:steel_plate", "E": "mine
 shaped("seawater_pump", ["SBS", "SMS", "SPS"], {"S": "mi:bronze_plate", "B": "minecraft:bucket", "M": "electric_motor", "P": "copper_fluid_pipe"})
 shaped("water_pump", ["IBI", "IMI", "IPI"], {"I": "minecraft:iron_ingot", "B": "minecraft:bucket", "M": "electric_motor", "P": "copper_fluid_pipe"})
 shaped("valve", ["PIP"], {"P": "steel_fluid_pipe", "I": "minecraft:iron_ingot"}, count=2)
+# 水车：贴着流动的水出轴功（不用燃料，功率小）
+shaped("water_wheel", ["IPI", "PSP", "IPI"], {"I": "minecraft:iron_ingot", "P": "#minecraft:planks", "S": "shaft"})
 shaped("gearbox", ["ISI", "SBS", "ISI"], {"I": "minecraft:iron_ingot", "S": "shaft", "B": "minecraft:iron_block"})
 shaped("prototype_controller", ["CRC", "RMR", "CRC"], {"C": "machine_casing", "R": "minecraft:redstone", "M": "minecraft:iron_block"})
 
@@ -118,6 +120,9 @@ CONTROLLERS = {
     "coiler_controller": ("steel_frame", "minecraft:sticky_piston"),
     "flotation_plant_controller": ("machine_casing", "industrial_glass"),  # 难度曲线规格 4.1 d：浮选回到 T1
     "fluid_tank_controller": ("machine_casing", "minecraft:bucket"),
+    # T1 附属结构：小型蒸汽机（带破碎机、直流发电机）、蒸汽锤（蒸汽锻板）
+    "steam_engine_controller": ("machine_casing", "minecraft:piston"),
+    "steam_hammer_controller": ("machine_casing", "minecraft:anvil"),
 }
 for c, (frame, key) in CONTROLLERS.items():
     shaped(c, ["FKF", "FRF", "FFF"], {"F": frame, "K": key, "R": "minecraft:redstone"})

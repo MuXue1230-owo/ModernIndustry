@@ -23,7 +23,8 @@ FACILITIES = ["brick_furnace", "coke_oven", "blast_furnace", "hot_stove", "conve
               "precision_casting", "flow_battery", "ehv_substation", "uhv_substation",
               "rectifier_station", "inverter_station", "grid_forming_inverter", "dcdc_converter", "hvdc_converter_station",
               "heat_treatment_furnace", "forge_press", "drawing_bench",
-              "flue_gas_scrubber", "water_treatment_plant", "tailings_pond", "cubic_press", "seawater_intake", "reverse_engineering_lab"]
+              "flue_gas_scrubber", "water_treatment_plant", "tailings_pond", "cubic_press", "seawater_intake", "reverse_engineering_lab",
+              "steam_engine", "steam_hammer"]
 
 PORT_NAMES = {"item": ("Item", "物品"), "fluid": ("Fluid", "流体"), "energy": ("Energy", "能源"),
               "shaft": ("Shaft", "机械轴"), "link": ("Line link", "产线连接"), "data": ("Data", "数据")}

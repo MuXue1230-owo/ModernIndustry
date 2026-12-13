@@ -1,31 +1,42 @@
 {
-  "name": "手摇破碎台（单方块）",
-  "icon": "mi:hand_crusher",
+  "name": "小型蒸汽机",
+  "icon": "mi:steam_engine_controller",
   "category": "mi:facilities",
   "sortnum": 52,
   "pages": [
     {
       "type": "patchouli:spotlight",
-      "item": "mi:hand_crusher",
-      "title": "手摇破碎台（单方块）",
+      "item": "mi:steam_engine_controller",
+      "title": "小型蒸汽机",
       "link_recipe": false,
-      "text": ""
+      "text": "$(li)结构：3×2×3（宽×深×高）；控制器：小型蒸汽机控制器$(li)端口：流体 1–2，机械轴 1–1"
     },
     {
-      "type": "patchouli:text",
-      "text": "$(l)配方$()$(li)#c:ingots/alloy_steel ×1 → 合金钢粉 ×1（16）$(li)#c:ingots/aluminum ×1 → 铝粉 ×1（16）$(li)铝土矿 ×1 → 碎铝土矿 ×1 + 碎铝土矿 ×1（50%%）（8）$(li)#c:ingots/brass ×1 → 黄铜粉 ×1（16）$(li)#c:ingots/bronze ×1 → 青铜粉 ×1（16）$(li)锡石 ×1 → 破碎锡矿 ×1 + 破碎锡矿 ×1（50%%）（8）$(li)黄铜矿 ×1 → 碎铜矿 ×1 + 碎铜矿 ×1（50%%）（8）"
-    },
-    {
-      "type": "patchouli:text",
-      "text": "$(li)圆石 ×1 → 沙砾 ×1（4）$(li)焦炭 ×1 → 焦炭粉 ×2（16）$(li)#c:ingots/copper ×1 → 铜粉 ×1（16）$(li)沙砾 ×1 → 沙子 ×1（4）$(li)赤铁矿 ×1 → 碎铁矿 ×1 + 碎铁矿 ×1（50%%）（8）$(li)#c:ingots/iridium ×1 → 铱粉 ×1（16）$(li)#c:ingots/iron ×1 → 铁粉 ×1（16）$(li)磁铁矿 ×1 → 碎铁矿 ×1 + 碎铁矿 ×1（50%%）（8）$(li)#c:ingots/nickel ×1 → 镍粉 ×1（16）"
-    },
-    {
-      "type": "patchouli:text",
-      "text": "$(li)#c:ingots/platinum ×1 → 铂粉 ×1（16）$(li)粗铜 ×1 → 碎铜矿 ×1 + 碎铜矿 ×1（50%%）（8）$(li)粗铁 ×1 → 碎铁矿 ×1 + 碎铁矿 ×1（50%%）（8）$(li)#c:ingots/rhodium ×1 → 铑粉 ×1（16）$(li)闪锌矿 ×1 → 碎锌矿 ×1 + 碎锌矿 ×1（50%%）（8）$(li)#c:ingots/stainless_steel ×1 → 不锈钢粉 ×1（16）$(li)#c:ingots/steel ×1 → 钢粉 ×1（16）$(li)#c:ingots/superalloy ×1 → 高温合金粉 ×1（16）"
-    },
-    {
-      "type": "patchouli:text",
-      "text": "$(li)#c:ingots/tin ×1 → 锡粉 ×1（16）$(li)#c:ingots/tungsten ×1 → 钨粉 ×1（16）$(li)#c:ingots/zinc ×1 → 锌粉 ×1（16）"
+      "type": "patchouli:multiblock",
+      "name": "小型蒸汽机",
+      "enable_visualize": true,
+      "multiblock": {
+        "mapping": {
+          "A": "mi:machine_casing",
+          "0": "mi:steam_engine_controller[facing=south]",
+          "B": "minecraft:piston"
+        },
+        "pattern": [
+          [
+            "AAA",
+            "AAA"
+          ],
+          [
+            "ABA",
+            "A0A"
+          ],
+          [
+            "AAA",
+            "AAA"
+          ]
+        ]
+      },
+      "text": "端口位画成了外壳，按需换成端口。"
     }
   ]
 }

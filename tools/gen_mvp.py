@@ -571,6 +571,30 @@ structure("forge_press", {
     "ports": {"item": {"min": 0, "max": 2}, "shaft": {"min": 1, "max": 1}},
     "logic": "mi:process_machine",
     "parameters": {"process": "mi:forging", "tick_interval": 4, "rated_rpm": 60, "max_rpm": 240}})
+# 小型蒸汽机（MVP 规格附属结构：3×2×3，20 kW 机械功率，供电力之前的破碎机；早期直流发电机也由它带动）：
+# 活塞缸体一台，进汽口 1–2 个（第二个可设为出口排冷凝水），轴口 1 个，120 rpm；效率 15%，满负荷吃低压蒸汽约 67 mB/s
+structure("steam_engine", {
+    "kind": "fixed", "controller": "mi:steam_engine_controller",
+    "keys": {"C": "mi:machine_casing", "X": "minecraft:piston", "P": port(["fluid", "shaft"])},
+    "layers": [{"rows": ["CCC", "CCC"]},
+               {"rows": ["P@P", "CXC"]},
+               {"rows": ["CPC", "CCC"]}],
+    "ports": {"fluid": {"min": 1, "max": 2}, "shaft": {"min": 1, "max": 1}},
+    "logic": "mi:steam_engine",
+    "parameters": {"rated_power": 20000, "efficiency": 0.15, "rated_rpm": 120, "condensate": 0.8}})
+# 蒸汽锤（主规格 4.1 蒸汽的典型消费者）：3×3×4，砧座上方悬一台活塞锤头，直接吃低压蒸汽锻板（不用轴功），
+# 比锻压机快，乏汽排到大气；配方在 gen_forms.py 里按材料生成
+structure("steam_hammer", {
+    "kind": "fixed", "controller": "mi:steam_hammer_controller",
+    "keys": {"C": "mi:machine_casing", "A": "minecraft:anvil", "B": "minecraft:iron_bars", "X": "minecraft:piston",
+             "P": port(["item", "fluid"])},
+    "layers": [{"rows": ["CCC", "CAC", "CCC"]},
+               {"rows": ["P@P", "B.B", "CPC"]},
+               {"rows": ["BBB", "BXB", "BBB"]},
+               {"rows": ["CCC", "CCC", "CCC"]}],
+    "ports": {"item": {"min": 0, "max": 2}, "fluid": {"min": 1, "max": 1}},
+    "logic": "mi:process_machine",
+    "parameters": {"process": "mi:steam_hammer", "tick_interval": 4}})
 structure("drawing_bench", {
     "kind": "fixed", "controller": "mi:drawing_bench_controller",
     "keys": {"C": "mi:machine_casing", "F": "mi:steel_frame", "P": port(["item", "shaft"])},

@@ -1,5 +1,11 @@
 # 更新记录 / Changelog
 
+## 未发布 / Unreleased
+
+### 设施与工艺 / Facilities and processes
+
+- **蒸汽时代的动力**：新增小型蒸汽机（3×2×3，低压或高压蒸汽 → 120 rpm、最大 20 kW 轴功，乏汽冷凝回水）、水车（单方块，每面贴着流水 500 W，最多 2 kW）和蒸汽锤（低压蒸汽把锭锻成板，不用电）。汽轮机组成型之前就能带直流发电机和颚式破碎机。 / **Steam-age power**: new small steam engine (3×2×3, low or high pressure steam → 120 rpm, up to 20 kW of shaft power, exhaust condenses back to water), water wheel (single block, 500 W per face touching flowing water, up to 2 kW) and steam hammer (forges ingots into plates with low pressure steam, no electricity). DC generators and jaw crushers can run before the turbine set is built.
+
 ## 0.2.0（2026-12-13）
 
 Minecraft 1.21.1，NeoForge 21.1.268 及以上。`mi-api` 升到 0.5.0（只有新增，0.4.0 的代码可以直接升级）。

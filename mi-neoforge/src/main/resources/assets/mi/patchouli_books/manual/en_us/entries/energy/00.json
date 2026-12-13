@@ -6,7 +6,15 @@
   "pages": [
     {
       "type": "patchouli:text",
-      "text": "$(li)$(l)Mechanical power$(): electric motor or steam turbine → shafts → shaft port. A shaft network shares one speed; if the load exceeds the source's maximum torque it stalls, and if power falls short it slows down. Gearboxes change speed (×2, ×4, ×1/2, ×1/4), with at most 2000 N·m output."
+      "text": "$(li)$(l)Mechanical power$(): electric motor, steam turbine, small steam engine or water wheel → shafts → shaft port. A shaft network shares one speed; if the load exceeds the source's maximum torque it stalls, and if power falls short it slows down. Gearboxes change speed (×2, ×4, ×1/2, ×1/4), with at most 2000 N·m output."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)Steam-age power$(): the $(l)small steam engine$() (3×2×3, attached structure) takes low or high pressure steam at its input port (high pressure first) and drives its shaft port at 120 rpm with up to 20 kW, using about 67 mB/s of low pressure steam at full load (15%% efficiency); 80%% of the exhaust condenses into 60 °C water at the output port. Its usual job is turning a DC generator or a jaw crusher before the turbine set is built. "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "The $(l)water wheel$() is a single block that makes 500 W for each side or top face touching flowing water (source blocks don't count), up to 4 faces and 2 kW, at 60 rpm; connect shafts to it. The $(l)steam hammer$() (3×3×4, attached structure) forges 1 ingot into 1 plate with 100 mB of low pressure steam, with no electricity or shaft power, and covers every plate the forge press makes."
     },
     {
       "type": "patchouli:text",

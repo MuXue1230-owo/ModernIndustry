@@ -1,0 +1,28 @@
+{
+  "type": "mi:process",
+  "process": "mi:steam_hammer",
+  "item_inputs": [
+    {
+      "ingredient": {
+        "tag": "c:ingots/zinc"
+      },
+      "count": 1
+    }
+  ],
+  "fluid_inputs": [
+    {
+      "fluid": "mi:low_pressure_steam",
+      "amount": 100
+    }
+  ],
+  "item_outputs": [
+    {
+      "result": {
+        "id": "mi:zinc_plate",
+        "count": 1
+      },
+      "byproduct": false
+    }
+  ],
+  "duration": 60
+}

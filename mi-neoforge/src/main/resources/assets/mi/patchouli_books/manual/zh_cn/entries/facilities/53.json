@@ -1,0 +1,64 @@
+{
+  "name": "蒸汽锤",
+  "icon": "mi:steam_hammer_controller",
+  "category": "mi:facilities",
+  "sortnum": 53,
+  "pages": [
+    {
+      "type": "patchouli:spotlight",
+      "item": "mi:steam_hammer_controller",
+      "title": "蒸汽锤",
+      "link_recipe": false,
+      "text": "$(li)结构：3×3×4（宽×深×高）；控制器：蒸汽锤控制器$(li)端口：物品 0–2，流体 0–1"
+    },
+    {
+      "type": "patchouli:multiblock",
+      "name": "蒸汽锤",
+      "enable_visualize": true,
+      "multiblock": {
+        "mapping": {
+          "A": "mi:machine_casing",
+          "B": "minecraft:anvil",
+          "0": "mi:steam_hammer_controller[facing=south]",
+          "C": "minecraft:iron_bars",
+          "D": "minecraft:piston"
+        },
+        "pattern": [
+          [
+            "AAA",
+            "AAA",
+            "AAA"
+          ],
+          [
+            "CCC",
+            "CDC",
+            "CCC"
+          ],
+          [
+            "AAA",
+            "C C",
+            "A0A"
+          ],
+          [
+            "AAA",
+            "ABA",
+            "AAA"
+          ]
+        ]
+      },
+      "text": "端口位画成了外壳，按需换成端口。"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(l)配方$()$(li)#c:ingots/alloy_steel ×1 + 低压蒸汽 100 mB → 合金钢板 ×1（3 s）$(li)#c:ingots/aluminum ×1 + 低压蒸汽 100 mB → 铝板 ×1（3 s）$(li)#c:ingots/brass ×1 + 低压蒸汽 100 mB → 黄铜板 ×1（3 s）$(li)#c:ingots/bronze ×1 + 低压蒸汽 100 mB → 青铜板 ×1（3 s）$(li)#c:ingots/copper ×1 + 低压蒸汽 100 mB → 铜板 ×1（3 s）"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)#c:ingots/iron ×1 + 低压蒸汽 100 mB → 铁板 ×1（3 s）$(li)#c:ingots/nickel ×1 + 低压蒸汽 100 mB → 镍板 ×1（3 s）$(li)#c:ingots/stainless_steel ×1 + 低压蒸汽 100 mB → 不锈钢板 ×1（3 s）$(li)#c:ingots/steel ×1 + 低压蒸汽 100 mB → 钢板 ×1（3 s）$(li)#c:ingots/superalloy ×1 + 低压蒸汽 100 mB → 高温合金板 ×1（3 s）"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)#c:ingots/tin ×1 + 低压蒸汽 100 mB → 锡板 ×1（3 s）$(li)#c:ingots/zinc ×1 + 低压蒸汽 100 mB → 锌板 ×1（3 s）"
+    }
+  ]
+}

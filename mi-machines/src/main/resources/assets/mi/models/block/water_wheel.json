@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/cube_column",
+  "textures": {
+    "side": "mi:block/water_wheel",
+    "end": "mi:block/water_wheel_top",
+    "particle": "mi:block/water_wheel"
+  }
+}

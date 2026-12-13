@@ -1,0 +1,62 @@
+{
+  "kind": "fixed",
+  "controller": "mi:steam_hammer_controller",
+  "keys": {
+    "C": "mi:machine_casing",
+    "A": "minecraft:anvil",
+    "B": "minecraft:iron_bars",
+    "X": "minecraft:piston",
+    "P": {
+      "port": [
+        "item",
+        "fluid"
+      ],
+      "else": "mi:machine_casing"
+    }
+  },
+  "layers": [
+    {
+      "rows": [
+        "CCC",
+        "CAC",
+        "CCC"
+      ]
+    },
+    {
+      "rows": [
+        "P@P",
+        "B.B",
+        "CPC"
+      ]
+    },
+    {
+      "rows": [
+        "BBB",
+        "BXB",
+        "BBB"
+      ]
+    },
+    {
+      "rows": [
+        "CCC",
+        "CCC",
+        "CCC"
+      ]
+    }
+  ],
+  "ports": {
+    "item": {
+      "min": 0,
+      "max": 2
+    },
+    "fluid": {
+      "min": 0,
+      "max": 1
+    }
+  },
+  "logic": "mi:process_machine",
+  "parameters": {
+    "process": "mi:steam_hammer",
+    "tick_interval": 4
+  }
+}

@@ -738,6 +738,8 @@ public final class DevGuiCheck {
                         new net.minecraft.world.level.block.Block[]{MiPower.FLYWHEEL.get(), MiPower.LV_SUPERCAPACITOR.get(), MiPower.MV_SUPERCAPACITOR.get(),
                                 MiPower.UHV_CABLE.get(), MiPower.HEAT_PIPE.get()}),
                 new Group("re_lab", new String[]{"reverse_engineering_lab"}, new int[]{0}, new net.minecraft.world.level.block.Block[0]),
+                new Group("steam_age", new String[]{"steam_engine", "steam_hammer"}, new int[]{0, 0},
+                        new net.minecraft.world.level.block.Block[]{MiPower.WATER_WHEEL.get(), MiPower.DC_GENERATOR.get()}),
         };
     }
 

@@ -1,0 +1,31 @@
+{
+  "parent": "mi:t1/root",
+  "display": {
+    "icon": {
+      "id": "mi:steam_engine_controller"
+    },
+    "title": {
+      "translate": "advancements.mi.t1.steam_engine.title"
+    },
+    "description": {
+      "translate": "advancements.mi.t1.steam_engine.description"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": false,
+    "hidden": false
+  },
+  "criteria": {
+    "c0": {
+      "trigger": "mi:structure_formed",
+      "conditions": {
+        "structure": "mi:steam_engine"
+      }
+    }
+  },
+  "requirements": [
+    [
+      "c0"
+    ]
+  ]
+}

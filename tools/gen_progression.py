@@ -61,6 +61,8 @@ ERAS = {
          "Hot Metal", "铁水", "Form a blast furnace", "第一座高炉成型", "goal"),
         ("steam_turbine", "mi:steam_turbine_controller", "structure", "mi:steam_turbine",
          "Let There Be Power", "通电了", "Form a steam turbine", "汽轮发电机组成型", "goal"),
+        ("steam_engine", "mi:steam_engine_controller", "structure", "mi:steam_engine",
+         "Full Steam Ahead", "蒸汽动力", "Form a small steam engine", "小型蒸汽机成型"),
         ("substation", "mi:substation_controller", "structure", "mi:substation",
          "Step Down", "降压", "Form a substation", "变电站成型"),
         ("flotation", "mi:flotation_plant_controller", "structure", "mi:flotation_plant",
