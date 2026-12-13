@@ -1,11 +1,15 @@
-First public release.
+License is now LGPL-3.0-only (0.1.0 was All Rights Reserved).
 
-- Multiblock plants for metallurgy, power, chemistry, electronics, machining and assembly
-- LV to EHV power grids, AC/DC grids and generator synchronization (50 / 60 Hz game rule)
-- Rule controllers, PLCs (ladder, function blocks, SFC), factory controller and telemetry
-- Optional integration with Create, Mekanism, Immersive Engineering and AE2; balance chosen per mod at world creation
-- JEI, Jade, Ponder and an in-game Patchouli manual (English and Chinese)
+- Optional item and fluid ports: every plant has a small internal store
+- New metallurgy: six new deposits, T0 bronze, heat treatment, forge press, drawing bench, scrap recycling, tungsten and carbide, platinum-group metals, Overworld quartz
+- Power: UHV grid and 1 GW substation, flywheel, supercapacitors, lead-acid batteries, thermoelectric generator, reverse power, under-frequency load shedding
+- Control: PLC Structured Text with arrays, program cards, network monitor, temperature sensor ranges, vibration sensors, PMU and microwave relay
+- Environmental engineering: chunk pollution, flue gas scrubber, water treatment, tailings pond, seawater intake, tank safety valves
+- Building: engineering blueprints, auto builder, clean rooms, chunk loader, reverse engineering lab with research topics, advancements T0 to T6
+- Running facilities glow, spin and make sound; contact hazards (configurable)
+- Fixes: manual and Ponder sizes for the blast furnace, hot blast stove, converter and large boiler
+- mi-api 0.5.0: third-party multiblock controllers (issue #3), vessel strength
 
-Known limitations: generator reverse power is not modeled yet; no animated rendering inside plants.
+Existing worlds upgrade in place; several recipes change and new ores appear in new chunks only.
 
 Full changelog: https://github.com/Nexa-MC/ModernIndustry/blob/main/CHANGELOG.md

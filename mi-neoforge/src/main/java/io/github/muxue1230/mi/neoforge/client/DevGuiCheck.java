@@ -73,7 +73,10 @@ public final class DevGuiCheck {
 
     private static void tick() {
         var mc = Minecraft.getInstance();
-        if (mc.player == null || mc.level == null) return;
+        if (mc.player == null || mc.level == null) {
+            autoCreateWorld(mc);
+            return;
+        }
         tick++;
         mc.options.pauseOnLostFocus = false;
         String lang = System.getenv("MI_GUICHECK_LANG");  // 例如 en_us：截图前切换语言
@@ -108,6 +111,10 @@ public final class DevGuiCheck {
         }
         if ("factory".equals(System.getenv("MI_GUICHECK_SCENE"))) {
             factoryScene(mc);
+            return;
+        }
+        if ("gallery".equals(System.getenv("MI_GUICHECK_SCENE"))) {
+            galleryScene(mc);
             return;
         }
         if ("ponder".equals(System.getenv("MI_GUICHECK_SCENE"))) {
@@ -677,5 +684,211 @@ public final class DevGuiCheck {
             case BlockMatcher.Port port -> stateFor(port.orElse(), facing);
             default -> Blocks.AIR.defaultBlockState();
         };
+    }
+
+    // ---------------------------------------------------------------- 没有存档时自动建一个超平坦世界（CI 上用）
+
+    private static boolean createRequested;
+    private static int createWait;
+
+    /** 环境变量 MI_GUICHECK_CREATE=1 时：快速游戏找不到 mi_guicheck 存档，就用创建世界界面建一个超平坦创造模式世界。 */
+    private static void autoCreateWorld(Minecraft mc) {
+        if (System.getenv("MI_GUICHECK_CREATE") == null || mc.getOverlay() != null) return;
+        if (mc.screen instanceof net.minecraft.client.gui.screens.worldselection.CreateWorldScreen cws) {
+            if (++createWait < 20) return;
+            createWait = -100000;
+            var ui = cws.getUiState();
+            ui.setName("mi_guicheck");
+            ui.setGameMode(net.minecraft.client.gui.screens.worldselection.WorldCreationUiState.SelectedGameMode.CREATIVE);
+            for (var e : ui.getNormalPresetList()) {
+                if (e.preset() != null && e.preset().is(net.minecraft.world.level.levelgen.presets.WorldPresets.FLAT)) ui.setWorldType(e);
+            }
+            try {
+                var m = net.minecraft.client.gui.screens.worldselection.CreateWorldScreen.class.getDeclaredMethod("onCreate");
+                m.setAccessible(true);
+                m.invoke(cws);
+            } catch (ReflectiveOperationException ex) {
+                ex.printStackTrace();
+                mc.stop();
+            }
+            return;
+        }
+        if (createRequested || mc.screen == null) return;
+        if (mc.getLevelSource().levelExists("mi_guicheck")) return;
+        createRequested = true;
+        System.out.println("[mi-guicheck] creating flat world mi_guicheck");
+        net.minecraft.client.gui.screens.worldselection.CreateWorldScreen.openFresh(mc, new net.minecraft.client.gui.screens.TitleScreen());
+    }
+
+    // ---------------------------------------------------------------- Modrinth 画廊（MI_GUICHECK_SCENE=gallery）
+
+    /** 一组并排摆的设施：结构 id 与段数；extra 在设施前面再摆几个单方块。 */
+    private record Group(String name, String[] structures, int[] segments, net.minecraft.world.level.block.Block[] extra) {}
+
+    private static final int SPAN = 140;
+    private static final java.util.List<BlockPos> groupControllers = new java.util.ArrayList<>();
+
+    private static Group[] galleryGroups() {
+        return new Group[]{
+                new Group("ironworks", new String[]{"hot_stove", "blast_furnace", "hot_stove"}, new int[]{0, 0, 0}, new net.minecraft.world.level.block.Block[0]),
+                new Group("environment", new String[]{"flue_gas_scrubber", "water_treatment_plant", "tailings_pond", "seawater_intake"}, new int[]{0, 0, 0, 0}, new net.minecraft.world.level.block.Block[0]),
+                new Group("metalworking", new String[]{"heat_treatment_furnace", "forge_press", "drawing_bench", "cubic_press"}, new int[]{0, 0, 0, 0}, new net.minecraft.world.level.block.Block[0]),
+                new Group("uhv", new String[]{"uhv_substation"}, new int[]{0},
+                        new net.minecraft.world.level.block.Block[]{MiPower.FLYWHEEL.get(), MiPower.LV_SUPERCAPACITOR.get(), MiPower.MV_SUPERCAPACITOR.get(),
+                                MiPower.UHV_CABLE.get(), MiPower.HEAT_PIPE.get()}),
+                new Group("re_lab", new String[]{"reverse_engineering_lab"}, new int[]{0}, new net.minecraft.world.level.block.Block[0]),
+        };
+    }
+
+    private static void galleryScene(Minecraft mc) {
+        if (tick == 2) {
+            mc.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
+            mc.options.tutorialStep = net.minecraft.client.tutorial.TutorialSteps.NONE;
+        }
+        if (tick == 20) server((level, sp) -> {
+            sp.setGameMode(GameType.CREATIVE);
+            sp.getAbilities().flying = true;
+            sp.onUpdateAbilities();
+            level.setDayTime(6000);
+            level.setWeatherParameters(100000, 0, false, false);
+            level.getGameRules().getRule(net.minecraft.world.level.GameRules.RULE_DAYLIGHT).set(false, level.getServer());
+            level.getGameRules().getRule(net.minecraft.world.level.GameRules.RULE_WEATHER_CYCLE).set(false, level.getServer());
+            level.getGameRules().getRule(net.minecraft.world.level.GameRules.RULE_DOMOBSPAWNING).set(false, level.getServer());
+            base = sp.blockPosition();
+        });
+        if (tick < 40) return;
+        Group[] groups = galleryGroups();
+        int g = (tick - 40) / SPAN;
+        int local = (tick - 40) % SPAN;
+        if (g < groups.length) {
+            Group grp = groups[g];
+            BlockPos origin = base.offset(g * 96, 0, 24);
+            if (local == 0) {
+                mc.options.hideGui = false;
+                server((level, sp) -> sp.teleportTo(level, origin.getX() + 0.5, origin.getY() + 4, origin.getZ() - 20.5, 0f, 15f));
+            }
+            if (local == 15) server((level, sp) -> buildGroup(level, sp, grp, origin));
+            if (local == 45) server((level, sp) -> {
+                for (BlockPos c : groupControllers) {
+                    if (level.getBlockEntity(c) instanceof ControllerBlockEntity be) {
+                        boolean ok = be.tryForm(null, true);
+                        System.out.println("[mi-gallery] " + grp.name() + " " + level.getBlockState(c).getBlock() + " formed=" + ok);
+                    }
+                }
+            });
+            if (local == 100) {
+                mc.options.hideGui = true;
+                mc.getToasts().clear();
+            }
+            if (local == 125) shot("gallery_" + grp.name());
+            return;
+        }
+        int t = tick - 40 - groups.length * SPAN;
+        switch (t) {
+            case 0 -> {
+                mc.options.hideGui = false;
+                server((level, sp) -> {
+                    BlockPos p = base.offset(-12, 0, 0);
+                    sp.teleportTo(level, p.getX() + 0.5, p.getY(), p.getZ() - 3.5, 0f, 20f);
+                    level.setBlock(p, MiControl.PLC.get().defaultBlockState(), 3);
+                    level.setBlock(p.east(), MiControl.DATA_CABLE.get().defaultBlockState(), 3);
+                    if (level.getBlockEntity(p) instanceof io.github.muxue1230.mi.machines.control.plc.PlcBlock.PlcBlockEntity plc) {
+                        plc.setProgram("""
+                                # 配料：按配方表依次开阀，称够了换下一种
+                                配方[0] := 400
+                                配方[1] := 250
+                                配方[2] := 120
+                                IF 启动 AND NOT 运行 THEN
+                                    运行 := 1;
+                                    步 := 0
+                                END_IF
+                                IF 运行 THEN
+                                    CASE 步 OF
+                                        0..2:
+                                            阀[步] := 100;
+                                            IF 秤.weight >= 配方[步] THEN
+                                                阀[步] := 0;
+                                                步 := 步 + 1
+                                            END_IF
+                                    ELSE
+                                        运行 := 0
+                                    END_CASE
+                                END_IF
+                                """);
+                    }
+                    GuiDevices.open(sp, level.getBlockEntity(p));
+                });
+            }
+            case 60 -> shot("gallery_st");
+            case 65 -> {
+                if (mc.screen instanceof io.github.muxue1230.mi.machines.gui.client.DeviceScreen ds) {
+                    mc.setScreen(new io.github.muxue1230.mi.machines.gui.client.PlcDiagramScreen(ds));
+                }
+            }
+            case 95 -> { shot("gallery_st_diagram"); mc.player.closeContainer(); }
+            case 100 -> server((level, sp) -> {
+                var all = level.getServer().getAdvancements().getAllAdvancements();
+                for (var h : all) {
+                    String path = h.id().getPath();
+                    if (!h.id().getNamespace().equals(MiConstants.MOD_ID)) continue;
+                    if (!(path.startsWith("t0/") || path.startsWith("t1/") || path.startsWith("t2/") || path.equals("t3/root"))) continue;
+                    for (String c : h.value().criteria().keySet()) sp.getAdvancements().award(h, c);
+                }
+            });
+            case 160 -> {
+                var adv = mc.player.connection.getAdvancements();
+                var node = adv.getTree().get(MiConstants.id("t1/root"));
+                mc.setScreen(new net.minecraft.client.gui.screens.advancements.AdvancementsScreen(adv));
+                if (node != null) adv.setSelectedTab(node.holder(), true);
+            }
+            case 200 -> mc.getToasts().clear();
+            case 210 -> shot("gallery_advancements");
+            case 220 -> mc.stop();
+            default -> {}
+        }
+    }
+
+    /** 按结构定义把一组设施并排摆在 origin 东边，控制器朝北（朝相机），设施前面再摆 extra 方块。 */
+    private static void buildGroup(ServerLevel level, ServerPlayer sp, Group grp, BlockPos origin) {
+        groupControllers.clear();
+        Direction f = Direction.NORTH;
+        Transform t = new Transform(f, false);
+        int cursor = 0, maxH = 1;
+        for (int i = 0; i < grp.structures().length; i++) {
+            var def = StructureRegistry.INSTANCE.get(MiConstants.id(grp.structures()[i])).orElseThrow();
+            var cells = def.layout(new int[]{grp.segments()[i]});
+            int minX = Integer.MAX_VALUE, maxX = Integer.MIN_VALUE;
+            for (Cell c : cells) {
+                BlockPos p = t.apply(BlockPos.ZERO, c.x(), c.y(), c.z());
+                minX = Math.min(minX, p.getX());
+                maxX = Math.max(maxX, p.getX());
+                maxH = Math.max(maxH, p.getY() + 1);
+            }
+            BlockPos ctrl = origin.offset(cursor - minX, 0, 0);
+            for (Cell c : cells) level.setBlock(t.apply(ctrl, c.x(), c.y(), c.z()), galleryState(c.matcher(), f), 3);
+            groupControllers.add(ctrl);
+            cursor += maxX - minX + 1 + 2;
+        }
+        int width = cursor - 2;
+        for (int k = 0; k < grp.extra().length; k++) {
+            level.setBlock(origin.offset(width / 2 - grp.extra().length + k * 2, 0, -4), grp.extra()[k].defaultBlockState(), 3);
+        }
+        // 相机：16:9 画面，水平视角约 ±53°、竖直约 ±35°，按宽和高取能装下的距离，再留些边
+        double d = Math.max(width / 2.4, maxH / 2.0 / 0.62) * 1.15 + 3;
+        double pitch = 14;
+        double camY = origin.getY() + maxH * 0.45 + d * Math.tan(Math.toRadians(pitch));
+        sp.teleportTo(level, origin.getX() + width / 2.0, camY, origin.getZ() - d, 0f, (float) pitch);
+    }
+
+    private static BlockState galleryState(BlockMatcher m, Direction facing) {
+        if (m instanceof BlockMatcher.Slot slot) {
+            for (var id : slot.moduleTypes()) {
+                var b = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getOptional(id);
+                if (b.isPresent()) return b.get().defaultBlockState();
+            }
+            return galleryState(slot.orElse(), facing);
+        }
+        if (m instanceof BlockMatcher.AnyOf any) return any.options().isEmpty() ? Blocks.AIR.defaultBlockState() : galleryState(any.options().getFirst(), facing);
+        return stateFor(m, facing);
     }
 }

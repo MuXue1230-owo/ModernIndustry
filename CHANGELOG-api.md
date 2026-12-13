@@ -3,7 +3,9 @@
 版本按 semver，以 `MiConstants.API_VERSION` 为准，独立于模组版本。1.0 之前次版本号可以有破坏性变更，在这里单列。
 新接口统一标 `@ApiStatus.Experimental`，评审冻结后去掉；准备移除的标 `@Deprecated(forRemoval = true)` 并至少保留一个次版本。实现包（`mi-core`、`mi-logistics` 等）不承诺兼容。
 
-## 未发布
+## 0.5.0（2026-12-13）
+
+无破坏性变更，0.4.0 的代码可以直接升级。衍生模组只调用 `StructureApi` 时不受影响；自己实现了 `StructureApi` 接口的（一般不会）需要补上两个新方法。
 
 **新增**
 - `StructureApi.newController(BlockBehaviour.Properties)` 与 `StructureApi.trackController(Supplier<? extends Block>)`：衍生模组在自己的命名空间注册多方块控制器，配上自己的结构 JSON（`controller` 字段写这个方块），成型、扳手报错、加段重新成型、失效 / 挂起 / 只取不存、拆除分批掉落都和 MI 的设施一样（issue #3）。`trackController` 要在模组构造期调用。

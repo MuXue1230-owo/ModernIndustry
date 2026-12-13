@@ -1,0 +1,70 @@
+name: Gallery screenshots
+
+# 手动触发：在虚拟显示器上开客户端（软件渲染），建超平坦世界，摆好新设施截 Modrinth 画廊图，作为 artifact 上传。
+on:
+  # 云端会话没法手动触发 workflow_dispatch（文件要先进 main），所以 cloud/ci-fix 上提交说明带 [gallery] 时也跑
+  push:
+    branches: [cloud/ci-fix]
+  workflow_dispatch:
+    inputs:
+      scene:
+        description: 'MI_GUICHECK_SCENE（gallery / effects / plc / acdc …）'
+        default: gallery
+      lang:
+        description: '界面语言（zh_cn / en_us）'
+        default: en_us
+      size:
+        description: '窗口尺寸'
+        default: 1600x900
+
+permissions:
+  contents: read
+
+env:
+  GRADLE_OPTS: -Dorg.gradle.daemon=false
+
+jobs:
+  screenshots:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[gallery]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      # 本仓库是 SHA-256 对象格式，actions/checkout 只建 SHA-1 仓库、取不到提交，所以手动浅取。
+      - name: Checkout (SHA-256)
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          git init -q --object-format=sha256 .
+          git config --local http.https://github.com/.extraheader "AUTHORIZATION: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)"
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          for i in 1 2 3; do git fetch -q --depth=1 origin "$GITHUB_SHA" && break; sleep $((i * 5)); done
+          git checkout -q --detach FETCH_HEAD
+          git log -1 --format='%H %s'
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v5
+      - run: chmod +x gradlew
+      - name: Virtual display and software OpenGL
+        run: sudo apt-get update -q && sudo apt-get install -y -q xvfb libgl1-mesa-dri libglx-mesa0 mesa-utils
+      - name: Run client and take screenshots
+        env:
+          MI_GUICHECK_SCENE: ${{ inputs.scene || 'gallery' }}
+          MI_GUICHECK_LANG: ${{ inputs.lang || 'en_us' }}
+          MI_GUICHECK_CREATE: '1'
+          LIBGL_ALWAYS_SOFTWARE: '1'
+          GALLIUM_DRIVER: llvmpipe
+        run: |
+          xvfb-run -a -s "-screen 0 1920x1080x24" glxinfo -B | head -20 || true
+          timeout 40m xvfb-run -a -s "-screen 0 1920x1080x24" ./gradlew :mi-neoforge:runGuiCheck -Pmi_shot_size=${{ inputs.size || '1600x900' }} --no-daemon --console=plain 2>&1 | tee client.log | grep -E "mi-gallery|mi-guicheck|Exception|ERROR|Caused by" || true
+          ls -la mi-neoforge/run/screenshots run/screenshots || true
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with:
+          name: screenshots-${{ inputs.scene || 'gallery' }}-${{ inputs.lang || 'en_us' }}
+          path: |
+            mi-neoforge/run/screenshots
+            run/screenshots
+            client.log
+          if-no-files-found: warn

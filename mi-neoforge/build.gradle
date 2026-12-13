@@ -30,6 +30,11 @@ neoForge {
             client()
             systemProperty 'mi.guiCheck', 'true'
             programArguments.addAll '--quickPlaySingleplayer', 'mi_guicheck'
+            // 截图尺寸：gradlew :mi-neoforge:runGuiCheck -Pmi_shot_size=1600x900
+            if (project.hasProperty('mi_shot_size')) {
+                def wh = project.property('mi_shot_size').toString().split('x')
+                programArguments.addAll '--width', wh[0], '--height', wh[1]
+            }
         }
         gameTestServer {
             type = 'gameTestServer'
