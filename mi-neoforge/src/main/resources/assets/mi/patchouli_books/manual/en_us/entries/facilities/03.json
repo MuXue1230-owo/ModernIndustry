@@ -9,7 +9,7 @@
       "item": "mi:hot_stove_controller",
       "title": "Hot Blast Stove",
       "link_recipe": false,
-      "text": "$(li)Structure: 3×3×4 (W×D×H); controller: Hot Blast Stove Controller$(li)Ports: Fluid 0–4"
+      "text": "$(li)Structure: 3×3×7 (W×D×H); controller: Hot Blast Stove Controller$(li)Ports: Fluid 0–4"
     },
     {
       "type": "patchouli:multiblock",
@@ -24,6 +24,21 @@
           [
             "AAA",
             "AAA",
+            "AAA"
+          ],
+          [
+            "AAA",
+            "A A",
+            "AAA"
+          ],
+          [
+            "AAA",
+            "A A",
+            "AAA"
+          ],
+          [
+            "AAA",
+            "A A",
             "AAA"
           ],
           [

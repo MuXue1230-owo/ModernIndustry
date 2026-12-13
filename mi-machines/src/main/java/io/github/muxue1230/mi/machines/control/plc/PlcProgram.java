@@ -50,9 +50,21 @@ public final class PlcProgram {
 
     public record Str(String value) implements Expr {}
 
-    /** 名字引用；field 为空表示读主值。 */
-    public record Ref(String name, @Nullable String field) implements Expr {
+    /** 数组下标范围 0 … ARRAY_SIZE-1（每个数组最多 64 个元素，只存在 PLC 内存里）。 */
+    public static final int ARRAY_SIZE = 64;
+
+    /**
+     * 名字引用；field 为空表示读主值。index 不为空时是数组元素 {@code 名字[下标]}：
+     * 数组只在 PLC 内存里，不用声明，下标运行时取整，越界会停机报故障。
+     */
+    public record Ref(String name, @Nullable String field, @Nullable Expr index) implements Expr {
+        public Ref(String name, @Nullable String field) {
+            this(name, field, null);
+        }
+
+        /** 静态的名字（数组元素显示成 名字[下标表达式]）；数组元素运行时的内存键见 PlcVm。 */
         public String key() {
+            if (index != null) return name + "[" + Parser.label(index) + "]";
             return field == null ? name : name + "." + field;
         }
 
@@ -403,7 +415,7 @@ public final class PlcProgram {
                     case "FOR" -> {
                         p.next();
                         Ref v = p.ref();
-                        if (v.field() != null) throw err("mi.error.st_for_var", v.key());
+                        if (v.field() != null || v.index() != null) throw err("mi.error.st_for_var", v.key());
                         p.expect(":=");
                         Expr from = p.expr();
                         p.expectWord("TO");
@@ -573,6 +585,12 @@ public final class PlcProgram {
 
         Ref ref() {
             String name = ident();
+            if (accept("[")) {
+                Expr index = expr();
+                expect("]");
+                if (peek().sym(".")) throw new IllegalArgumentException(io.github.muxue1230.mi.core.gui.MiText.key("mi.error.array_field", name));
+                return new Ref(name, null, index);
+            }
             String field = null;
             if (accept(".")) field = ident().toUpperCase(Locale.ROOT);
             return new Ref(name, field);

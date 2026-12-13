@@ -1,5 +1,5 @@
 {
- "title": "Building the Petrochemical Plant",
+ "title": "Building the Basic Petrochemical Plant",
  "plate": 7,
  "height": 3,
  "controller": [
@@ -47,7 +47,7 @@
  ],
  "texts": [
   {
-   "en": "Build the Petrochemical Plant layer by layer, starting from the bottom",
+   "en": "Build the Basic Petrochemical Plant layer by layer, starting from the bottom",
    "at": "center"
   },
   {

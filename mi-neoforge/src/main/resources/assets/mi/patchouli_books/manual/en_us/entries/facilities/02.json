@@ -9,7 +9,7 @@
       "item": "mi:blast_furnace_controller",
       "title": "Blast Furnace",
       "link_recipe": false,
-      "text": "$(li)Structure: 5×5×6 (W×D×H); controller: Blast Furnace Controller$(li)Ports: Item 0–4, Fluid 0–4, Heat 0–2$(li)Thermal: target 1500 °C, max heating 2000 kW, "
+      "text": "$(li)Structure: 5×5×11 (W×D×H); controller: Blast Furnace Controller$(li)Ports: Item 0–4, Fluid 0–4, Heat 0–2$(li)Thermal: target 1500 °C, max heating 2000 kW, "
     },
     {
       "type": "patchouli:text",
@@ -30,6 +30,41 @@
             "AAAAA",
             "AAAAA",
             "AAAAA",
+            "AAAAA"
+          ],
+          [
+            "AAAAA",
+            "A   A",
+            "A   A",
+            "A   A",
+            "AAAAA"
+          ],
+          [
+            "AAAAA",
+            "A   A",
+            "A   A",
+            "A   A",
+            "AAAAA"
+          ],
+          [
+            "AAAAA",
+            "A   A",
+            "A   A",
+            "A   A",
+            "AAAAA"
+          ],
+          [
+            "AAAAA",
+            "A   A",
+            "A   A",
+            "A   A",
+            "AAAAA"
+          ],
+          [
+            "AAAAA",
+            "A   A",
+            "A   A",
+            "A   A",
             "AAAAA"
           ],
           [

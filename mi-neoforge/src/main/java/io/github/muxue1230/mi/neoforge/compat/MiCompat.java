@@ -60,6 +60,17 @@ public final class MiCompat {
         }
     }
 
+    /**
+     * 产物统一（开发规格 v1 §8.2）：装了 Mekanism 或沉浸工程时，现代工业炼出的铅锭改成对方的铅锭（Mekanism 优先），
+     * 整合包里只有一种铅锭作为主产物。通用设置阶段调用，物品注册已完成。
+     */
+    public static void unifyOutputs() {
+        java.util.List<net.minecraft.resources.ResourceLocation> lead = new java.util.ArrayList<>();
+        if (active("mekanism")) lead.add(net.minecraft.resources.ResourceLocation.parse("mekanism:ingot_lead"));
+        if (active("immersiveengineering")) lead.add(net.minecraft.resources.ResourceLocation.parse("immersiveengineering:ingot_lead"));
+        io.github.muxue1230.mi.process.OutputUnification.prefer(io.github.muxue1230.mi.machines.MiItems.LEAD_INGOT.get(), lead);
+    }
+
     public static boolean enabled(String modId) {
         var v = ENABLED.get(modId);
         if (v == null) return false;

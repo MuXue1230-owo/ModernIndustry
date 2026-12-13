@@ -109,7 +109,7 @@ def transport():
 def fluid_tank():
     """一段的流体储罐，控制器朝北（Ponder 默认镜头看西北两面）：按结构 JSON 摆放，头部在 z 最小处。"""
     d = json.load(open(os.path.join(STRUCTURES, "fluid_tank.json"), encoding="utf-8"))
-    parts = [d["head"]] + [seg["layers"] for seg in d["segments"]] + [d["tail"]]
+    parts = [SL.expand(d["head"])] + [SL.expand(seg["layers"]) for seg in d["segments"]] + [SL.expand(d["tail"])]
     depth = len(parts)
     height = len(parts[0])
     width = len(parts[0][0][0])

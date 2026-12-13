@@ -292,4 +292,42 @@ class PlcVmTest {
         assertTrue(PlcProgram.parse("CASE a OF\nx := 1\nEND_CASE").errors().stream().anyMatch(e -> e.message().contains("st_case_label")));
         assertTrue(PlcProgram.parse("x := 2.5 + .5").errors().isEmpty(), "小数照常解析");
     }
+
+    @Test
+    void stArraysFillAndSum() {
+        PlcVm vm = vm("""
+                FOR i := 0 TO 7 DO
+                    产量[i] := i * 10;
+                END_FOR
+                合计 := 0;
+                FOR i := 0 TO 7 DO
+                    合计 := 合计 + 产量[i];
+                END_FOR
+                末 := 产量[3 + 4];
+                """);
+        FakeIo io = new FakeIo();
+        vm.scan(io, 0.2);
+        assertFalse(vm.indexFault());
+        assertEquals(30.0, vm.memory().get("产量[3]"));
+        assertEquals(280.0, vm.memory().get("合计"));
+        assertEquals(70.0, vm.memory().get("末"));
+    }
+
+    @Test
+    void stArrayOutOfRangeAbortsScan() {
+        PlcVm vm = vm("""
+                标记 := 1;
+                FOR i := 0 TO 64 DO
+                    表[i] := 1;
+                END_FOR
+                标记 := 2;
+                """);
+        vm.setInstructionLimit(10_000);
+        vm.scan(new FakeIo(), 0.2);
+        assertTrue(vm.indexFault(), "下标 64 越界");
+        assertFalse(vm.watchdogTripped());
+        assertEquals(1.0, vm.memory().get("标记"), "越界后这次扫描中止");
+        assertEquals(1.0, vm.memory().get("表[63]"));
+        assertTrue(PlcProgram.parse("x := 表[1].q").errors().stream().anyMatch(e -> e.message().contains("array_field")));
+    }
 }

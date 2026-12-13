@@ -57,6 +57,12 @@ public class MiJeiPlugin implements IModPlugin {
     @Override
     public void onRuntimeAvailable(mezz.jei.api.runtime.IJeiRuntime r) {
         runtime = r;
+        // 产物统一后，被替代的现代工业物品（如铅锭）不再作为主产物出现，JEI 里隐藏，只留一种
+        List<net.minecraft.world.item.ItemStack> hidden = new ArrayList<>();
+        for (var item : net.minecraft.core.registries.BuiltInRegistries.ITEM) {
+            if (io.github.muxue1230.mi.process.OutputUnification.replaced(item)) hidden.add(new net.minecraft.world.item.ItemStack(item));
+        }
+        if (!hidden.isEmpty()) r.getIngredientManager().removeIngredientsAtRuntime(mezz.jei.api.constants.VanillaTypes.ITEM_STACK, hidden);
     }
 
     /** 开发用截图检查：打开某个工艺分类（null 表示多方块结构分类）。@return 是否打开 */

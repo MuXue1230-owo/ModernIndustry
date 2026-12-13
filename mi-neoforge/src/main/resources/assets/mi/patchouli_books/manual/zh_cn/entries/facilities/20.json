@@ -9,7 +9,7 @@
       "item": "mi:large_boiler_controller",
       "title": "大型燃煤锅炉",
       "link_recipe": false,
-      "text": "$(li)结构：5×5×7（宽×深×高）；控制器：大型燃煤锅炉控制器$(li)端口：物品 0–3，流体 0–6，热 0–2$(li)热工：目标 410 °C，最大加热 3000 kW，"
+      "text": "$(li)结构：5×5×9（宽×深×高）；控制器：大型燃煤锅炉控制器$(li)端口：物品 0–3，流体 0–6，热 0–2$(li)热工：目标 410 °C，最大加热 3000 kW，"
     },
     {
       "type": "patchouli:text",
@@ -46,6 +46,20 @@
             "BCCCB",
             "BCCCB",
             "BCCCB",
+            "BBBBB"
+          ],
+          [
+            "BBBBB",
+            "BCCCB",
+            "BCCCB",
+            "BCCCB",
+            "BBBBB"
+          ],
+          [
+            "BBBBB",
+            "B   B",
+            "B   B",
+            "B   B",
             "BBBBB"
           ],
           [

@@ -9,7 +9,7 @@
       "item": "mi:converter_controller",
       "title": "Converter",
       "link_recipe": false,
-      "text": "$(li)Structure: 5×5×4 (W×D×H); controller: Converter Controller$(li)Ports: Item 0–3, Fluid 0–5"
+      "text": "$(li)Structure: 5×5×6 (W×D×H); controller: Converter Controller$(li)Ports: Item 0–3, Fluid 0–5"
     },
     {
       "type": "patchouli:multiblock",
@@ -26,6 +26,20 @@
             "AAAAA",
             "AA AA",
             "AAAAA",
+            "AAAAA"
+          ],
+          [
+            "AAAAA",
+            "A   A",
+            "A   A",
+            "A   A",
+            "AAAAA"
+          ],
+          [
+            "AAAAA",
+            "A   A",
+            "A   A",
+            "A   A",
             "AAAAA"
           ],
           [

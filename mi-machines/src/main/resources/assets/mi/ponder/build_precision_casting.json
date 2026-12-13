@@ -1,5 +1,5 @@
 {
- "title": "Building the Precision Casting",
+ "title": "Building the Precision Casting Furnace",
  "plate": 5,
  "height": 4,
  "controller": [
@@ -33,7 +33,7 @@
  "segment": [],
  "texts": [
   {
-   "en": "Build the Precision Casting layer by layer, starting from the bottom",
+   "en": "Build the Precision Casting Furnace layer by layer, starting from the bottom",
    "at": "center"
   },
   {

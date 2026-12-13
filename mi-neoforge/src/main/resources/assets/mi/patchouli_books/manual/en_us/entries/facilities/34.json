@@ -1,15 +1,15 @@
 {
   "name": "Precision Casting",
-  "icon": "mi:wrench",
+  "icon": "mi:precision_casting_controller",
   "category": "mi:facilities",
   "sortnum": 34,
   "pages": [
     {
       "type": "patchouli:spotlight",
-      "item": "mi:wrench",
+      "item": "mi:precision_casting_controller",
       "title": "Precision Casting",
       "link_recipe": false,
-      "text": "$(li)Structure: 3×3×4 (W×D×H); controller: Precision Casting Controller$(li)Ports: Item 0–2, Fluid 0–1, Energy 1–1"
+      "text": "$(li)Structure: 3×3×4 (W×D×H); controller: Precision Casting Furnace Controller$(li)Ports: Item 0–2, Fluid 0–1, Energy 1–1"
     },
     {
       "type": "patchouli:multiblock",

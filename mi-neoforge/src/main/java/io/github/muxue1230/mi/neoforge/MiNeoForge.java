@@ -46,7 +46,10 @@ public final class MiNeoForge {
         modBus.addListener(ModConfigEvent.Reloading.class, e -> MiNeoForgeConfig.apply(e.getConfig()));
 
         PlatformEvents events = MiPlatform.get().events();
-        modBus.addListener(FMLCommonSetupEvent.class, e -> e.enqueueWork(events::fireCommonSetup));
+        modBus.addListener(FMLCommonSetupEvent.class, e -> e.enqueueWork(() -> {
+            io.github.muxue1230.mi.neoforge.compat.MiCompat.unifyOutputs();
+            events.fireCommonSetup();
+        }));
 
         IEventBus bus = NeoForge.EVENT_BUS;
         bus.addListener(LevelTickEvent.Post.class, e -> {

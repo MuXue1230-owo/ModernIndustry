@@ -41,15 +41,33 @@ def names(name):
     return en, zh
 
 
+def expand(layers):
+    """层数组 → y → 行（z）→ 字符（x），按 repeat 展开（与 StructureDefinitionParser.grid 一致）。
+    每层可以是 {"rows": [...], "repeat": n}，也可以直接是行数组。"""
+    out = []
+    for layer in layers:
+        if isinstance(layer, dict):
+            out += [layer["rows"]] * int(layer.get("repeat", 1))
+        else:
+            out.append(layer)
+    return out
+
+
+def size(d):
+    """展开后的 (宽 x, 深 z, 高 y)：固定结构是整体，模块化结构是头部。"""
+    layers = expand(d["layers"] if d["kind"] == "fixed" else d["head"])
+    return len(layers[0][0]), len(layers[0]), len(layers)
+
+
 def _parts(d):
-    """返回 [(层列表, 段名或 None)]，每个层列表是 y → 行（z）→ 字符（x）。"""
+    """返回 [(层列表, 段名或 None)]，每个层列表是 y → 行（z）→ 字符（x），repeat 已展开。"""
     if d["kind"] == "fixed":
-        return [([layer["rows"] for layer in d["layers"]], None)]
-    out = [(d["head"], None)]
+        return [(expand(d["layers"]), None)]
+    out = [(expand(d["head"]), None)]
     for seg in d["segments"]:
         for _ in range(max(1, seg.get("min", 1))):
-            out.append((seg["layers"], seg.get("name", "section")))
-    out.append((d["tail"], None))
+            out.append((expand(seg["layers"]), seg.get("name", "section")))
+    out.append((expand(d["tail"]), None))
     return out
 
 

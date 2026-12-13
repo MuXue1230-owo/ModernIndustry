@@ -46,6 +46,7 @@ public final class PlcVm {
     private int instructionLimit = PlcProgram.MAX_INSTRUCTIONS;
     private int used;
     private boolean watchdog;
+    private boolean indexFault;
 
     /** 跳出循环 / 中止扫描用的轻量异常（不带调用栈）。 */
     private static final class Jump extends RuntimeException {
@@ -56,6 +57,8 @@ public final class PlcVm {
 
     private static final Jump EXIT = new Jump();
     private static final Jump WATCHDOG = new Jump();
+    /** 数组下标越界：中止本次扫描，PLC 停机报故障。 */
+    private static final Jump INDEX = new Jump();
 
     public void setInstructionLimit(int limit) {
         instructionLimit = limit;
@@ -64,6 +67,11 @@ public final class PlcVm {
     /** 上次扫描是否因为 ST 循环超出指令上限被看门狗中止。 */
     public boolean watchdogTripped() {
         return watchdog;
+    }
+
+    /** 上次扫描因为数组下标越界中止。 */
+    public boolean indexFault() {
+        return indexFault;
     }
 
     public Map<String, Double> memory() {
@@ -102,11 +110,14 @@ public final class PlcVm {
         missing.clear();
         used = program.cost();
         watchdog = false;
+        indexFault = false;
         try {
             for (Network n : program.networks()) exec(n.stmt());
             sfc();
         } catch (Jump j) {
-            watchdog = true; // 只有看门狗能逃出顶层：EXIT 在解析时就保证写在循环里
+            // 只有看门狗和下标越界能逃出顶层：EXIT 在解析时就保证写在循环里
+            if (j == INDEX) indexFault = true;
+            else watchdog = true;
         }
     }
 
@@ -305,7 +316,18 @@ public final class PlcVm {
 
     // ---------------- 读写变量 ----------------
 
+    /** 数组元素的内存键 名字[n]；下标取整后越界（或不是数）就中止扫描。 */
+    private String slot(Ref r) {
+        double d = Math.rint(eval(r.index()));
+        if (Double.isNaN(d) || d < 0 || d >= PlcProgram.ARRAY_SIZE) throw INDEX;
+        return r.name() + "[" + (int) d + "]";
+    }
+
     private void write(Ref r, double v) {
+        if (r.index() != null) {
+            mem.put(slot(r), v);
+            return;
+        }
         if (r.field() == null || program.written().contains(r.name()) && !isDeviceField(r.field())) {
             mem.put(r.key(), v);
             return;
@@ -318,6 +340,7 @@ public final class PlcVm {
     }
 
     private double read(Ref r) {
+        if (r.index() != null) return mem.getOrDefault(slot(r), 0.0);
         Double m = mem.get(r.key());
         if (m != null) return m;
         if (program.written().contains(r.name())) {

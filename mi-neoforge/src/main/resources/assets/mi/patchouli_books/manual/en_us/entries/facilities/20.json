@@ -9,7 +9,7 @@
       "item": "mi:large_boiler_controller",
       "title": "Large Coal Boiler",
       "link_recipe": false,
-      "text": "$(li)Structure: 5×5×7 (W×D×H); controller: Large Coal Boiler Controller$(li)Ports: Item 0–3, Fluid 0–6, Heat 0–2$(li)Thermal: target 410 °C, max heating 3000 kW, "
+      "text": "$(li)Structure: 5×5×9 (W×D×H); controller: Large Coal Boiler Controller$(li)Ports: Item 0–3, Fluid 0–6, Heat 0–2$(li)Thermal: target 410 °C, max heating 3000 kW, "
     },
     {
       "type": "patchouli:text",
@@ -46,6 +46,20 @@
             "BCCCB",
             "BCCCB",
             "BCCCB",
+            "BBBBB"
+          ],
+          [
+            "BBBBB",
+            "BCCCB",
+            "BCCCB",
+            "BCCCB",
+            "BBBBB"
+          ],
+          [
+            "BBBBB",
+            "B   B",
+            "B   B",
+            "B   B",
             "BBBBB"
           ],
           [

@@ -9,7 +9,7 @@
       "item": "mi:blast_furnace_controller",
       "title": "高炉",
       "link_recipe": false,
-      "text": "$(li)结构：5×5×6（宽×深×高）；控制器：高炉控制器$(li)端口：物品 0–4，流体 0–4，热 0–2$(li)热工：目标 1500 °C，最大加热 2000 kW，燃料：焦炭"
+      "text": "$(li)结构：5×5×11（宽×深×高）；控制器：高炉控制器$(li)端口：物品 0–4，流体 0–4，热 0–2$(li)热工：目标 1500 °C，最大加热 2000 kW，燃料：焦炭"
     },
     {
       "type": "patchouli:text",
@@ -30,6 +30,41 @@
             "AAAAA",
             "AAAAA",
             "AAAAA",
+            "AAAAA"
+          ],
+          [
+            "AAAAA",
+            "A   A",
+            "A   A",
+            "A   A",
+            "AAAAA"
+          ],
+          [
+            "AAAAA",
+            "A   A",
+            "A   A",
+            "A   A",
+            "AAAAA"
+          ],
+          [
+            "AAAAA",
+            "A   A",
+            "A   A",
+            "A   A",
+            "AAAAA"
+          ],
+          [
+            "AAAAA",
+            "A   A",
+            "A   A",
+            "A   A",
+            "AAAAA"
+          ],
+          [
+            "AAAAA",
+            "A   A",
+            "A   A",
+            "A   A",
             "AAAAA"
           ],
           [

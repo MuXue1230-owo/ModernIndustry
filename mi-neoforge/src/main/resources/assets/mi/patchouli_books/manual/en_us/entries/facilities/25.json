@@ -1,15 +1,15 @@
 {
   "name": "Petrochemical Plant",
-  "icon": "mi:wrench",
+  "icon": "mi:petrochemical_plant_controller",
   "category": "mi:facilities",
   "sortnum": 25,
   "pages": [
     {
       "type": "patchouli:spotlight",
-      "item": "mi:wrench",
+      "item": "mi:petrochemical_plant_controller",
       "title": "Petrochemical Plant",
       "link_recipe": false,
-      "text": "$(li)Structure: Modular: head + tray 1–16 + tail, cross-section 3×3; controller: Petrochemical Plant Controller$(li)Ports: Item 0–4, Fluid 0–20"
+      "text": "$(li)Structure: Modular: head + tray 1–16 + tail, cross-section 3×3; controller: Basic Petrochemical Plant Controller$(li)Ports: Item 0–4, Fluid 0–20"
     },
     {
       "type": "patchouli:multiblock",

@@ -1163,6 +1163,8 @@
   "mi.direction.southwest": "西南",
   "mi.direction.west": "西",
   "mi.direction.northwest": "西北",
+  "mi.error.array_field": "数组元素 %s[…] 没有字段，数组只存数",
+  "mi.plc.fault.index": "数组下标越界（0–63），PLC 已停机（重新运行或改程序）",
   "mi.ponder.transport.header": "机械臂与传送带",
   "mi.ponder.transport.text_1": "机械臂从背后的容器抓取物品，放到正面的传送带、漏斗或设施端口上",
   "mi.ponder.transport.text_2": "它吃低压电：每半秒动作一次，每次 500 J",

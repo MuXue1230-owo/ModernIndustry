@@ -159,6 +159,7 @@ public class PlcBlock extends Block implements EntityBlock {
         private boolean running = true;
         /** ST 循环超出指令上限被看门狗停机；重新启动或改程序后清除。 */
         private boolean watchdog;
+        private boolean indexFault;
         private int signal;
         private String label = "";
         private long lastScan = Long.MIN_VALUE / 2;
@@ -208,6 +209,7 @@ public class PlcBlock extends Block implements EntityBlock {
             program = PlcProgram.parse(text);
             vm.load(program);
             watchdog = false;
+            indexFault = false;
             setChanged();
         }
 
@@ -225,7 +227,10 @@ public class PlcBlock extends Block implements EntityBlock {
 
         public void setRunning(boolean on) {
             running = on;
-            if (on) watchdog = false;
+            if (on) {
+                watchdog = false;
+                indexFault = false;
+            }
             setChanged();
         }
 
@@ -237,6 +242,7 @@ public class PlcBlock extends Block implements EntityBlock {
         public @Nullable String fault() {
             if (!program.errors().isEmpty()) return "mi.plc.fault.errors";
             if (watchdog) return "mi.plc.fault.watchdog";
+            if (indexFault) return "mi.plc.fault.index";
             if (program.cost() > instructionLimit()) return "mi.plc.fault.budget";
             return null;
         }
@@ -268,6 +274,11 @@ public class PlcBlock extends Block implements EntityBlock {
             }
             vm.setInstructionLimit(instructionLimit());
             vm.scan(new WorldIo(level, now), dt);
+            if (vm.indexFault()) {
+                indexFault = true;
+                running = false;
+                setChanged();
+            }
             if (vm.watchdogTripped()) {
                 watchdog = true;
                 running = false;

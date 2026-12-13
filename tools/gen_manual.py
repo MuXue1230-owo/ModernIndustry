@@ -5,6 +5,9 @@
 """
 import json
 import os
+import sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import structure_layout as SL  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RES = os.path.join(ROOT, "mi-machines", "src", "main", "resources")
@@ -135,11 +138,11 @@ def generate(code):
         return " + ".join(ins) or "—", " + ".join(outs) or "—", f"{r['duration'] / 20:g} s", energy or "—", t["sep"].join(cond) or "—"
 
     def size(s):
+        w, dz, h = SL.size(s)  # repeat 层要展开，否则高炉这类结构会少算高度
         if s["kind"] == "fixed":
-            layers = s["layers"]
-            return t["fixed"].format(len(layers[0]['rows'][0]), len(layers[0]['rows']), len(layers))
+            return t["fixed"].format(w, dz, h)
         segs = t["list"].join(t["seg"].format(g.get('name', t["segname"]), g.get('min', 1), g.get('max', 1)) for g in s["segments"])
-        return t["modular"].format(segs, len(s['head'][0][0]), len(s['head']))
+        return t["modular"].format(segs, w, h)
 
     out = [t["title"], "", t["intro"], ""]
     recipes_by_process = {}
