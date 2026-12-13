@@ -45,6 +45,9 @@ final class Structures {
                 ResourceLocation id = MiConstants.id(name.substring(0, name.length() - 5));
                 try (Reader r = Files.newBufferedReader(p)) {
                     JsonObject json = JsonParser.parseReader(r).getAsJsonObject();
+                    var kind = StructureDefinitionParser.kind(json);
+                    if (kind == io.github.muxue1230.mi.api.multiblock.StructureKind.COMPOSITE
+                            || kind == io.github.muxue1230.mi.api.multiblock.StructureKind.SPATIAL) continue; // 没有方块图样，JEI 不展示
                     out.add(StructureDefinitionParser.parse(id, json));
                 } catch (IOException | RuntimeException e) {
                     io.github.muxue1230.mi.core.MiCore.LOGGER.warn("JEI：读取结构 {} 失败：{}", id, e.getMessage());

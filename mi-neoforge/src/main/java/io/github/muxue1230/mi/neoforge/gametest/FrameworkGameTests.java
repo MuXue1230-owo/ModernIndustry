@@ -184,19 +184,78 @@ public final class FrameworkGameTests {
         h.runAfterDelay(40, () -> {
             check(h, room.result() == io.github.muxue1230.mi.machines.room.CleanroomControllerBlock.RoomBlockEntity.Result.SEALED, "应判定封闭，实际 " + room.result());
             check(h, room.volume() == 27 && room.filters() == 1, "体积 27、过滤单元 1，实际 " + room.volume() + " / " + room.filters());
-            check(h, io.github.muxue1230.mi.machines.room.CleanRooms.bonus(level, inside) == 0, "换气完成前没有加成");
+            check(h, cleanliness(level, inside) == 0, "换气完成前没有加成");
             h.runAfterDelay(io.github.muxue1230.mi.machines.room.CleanroomControllerBlock.PURGE_TICKS + 20, () -> {
-                check(h, io.github.muxue1230.mi.machines.room.CleanRooms.bonus(level, inside) == 4, "换气后加成应为 4，实际 "
-                        + io.github.muxue1230.mi.machines.room.CleanRooms.bonus(level, inside));
-                check(h, io.github.muxue1230.mi.machines.room.CleanRooms.bonus(level, h.absolutePos(new BlockPos(0, 2, 0))) == 0, "房间外没有加成");
+                check(h, cleanliness(level, inside) == 4, "换气后加成应为 4，实际 "
+                        + cleanliness(level, inside));
+                check(h, cleanliness(level, h.absolutePos(new BlockPos(0, 2, 0))) == 0, "房间外没有加成");
                 put(h, h.absolutePos(new BlockPos(6, 4, 4)), Blocks.AIR.defaultBlockState());
                 h.runAfterDelay(io.github.muxue1230.mi.machines.room.CleanroomControllerBlock.RESCAN + 20, () -> {
                     check(h, room.result() != io.github.muxue1230.mi.machines.room.CleanroomControllerBlock.RoomBlockEntity.Result.SEALED, "拆墙后应判定没封闭");
-                    check(h, io.github.muxue1230.mi.machines.room.CleanRooms.bonus(level, inside) == 0, "漏气后加成应消失");
+                    check(h, cleanliness(level, inside) == 0, "漏气后加成应消失");
                     h.succeed();
                 });
             });
         });
+    }
+
+    static int cleanliness(net.minecraft.world.level.Level level, BlockPos pos) {
+        return (int) io.github.muxue1230.mi.api.MiApi.rooms().property(level, pos, io.github.muxue1230.mi.api.room.RoomApi.CLEANLINESS);
+    }
+
+    /** 结构 JSON 的组合式与空间式：热轧产线（kind composite）进产线注册表，洁净室（kind spatial）进房间框架，都不当方块图样。 */
+    @GameTest(template = TEMPLATE)
+    public static void compositeAndSpatialJsonLoad(GameTestHelper h) {
+        var type = io.github.muxue1230.mi.api.MiApi.rooms().typeFor(MiBlocks.CLEANROOM_CONTROLLER.get());
+        check(h, type.isPresent() && type.get().id().equals(MiConstants.id("cleanroom")), "洁净室应由 spatial 结构 JSON 定义，实际 " + type);
+        check(h, type.get().maxVolume() == 32768 && type.get().maxEdge() == 64, "洁净室上限应为 32768 / 64");
+        check(h, type.get().isWall(MiBlocks.CLEAN_WALL.get().defaultBlockState()), "洁净墙板应算墙");
+        check(h, !type.get().isWall(Blocks.STONE.defaultBlockState()), "石头不算洁净墙");
+        check(h, !type.get().isWall(Blocks.IRON_DOOR.defaultBlockState().setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.OPEN, true)),
+                "开着的铁门不算墙");
+        var line = io.github.muxue1230.mi.multiblock.composite.LineRegistry.INSTANCE.get(MiConstants.id("hot_rolling"));
+        check(h, line.isPresent() && line.get().members().size() == 4, "热轧产线应由 composite 结构 JSON 加载");
+        check(h, io.github.muxue1230.mi.multiblock.StructureRegistry.INSTANCE.get(MiConstants.id("hot_rolling")).isEmpty()
+                && io.github.muxue1230.mi.multiblock.StructureRegistry.INSTANCE.get(MiConstants.id("cleanroom")).isEmpty(),
+                "组合式 / 空间式不应进方块图样注册表");
+        h.succeed();
+    }
+
+    private static final net.minecraft.resources.ResourceLocation TEST_ROOM = net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("mi_test", "glass_room");
+
+    /** 第三方房间类型（issue #3 P2）：代码登记类型、用 RoomScanner 扫描、发布房间、按格查询环境；开着的活板门算漏气。 */
+    @GameTest(template = TEMPLATE)
+    public static void thirdPartyRoomFramework(GameTestHelper h) {
+        var rooms = io.github.muxue1230.mi.api.MiApi.rooms();
+        if (rooms.type(TEST_ROOM).isEmpty()) {
+            rooms.registerType(new io.github.muxue1230.mi.api.room.RoomType(TEST_ROOM, java.util.Optional.empty(),
+                    st -> st.is(Blocks.GLASS) || st.is(Blocks.OAK_TRAPDOOR), 64, 16, 2,
+                    java.util.Map.of(io.github.muxue1230.mi.api.room.RoomApi.TEMPERATURE, 2531.5)));
+        }
+        var type = rooms.type(TEST_ROOM).orElseThrow();
+        var level = h.getLevel();
+        for (int x = 2; x <= 5; x++) for (int y = 1; y <= 4; y++) for (int z = 2; z <= 5; z++) {
+            boolean shell = x == 2 || x == 5 || y == 1 || y == 4 || z == 2 || z == 5;
+            put(h, h.absolutePos(new BlockPos(x, y, z)), shell ? Blocks.GLASS.defaultBlockState() : Blocks.AIR.defaultBlockState());
+        }
+        put(h, h.absolutePos(new BlockPos(3, 2, 3)), Blocks.CRAFTING_TABLE.defaultBlockState()); // 房间里的设备不挡泛洪
+        BlockPos ctrl = h.absolutePos(new BlockPos(2, 2, 3));
+        BlockPos inside = h.absolutePos(new BlockPos(4, 3, 4));
+        var scan = new io.github.muxue1230.mi.api.room.RoomScanner(type, ctrl, ctrl.east());
+        check(h, scan.step(level) == io.github.muxue1230.mi.api.room.RoomScanner.Result.SCANNING, "每 tick 2 格，第一帧扫不完");
+        check(h, scan.scanAll(level) == io.github.muxue1230.mi.api.room.RoomScanner.Result.SEALED, "玻璃房应封闭，实际 " + scan.result());
+        check(h, scan.volume() == 8, "体积应为 8（含工作台那格），实际 " + scan.volume());
+        rooms.publish(level, scan.toRoom(k -> Double.NaN));
+        check(h, rooms.property(level, inside, io.github.muxue1230.mi.api.room.RoomApi.TEMPERATURE) == 2531.5, "房间里应读到静态室温");
+        check(h, rooms.property(level, h.absolutePos(new BlockPos(7, 2, 7)), io.github.muxue1230.mi.api.room.RoomApi.TEMPERATURE) == 0, "房间外为 0");
+        check(h, rooms.roomsAt(level, inside).size() == 1, "这一格应在 1 个房间里");
+        put(h, h.absolutePos(new BlockPos(4, 4, 4)), Blocks.OAK_TRAPDOOR.defaultBlockState()
+                .setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.OPEN, true));
+        var leak = new io.github.muxue1230.mi.api.room.RoomScanner(type, ctrl, ctrl.east());
+        check(h, leak.scanAll(level) != io.github.muxue1230.mi.api.room.RoomScanner.Result.SEALED, "开着的活板门应算漏气");
+        rooms.withdraw(level, ctrl);
+        check(h, rooms.roomsAt(level, inside).isEmpty(), "撤销后不在房间里");
+        h.succeed();
     }
 
     /** 产线定义的顺序规则：成员按顺序、各自在次数范围内。 */

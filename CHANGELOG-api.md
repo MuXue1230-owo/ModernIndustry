@@ -3,6 +3,18 @@
 版本按 semver，以 `MiConstants.API_VERSION` 为准，独立于模组版本。1.0 之前次版本号可以有破坏性变更，在这里单列。
 新接口统一标 `@ApiStatus.Experimental`，评审冻结后去掉；准备移除的标 `@Deprecated(forRemoval = true)` 并至少保留一个次版本。实现包（`mi-core`、`mi-logistics` 等）不承诺兼容。
 
+## 未发布
+
+无破坏性变更，只有新增。
+
+**新增**
+- `room` 包（issue #3 P2，房间框架公开）：`RoomType`（墙体匹配、体积 / 边长上限、每 tick 扫描格数、静态属性；开着的门一律不算墙）、`Room`（已封闭的房间，`property(key)` 可给动态值）、`RoomScanner`（从控制器正面分帧广度优先泛洪，墙以外的方块照样穿过；`step` / `scanAll` / `walls()` / `countWalls` / `toRoom`）、`RoomApi`（`MiApi.rooms()`：`registerType`、`type`、`typeFor(控制器方块)`、`publish`、`withdraw`、`roomsAt`、`property(level, pos, key)`，常量 `CLEANLINESS`、`TEMPERATURE`）。
+- 工艺条件 `cleanliness` 读的房间洁净度改为房间属性 `mi:cleanliness`：衍生模组的房间给出这个属性，房间里的 MI 设施同样得到加成。
+
+**公开的数据格式**
+- 结构 JSON `"kind": "spatial"`：`controller`、`walls`（匹配器写法同 `keys`）、`max_volume`（默认 32768）、`max_edge`（64）、`cells_per_tick`（2048）、`properties`（属性 id → 数值）。房间类型 id 就是结构 id；同 id 时数据包定义优先于代码登记。
+- 结构 JSON `"kind": "composite"`：`members`（`structures`、`min`、`max`，按顺序）、`on_member_lost`（`pause` / `independent`）。和旧的 `data/<ns>/mi/line/*.json` 写法相同，同 id 时结构目录里的优先。
+
 ## 0.5.0（2026-12-13）
 
 无破坏性变更，0.4.0 的代码可以直接升级。衍生模组只调用 `StructureApi` 时不受影响；自己实现了 `StructureApi` 接口的（一般不会）需要补上两个新方法。

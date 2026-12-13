@@ -7,8 +7,6 @@ import io.github.muxue1230.mi.api.energy.VoltageTier;
 import io.github.muxue1230.mi.energy.EnergyBuffer;
 import io.github.muxue1230.mi.machines.MiBlocks;
 import io.github.muxue1230.mi.machines.power.EnergyEndpoint;
-import it.unimi.dsi.fastutil.longs.LongArrayFIFOQueue;
-import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
@@ -36,7 +34,9 @@ import org.jetbrains.annotations.Nullable;
 /**
  * 洁净室控制器（空间式结构，框架规格 3.4）：嵌在墙里，正面朝向房间内部。从正面那格开始按格泛洪，
  * 碰到 {@code #mi:cleanroom_walls}（洁净墙板、洁净玻璃、洁净过滤单元、关着的铁门）就停。
- * 泛洪每 tick 最多 2048 格，体积超过 32768 或任一边超过 64 就判定为没封闭。
+ * 泛洪走通用房间框架（{@link io.github.muxue1230.mi.api.room.RoomScanner}），墙体、体积和边长上限读结构 JSON
+ * {@code data/mi/mi/structure/cleanroom.json}（{@code kind: spatial}），默认每 tick 2048 格、体积 32768、边长 64。
+ * 封闭后登记为 {@code mi:cleanroom} 房间，洁净度通过房间属性 {@code mi:cleanliness} 给到房间里的设施。
  * <p>
  * 封闭、通电（每立方米 5 W，最少 100 W）后，经过 30 秒换气，房间里的设施得到洁净度加成：
  * 每台过滤单元每 128 立方米 +1，最多 +4，与设施自己的过滤单元相加。
@@ -50,6 +50,9 @@ public class CleanroomControllerBlock extends HorizontalDirectionalBlock impleme
     public static final int RESCAN = 100;
     public static final int PURGE_TICKS = 600;
     public static final int MAX_BONUS = 4;
+    /** 数据包里没有 cleanroom 空间式结构时的默认房间类型。 */
+    public static final io.github.muxue1230.mi.api.room.RoomType DEFAULT_TYPE =
+            io.github.muxue1230.mi.api.room.RoomType.of(MiConstants.id("cleanroom"), s -> s.is(WALLS));
 
     public CleanroomControllerBlock(Properties properties) {
         super(properties);
@@ -93,7 +96,7 @@ public class CleanroomControllerBlock extends HorizontalDirectionalBlock impleme
 
     @Override
     protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean moved) {
-        if (!state.is(newState.getBlock())) CleanRooms.remove(level, pos);
+        if (!state.is(newState.getBlock())) io.github.muxue1230.mi.api.MiApi.rooms().withdraw(level, pos);
         super.onRemove(state, level, pos, newState, moved);
     }
 
@@ -107,11 +110,8 @@ public class CleanroomControllerBlock extends HorizontalDirectionalBlock impleme
         public enum Result { SCANNING, SEALED, LEAK, TOO_BIG }
 
         private final EnergyBuffer electric = new EnergyBuffer(EnergyMedium.ELECTRIC, VoltageTier.LV, 200_000, 200_000, 200_000);
-        // 正在进行的扫描
-        private @Nullable LongOpenHashSet scanCells;
-        private @Nullable LongArrayFIFOQueue queue;
-        private int scanFilters;
-        private int minX, minY, minZ, maxX, maxY, maxZ;
+        // 正在进行的扫描（通用房间框架，类型取结构 JSON data/mi/mi/structure/cleanroom.json）
+        private @Nullable io.github.muxue1230.mi.api.room.RoomScanner scanner;
         // 上一次扫描的结论
         private Result result = Result.SCANNING;
         private int volume, filters, purged, nextScan;
@@ -157,8 +157,16 @@ public class CleanroomControllerBlock extends HorizontalDirectionalBlock impleme
         }
 
         void tick(ServerLevel level) {
-            if (queue == null && --nextScan <= 0) startScan();
-            if (queue != null) step(level);
+            if (scanner == null && --nextScan <= 0) startScan();
+            if (scanner != null) {
+                var r = scanner.step(level);
+                switch (r) {
+                    case SEALED -> finish(Result.SEALED);
+                    case LEAK -> finish(Result.LEAK);
+                    case TOO_BIG -> finish(Result.TOO_BIG);
+                    case SCANNING -> {}
+                }
+            }
             electric.resetTick();
             long need = result == Result.SEALED ? powerDraw() / 20 : 0;
             boolean fed = need > 0 && electric.stored() >= need;
@@ -171,65 +179,30 @@ public class CleanroomControllerBlock extends HorizontalDirectionalBlock impleme
             if (s.getValue(BlockStateProperties.POWERED) != lit) level.setBlock(worldPosition, s.setValue(BlockStateProperties.POWERED, lit), 3);
         }
 
-        private void startScan() {
-            BlockPos start = worldPosition.relative(getBlockState().getValue(FACING));
-            scanCells = new LongOpenHashSet();
-            queue = new LongArrayFIFOQueue();
-            scanFilters = 0;
-            minX = maxX = start.getX();
-            minY = maxY = start.getY();
-            minZ = maxZ = start.getZ();
-            queue.enqueue(start.asLong());
-            scanCells.add(start.asLong());
+        /** 这个控制器的房间类型：数据包里以它为控制器的空间式结构，没有时用内置默认值。 */
+        public io.github.muxue1230.mi.api.room.RoomType roomType() {
+            return io.github.muxue1230.mi.api.MiApi.rooms().typeFor(getBlockState().getBlock()).orElse(DEFAULT_TYPE);
         }
 
-        private void step(ServerLevel level) {
-            LongOpenHashSet filterSeen = new LongOpenHashSet();
-            BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
-            for (int n = 0; n < CELLS_PER_TICK && !queue.isEmpty(); n++) {
-                long cur = queue.dequeueLong();
-                for (Direction d : Direction.values()) {
-                    p.set(cur).move(d);
-                    long key = p.asLong();
-                    if (scanCells.contains(key)) continue;
-                    if (!level.isLoaded(p)) {
-                        finish(Result.LEAK);
-                        return;
-                    }
-                    BlockState s = level.getBlockState(p);
-                    if (p.equals(worldPosition)) continue;
-                    if (isWall(s)) {
-                        if (s.is(MiBlocks.HEPA_FILTER.get()) && filterSeen.add(key)) scanFilters++;
-                        continue;
-                    }
-                    scanCells.add(key);
-                    minX = Math.min(minX, p.getX()); maxX = Math.max(maxX, p.getX());
-                    minY = Math.min(minY, p.getY()); maxY = Math.max(maxY, p.getY());
-                    minZ = Math.min(minZ, p.getZ()); maxZ = Math.max(maxZ, p.getZ());
-                    if (scanCells.size() > MAX_VOLUME || maxX - minX >= MAX_EDGE || maxY - minY >= MAX_EDGE || maxZ - minZ >= MAX_EDGE) {
-                        finish(Result.TOO_BIG);
-                        return;
-                    }
-                    queue.enqueue(key);
-                }
-            }
-            if (queue.isEmpty()) finish(Result.SEALED);
+        private void startScan() {
+            BlockPos start = worldPosition.relative(getBlockState().getValue(FACING));
+            scanner = new io.github.muxue1230.mi.api.room.RoomScanner(roomType(), worldPosition, start);
         }
 
         private void finish(Result r) {
             if (r != Result.SEALED) purged = 0;
             result = r;
-            if (r == Result.SEALED) {
-                volume = scanCells.size();
-                filters = scanFilters;
-                CleanRooms.put(level, worldPosition, scanCells, this::bonus);
+            var rooms = io.github.muxue1230.mi.api.MiApi.rooms();
+            if (r == Result.SEALED && scanner != null) {
+                volume = scanner.volume();
+                filters = scanner.countWalls(level, st -> st.is(MiBlocks.HEPA_FILTER.get()));
+                rooms.publish(level, scanner.toRoom(key -> key.equals(io.github.muxue1230.mi.api.room.RoomApi.CLEANLINESS) ? bonus() : Double.NaN));
             } else {
                 volume = 0;
                 filters = 0;
-                CleanRooms.remove(level, worldPosition);
+                rooms.withdraw(level, worldPosition);
             }
-            scanCells = null;
-            queue = null;
+            scanner = null;
             nextScan = RESCAN;
             setChanged();
         }
@@ -238,7 +211,7 @@ public class CleanroomControllerBlock extends HorizontalDirectionalBlock impleme
             return switch (result) {
                 case SCANNING -> Component.translatable("mi.cleanroom.scanning");
                 case LEAK -> Component.translatable("mi.cleanroom.leak");
-                case TOO_BIG -> Component.translatable("mi.cleanroom.too_big", MAX_VOLUME, MAX_EDGE);
+                case TOO_BIG -> Component.translatable("mi.cleanroom.too_big", roomType().maxVolume(), roomType().maxEdge());
                 case SEALED -> Component.translatable("mi.cleanroom.sealed", volume, filters, bonus(),
                         powered ? Component.translatable(purged < PURGE_TICKS ? "mi.cleanroom.purging" : "mi.cleanroom.ready", (PURGE_TICKS - purged) / 20)
                                 : Component.translatable("mi.cleanroom.no_power", powerDraw()));

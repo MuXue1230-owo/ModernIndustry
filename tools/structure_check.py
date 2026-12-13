@@ -72,6 +72,27 @@ def check_layers(name, where, layers, keys, need_controller):
         err(f"{name}.{where}：控制器 '@' 只能出现在 head 中")
 
 
+def check_special(name, d, known):
+    """组合式：成员引用的结构要存在、min/max 合法；空间式：要有控制器和墙体匹配器，上限为正。"""
+    if d["kind"] == "composite":
+        if not d.get("members"):
+            err(f"{name}：组合式结构没有成员")
+        for m in d.get("members", []):
+            lo, hi = m.get("min", 1), m.get("max", m.get("min", 1))
+            if not 0 <= lo <= hi:
+                err(f"{name}：成员 min/max = {lo}/{hi} 不合法")
+            for s in m.get("structures", []):
+                if s.startswith("mi:") and s not in known:
+                    err(f"{name}：成员 {s} 没有结构定义")
+        return
+    for k in ("controller", "walls"):
+        if k not in d:
+            err(f"{name}：空间式结构缺 {k}")
+    for k in ("max_volume", "max_edge", "cells_per_tick"):
+        if d.get(k, 1) <= 0:
+            err(f"{name}：{k} 应大于 0")
+
+
 def check_structure(name, d):
     keys = d.get("keys", {})
     for k in keys:
@@ -220,9 +241,14 @@ def check_text(path, lines, sizes, lang, default=None):
 
 def main():
     sizes, layouts = {}, {}
-    for f in sorted(glob.glob(os.path.join(SL.STRUCTURES, "*.json"))):
+    files = sorted(glob.glob(os.path.join(SL.STRUCTURES, "*.json")))
+    known = {"mi:" + os.path.basename(f)[:-5] for f in files}
+    for f in files:
         n = os.path.basename(f)[:-5]
         d = SL.load(n)
+        if d["kind"] in ("composite", "spatial"):
+            check_special(n, d, known)  # 没有方块图样，不进尺寸、手册和 Ponder 检查
+            continue
         check_structure(n, d)
         sizes[n] = SL.size(d)
         layouts[n] = SL.layout(n)["size"]

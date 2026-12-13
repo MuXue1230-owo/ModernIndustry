@@ -7,6 +7,11 @@
 - **蒸汽时代的动力**：新增小型蒸汽机（3×2×3，低压或高压蒸汽 → 120 rpm、最大 20 kW 轴功，乏汽冷凝回水）、水车（单方块，每面贴着流水 500 W，最多 2 kW）和蒸汽锤（低压蒸汽把锭锻成板，不用电）。汽轮机组成型之前就能带直流发电机和颚式破碎机。 / **Steam-age power**: new small steam engine (3×2×3, low or high pressure steam → 120 rpm, up to 20 kW of shaft power, exhaust condenses back to water), water wheel (single block, 500 W per face touching flowing water, up to 2 kW) and steam hammer (forges ingots into plates with low pressure steam, no electricity). DC generators and jaw crushers can run before the turbine set is built.
 - **环境工程补齐**：水体污染轻度起区块里的水变浑（只改颜色）；尾矿库有了库容（4096 件，满了停收，沉淀固结每分钟腾出 12 件）；烟囱、排污口、环境监测仪有了界面。**已有存档**：尾矿库从 0 开始计库容。 / **Environmental engineering filled in**: water turns murky in chunks with mild or worse water pollution (colour only); tailings ponds have a capacity (4096 items, stop when full, settling frees 12 per minute); chimneys, outfalls and environment monitors have screens. **Existing worlds**: tailings ponds start counting from empty.
 
+### 多方块框架与 API / Multiblock framework and API
+
+- **组合式与空间式结构 JSON**：结构定义里 `"kind": "composite"`（产线成员顺序，原 `mi/line/*.json` 仍可用）和 `"kind": "spatial"`（房间：控制器、墙体匹配器、体积 / 边长上限、每 tick 扫描格数、静态属性）都能用了，热轧线和洁净室改由这两种 JSON 定义。开着的门一律算漏气。 / **Composite and spatial structure JSON**: structure definitions now accept `"kind": "composite"` (line member order; `mi/line/*.json` still works) and `"kind": "spatial"` (rooms: controller, wall matcher, volume and edge limits, cells scanned per tick, static properties). The hot rolling line and the cleanroom are now defined this way. Open doors always count as leaks.
+- **公开的房间框架**（`mi-api` 的 `room` 包，issue #3 P2）：衍生模组可以注册房间类型、用 `RoomScanner` 分帧泛洪、登记封闭的房间，并按格查询房间环境（洁净度、室温）。 / **Public room framework** (`room` package in `mi-api`, issue #3 P2): add-ons can register room types, flood-fill rooms over several ticks with `RoomScanner`, publish sealed rooms and query a block's room environment (cleanliness, temperature).
+
 ## 0.2.0（2026-12-13）
 
 Minecraft 1.21.1，NeoForge 21.1.268 及以上。`mi-api` 升到 0.5.0（只有新增，0.4.0 的代码可以直接升级）。

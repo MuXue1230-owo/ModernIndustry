@@ -40,7 +40,8 @@ public final class StructureDefinitionParser {
     public static StructureDefinition parse(ResourceLocation id, JsonObject json) {
         StructureKind kind = enumValue(StructureKind.CODEC, GsonHelper.getAsString(json, "kind"), "kind");
         if (kind == StructureKind.COMPOSITE || kind == StructureKind.SPATIAL) {
-            throw new StructureParseException("结构形式 " + kind.getSerializedName() + " 尚未实现（MVP 先做 fixed / modular）");
+            // 组合式与空间式没有方块图样，由 StructureRegistry 分别交给产线注册表和房间框架（parseComposite / parseSpatial）
+            throw new StructureParseException("结构形式 " + kind.getSerializedName() + " 没有方块图样，请用对应的解码方法");
         }
         Block controller = block(GsonHelper.getAsString(json, "controller"), "controller");
 
@@ -126,6 +127,34 @@ public final class StructureDefinitionParser {
 
         return new StructureDefinition(id, kind, controller, Map.copyOf(keys), head, List.copyOf(segments), tail,
                 Map.copyOf(ports), Map.copyOf(slots), mirror, rotate, parameters, caps, logic, json.toString().hashCode());
+    }
+
+    /** 读 {@code kind} 字段，不认识时抛出带字段名的错误。 */
+    public static StructureKind kind(JsonObject json) {
+        return enumValue(StructureKind.CODEC, GsonHelper.getAsString(json, "kind"), "kind");
+    }
+
+    /**
+     * 空间式结构（框架规格 3.4）：
+     * <pre>{ "kind": "spatial", "controller": "mi:cleanroom_controller", "walls": "#mi:cleanroom_walls",
+     *   "max_volume": 32768, "max_edge": 64, "cells_per_tick": 2048, "properties": { "mi:temperature": 2930 } }</pre>
+     * {@code walls} 用和 {@code keys} 一样的匹配器写法；开着的门一律不算墙。
+     */
+    public static io.github.muxue1230.mi.api.room.RoomType parseSpatial(ResourceLocation id, JsonObject json) {
+        Block controller = block(GsonHelper.getAsString(json, "controller"), "controller");
+        if (!json.has("walls")) throw new StructureParseException("空间式结构缺少 walls（墙体匹配器）");
+        BlockMatcher walls = matcher(json.get("walls"), Map.of(), "walls");
+        io.github.muxue1230.mi.multiblock.Transform identity = new io.github.muxue1230.mi.multiblock.Transform(net.minecraft.core.Direction.NORTH, false);
+        int volume = GsonHelper.getAsInt(json, "max_volume", io.github.muxue1230.mi.api.room.RoomType.DEFAULT_MAX_VOLUME);
+        int edge = GsonHelper.getAsInt(json, "max_edge", io.github.muxue1230.mi.api.room.RoomType.DEFAULT_MAX_EDGE);
+        int perTick = GsonHelper.getAsInt(json, "cells_per_tick", io.github.muxue1230.mi.api.room.RoomType.DEFAULT_CELLS_PER_TICK);
+        if (volume <= 0 || edge <= 0 || perTick <= 0) throw new StructureParseException("max_volume、max_edge、cells_per_tick 都要大于 0");
+        Map<ResourceLocation, Double> props = new LinkedHashMap<>();
+        for (var e : GsonHelper.getAsJsonObject(json, "properties", new JsonObject()).entrySet()) {
+            props.put(location(e.getKey(), "properties"), GsonHelper.convertToDouble(e.getValue(), "properties." + e.getKey()));
+        }
+        return new io.github.muxue1230.mi.api.room.RoomType(id, Optional.of(controller), s -> walls.test(s, identity),
+                volume, edge, perTick, props);
     }
 
     private static Map<String, SlotDefinition> parseSlots(JsonObject json) {

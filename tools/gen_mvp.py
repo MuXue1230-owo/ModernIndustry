@@ -595,6 +595,19 @@ structure("steam_hammer", {
     "ports": {"item": {"min": 0, "max": 2}, "fluid": {"min": 1, "max": 1}},
     "logic": "mi:process_machine",
     "parameters": {"process": "mi:steam_hammer", "tick_interval": 4}})
+# 组合式结构（多方块框架 3.3）：不扫方块，把已成型的成员沿 link 口连成产线；成员按顺序、各自 min–max 次
+structure("hot_rolling", {
+    "kind": "composite",
+    "members": [{"structures": ["mi:caster"], "min": 1, "max": 1},
+                {"structures": ["mi:rolling_stand"], "min": 0, "max": 6},
+                {"structures": ["mi:flying_shear"], "min": 0, "max": 1},
+                {"structures": ["mi:coiler"], "min": 0, "max": 1}],
+    "on_member_lost": "pause"})
+# 空间式结构（多方块框架 3.4）：洁净室控制器从正面泛洪，碰到洁净墙体就停；开着的门不算墙
+structure("cleanroom", {
+    "kind": "spatial", "controller": "mi:cleanroom_controller",
+    "walls": "#mi:cleanroom_walls",
+    "max_volume": 32768, "max_edge": 64, "cells_per_tick": 2048})
 structure("drawing_bench", {
     "kind": "fixed", "controller": "mi:drawing_bench_controller",
     "keys": {"C": "mi:machine_casing", "F": "mi:steel_frame", "P": port(["item", "shaft"])},

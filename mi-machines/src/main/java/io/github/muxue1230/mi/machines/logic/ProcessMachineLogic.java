@@ -570,9 +570,10 @@ public final class ProcessMachineLogic implements StructureLogic, io.github.muxu
         }
         // 段数作为一项能力（mi:segments），配方可以要求「至少 N 段」（例如蒸馏塔 5 层以上才能完全分馏）
         CapabilitySet caps = ctx.capabilities().merge(CapabilitySet.builder().add(SEGMENTS, ctx.segmentCount()).build());
-        // 设施在封闭的洁净室里：房间的洁净度加成与设施自己的过滤单元相加
+        // 设施在封闭的房间里（房间框架）：房间的洁净度属性与设施自己的过滤单元相加
         int clean = (int) Math.min(10, caps.getOrZero(CLEANLINESS)
-                + io.github.muxue1230.mi.machines.room.CleanRooms.bonus(ctx.level(), ctx.controllerPos()));
+                + (long) io.github.muxue1230.mi.api.MiApi.rooms().property(ctx.level(), ctx.controllerPos(),
+                        io.github.muxue1230.mi.api.room.RoomApi.CLEANLINESS));
         PurityGrade purity = r.conditions().minInputPurity().isPresent() ? inputPurity(r, ports) : PurityGrade.CRUDE;
         return new Env(thermal != null ? temperature() : Temperature.AMBIENT, caps, power,
                 Math.max(ports.inputPressure(), batches > 0 && progress.recipeId() != null ? batchPressure : 0), clean, purity);

@@ -38,6 +38,7 @@ public final class MiMultiblock {
         PlatformEvents events = MiPlatform.get().events();
         events.registerServerReloadListener(MiConstants.id("structures"), StructureRegistry.INSTANCE);
         events.registerServerReloadListener(MiConstants.id("lines"), io.github.muxue1230.mi.multiblock.composite.LineRegistry.INSTANCE);
+        events.onServerStopped(server -> MiApi.rooms().clear());
         events.onBlockChanged((level, pos, oldState, newState) -> {
             StructureWorld w = StructureWorlds.getIfPresent(level);
             if (w != null) w.onBlockChanged(pos, oldState, newState);

@@ -19,7 +19,8 @@ import java.util.Optional;
 import java.util.Set;
 
 /**
- * 产线定义（组合式结构，框架规格 3.3），数据包 {@code data/<ns>/mi/line/*.json}：
+ * 产线定义（组合式结构，框架规格 3.3）：结构 JSON {@code data/<ns>/mi/structure/*.json} 里 {@code "kind": "composite"}，
+ * 或旧写法 {@code data/<ns>/mi/line/*.json}（不写 kind）：
  * <pre>{ "members": [ {"structures": ["mi:caster"], "min": 1, "max": 1}, ... ], "on_member_lost": "pause" }</pre>
  * 成员按顺序排列，每项可匹配几种结构、出现 min–max 次。
  */
@@ -57,6 +58,8 @@ public final class LineRegistry extends SimpleJsonResourceReloadListener {
     }
 
     private volatile Map<ResourceLocation, LineDefinition> lines = Map.of();
+    private volatile Map<ResourceLocation, LineDefinition> lineFiles = Map.of();
+    private volatile Map<ResourceLocation, LineDefinition> structureLines = Map.of();
 
     private LineRegistry() {
         super(new Gson(), "mi/line");
@@ -67,25 +70,46 @@ public final class LineRegistry extends SimpleJsonResourceReloadListener {
         Map<ResourceLocation, LineDefinition> out = new LinkedHashMap<>();
         files.forEach((id, json) -> {
             try {
-                JsonObject o = GsonHelper.convertToJsonObject(json, id.toString());
-                List<LineDefinition.Member> members = new ArrayList<>();
-                for (JsonElement e : GsonHelper.getAsJsonArray(o, "members")) {
-                    JsonObject m = e.getAsJsonObject();
-                    Set<ResourceLocation> ids = new LinkedHashSet<>();
-                    for (JsonElement s : GsonHelper.getAsJsonArray(m, "structures")) ids.add(ResourceLocation.parse(s.getAsString()));
-                    int min = GsonHelper.getAsInt(m, "min", 1);
-                    int max = GsonHelper.getAsInt(m, "max", min);
-                    if (min < 0 || max < min || ids.isEmpty()) throw new IllegalArgumentException("成员的 min/max 或 structures 不对");
-                    members.add(new LineDefinition.Member(Set.copyOf(ids), min, max));
-                }
-                boolean pause = !"independent".equals(GsonHelper.getAsString(o, "on_member_lost", "pause"));
-                out.put(id, new LineDefinition(id, List.copyOf(members), pause));
+                out.put(id, parse(id, GsonHelper.convertToJsonObject(json, id.toString())));
             } catch (RuntimeException e) {
                 MiCore.LOGGER.error("产线定义 {} 加载失败：{}", id, e.getMessage());
             }
         });
-        lines = Map.copyOf(out);
-        MiCore.LOGGER.info("已加载 {} 条产线定义", out.size());
+        lineFiles = Map.copyOf(out);
+        rebuild();
+        MiCore.LOGGER.info("已加载 {} 条产线定义（mi/line）", out.size());
+    }
+
+    /**
+     * 解码一条产线定义。结构 JSON 里 {@code "kind": "composite"} 的定义（框架规格 2.1）和旧的
+     * {@code mi/line/*.json} 写法相同，只是多一个 kind 字段。
+     */
+    public static LineDefinition parse(ResourceLocation id, JsonObject o) {
+        List<LineDefinition.Member> members = new ArrayList<>();
+        for (JsonElement e : GsonHelper.getAsJsonArray(o, "members")) {
+            JsonObject m = e.getAsJsonObject();
+            Set<ResourceLocation> ids = new LinkedHashSet<>();
+            for (JsonElement s : GsonHelper.getAsJsonArray(m, "structures")) ids.add(ResourceLocation.parse(s.getAsString()));
+            int min = GsonHelper.getAsInt(m, "min", 1);
+            int max = GsonHelper.getAsInt(m, "max", min);
+            if (min < 0 || max < min || ids.isEmpty()) throw new IllegalArgumentException("成员的 min/max 或 structures 不对");
+            members.add(new LineDefinition.Member(Set.copyOf(ids), min, max));
+        }
+        if (members.isEmpty()) throw new IllegalArgumentException("产线至少要有一个成员");
+        boolean pause = !"independent".equals(GsonHelper.getAsString(o, "on_member_lost", "pause"));
+        return new LineDefinition(id, List.copyOf(members), pause);
+    }
+
+    /** 结构注册表重载时交来 {@code kind: composite} 的定义；同 id 时结构目录里的优先。 */
+    public void setStructureLines(Map<ResourceLocation, LineDefinition> defs) {
+        structureLines = Map.copyOf(defs);
+        rebuild();
+    }
+
+    private synchronized void rebuild() {
+        Map<ResourceLocation, LineDefinition> all = new LinkedHashMap<>(lineFiles);
+        all.putAll(structureLines);
+        lines = Map.copyOf(all);
     }
 
     public Optional<LineDefinition> get(ResourceLocation id) {

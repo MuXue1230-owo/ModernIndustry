@@ -1,0 +1,8 @@
+{
+  "kind": "spatial",
+  "controller": "mi:cleanroom_controller",
+  "walls": "#mi:cleanroom_walls",
+  "max_volume": 32768,
+  "max_edge": 64,
+  "cells_per_tick": 2048
+}

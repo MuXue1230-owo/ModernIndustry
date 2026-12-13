@@ -41,9 +41,24 @@ public final class StructureRegistry extends SimpleJsonResourceReloadListener {
     protected void apply(Map<ResourceLocation, JsonElement> files, ResourceManager manager, ProfilerFiller profiler) {
         Map<ResourceLocation, StructureDefinition> defs = new LinkedHashMap<>();
         Map<Block, List<StructureDefinition>> controllers = new HashMap<>();
+        Map<ResourceLocation, io.github.muxue1230.mi.multiblock.composite.LineRegistry.LineDefinition> lines = new LinkedHashMap<>();
+        Map<ResourceLocation, io.github.muxue1230.mi.api.room.RoomType> rooms = new LinkedHashMap<>();
         files.forEach((id, json) -> {
             try {
-                StructureDefinition def = StructureDefinitionParser.parse(id, GsonHelper.convertToJsonObject(json, id.toString()));
+                com.google.gson.JsonObject o = GsonHelper.convertToJsonObject(json, id.toString());
+                // 组合式交给产线注册表，空间式交给房间框架；只有固定 / 模块化有方块图样
+                switch (StructureDefinitionParser.kind(o)) {
+                    case COMPOSITE -> {
+                        lines.put(id, io.github.muxue1230.mi.multiblock.composite.LineRegistry.parse(id, o));
+                        return;
+                    }
+                    case SPATIAL -> {
+                        rooms.put(id, StructureDefinitionParser.parseSpatial(id, o));
+                        return;
+                    }
+                    default -> {}
+                }
+                StructureDefinition def = StructureDefinitionParser.parse(id, o);
                 defs.put(id, def);
                 controllers.computeIfAbsent(def.controller(), k -> new ArrayList<>()).add(def);
             } catch (RuntimeException e) {
@@ -57,7 +72,9 @@ public final class StructureRegistry extends SimpleJsonResourceReloadListener {
         definitions = Map.copyOf(defs);
         byController = Map.copyOf(controllers);
         generation++;
-        MiCore.LOGGER.info("已加载 {} 个多方块结构定义", defs.size());
+        io.github.muxue1230.mi.multiblock.composite.LineRegistry.INSTANCE.setStructureLines(lines);
+        io.github.muxue1230.mi.api.MiApi.rooms().setDataTypes(rooms);
+        MiCore.LOGGER.info("已加载 {} 个多方块结构定义、{} 条组合式产线、{} 种空间式房间", defs.size(), lines.size(), rooms.size());
     }
 
     /** 不经数据包直接登记一个结构定义（游戏测试用）。同 id 的数据包定义优先。 */

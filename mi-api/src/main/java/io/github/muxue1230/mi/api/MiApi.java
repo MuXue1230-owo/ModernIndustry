@@ -19,6 +19,7 @@ public final class MiApi {
     private static volatile InventoryApi inventory;
     private static volatile PlcApi plc;
     private static final StorageApi STORAGE = new StorageApi();
+    private static final io.github.muxue1230.mi.api.room.RoomApi ROOMS = new io.github.muxue1230.mi.api.room.RoomApi();
 
     private MiApi() {}
 
@@ -46,6 +47,12 @@ public final class MiApi {
     @org.jetbrains.annotations.ApiStatus.Experimental
     public static StorageApi storage() {
         return STORAGE;
+    }
+
+    /** 房间框架（空间式结构）：房间类型、已封闭的房间、房间环境查询。 */
+    @org.jetbrains.annotations.ApiStatus.Experimental
+    public static io.github.muxue1230.mi.api.room.RoomApi rooms() {
+        return ROOMS;
     }
 
     /** 仅供 MI Core 与官方衍生模组内部调用。 */
