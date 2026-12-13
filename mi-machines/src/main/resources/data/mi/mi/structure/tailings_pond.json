@@ -45,6 +45,8 @@
   "logic": "mi:process_machine",
   "parameters": {
     "process": "mi:tailings_storage",
-    "tick_interval": 20
+    "tick_interval": 20,
+    "storage_capacity": 4096,
+    "storage_release_per_minute": 12
   }
 }

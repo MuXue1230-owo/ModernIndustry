@@ -24,6 +24,7 @@ public final class MiClientGui {
     }
 
     public static void init() {
+        MiPlatform.get().setClientHandler(io.github.muxue1230.mi.machines.env.WaterTintPayload.TYPE, WaterTint::receive);
         MiPlatform.get().setClientHandler(FacilitySyncPayload.TYPE, p -> {
             var player = Minecraft.getInstance().player;
             if (player != null && player.containerMenu.containerId == p.containerId() && player.containerMenu instanceof SyncedMenu m) {

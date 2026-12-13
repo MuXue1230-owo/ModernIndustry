@@ -73,6 +73,8 @@ public final class ProcessMachineLogic implements StructureLogic, io.github.muxu
     public static final ReasonCode PREHEATING = ReasonCode.of("preheating");
     /** 进料压力超过安全阀整定值：安全阀起跳，超压的流体被泄放掉，设施不投料。 */
     public static final ReasonCode PRESSURE_RELIEF = ReasonCode.of("pressure_relief");
+    /** 堆存满了（尾矿库）：等沉淀固结腾出库容。 */
+    public static final ReasonCode STORAGE_FULL = ReasonCode.of("storage_full");
     /** 安全阀泄放速率 mB/s。 */
     static final long RELIEF_RATE = 200;
     private static final long AMBIENT_PRESSURE = Units.bar(1.01325);
@@ -102,6 +104,11 @@ public final class ProcessMachineLogic implements StructureLogic, io.github.muxu
     private long vented;
     private final io.github.muxue1230.mi.machines.env.ReliefVent relief = new io.github.muxue1230.mi.machines.env.ReliefVent();
     private int lastDuration;
+    /** 堆存库容（件）；0 = 不堆存。投进去的物品按件计入，只出不进。 */
+    private final long storageCapacity;
+    /** 沉淀固结每分钟腾出的库容（件）。 */
+    private final double storageReleasePerMinute;
+    private double stored;
 
     @Override
     public double guiProgress() {
@@ -123,6 +130,8 @@ public final class ProcessMachineLogic implements StructureLogic, io.github.muxu
         this.thermal = p.contains("thermal") ? ThermalModel.parse(p.getCompound("thermal")) : null;
         this.ratedRpm = p.contains("rated_rpm") ? p.getDouble("rated_rpm") : 60;
         this.maxRpm = p.contains("max_rpm") ? p.getDouble("max_rpm") : 240;
+        this.storageCapacity = Math.max(0, p.getLong("storage_capacity"));
+        this.storageReleasePerMinute = Math.max(0, p.getDouble("storage_release_per_minute"));
         for (net.minecraft.nbt.Tag t : p.getList("wear", net.minecraft.nbt.Tag.TAG_COMPOUND)) {
             wear.add(WearPart.parse((CompoundTag) t));
         }
@@ -180,6 +189,7 @@ public final class ProcessMachineLogic implements StructureLogic, io.github.muxu
         RecipeManager rm = ctx.level().getRecipeManager();
         int k = maxBatches(ctx);
         double seconds = dt / 20.0;
+        if (storageCapacity > 0 && stored > 0) stored = Math.max(0, stored - storageReleasePerMinute * seconds / 60.0);
 
         ProcessRecipe current = currentRecipe(rm);
         if (progress.recipeId() != null && current == null) resetBatch(); // 配方被数据包删除
@@ -194,6 +204,14 @@ public final class ProcessMachineLogic implements StructureLogic, io.github.muxu
                 ProcessRecipe r = h.value();
                 int n = availableBatches(r, ports, maxBatches(ctx, r, k));
                 if (n <= 0) continue;
+                if (storageCapacity > 0) {
+                    long per = storedPerBatch(r);
+                    if (per > 0) n = (int) Math.min(n, (long) Math.floor((storageCapacity - stored) / per));
+                    if (n <= 0) {
+                        if (blockReason == null) blockReason = STORAGE_FULL;
+                        continue;
+                    }
+                }
                 wantHeat = true;
                 ProcessEvaluator.Check check = ProcessEvaluator.check(r, env(ctx, ports, r, n, Math.min(dt, tickInterval)));
                 if (!check.ok()) {
@@ -210,6 +228,7 @@ public final class ProcessMachineLogic implements StructureLogic, io.github.muxu
         if (startable != null) {
             batchPressure = ports.inputPressure(); // 投料后进料口可能空了：本批的工艺压力按投料时算
             consumeInputs(startable, ports, startBatches);
+            if (storageCapacity > 0) stored = Math.min(storageCapacity, stored + storedPerBatch(startable) * startBatches);
             batches = startBatches;
             if (quota > 0) quota--;
             started++;
@@ -410,6 +429,27 @@ public final class ProcessMachineLogic implements StructureLogic, io.github.muxu
         return n;
     }
 
+    /** 一批投进堆存的件数：消耗掉的物品原料总数。 */
+    static long storedPerBatch(ProcessRecipe r) {
+        long n = 0;
+        for (ProcessRecipe.ItemInput in : r.itemInputs()) if (in.consumed()) n += in.count();
+        return n;
+    }
+
+    /** 已堆存的件数（没有库容时为 0）。 */
+    public long stored() {
+        return (long) Math.ceil(stored);
+    }
+
+    public long storageCapacity() {
+        return storageCapacity;
+    }
+
+    /** 测试与命令用：直接设定堆存量。 */
+    public void setStored(long amount) {
+        stored = Math.max(0, Math.min(storageCapacity, amount));
+    }
+
     private static void consumeInputs(ProcessRecipe r, PortSet ports, int n) {
         for (ProcessRecipe.ItemInput in : r.itemInputs()) if (in.consumed()) ports.extractItems(in.ingredient(), in.count() * n);
         for (ProcessRecipe.FluidInput in : r.fluidInputs()) ports.extractFluid(in.fluid(), in.amount() * n, in::acceptsTemperature);
@@ -596,6 +636,11 @@ public final class ProcessMachineLogic implements StructureLogic, io.github.muxu
         if (thermal != null) sink.put("temperature", Temperature.toCelsius(temperature()));
         if (lastRpm > 0) sink.put("rpm", Math.round(lastRpm));
         if (reliefPressure > 0) sink.put("vented", vented);
+        if (storageCapacity > 0) {
+            sink.put("stored", stored());
+            sink.put("storage_capacity", storageCapacity);
+            sink.put("fill", Math.round(stored * 100.0 / storageCapacity));
+        }
         for (WearPart w : wear) w.state().writeDataPoints(sink);
     }
 
@@ -616,6 +661,7 @@ public final class ProcessMachineLogic implements StructureLogic, io.github.muxu
         if (pinnedRecipe > 0) tag.putInt("pinned_recipe", pinnedRecipe);
         if (quota >= 0) tag.putInt("quota", quota);
         tag.putLong("started", started);
+        if (stored > 0) tag.putDouble("stored", stored);
         CompoundTag w = new CompoundTag();
         for (WearPart part : wear) part.state().save(w);
         tag.put("wear", w);
@@ -632,6 +678,7 @@ public final class ProcessMachineLogic implements StructureLogic, io.github.muxu
         pinnedRecipe = tag.getInt("pinned_recipe");
         quota = tag.contains("quota") ? tag.getInt("quota") : -1;
         started = tag.getLong("started");
+        stored = tag.getDouble("stored");
         CompoundTag w = tag.contains("wear") ? tag.getCompound("wear") : tag.getCompound("lining");
         for (WearPart part : wear) part.state().load(w);
     }

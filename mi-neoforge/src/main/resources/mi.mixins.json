@@ -6,6 +6,9 @@
   "mixins": [
     "LevelChunkMixin"
   ],
+  "client": [
+    "BiomeColorsMixin"
+  ],
   "injectors": {
     "defaultRequire": 1
   }

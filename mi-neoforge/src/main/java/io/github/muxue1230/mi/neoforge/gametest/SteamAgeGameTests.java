@@ -143,7 +143,8 @@ public final class SteamAgeGameTests {
         h.succeedWhen(() -> {
             int n = 0;
             for (int i = 0; i < out.getContainerSize(); i++) if (out.getItem(i).is(plate)) n += out.getItem(i).getCount();
-            check(h, n == 2, "应锻出 2 块铁板，实际 " + n + "，" + reason(be));
+            check(h, n == 2, "应锻出 2 块铁板，实际 " + n + "，" + reason(be) + "，进料口剩 " + in.count(st -> !st.isEmpty())
+                    + " 件，蒸汽剩 " + steam.tank().amount() + " mB，结构端口 " + be.context().ports());
             check(h, steam.tank().amount() == 800, "两块板应用掉 200 mB 蒸汽，剩 " + steam.tank().amount());
         });
     }

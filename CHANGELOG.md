@@ -5,6 +5,7 @@
 ### 设施与工艺 / Facilities and processes
 
 - **蒸汽时代的动力**：新增小型蒸汽机（3×2×3，低压或高压蒸汽 → 120 rpm、最大 20 kW 轴功，乏汽冷凝回水）、水车（单方块，每面贴着流水 500 W，最多 2 kW）和蒸汽锤（低压蒸汽把锭锻成板，不用电）。汽轮机组成型之前就能带直流发电机和颚式破碎机。 / **Steam-age power**: new small steam engine (3×2×3, low or high pressure steam → 120 rpm, up to 20 kW of shaft power, exhaust condenses back to water), water wheel (single block, 500 W per face touching flowing water, up to 2 kW) and steam hammer (forges ingots into plates with low pressure steam, no electricity). DC generators and jaw crushers can run before the turbine set is built.
+- **环境工程补齐**：水体污染轻度起区块里的水变浑（只改颜色）；尾矿库有了库容（4096 件，满了停收，沉淀固结每分钟腾出 12 件）；烟囱、排污口、环境监测仪有了界面。**已有存档**：尾矿库从 0 开始计库容。 / **Environmental engineering filled in**: water turns murky in chunks with mild or worse water pollution (colour only); tailings ponds have a capacity (4096 items, stop when full, settling frees 12 per minute); chimneys, outfalls and environment monitors have screens. **Existing worlds**: tailings ponds start counting from empty.
 
 ## 0.2.0（2026-12-13）
 

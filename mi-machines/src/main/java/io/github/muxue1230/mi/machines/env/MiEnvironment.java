@@ -77,9 +77,11 @@ public final class MiEnvironment {
     public static void init() {
         PlatformEvents ev = MiPlatform.get().events();
         ev.registerServerReloadListener(MiConstants.id("pollutants"), Pollutants.INSTANCE);
+        MiPlatform.get().registerClientbound(WaterTintPayload.TYPE, WaterTintPayload.CODEC);
         ev.onLevelTickEnd(level -> {
             Pollution.get(level).tick(level);
             if (MiServerConfig.pollutionEnabled && level.getGameTime() % 100 == 0) affectPlayers(level);
+            if (level.getGameTime() % 100 == 50) sendWaterTint(level);
         });
         ev.onCropGrow((level, pos) -> MiServerConfig.pollutionEnabled
                 && roll(level, CROP_STALL[Math.max(lv(level, pos, PollutionMath.SOIL), lv(level, pos, PollutionMath.AIR))]));
@@ -127,6 +129,37 @@ public final class MiEnvironment {
                 player.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 140, 0, true, true));
                 player.addEffect(new MobEffectInstance(MobEffects.HUNGER, 140, 0, true, true));
             }
+        }
+    }
+
+    /** 每个玩家上次收到的水体污染快照（区块 → 等级的哈希），没变就不再发。重新登录、重生后玩家对象换了，会重发。 */
+    private static final java.util.Map<ServerPlayer, Integer> SENT_TINT = new java.util.WeakHashMap<>();
+
+    /** 水体变色：把玩家视距内水体污染达到轻度以上的区块发给客户端（主规格 8.9）。 */
+    static void sendWaterTint(ServerLevel level) {
+        Pollution p = Pollution.get(level);
+        int radius = Math.min(16, Math.max(2, level.getServer().getPlayerList().getViewDistance()));
+        for (ServerPlayer player : level.players()) {
+            java.util.List<Long> chunks = new java.util.ArrayList<>();
+            java.io.ByteArrayOutputStream lv = new java.io.ByteArrayOutputStream();
+            int hash = level.dimension().location().hashCode();
+            if (MiServerConfig.pollutionEnabled && p.pollutedChunks() > 0) {
+                int pcx = player.getBlockX() >> 4, pcz = player.getBlockZ() >> 4;
+                for (int dx = -radius; dx <= radius; dx++) {
+                    for (int dz = -radius; dz <= radius; dz++) {
+                        long key = net.minecraft.world.level.ChunkPos.asLong(pcx + dx, pcz + dz);
+                        int l = PollutionMath.level(p.read(key, PollutionMath.WATER));
+                        if (l <= 0) continue;
+                        chunks.add(key);
+                        lv.write(l);
+                        hash = hash * 31 + Long.hashCode(key) * 7 + l;
+                    }
+                }
+            }
+            Integer last = SENT_TINT.get(player);
+            if (last != null && last == hash) continue;
+            SENT_TINT.put(player, hash);
+            MiPlatform.get().sendToPlayer(player, new WaterTintPayload(level.dimension().location(), chunks, lv.toByteArray()));
         }
     }
 }

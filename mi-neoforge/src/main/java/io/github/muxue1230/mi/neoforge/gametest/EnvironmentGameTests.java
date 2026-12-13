@@ -214,4 +214,58 @@ public final class EnvironmentGameTests {
         check(h, drops.stream().anyMatch(e -> e.getItem().is(MiBlocks.INTAKE_SCREEN.get().asItem())), "拆泵时应掉出装着的格栅");
         h.succeed();
     }
+
+    /** 尾矿库库容：满了报「库满了」不再收；沉淀固结腾出库容后接着收。 */
+    @GameTest(template = TEMPLATE, timeoutTicks = 600)
+    public static void tailingsPondStopsWhenFull(GameTestHelper h) {
+        BlockPos ctrl = new BlockPos(4, 1, 1);
+        ControllerBlockEntity be = build(h, "tailings_pond", ctrl, F, new int[0]);
+        ItemPortBlockEntity in = itemIn(h, ctrl, -2, 0, 0);
+        FluidPortBlockEntity water = fluidOut(h, ctrl, 2, 0, 0);
+        form(h, be, "尾矿库");
+        var logic = (io.github.muxue1230.mi.machines.logic.ProcessMachineLogic) be.logic();
+        check(h, logic.storageCapacity() == 4096, "尾矿库库容应为 4096 件，实际 " + logic.storageCapacity());
+        logic.setStored(4094);
+        in.setItem(0, new ItemStack(MiItems.TAILINGS.get(), 4));
+        h.runAfterDelay(60, () -> {
+            check(h, be.machine().reason().id().getPath().equals("storage_full"), "差 2 件满时 4 尾矿应报库满，实际 " + reason(be));
+            check(h, in.count(st -> st.is(MiItems.TAILINGS.get())) == 4, "库满时不应收尾矿");
+            check(h, io.github.muxue1230.mi.machines.control.plc.PlcBlock.PlcBlockEntity.dataPoint(be, "fill") >= 99, "数据点 FILL 应接近 100");
+            logic.setStored(100);
+        });
+        h.runAfterDelay(80, () -> h.succeedWhen(() -> {
+            check(h, water.tank().amount() == 200, "腾出库容后应接着收，回收水 " + water.tank().amount() + "，" + reason(be));
+            // 收进 4 件，同时每分钟固结腾出 12 件：200 tick 的一批下来约少 2 件
+            check(h, logic.stored() >= 100 && logic.stored() <= 104, "收进 4 件后堆存应在 100–104，实际 " + logic.stored());
+        }));
+    }
+
+    /** 烟囱、排污口、监测仪都有界面：排向、流量、开关、污染条。 */
+    @GameTest(template = TEMPLATE, timeoutTicks = 100)
+    public static void ventAndMonitorGuis(GameTestHelper h) {
+        ServerLevel level = h.getLevel();
+        BlockPos outfall = h.absolutePos(new BlockPos(2, 1, 2));
+        BlockPos chimney = h.absolutePos(new BlockPos(6, 1, 2));
+        BlockPos monitor = h.absolutePos(new BlockPos(4, 1, 6));
+        put(h, outfall, MiEnvironment.OUTFALL.get().defaultBlockState());
+        put(h, chimney, MiEnvironment.CHIMNEY.get().defaultBlockState());
+        put(h, monitor, MiEnvironment.ENVIRONMENT_MONITOR.get().defaultBlockState());
+        var o = (VentBlock.VentBlockEntity) level.getBlockEntity(outfall);
+        var c = (VentBlock.VentBlockEntity) level.getBlockEntity(chimney);
+        var m = (EnvironmentMonitorBlock.MonitorBlockEntity) level.getBlockEntity(monitor);
+        check(h, c.target() == PollutionMath.AIR, "烟囱应排向大气");
+        check(h, o.target() == PollutionMath.SOIL, "没贴着水的排污口应渗进土壤");
+        put(h, outfall.east(), net.minecraft.world.level.block.Blocks.WATER.defaultBlockState());
+        check(h, o.target() == PollutionMath.WATER, "贴着水的排污口应排进水体");
+        for (io.github.muxue1230.mi.core.gui.GuiDevice d : new io.github.muxue1230.mi.core.gui.GuiDevice[]{o, c, m}) {
+            var w = new io.github.muxue1230.mi.core.gui.GuiWriter(level.registryAccess());
+            d.writeGui(w);
+            check(h, !w.build().isEmpty(), "界面应有内容：" + d);
+        }
+        check(h, o.guiButton(null, 1) && !o.enabled(), "界面按钮应能关掉排污口");
+        check(h, o.receive(new TemperedFluid(MiFluids.SULFURIC_ACID.get(), 100, Temperature.ofCelsius(25)), true) == 0, "关掉后不应再收");
+        check(h, o.guiButton(null, 1) && o.enabled(), "再按一次应打开");
+        check(h, m.guiText(null, 0, "env1") && m.label().equals("env1"), "监测仪界面应能改数据标签");
+        h.succeed();
+    }
 }

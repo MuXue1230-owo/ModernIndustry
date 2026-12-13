@@ -1015,7 +1015,8 @@ for _oil in ("crude_oil", "fuel_oil", "heavy_oil"):
     recipe("water_treatment", _oil, [], [(f"mi:{_oil}", 1000)],
            [("mi:sludge", 2)], [("minecraft:water", 600, 25)], duration=200, energy=("electric", 3000), priority=-1)
 
-# 尾矿库：5×5×2 夯土池，不用电。尾矿、赤泥、污泥倒进去沉淀堆存，回收澄清水。堆存不设上限。
+# 尾矿库：5×5×2 夯土池，不用电。尾矿、赤泥、污泥倒进去沉淀堆存，回收澄清水。
+# 库容 4096 件，满了停下等沉淀固结（每分钟腾出 12 件，约满负荷的一半）；要长期全速就多建几座或走回用路线。
 structure("tailings_pond", {
     "kind": "fixed", "controller": "mi:tailings_pond_controller",
     "keys": {"M": "minecraft:packed_mud", "B": "minecraft:mud_bricks", "P": port(["item", "fluid"], "minecraft:mud_bricks")},
@@ -1023,7 +1024,8 @@ structure("tailings_pond", {
                {"rows": ["PB@BP", "B...B", "B...B", "B...B", "BBPBB"]}],
     "ports": {"item": {"min": 1, "max": 2}, "fluid": {"min": 1, "max": 2}},
     "logic": "mi:process_machine",
-    "parameters": {"process": "mi:tailings_storage", "tick_interval": 20}})
+    "parameters": {"process": "mi:tailings_storage", "tick_interval": 20,
+                   "storage_capacity": 4096, "storage_release_per_minute": 12}})
 for _waste, _water in (("tailings", 200), ("red_mud", 100), ("sludge", 100), ("eaf_dust", 50), ("ash", 50)):
     recipe("tailings_storage", _waste, [(f"mi:{_waste}", 4)], [], [], [("minecraft:water", _water, 25)], duration=200)
 

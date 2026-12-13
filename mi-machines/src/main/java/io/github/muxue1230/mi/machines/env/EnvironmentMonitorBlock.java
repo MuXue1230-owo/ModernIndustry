@@ -37,6 +37,7 @@ public class EnvironmentMonitorBlock extends Block implements EntityBlock {
 
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
+        if (!level.isClientSide && io.github.muxue1230.mi.core.gui.GuiDevices.tryOpen(level, pos, player)) return InteractionResult.CONSUME;
         if (level instanceof ServerLevel sl) player.displayClientMessage(report(sl, pos), false);
         return InteractionResult.sidedSuccess(level.isClientSide);
     }
@@ -71,7 +72,18 @@ public class EnvironmentMonitorBlock extends Block implements EntityBlock {
         super.onRemove(state, level, pos, newState, moving);
     }
 
-    public static class MonitorBlockEntity extends BlockEntity implements ControlPoint {
+    /** 污染条的颜色：无 / 轻度 / 中度 / 重度。 */
+    static final int[] LEVEL_COLORS = {0xFF4CAF50, 0xFFE0C040, 0xFFE08030, 0xFFD03030};
+
+    /** 污染条：满格 = 重度门槛。 */
+    static void pollutionBar(io.github.muxue1230.mi.core.gui.GuiWriter out, String medium, int value) {
+        int lv = PollutionMath.level(value);
+        double frac = Math.min(1.0, value / (double) PollutionMath.LEVELS[PollutionMath.LEVELS.length - 1]);
+        out.bar(Component.translatable("mi.gui.env." + medium), frac, LEVEL_COLORS[lv],
+                Component.translatable("mi.gui.env.points", value, grade(value)));
+    }
+
+    public static class MonitorBlockEntity extends BlockEntity implements ControlPoint, io.github.muxue1230.mi.core.gui.GuiDevice {
         private String label = "";
 
         public MonitorBlockEntity(BlockPos pos, BlockState state) {
@@ -102,6 +114,32 @@ public class EnvironmentMonitorBlock extends Block implements EntityBlock {
                 case "WIND" -> Pollution.windDirection(sl);
                 default -> Double.NaN;
             };
+        }
+
+        @Override
+        public void writeGui(io.github.muxue1230.mi.core.gui.GuiWriter out) {
+            if (!(level instanceof ServerLevel sl)) return;
+            Pollution p = Pollution.get(sl);
+            pollutionBar(out, "air", p.read(worldPosition, PollutionMath.AIR));
+            pollutionBar(out, "water", p.read(worldPosition, PollutionMath.WATER));
+            pollutionBar(out, "soil", p.read(worldPosition, PollutionMath.SOIL));
+            out.value(Component.translatable("mi.gui.env.worst"), grade(p.read(worldPosition, worstMedium(p))));
+            out.value(Component.translatable("mi.gui.env.wind"), Component.translatable("mi.gui.env.wind." + Pollution.windDirection(sl)));
+            out.line(Component.translatable("mi.gui.env.monitor_hint", label));
+            out.editor(0, label, false, Component.translatable("mi.gui.label_hint"));
+        }
+
+        private int worstMedium(Pollution p) {
+            int best = PollutionMath.AIR;
+            for (int m = 0; m < PollutionMath.MEDIA; m++) if (p.read(worldPosition, m) > p.read(worldPosition, best)) best = m;
+            return best;
+        }
+
+        @Override
+        public boolean guiText(net.minecraft.server.level.ServerPlayer player, int id, String text) {
+            if (id != 0) return false;
+            setLabel(text);
+            return true;
         }
 
         @Override

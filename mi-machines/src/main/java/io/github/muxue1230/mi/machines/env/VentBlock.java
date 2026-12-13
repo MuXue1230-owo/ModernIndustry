@@ -90,6 +90,7 @@ public class VentBlock extends Block implements EntityBlock {
 
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
+        if (!level.isClientSide && io.github.muxue1230.mi.core.gui.GuiDevices.tryOpen(level, pos, player)) return InteractionResult.CONSUME;
         if (!level.isClientSide && level.getBlockEntity(pos) instanceof VentBlockEntity v) {
             player.displayClientMessage(Component.translatable(kind == Kind.CHIMNEY ? "mi.env.chimney_status" : "mi.env.outfall_status",
                     v.lastSecond), true);
@@ -116,7 +117,7 @@ public class VentBlock extends Block implements EntityBlock {
         super.onRemove(state, level, pos, newState, moving);
     }
 
-    public static class VentBlockEntity extends BlockEntity implements FluidEndpoint, ControlPoint {
+    public static class VentBlockEntity extends BlockEntity implements FluidEndpoint, ControlPoint, io.github.muxue1230.mi.core.gui.GuiDevice {
         private final RunIndicator indicator = new RunIndicator();
         private String label = "";
         private boolean enabled = true;
@@ -205,6 +206,47 @@ public class VentBlock extends Block implements EntityBlock {
                 thisSecond = 0;
             }
             if (any) setChanged();
+        }
+
+        // ---- 界面 ----
+
+        /** 现在排向哪里：0 大气、1 水体、2 土壤。 */
+        public int target() {
+            return kind() == Kind.CHIMNEY ? PollutionMath.AIR : nextToWater() ? PollutionMath.WATER : PollutionMath.SOIL;
+        }
+
+        public boolean enabled() {
+            return enabled;
+        }
+
+        @Override
+        public void writeGui(io.github.muxue1230.mi.core.gui.GuiWriter out) {
+            String[] media = {"air", "water", "soil"};
+            int t = target();
+            out.value(Component.translatable("mi.gui.env.status"), Component.translatable(enabled ? "mi.gui.env.running" : "mi.gui.env.disabled"));
+            out.value(Component.translatable("mi.gui.env.flow"), String.format(java.util.Locale.ROOT, "%,d mB/s", lastSecond));
+            out.value(Component.translatable("mi.gui.env.target"), Component.translatable("mi.gui.env." + media[t]));
+            if (level instanceof ServerLevel sl) {
+                EnvironmentMonitorBlock.pollutionBar(out, media[t], Pollution.get(sl).read(worldPosition, t));
+            }
+            out.line(Component.translatable(kind() == Kind.CHIMNEY ? "mi.gui.env.chimney_hint" : "mi.gui.env.outfall_hint"));
+            out.button(1, Component.translatable(enabled ? "mi.gui.env.stop" : "mi.gui.env.start"));
+            out.editor(0, label, false, Component.translatable("mi.gui.label_hint"));
+        }
+
+        @Override
+        public boolean guiButton(net.minecraft.server.level.ServerPlayer player, int id) {
+            if (id != 1) return false;
+            enabled = !enabled;
+            setChanged();
+            return true;
+        }
+
+        @Override
+        public boolean guiText(net.minecraft.server.level.ServerPlayer player, int id, String text) {
+            if (id != 0) return false;
+            setLabel(text);
+            return true;
         }
 
         // ---- 信息网络 ----
