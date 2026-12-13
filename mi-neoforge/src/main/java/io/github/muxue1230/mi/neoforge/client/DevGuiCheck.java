@@ -866,6 +866,7 @@ public final class DevGuiCheck {
             }
             BlockPos ctrl = origin.offset(cursor - minX, 0, 0);
             for (Cell c : cells) level.setBlock(t.apply(ctrl, c.x(), c.y(), c.z()), galleryState(c.matcher(), f), 3);
+            placeRequiredPorts(level, def, cells, t, ctrl, grp.structures()[i]);
             groupControllers.add(ctrl);
             cursor += maxX - minX + 1 + 2;
         }
@@ -890,5 +891,55 @@ public final class DevGuiCheck {
         }
         if (m instanceof BlockMatcher.AnyOf any) return any.options().isEmpty() ? Blocks.AIR.defaultBlockState() : galleryState(any.options().getFirst(), facing);
         return stateFor(m, facing);
+    }
+
+    /** 按结构的端口下限把必需的端口（能源口、传动轴口等）装到能放端口的格子上，成型才过得去。 */
+    private static void placeRequiredPorts(ServerLevel level, io.github.muxue1230.mi.multiblock.definition.StructureDefinition def,
+                                           java.util.List<Cell> cells, Transform t, BlockPos ctrl, String structure) {
+        java.util.Set<Cell> used = new java.util.HashSet<>();
+        for (var e : def.ports().entrySet()) {
+            var type = e.getKey();
+            var c = e.getValue();
+            java.util.List<io.github.muxue1230.mi.api.multiblock.PortRole> needs = new java.util.ArrayList<>();
+            int byRole = 0;
+            for (var r : c.minByRole().entrySet()) {
+                for (int k = 0; k < r.getValue(); k++) needs.add(r.getKey());
+                byRole += r.getValue();
+            }
+            for (int k = byRole; k < c.min(); k++) needs.add(null);
+            for (var role : needs) {
+                BlockState port = portBlock(type, role, structure);
+                if (port == null) continue;
+                for (Cell cell : cells) {
+                    if (used.contains(cell) || !(cell.matcher() instanceof BlockMatcher.Port pm) || !pm.types().contains(type)) continue;
+                    used.add(cell);
+                    level.setBlock(t.apply(ctrl, cell.x(), cell.y(), cell.z()), port, 3);
+                    break;
+                }
+            }
+        }
+    }
+
+    private static BlockState portBlock(io.github.muxue1230.mi.api.multiblock.PortType type, io.github.muxue1230.mi.api.multiblock.PortRole role, String structure) {
+        String tier = structure.startsWith("uhv") ? "uhv_" : structure.startsWith("ehv") ? "ehv_" : structure.startsWith("hv") ? "hv_" : "lv_";
+        BlockState best = null;
+        int bestScore = Integer.MIN_VALUE;
+        for (var b : net.minecraft.core.registries.BuiltInRegistries.BLOCK) {
+            if (!(b instanceof io.github.muxue1230.mi.api.multiblock.PortBlock pb)) continue;
+            BlockState st = b.defaultBlockState();
+            if (!pb.portType(st).equals(type)) continue;
+            var fixed = pb.fixedRole(st);
+            if (role != null && fixed.isPresent() && fixed.get() != role) continue;
+            var id = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(b);
+            int score = 0;
+            if (id.getNamespace().equals(MiConstants.MOD_ID)) score += 10;
+            if (id.getPath().startsWith(tier)) score += 5;
+            if (id.getPath().contains("output")) score -= 2;
+            if (score > bestScore) {
+                bestScore = score;
+                best = st;
+            }
+        }
+        return best;
     }
 }
