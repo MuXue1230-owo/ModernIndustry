@@ -9,6 +9,7 @@
 
 **新增**
 - `StructureApi.newController(BlockBehaviour.Properties)` 与 `StructureApi.trackController(Supplier<? extends Block>)`：衍生模组在自己的命名空间注册多方块控制器，配上自己的结构 JSON（`controller` 字段写这个方块），成型、扳手报错、加段重新成型、失效 / 挂起 / 只取不存、拆除分批掉落都和 MI 的设施一样（issue #3）。`trackController` 要在模组构造期调用。
+- 行为说明（第三方结构同样适用）：扳手右键结构里任意一格都会成型或报错；未成型时空手右键控制器不开界面只报状态；装了 Jade 时对着已成型结构的任意成员都显示设施状态。方块本身有扳手操作的（断路器、齿轮箱、阀门，或打了 `mi:wrench_interactive` 方块标签的）保持自己的操作。
 - `fluid.VesselStrength`：储罐爆破压强的计算接口，默认额定耐压 × 4；MI: Physics 在模组构造期用 `VesselStrength.install` 换成按材料强度计算。
 - `energy.CurrentType`（AC / DC / ANY）与 `EnergyPort.currentType()`（默认 ANY）：交直流电网（主规格 4.6）。
 

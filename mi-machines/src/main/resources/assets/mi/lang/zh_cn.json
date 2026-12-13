@@ -1471,5 +1471,7 @@
   "mi.ponder.build_reverse_engineering_lab.text_2": "控制器放在正面中间，朝外",
   "mi.ponder.build_reverse_engineering_lab.text_3": "绿框里的外壳可以换成端口：物品 0–3、能源 1",
   "mi.ponder.build_reverse_engineering_lab.text_4": "蓝框是模块槽，放精密切片台、显微观察台、成分分析仪、洁净过滤单元",
-  "mi.ponder.build_reverse_engineering_lab.text_5": "摆齐后自动成型；没成型时右键控制器，看哪一格不对"
+  "mi.ponder.build_reverse_engineering_lab.text_5": "摆齐后自动成型；没成型时右键控制器，看哪一格不对",
+  "mi.jade.member_of": "属于 %s",
+  "config.jade.plugin_mi.member": "现代工业结构成员"
 }

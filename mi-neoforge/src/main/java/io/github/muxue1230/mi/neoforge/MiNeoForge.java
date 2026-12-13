@@ -72,6 +72,7 @@ public final class MiNeoForge {
         bus.addListener(net.neoforged.neoforge.event.village.VillagerTradesEvent.class, MiTrades::onTrades);
 
         bus.addListener(net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.RightClickBlock.class, MemberInteraction::onRightClick);
+        MemberStatus.register();
         MiBlockChangeHook.install(events);
 
         // 环境工程（主规格 8.9）：污染对作物、繁殖的影响，植树加速衰减，废渣丢在地上入土

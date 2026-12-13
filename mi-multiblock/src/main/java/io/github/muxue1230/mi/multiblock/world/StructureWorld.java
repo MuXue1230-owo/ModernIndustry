@@ -166,6 +166,28 @@ public final class StructureWorld {
         watchDirty.remove(controller.asLong());
     }
 
+    /**
+     * 扳手右键结构里任意一格时找它可能属于的控制器：正在监听的未成型控制器（监听半径覆盖 pos），
+     * 以及已成型、结构可达范围覆盖 pos 的控制器（模块化结构加段后点新段）。按到 pos 的距离由近到远。
+     */
+    public List<BlockPos> controllersNear(BlockPos pos) {
+        List<BlockPos> out = new ArrayList<>();
+        for (var e : watched.long2IntEntrySet()) {
+            long c = e.getLongKey();
+            int r = e.getIntValue();
+            if (Math.abs(BlockPos.getX(c) - pos.getX()) <= r && Math.abs(BlockPos.getY(c) - pos.getY()) <= r
+                    && Math.abs(BlockPos.getZ(c) - pos.getZ()) <= r) out.add(BlockPos.of(c));
+        }
+        for (StructureInstance inst : live.values()) {
+            BlockPos c = inst.controller().getBlockPos();
+            int r = inst.definition().reach();
+            if (Math.abs(c.getX() - pos.getX()) <= r && Math.abs(c.getY() - pos.getY()) <= r
+                    && Math.abs(c.getZ() - pos.getZ()) <= r && !out.contains(c)) out.add(c);
+        }
+        out.sort(java.util.Comparator.comparingDouble(c -> c.distSqr(pos)));
+        return out;
+    }
+
     /** 正在监听的未成型控制器数（测试与调试）。 */
     public int watchedCount() {
         return watched.size();

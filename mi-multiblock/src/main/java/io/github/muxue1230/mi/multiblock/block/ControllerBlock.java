@@ -105,8 +105,10 @@ public class ControllerBlock extends Block implements EntityBlock {
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
         if (level.isClientSide) return InteractionResult.SUCCESS;
         if (level.getBlockEntity(pos) instanceof ControllerBlockEntity be) {
-            // 潜行右键：聊天栏报状态；否则打开设施界面
-            if (!player.isShiftKeyDown() && ControllerBlockEntity.menuOpener != null && player instanceof net.minecraft.server.level.ServerPlayer sp) {
+            // 潜行右键或还没成型：聊天栏报状态（没成型时列出缺什么）；已成型时打开设施界面
+            boolean formed = be.state() == io.github.muxue1230.mi.api.multiblock.StructureState.FORMED
+                    || be.state() == io.github.muxue1230.mi.api.multiblock.StructureState.SUSPENDED;
+            if (!player.isShiftKeyDown() && formed && ControllerBlockEntity.menuOpener != null && player instanceof net.minecraft.server.level.ServerPlayer sp) {
                 ControllerBlockEntity.menuOpener.accept(sp, be);
             } else {
                 be.reportStatus(player);

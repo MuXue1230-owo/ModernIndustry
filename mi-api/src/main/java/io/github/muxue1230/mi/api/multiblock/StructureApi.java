@@ -18,7 +18,8 @@ public interface StructureApi {
     void addListener(StructureListener listener);
 
     /**
-     * 新建一个多方块控制器方块，和 MI 自己的控制器是同一个类：扳手成型和报错、加段后重新成型、
+     * 新建一个多方块控制器方块，和 MI 自己的控制器是同一个类：扳手右键结构里任意一格都会成型或报错（控制器之外的成员也算）、
+     * 未成型时空手右键控制器不开界面只报状态、装了 Jade 时对着任意成员都显示结构状态、加段后重新成型、
      * 成员被拆时失效（INVALIDATED）、区块卸载时挂起（SUSPENDED）、定义被删时只取不存（ORPHANED）、
      * 拆控制器时 {@link DropSink} 分批掉落，都和 MI 的设施一样。
      *

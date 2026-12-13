@@ -1471,5 +1471,7 @@
   "mi.ponder.build_reverse_engineering_lab.text_2": "The controller sits in the middle of the front face, facing outwards",
   "mi.ponder.build_reverse_engineering_lab.text_3": "Casing in the green frames may be swapped for ports: Item 0–3, Energy 1",
   "mi.ponder.build_reverse_engineering_lab.text_4": "Blue frames are module slots: Precision Sectioning Stage, Microscopy Station, Composition Spectrometer, HEPA Filter Unit",
-  "mi.ponder.build_reverse_engineering_lab.text_5": "Once every block is in place it forms by itself; right-click the controller to see what is missing"
+  "mi.ponder.build_reverse_engineering_lab.text_5": "Once every block is in place it forms by itself; right-click the controller to see what is missing",
+  "mi.jade.member_of": "Part of %s",
+  "config.jade.plugin_mi.member": "Modern Industry structure members"
 }

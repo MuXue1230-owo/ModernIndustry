@@ -227,6 +227,17 @@ public class ControllerBlockEntity extends BlockEntity implements io.github.muxu
         return false;
     }
 
+    /** 按现在世界里的方块匹配一次（不成型、不改任何状态）：能成型且 pos 是成员时为 true。扳手点结构里的一格时用。 */
+    public boolean wouldInclude(BlockPos pos) {
+        StructureWorld world = world();
+        if (world == null) return false;
+        for (StructureDefinition def : StructureRegistry.INSTANCE.forController(getBlockState().getBlock())) {
+            MatchResult r = StructureMatcher.tryForm(level, worldPosition, facing(), def, world.index(), instanceId);
+            if (r.success() && r.members().containsKey(pos.asLong())) return true;
+        }
+        return false;
+    }
+
     /** 没成型：监听周围方块，玩家补齐结构后自动成型。 */
     private void watchSurroundings(StructureWorld world, List<StructureDefinition> candidates) {
         int r = 0;

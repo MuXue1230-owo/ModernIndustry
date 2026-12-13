@@ -7,6 +7,7 @@ License is now LGPL-3.0-only (0.1.0 was All Rights Reserved).
 - Environmental engineering: chunk pollution, flue gas scrubber, water treatment, tailings pond, seawater intake, tank safety valves
 - Building: engineering blueprints, auto builder, clean rooms, chunk loader, reverse engineering lab with research topics, advancements T0 to T6
 - Running facilities glow, spin and make sound; contact hazards (configurable)
+- Wrench forms a structure from any of its blocks (it did nothing before except sneak-rotate); unformed controllers no longer open a screen; Jade shows the facility status on any block of a formed structure
 - Fixes: manual and Ponder sizes for the blast furnace, hot blast stove, converter and large boiler
 - mi-api 0.5.0: third-party multiblock controllers (issue #3), vessel strength
 

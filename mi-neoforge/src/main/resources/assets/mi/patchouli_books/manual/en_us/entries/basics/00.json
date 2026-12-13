@@ -14,75 +14,79 @@
     },
     {
       "type": "patchouli:text",
-      "text": "and fluids and gases cannot get in or out at all without ports (the facility stops once its internal output tanks are full). Add ports to automate or to handle fluids.$(li)Once every block is in place the structure forms by itself (right-clicking the controller with a wrench re-checks it). While it is not formed, the controller lists the first wrong cell and why."
+      "text": "and fluids and gases cannot get in or out at all without ports (the facility stops once its internal output tanks are full). Add ports to automate or to handle fluids.$(li)Once every block is in place the structure forms by itself. You can also right-click any block of the structure with a wrench (controller, casing or port) to check and form it right away; if it does not form, "
     },
     {
       "type": "patchouli:text",
-      "text": "$(li)Ports open only after forming. Output ports push products into an adjacent container, pipe, conveyor or another facility's input port automatically; when they are full, products go into the internal storage. The internal storage never pushes out on its own; breaking the controller drops its items and loses its fluids.$(br2)Modular structures (coke oven, flotation, electrolysis plant, alumina refinery, "
+      "text": "chat lists the first wrong cell and why. While a structure is not formed, right-clicking the controller with an empty hand opens no screen and only reports what is missing. Blocks with their own wrench action, such as breakers, gearboxes and valves, keep that action; click another block to form. Sneak-right-clicking the controller with a wrench rotates it.$(li)Ports open only after forming. "
     },
     {
       "type": "patchouli:text",
-      "text": "aluminum smelter, distillation column, assembly line, fluid tank, steam turbine) are made of \"head + some sections + tail\". The number of sections sets the throughput; the maximum is in the reference.$(br2)$(l)Module slots$(): some structures leave gaps that only work with a matching module block. The acid plant needs a catalyst bed; "
+      "text": "Output ports push products into an adjacent container, pipe, conveyor or another facility's input port automatically; when they are full, products go into the internal storage. The internal storage never pushes out on its own; breaking the controller drops its items and loses its fluids.$(br2)Modular structures (coke oven, flotation, electrolysis plant, alumina refinery, aluminum smelter, "
     },
     {
       "type": "patchouli:text",
-      "text": "the machining center's 4 stations take a lathe / milling machine / drill press / grinder, and a recipe needs every machine for the operations it lists; the chemical reactor's 2 slots take an agitator / heating jacket / cooling coil / catalyst bed, and what you install decides which reactions it can run."
+      "text": "distillation column, assembly line, fluid tank, steam turbine) are made of \"head + some sections + tail\". The number of sections sets the throughput; the maximum is in the reference.$(br2)$(l)Module slots$(): some structures leave gaps that only work with a matching module block. The acid plant needs a catalyst bed; the machining center's 4 stations take a lathe / milling machine / drill press / grinder, "
     },
     {
       "type": "patchouli:text",
-      "text": "$(l)Screen$(): right-click any block of a formed structure with an empty hand to open the facility screen (sneak-right-click a port to open the port screen). The two 3×3 grids on the left and right are the items in the input and output ports; you can take and place items directly, and Shift-click sends items to the input port. With several input / output ports, use the arrows under the grid to switch; the last page, "
+      "text": "and a recipe needs every machine for the operations it lists; the chemical reactor's 2 slots take an agitator / heating jacket / cooling coil / catalyst bed, and what you install decides which reactions it can run.$(br2)$(l)Screen$(): right-click any block of a formed structure with an empty hand to open the facility screen (sneak-right-click a port to open the port screen). "
     },
     {
       "type": "patchouli:text",
-      "text": "labeled \"Internal\", is the facility's own storage. The middle shows the progress arrow and the on / off button; the right sidebar shows each fluid port's level (hover for temperature and pressure), energy port storage and speed, and the facility's data points. An unformed structure lists the wrong cells. Sneak-right-clicking the controller still reports the status in chat. Ports, valves, electric motors, gearboxes, "
+      "text": "The two 3×3 grids on the left and right are the items in the input and output ports; you can take and place items directly, and Shift-click sends items to the input port. With several input / output ports, use the arrows under the grid to switch; the last page, labeled \"Internal\", is the facility's own storage. The middle shows the progress arrow and the on / off button; "
     },
     {
       "type": "patchouli:text",
-      "text": "assembly benches, robotic arms, sorters, sensors and basic controllers also open a screen with an empty-hand right-click: valves can be opened or closed and relabeled, robotic arms and sorters set their filter from a button while you hold the item, and basic controllers are programmed and saved right in the screen.$(br2)$(l)Jade and JEI$() (optional): with Jade, "
+      "text": "the right sidebar shows each fluid port's level (hover for temperature and pressure), energy port storage and speed, and the facility's data points. An unformed structure lists the wrong cells. Sneak-right-clicking the controller still reports the status in chat. Ports, valves, electric motors, gearboxes, assembly benches, robotic arms, sorters, "
     },
     {
       "type": "patchouli:text",
-      "text": "looking at a facility or device shows its status, progress, levels and energy. With JEI, every process has a recipe page (time, energy, temperature and required modules), and the \"Multiblock Structure\" page shows the build layout layer by layer with the material counts; look up the uses of the wrench to find them.$(br2)$(l)Ponder and Patchouli$() (optional): with Ponder (or Create, which includes it), "
+      "text": "sensors and basic controllers also open a screen with an empty-hand right-click: valves can be opened or closed and relabeled, robotic arms and sorters set their filter from a button while you hold the item, and basic controllers are programmed and saved right in the screen.$(br2)$(l)Jade and JEI$() (optional): with Jade, looking at a facility or device shows its status, progress, "
     },
     {
       "type": "patchouli:text",
-      "text": "hold W over a facility controller to watch it being built layer by layer. With Patchouli, this manual is in the game, and each facility entry has a 3D page you can project into the world to build against.$(br2)$(l)Status$(): the indicator light and text at the top of the screen show the status and reason code (no input, output full, no power, too cold, low pressure, missing module, worn out…). "
+      "text": "levels and energy, and looking at any block of a formed structure shows which facility it belongs to and that facility's status. With JEI, every process has a recipe page (time, energy, temperature and required modules), and the \"Multiblock Structure\" page shows the build layout layer by layer with the material counts; look up the uses of the wrench to find them."
     },
     {
       "type": "patchouli:text",
-      "text": "Facilities with no work go to sleep and wake up when material arrives at a port, so idle facilities cost almost no server time.$(br2)$(l)Wear parts$(): jaw plates, blast furnace lining, electric arc furnace carbon electrodes and machining tools wear out with use and stop the facility when worn through. Right-click the controller holding the replacement to swap it in place, even while running."
+      "text": "$(l)Ponder and Patchouli$() (optional): with Ponder (or Create, which includes it), hold W over a facility controller to watch it being built layer by layer. With Patchouli, this manual is in the game, and each facility entry has a 3D page you can project into the world to build against.$(br2)$(l)Status$(): the indicator light and text at the top of the screen show the status and reason code (no input, "
     },
     {
       "type": "patchouli:text",
-      "text": "$(l)Engineering blueprint$(): right-click a controller holding an engineering blueprint (8 paper + 1 lapis) to project the whole structure. Missing cells show a small ghost block with a cyan frame, wrong cells a red frame; aim at one and the action bar says \"Place here: Refractory Bricks\" or \"Wrong block: should be Refractory Bricks, found Stone\". Right-click the air to step through layers (all → bottom → … → top), "
+      "text": "output full, no power, too cold, low pressure, missing module, worn out…). Facilities with no work go to sleep and wake up when material arrives at a port, so idle facilities cost almost no server time.$(br2)$(l)Wear parts$(): jaw plates, blast furnace lining, electric arc furnace carbon electrodes and machining tools wear out with use and stop the facility when worn through. "
     },
     {
       "type": "patchouli:text",
-      "text": "sneak-right-click the air to turn the projection off. Modular structures project at their minimum length.$(br2)$(l)Auto builder$(): put it against a controller, put a chest of blocks against it and give it LV power. It fills the structure bottom-up, one block every 5 ticks (1 kJ each), and the structure forms by itself once complete. It only places into empty cells and never breaks wrong blocks; "
+      "text": "Right-click the controller holding the replacement to swap it in place, even while running.$(br2)$(l)Engineering blueprint$(): right-click a controller holding an engineering blueprint (8 paper + 1 lapis) to project the whole structure. Missing cells show a small ghost block with a cyan frame, wrong cells a red frame; "
     },
     {
       "type": "patchouli:text",
-      "text": "cells it has no block for are skipped for now.$(br2)$(l)Cleanroom$(): wall a fully closed room in clean wall panels and clean glass (floor and ceiling included; use iron doors or iron trapdoors, open ones count as leaks), set a $(l)cleanroom controller$() into the wall (placed from outside, facing in) and HEPA filters into the ceiling or walls. "
+      "text": "aim at one and the action bar says \"Place here: Refractory Bricks\" or \"Wrong block: should be Refractory Bricks, found Stone\". Right-click the air to step through layers (all → bottom → … → top), sneak-right-click the air to turn the projection off. Modular structures project at their minimum length.$(br2)$(l)Auto builder$(): put it against a controller, "
     },
     {
       "type": "patchouli:text",
-      "text": "The controller scans the room from the cell in front of it (at most 32768 blocks inside, at most 64 per side). Once sealed and powered (5 W per cubic metre, at least 100 W) it purges for 30 seconds, after which every facility inside gets cleanliness + filters × 128 ÷ room volume (at most +4) on top of its own filters. Breaking a wall or opening a door loses the bonus at the next scan (within 5 seconds). "
+      "text": "put a chest of blocks against it and give it LV power. It fills the structure bottom-up, one block every 5 ticks (1 kJ each), and the structure forms by itself once complete. It only places into empty cells and never breaks wrong blocks; cells it has no block for are skipped for now.$(br2)$(l)Cleanroom$(): wall a fully closed room in clean wall panels and clean glass (floor and ceiling included; "
     },
     {
       "type": "patchouli:text",
-      "text": "Right-click the controller for volume, filter count and current bonus.$(br2)$(l)Production line definitions$(): facilities chained by link ports, like the casting and rolling line, form a composite structure. Data pack files $(2)data/<namespace>/mi/line/*.json$() set the member order and counts (the built-in hot rolling line: caster 1 → rolling stands 0–6 → flying shear 0–1 → coiler 0–1). Before casting, "
+      "text": "use iron doors or iron trapdoors, open ones count as leaks), set a $(l)cleanroom controller$() into the wall (placed from outside, facing in) and HEPA filters into the ceiling or walls. The controller scans the room from the cell in front of it (at most 32768 blocks inside, at most 64 per side). Once sealed and powered (5 W per cubic metre, at least 100 W) it purges for 30 seconds, "
     },
     {
       "type": "patchouli:text",
-      "text": "the caster identifies the whole line from itself; if it has downstream stations in an order no line definition allows, it reports \"Line order does not match any production line definition\" and does not cast.$(br2)$(l)Keeping chunks loaded$(): the $(l)industrial chunk loader$() draws LV 2 kW and keeps the surrounding 3×3 chunks loaded while powered, so key lines keep running when you leave; "
+      "text": "after which every facility inside gets cleanliness + filters × 128 ÷ room volume (at most +4) on top of its own filters. Breaking a wall or opening a door loses the bonus at the next scan (within 5 seconds). Right-click the controller for volume, filter count and current bonus.$(br2)$(l)Production line definitions$(): facilities chained by link ports, like the casting and rolling line, "
     },
     {
       "type": "patchouli:text",
-      "text": "it lets go 2 seconds after losing power.$(br2)$(l)Server administration$(): $(2)/mi profile [count]$() lists the structures whose logic takes longest on average (position, average and longest microseconds), and $(2)/mi profile reset$() clears the figures. Blocks removed by a mod update turn into a $(l)legacy placeholder$(): right-click to see what it was, break it to get back the items stored inside. "
+      "text": "form a composite structure. Data pack files $(2)data/<namespace>/mi/line/*.json$() set the member order and counts (the built-in hot rolling line: caster 1 → rolling stands 0–6 → flying shear 0–1 → coiler 0–1). Before casting, the caster identifies the whole line from itself; if it has downstream stations in an order no line definition allows, "
     },
     {
       "type": "patchouli:text",
-      "text": "Controller and structure index saves migrate automatically by data version."
+      "text": "it reports \"Line order does not match any production line definition\" and does not cast.$(br2)$(l)Keeping chunks loaded$(): the $(l)industrial chunk loader$() draws LV 2 kW and keeps the surrounding 3×3 chunks loaded while powered, so key lines keep running when you leave; it lets go 2 seconds after losing power.$(br2)$(l)Server administration$(): $(2)/mi profile [count]$() "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "lists the structures whose logic takes longest on average (position, average and longest microseconds), and $(2)/mi profile reset$() clears the figures. Blocks removed by a mod update turn into a $(l)legacy placeholder$(): right-click to see what it was, break it to get back the items stored inside. Controller and structure index saves migrate automatically by data version."
     }
   ]
 }

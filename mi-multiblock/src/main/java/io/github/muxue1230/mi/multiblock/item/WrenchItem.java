@@ -11,8 +11,11 @@ import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.state.BlockState;
 
 /**
- * 扳手：右击控制器成型 / 重新成型（模块化结构加段后需要用它重新成型，进度保留）；
+ * 扳手：右击结构里任意一格成型 / 重新成型（模块化结构加段后需要用它重新成型，进度保留）；
  * 潜行右击未成型的控制器把它顺时针旋转 90°。
+ *
+ * <p>不潜行时的右键由平台层在方块交互之前处理（NeoForge 是 {@code MemberInteraction}），
+ * 否则控制器方块会先吃掉这次右键；这里的 {@link #useOn} 只是潜行旋转和没有平台层处理时的兜底。
  */
 public class WrenchItem extends Item {
     public WrenchItem(Properties properties) {

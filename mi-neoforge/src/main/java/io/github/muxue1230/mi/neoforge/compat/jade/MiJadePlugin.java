@@ -52,6 +52,7 @@ public class MiJadePlugin implements IWailaPlugin {
         r.registerBlockComponent(Facility.INSTANCE, ControllerBlock.class);
         r.registerBlockComponent(Device.INSTANCE, Block.class);
         r.registerBlockComponent(Pipe.INSTANCE, io.github.muxue1230.mi.logistics.pipe.PipeBlock.class);
+        r.registerBlockComponent(Member.INSTANCE, Block.class);
     }
 
     /** 管道：耐温、耐压、额定流量，腐蚀等级（只读方块状态，不需要服务端数据）。 */
@@ -111,9 +112,12 @@ public class MiJadePlugin implements IWailaPlugin {
 
         @Override
         public void appendTooltip(ITooltip t, BlockAccessor accessor, IPluginConfig config) {
-            CompoundTag d = accessor.getServerData().getCompound("mi_facility");
+            appendFacility(t, accessor.getServerData().getCompound("mi_facility"), accessor.getLevel().registryAccess());
+        }
+
+        /** 设施状态（控制器和结构里其他格子共用）。 */
+        static void appendFacility(ITooltip t, CompoundTag d, HolderLookup.Provider reg) {
             if (d.isEmpty()) return;
-            var reg = accessor.getLevel().registryAccess();
             if (!"formed".equals(d.getString("state"))) {
                 t.add(Component.translatable("mi.gui.unformed").withStyle(ChatFormatting.RED));
                 ListTag errors = d.getList("errors", Tag.TAG_STRING);
@@ -148,6 +152,25 @@ public class MiJadePlugin implements IWailaPlugin {
         @Override
         public ResourceLocation getUid() {
             return FACILITY;
+        }
+    }
+
+    /** 结构里除控制器以外的任意一格：显示它属于哪个设施和设施的状态（向服务端按格子查询，见 MemberStatus）。 */
+    enum Member implements IBlockComponentProvider {
+        INSTANCE;
+
+        @Override
+        public void appendTooltip(ITooltip t, BlockAccessor accessor, IPluginConfig config) {
+            if (accessor.getBlock() instanceof ControllerBlock) return;
+            var r = io.github.muxue1230.mi.neoforge.MemberStatus.get(accessor.getPosition());
+            if (r == null || !r.member()) return;
+            t.add(Component.translatable("mi.jade.member_of", Component.translatable(r.nameKey())).withStyle(ChatFormatting.AQUA));
+            Facility.appendFacility(t, r.facility(), accessor.getLevel().registryAccess());
+        }
+
+        @Override
+        public ResourceLocation getUid() {
+            return MiConstants.id("member");
         }
     }
 

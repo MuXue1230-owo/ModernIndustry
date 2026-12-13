@@ -313,4 +313,104 @@ public final class MultiblockGameTests {
                 })
                 .thenSucceed();
     }
+
+    // ---------------- 扳手与右键：走玩家真实的右键流程（ServerPlayerGameMode.useItemOn，含 RightClickBlock 事件）----------------
+
+    /** 让模拟玩家拿着 stack 右键 pos 的上表面，和客户端发来的右键包走同一条路。 */
+    static net.minecraft.world.InteractionResult rightClick(net.minecraft.server.level.ServerPlayer player, BlockPos pos, net.minecraft.world.item.ItemStack stack) {
+        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, stack);
+        var hit = new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(pos), Direction.UP, pos, false);
+        return player.gameMode.useItemOn(player, player.serverLevel(), stack, net.minecraft.world.InteractionHand.MAIN_HAND, hit);
+    }
+
+    /**
+     * 测试用玩家：NeoForge 的 FakePlayer 也走 ServerPlayerGameMode 的完整右键流程（含 RightClickBlock 事件），
+     * 又不会进玩家列表（模拟玩家进了列表后 Jade 等模组会给它发包而报错）。
+     */
+    static net.minecraft.server.level.ServerPlayer testPlayer(GameTestHelper helper) {
+        var player = net.neoforged.neoforge.common.util.FakePlayerFactory.get(helper.getLevel(),
+                new com.mojang.authlib.GameProfile(java.util.UUID.fromString("6d692d74-6573-742d-7772-656e63680000"), "[MI wrench test]"));
+        player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+        player.setShiftKeyDown(false);
+        return player;
+    }
+
+    static net.minecraft.world.item.ItemStack wrench() {
+        return new net.minecraft.world.item.ItemStack(io.github.muxue1230.mi.multiblock.MiMultiblock.WRENCH.get());
+    }
+
+    /**
+     * 扳手右键结构里任意一格都能成型（以前右键控制器先打开了界面，扳手根本轮不到）；
+     * 没成型时空手右键控制器不开界面，成型后照常打开；Jade 用的成员查询能从任意一格查到设施。
+     */
+    @GameTest(template = TEMPLATE, timeoutTicks = 100)
+    public static void wrenchFormsFromAnyMemberByRealClick(GameTestHelper helper) {
+        BlockPos ctrlRel = new BlockPos(4, 1, 2);
+        ControllerBlockEntity be = build(helper, "prototype_chamber", ctrlRel, Direction.NORTH, new int[0]);
+        ServerLevel level = helper.getLevel();
+        BlockPos controller = helper.absolutePos(ctrlRel);
+        BlockPos missing = helper.absolutePos(ctrlRel.offset(0, 0, 2));
+        BlockPos casing = helper.absolutePos(ctrlRel.offset(1, 0, 0));
+        level.setBlock(missing, Blocks.AIR.defaultBlockState(), 3);
+        var player = testPlayer(helper);
+        var originalOpener = ControllerBlockEntity.menuOpener;
+        java.util.List<ControllerBlockEntity> opened = new java.util.ArrayList<>();
+        // 等控制器登记监听、自动成型试过一次（缺一格，失败）
+        helper.runAfterDelay(3, () -> {
+            try {
+                ControllerBlockEntity.menuOpener = (pl, c) -> opened.add(c);
+                check(helper, be.state() != StructureState.FORMED, "缺一格时不应成型，实际 " + be.state());
+                // 没成型：空手右键控制器不开界面
+                rightClick(player, controller, net.minecraft.world.item.ItemStack.EMPTY);
+                check(helper, opened.isEmpty(), "没成型时右键控制器不应打开界面");
+                // 缺一格时扳手右键外壳：报错、不成型，也不开界面
+                var r0 = rightClick(player, casing, wrench());
+                check(helper, r0.consumesAction(), "扳手右键未成型结构的外壳应被处理，实际 " + r0);
+                check(helper, be.state() != StructureState.FORMED && opened.isEmpty(), "缺一格时扳手不应成型或开界面");
+                // 补上那一格（不触发自动成型），再用扳手右键另一格外壳
+                StructureWorlds.get(level).runSuppressed(() -> level.setBlock(missing, MiBlocks.MACHINE_CASING.get().defaultBlockState(), 3));
+                var r1 = rightClick(player, casing, wrench());
+                check(helper, r1.consumesAction(), "扳手右键外壳应被处理，实际 " + r1);
+                check(helper, be.state() == StructureState.FORMED, "扳手右键外壳后应成型，实际 " + be.state() + " " + be.lastErrors());
+                check(helper, opened.isEmpty(), "扳手右键不应打开界面");
+                // 扳手右键控制器本身：重新成型，同样不开界面
+                rightClick(player, controller, wrench());
+                check(helper, be.state() == StructureState.FORMED && opened.isEmpty(), "扳手右键控制器应保持成型且不开界面");
+                // 成型后空手右键控制器打开界面
+                rightClick(player, controller, net.minecraft.world.item.ItemStack.EMPTY);
+                check(helper, opened.size() == 1 && opened.get(0) == be, "成型后右键控制器应打开界面");
+                // Jade：任意一格都能查到所属设施；结构外的方块查不到
+                var info = io.github.muxue1230.mi.neoforge.MemberStatus.lookup(level, casing);
+                check(helper, info.member() && info.controller().equals(controller), "外壳应查到所属控制器，实际 " + info);
+                check(helper, info.facility().getString("state").equals("formed"), "成员查询应带上设施状态");
+                var outside = io.github.muxue1230.mi.neoforge.MemberStatus.lookup(level, helper.absolutePos(new BlockPos(0, 1, 8)));
+                check(helper, !outside.member(), "结构外的方块不应查到设施");
+            } finally {
+                ControllerBlockEntity.menuOpener = originalOpener;
+                player.setShiftKeyDown(false);
+            }
+            helper.succeed();
+        });
+    }
+
+    /** 潜行拿扳手右键未成型的控制器仍是旋转 90°（真实右键流程：潜行时方块交互被跳过，直接交给扳手）。 */
+    @GameTest(template = TEMPLATE)
+    public static void sneakWrenchRotatesUnformedController(GameTestHelper helper) {
+        BlockPos ctrlRel = new BlockPos(4, 1, 2);
+        build(helper, "prototype_chamber", ctrlRel, Direction.NORTH, new int[0]);
+        ServerLevel level = helper.getLevel();
+        BlockPos controller = helper.absolutePos(ctrlRel);
+        level.setBlock(helper.absolutePos(ctrlRel.offset(0, 0, 2)), Blocks.AIR.defaultBlockState(), 3);
+        var player = testPlayer(helper);
+        try {
+            player.setShiftKeyDown(true);
+            Direction before = level.getBlockState(controller).getValue(HorizontalDirectionalBlock.FACING);
+            rightClick(player, controller, wrench());
+            Direction after = level.getBlockState(controller).getValue(HorizontalDirectionalBlock.FACING);
+            check(helper, after == before.getClockWise(), "潜行扳手应把控制器从 " + before + " 转到 " + before.getClockWise() + "，实际 " + after);
+        } finally {
+            player.setShiftKeyDown(false);
+        }
+        helper.succeed();
+    }
 }
