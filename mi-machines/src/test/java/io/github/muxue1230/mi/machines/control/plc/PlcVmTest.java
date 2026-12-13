@@ -314,6 +314,20 @@ class PlcVmTest {
     }
 
     @Test
+    void arrayNamedLikeActionWordIsAssignable() {
+        // RECIPE 是动作词，但后面跟 [ 时应当是数组赋值
+        PlcVm vm = vm("""
+                Recipe[0] := 400
+                Recipe[1] := 250
+                Sum := Recipe[0] + Recipe[1]
+                """);
+        FakeIo io = new FakeIo();
+        vm.scan(io, 0.2);
+        assertFalse(vm.indexFault());
+        assertEquals(650.0, vm.memory().get("Sum"));
+    }
+
+    @Test
     void stArrayOutOfRangeAbortsScan() {
         PlcVm vm = vm("""
                 标记 := 1;

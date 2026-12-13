@@ -801,17 +801,17 @@ public final class DevGuiCheck {
                     if (level.getBlockEntity(p) instanceof io.github.muxue1230.mi.machines.control.plc.PlcBlock.PlcBlockEntity plc) {
                         plc.setProgram("""
                                 # Batching: fill each component up to its recipe amount in turn
-                                Recipe[0] := 400
-                                Recipe[1] := 250
-                                Recipe[2] := 120
+                                Target[0] := 400
+                                Target[1] := 250
+                                Target[2] := 120
                                 Total := 0
                                 FOR i := 0 TO 2 DO
-                                    Total := Total + Recipe[i]
+                                    Total := Total + Target[i]
                                 END_FOR
                                 CASE Step OF
                                     0..2:
                                         Filled[Step] := Filled[Step] + 10;
-                                        IF Filled[Step] >= Recipe[Step] THEN
+                                        IF Filled[Step] >= Target[Step] THEN
                                             Step := Step + 1
                                         END_IF
                                 ELSE
@@ -883,8 +883,8 @@ public final class DevGuiCheck {
         }
         int width = cursor - 2 + (grp.extra().length > 0 ? grp.extra().length * 2 : 0);
         // 相机：16:9 画面，竖直半视角 35°（tan≈0.70）、水平半视角 tan≈1.24，按宽和高取能装下的距离，再留些边
-        double d = Math.max(width / 2.0 / 1.24, maxH / 2.0 / 0.70) * 1.25 + 2;
-        double pitch = 12;
+        double d = Math.max(width / 2.0 / 1.24 * 1.02, maxH / 2.0 / 0.70 * 1.25) + 1.5;
+        double pitch = maxH > 6 ? 12 : 22;
         double camY = origin.getY() + maxH * 0.5 + d * Math.tan(Math.toRadians(pitch));
         sp.teleportTo(level, origin.getX() + width / 2.0, camY, origin.getZ() - d, 0f, (float) pitch);
     }

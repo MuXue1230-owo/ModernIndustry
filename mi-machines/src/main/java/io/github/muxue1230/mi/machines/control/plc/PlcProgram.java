@@ -601,7 +601,7 @@ public final class PlcProgram {
         Stmt statement(boolean inStep) {
             Token k = peek();
             String w = k.kind() == Kind.ID ? k.text().toUpperCase(Locale.ROOT) : "";
-            if (isActionWord(w) && !peek(1).sym(":=") && !peek(1).sym(".")) return action();
+            if (isActionWord(w) && !peek(1).sym(":=") && !peek(1).sym(".") && !peek(1).sym("[")) return action();
             if ((w.equals("S") || w.equals("R")) && peek(1).kind() == Kind.ID) {
                 next();
                 Ref r = ref();
