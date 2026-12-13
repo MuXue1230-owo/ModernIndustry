@@ -700,6 +700,7 @@ public final class DevGuiCheck {
             var ui = cws.getUiState();
             ui.setName("mi_guicheck");
             ui.setGameMode(net.minecraft.client.gui.screens.worldselection.WorldCreationUiState.SelectedGameMode.CREATIVE);
+            ui.setGenerateStructures(false);
             for (var e : ui.getNormalPresetList()) {
                 if (e.preset() != null && e.preset().is(net.minecraft.world.level.levelgen.presets.WorldPresets.FLAT)) ui.setWorldType(e);
             }
@@ -741,6 +742,11 @@ public final class DevGuiCheck {
     }
 
     private static void galleryScene(Minecraft mc) {
+        // 本地玩家的移动由客户端说了算：每 tick 保持飞行、不动，不然传送到半空后会掉回地面
+        if (tick > 20) {
+            mc.player.getAbilities().flying = true;
+            mc.player.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
+        }
         if (tick == 2) {
             mc.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
             mc.options.tutorialStep = net.minecraft.client.tutorial.TutorialSteps.NONE;
@@ -794,26 +800,23 @@ public final class DevGuiCheck {
                     level.setBlock(p.east(), MiControl.DATA_CABLE.get().defaultBlockState(), 3);
                     if (level.getBlockEntity(p) instanceof io.github.muxue1230.mi.machines.control.plc.PlcBlock.PlcBlockEntity plc) {
                         plc.setProgram("""
-                                # 配料：按配方表依次开阀，称够了换下一种
-                                配方[0] := 400
-                                配方[1] := 250
-                                配方[2] := 120
-                                IF 启动 AND NOT 运行 THEN
-                                    运行 := 1;
-                                    步 := 0
-                                END_IF
-                                IF 运行 THEN
-                                    CASE 步 OF
-                                        0..2:
-                                            阀[步] := 100;
-                                            IF 秤.weight >= 配方[步] THEN
-                                                阀[步] := 0;
-                                                步 := 步 + 1
-                                            END_IF
-                                    ELSE
-                                        运行 := 0
-                                    END_CASE
-                                END_IF
+                                # Batching: fill each component up to its recipe amount in turn
+                                Recipe[0] := 400
+                                Recipe[1] := 250
+                                Recipe[2] := 120
+                                Total := 0
+                                FOR i := 0 TO 2 DO
+                                    Total := Total + Recipe[i]
+                                END_FOR
+                                CASE Step OF
+                                    0..2:
+                                        Filled[Step] := Filled[Step] + 10;
+                                        IF Filled[Step] >= Recipe[Step] THEN
+                                            Step := Step + 1
+                                        END_IF
+                                ELSE
+                                    Done := 1
+                                END_CASE
                                 """);
                     }
                     GuiDevices.open(sp, level.getBlockEntity(p));
@@ -851,6 +854,11 @@ public final class DevGuiCheck {
     /** 按结构定义把一组设施并排摆在 origin 东边，控制器朝北（朝相机），设施前面再摆 extra 方块。 */
     private static void buildGroup(ServerLevel level, ServerPlayer sp, Group grp, BlockPos origin) {
         groupControllers.clear();
+        // 先把这一片清空、铺平（超平坦世界的地面就在 origin 下面一格）
+        for (int x = -8; x < 60; x++) for (int z = -40; z < 20; z++) for (int y = 0; y < 24; y++) {
+            BlockPos q = origin.offset(x, y, z);
+            if (!level.getBlockState(q).isAir()) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2);
+        }
         Direction f = Direction.NORTH;
         Transform t = new Transform(f, false);
         int cursor = 0, maxH = 1;
@@ -870,14 +878,14 @@ public final class DevGuiCheck {
             groupControllers.add(ctrl);
             cursor += maxX - minX + 1 + 2;
         }
-        int width = cursor - 2;
         for (int k = 0; k < grp.extra().length; k++) {
-            level.setBlock(origin.offset(width / 2 - grp.extra().length + k * 2, 0, -4), grp.extra()[k].defaultBlockState(), 3);
+            level.setBlock(origin.offset(cursor + k * 2, 0, 0), grp.extra()[k].defaultBlockState(), 3);
         }
-        // 相机：16:9 画面，水平视角约 ±53°、竖直约 ±35°，按宽和高取能装下的距离，再留些边
-        double d = Math.max(width / 2.4, maxH / 2.0 / 0.62) * 1.15 + 3;
-        double pitch = 14;
-        double camY = origin.getY() + maxH * 0.45 + d * Math.tan(Math.toRadians(pitch));
+        int width = cursor - 2 + (grp.extra().length > 0 ? grp.extra().length * 2 : 0);
+        // 相机：16:9 画面，竖直半视角 35°（tan≈0.70）、水平半视角 tan≈1.24，按宽和高取能装下的距离，再留些边
+        double d = Math.max(width / 2.0 / 1.24, maxH / 2.0 / 0.70) * 1.25 + 2;
+        double pitch = 12;
+        double camY = origin.getY() + maxH * 0.5 + d * Math.tan(Math.toRadians(pitch));
         sp.teleportTo(level, origin.getX() + width / 2.0, camY, origin.getZ() - d, 0f, (float) pitch);
     }
 
