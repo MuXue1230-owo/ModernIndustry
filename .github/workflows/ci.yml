@@ -148,6 +148,10 @@ jobs:
       - run: chmod +x gradlew
       - name: Build mod jar
         run: ./gradlew :mi-neoforge:jar --no-daemon --console=plain
+      - name: Jar size and SHA-256
+        run: |
+          ls -l mi-neoforge/build/libs/
+          sha256sum mi-neoforge/build/libs/*.jar
       - uses: actions/upload-artifact@v5
         with:
           name: mi-neoforge-jar

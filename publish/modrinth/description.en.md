@@ -12,6 +12,8 @@
 
 **Metallurgy.** Jaw crusher, grinding and flotation, coke oven, blast furnace with hot-blast stove, converter, electric arc furnace, direct-reduction shaft furnace and a continuous casting and rolling line (ingots, plates, rods, wire, pipe). Copper-zinc smelter with acid plant and electrolysis, alumina refinery and aluminum pot lines, chromium and nickel, stainless and alloy steel, superalloy and investment casting. Heat treatment, forge press and drawing bench; scrap shredding with magnetic and eddy-current separation; tungsten and carbide tools from ancient debris (wolframite), platinum-group metals from sperrylite. Furnace linings, rolls, electrodes and turbine blades wear out and are repaired by hand.
 
+![Ironworks](https://raw.githubusercontent.com/Nexa-MC/ModernIndustry/main/publish/modrinth/gallery/13_ironworks.png)
+
 **Power.** Coal boilers, steam turbines with governors and overspeed trips, gas turbines with heat-recovery boilers (combined cycle), lead-acid, flow-battery, flywheel and supercapacitor storage, thermoelectric generators, superconducting cable. LV, MV, HV, EHV and UHV grids (up to a 1 GW substation) with I²R line losses, breakers, overvoltage protection, generator reverse power and under-frequency load shedding.
 
 **AC/DC grids and synchronization.** Grids are AC or DC depending on their sources, and wiring the wrong kind has consequences. Rectifiers, inverters, DC generators, grid-forming inverters and HVDC converter stations. Before two live AC systems are joined, phase, frequency and voltage must match: use a synchroscope, a sync-check relay and generator protection, or pay for an unsynchronized closure. Phasor measurement units compare the phase of distant grids. Rated frequency (50 or 60 Hz) is a world game rule.
@@ -27,6 +29,8 @@
 ![PLC](https://raw.githubusercontent.com/Nexa-MC/ModernIndustry/main/docs/img/plc_diagram.png)
 
 **Environmental engineering.** Air, water and soil pollution per chunk that spreads and decays and affects crops, animals and pumps. Stacks and outfalls, flue gas scrubber, water treatment plant, tailings pond, seawater intake, environmental monitor and soil conditioner. Pressure vessels need safety valves, or they block and eventually burst.
+
+![Environmental engineering](https://raw.githubusercontent.com/Nexa-MC/ModernIndustry/main/publish/modrinth/gallery/14_environment.png)
 
 **Building and progression.** Engineering blueprints project a structure into the world and mark wrong blocks; an auto builder fills it in from a chest. Clean rooms, an industrial chunk loader, a reverse engineering lab with research topics, seven advancement tabs (T0 to T6), loot and villager trades. Everything except maintenance and mining can run fully automatically.
 

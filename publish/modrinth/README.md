@@ -34,7 +34,7 @@
 
 | 文件 | 标题 | 说明 |
 |---|---|---|
-| 01_blocks.png | Blocks | All blocks and controllers |
+| 01_blocks.png | Blocks | All 195 blocks and controllers |
 | 02_formed_structure.png | Formed structure | Casings change look once a structure forms |
 | 03_facility_screen.png | Facility screen | Status, reason codes, energy, ports |
 | 04_jei_structure.png | Structures in JEI | Rotatable 3D build preview with layer view and material list |
@@ -46,5 +46,12 @@
 | 10_ponder.png | Ponder | 3D walkthroughs (with Ponder installed) |
 | 11_transport.png | Logistics | Belts, sorters, robot arms and logistics hoppers |
 | 12_compat_blocks.png | Compatibility | Grid-tie converter and power coupler |
+| 13_ironworks.png | Ironworks | Blast furnace with two hot blast stoves |
+| 14_environment.png | Environmental engineering | Flue gas scrubber, water treatment plant, tailings pond and seawater intake |
+| 15_metalworking.png | Metalworking | Heat treatment furnace, forge press, drawing bench and cubic press |
+| 16_uhv.png | UHV and storage | 1 GW UHV substation, flywheel, supercapacitors, UHV cable and heat pipe |
+| 17_reverse_engineering.png | Reverse engineering lab | Take apart unknown parts to learn their recipes |
+| 18_structured_text.png | Structured Text | PLC program with arrays, FOR and CASE, live variables |
+| 19_advancements.png | Advancements | Progression tabs from Iron and Steam onward |
 
-截图里的界面是简体中文；模组本身中英文完整。
+01–12 的界面是简体中文，13–19 是英文；模组本身中英文完整。
