@@ -41,6 +41,16 @@ public final class MiDataComponents {
                     .build());
 
     /**
+     * 不合格合金的成分（主规格 2.5）：材料 ID → 质量分数，单位万分之一。重熔时按这个成分计入炉料，
+     * 补上缺的成分就能重新炼成合格合金。
+     */
+    public static final RegistryRef<DataComponentType<java.util.Map<net.minecraft.resources.ResourceLocation, Integer>>> ALLOY_COMPOSITION =
+            MiRegistries.DATA_COMPONENTS.register("alloy_composition", () -> DataComponentType.<java.util.Map<net.minecraft.resources.ResourceLocation, Integer>>builder()
+                    .persistent(Codec.unboundedMap(net.minecraft.resources.ResourceLocation.CODEC, Codec.intRange(0, 10000)))
+                    .networkSynchronized(ByteBufCodecs.<io.netty.buffer.ByteBuf, net.minecraft.resources.ResourceLocation, Integer, java.util.Map<net.minecraft.resources.ResourceLocation, Integer>>map(java.util.HashMap::new, net.minecraft.resources.ResourceLocation.STREAM_CODEC, ByteBufCodecs.VAR_INT))
+                    .build());
+
+    /**
      * 热处理（主规格 2.6）：1 = 淬火 + 回火。磨损件（刀具、颚板、轧辊）寿命 ×1.5，
      * 由 {@link #lifeFactor} 统一换算。
      */

@@ -22,7 +22,15 @@
     },
     {
       "type": "patchouli:text",
-      "text": "alumina + carbon anode + molten cryolite → liquid aluminum. 8 pots need 480 kW and take exactly the output of a 4-section alumina refinery."
+      "text": "alumina + carbon anode + molten cryolite → liquid aluminum. 8 pots need 480 kW and take exactly the output of a 4-section alumina refinery.$(li)$(l)Alloys by charge ratio$() (electric arc furnace): brass and bronze have no fixed recipe. When the electric arc furnace has no other recipe to run, it takes copper, zinc and tin ingots (or dusts) and off-spec alloy ingots from its input ports as charge, "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "9 items per heat, split by the $(l)stock ratio$() of each charge in the input ports, and judges the actual composition: brass needs 60–70%% copper and 30–40%% zinc (for example 6 copper + 3 zinc), bronze needs 85–92%% copper and 8–15%% tin (for example 8 copper + 1 tin). On spec it pours 1296 mB of molten alloy (300 kW, 20 s). A ratio outside every range gives 9 $(l)off-spec alloy ingots$() whose tooltip shows the composition; "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "they can only be remelted: charge them again with the missing metal and a corrected ratio makes on-spec alloy. A single metal never starts a heat. So the feed has to be metered: sorters, rate limits or a controller feeding in proportion. The ranges live in the data pack $(2)data/<namespace>/mi/alloy/*.json$() and modpacks can change them."
     }
   ]
 }

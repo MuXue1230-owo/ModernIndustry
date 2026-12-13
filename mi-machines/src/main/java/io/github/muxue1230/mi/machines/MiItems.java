@@ -216,6 +216,10 @@ public final class MiItems {
     public static final RegistryRef<Item> DEPOSIT_SURVEY_NOTE = register("deposit_survey_note",
             () -> new io.github.muxue1230.mi.machines.world.DepositSurveyNoteItem(new Item.Properties().stacksTo(16)));
 
+    /** 不合格合金锭（主规格 2.5）：带成分，只能回炉。 */
+    public static final RegistryRef<Item> OFF_SPEC_ALLOY = register("off_spec_alloy",
+            () -> new io.github.muxue1230.mi.machines.item.OffSpecAlloyItem(new Item.Properties()));
+
     private MiItems() {}
 
     private static RegistryRef<Item> register(String name, java.util.function.Supplier<Item> factory) {

@@ -109,6 +109,10 @@ public final class ProcessMachineLogic implements StructureLogic, io.github.muxu
     /** 沉淀固结每分钟腾出的库容（件）。 */
     private final double storageReleasePerMinute;
     private double stored;
+    /** 按配比投料（合金熔炉）；null = 只做固定配方。 */
+    private final @Nullable AlloyFurnace alloyFurnace;
+    /** 正在炼的这一炉合金（按配比投料时由炉料现算出来的配方）。 */
+    private @Nullable ProcessRecipe chargeRecipe;
 
     @Override
     public double guiProgress() {
@@ -132,6 +136,7 @@ public final class ProcessMachineLogic implements StructureLogic, io.github.muxu
         this.maxRpm = p.contains("max_rpm") ? p.getDouble("max_rpm") : 240;
         this.storageCapacity = Math.max(0, p.getLong("storage_capacity"));
         this.storageReleasePerMinute = Math.max(0, p.getDouble("storage_release_per_minute"));
+        this.alloyFurnace = AlloyFurnace.parse(p);
         for (net.minecraft.nbt.Tag t : p.getList("wear", net.minecraft.nbt.Tag.TAG_COMPOUND)) {
             wear.add(WearPart.parse((CompoundTag) t));
         }
@@ -224,10 +229,29 @@ public final class ProcessMachineLogic implements StructureLogic, io.github.muxu
                 break;
             }
         }
+        // 没有固定配方可做：按配比投料炼合金（主规格 2.5）
+        AlloyFurnace.Charge charge = null;
+        if (current == null && startable == null && quota != 0 && alloyFurnace != null && pinnedRecipe == 0) {
+            charge = alloyFurnace.plan(ports, process);
+            if (charge != null) {
+                wantHeat = true;
+                ProcessEvaluator.Check check = ProcessEvaluator.check(charge.recipe(), env(ctx, ports, charge.recipe(), 1, Math.min(dt, tickInterval)));
+                if (check.ok()) {
+                    startable = charge.recipe();
+                    startBatches = 1;
+                    chargeRecipe = charge.recipe();
+                    progress.select(AlloyFurnace.RECIPE_ID);
+                } else {
+                    if (blockReason == null) blockReason = check.reason();
+                    charge = null;
+                }
+            }
+        }
 
         if (startable != null) {
             batchPressure = ports.inputPressure(); // 投料后进料口可能空了：本批的工艺压力按投料时算
-            consumeInputs(startable, ports, startBatches);
+            if (charge != null) AlloyFurnace.take(ports, charge);
+            else consumeInputs(startable, ports, startBatches);
             if (storageCapacity > 0) stored = Math.min(storageCapacity, stored + storedPerBatch(startable) * startBatches);
             batches = startBatches;
             if (quota > 0) quota--;
@@ -359,11 +383,13 @@ public final class ProcessMachineLogic implements StructureLogic, io.github.muxu
         progress.reset();
         batches = 0;
         finished = false;
+        chargeRecipe = null;
     }
 
     private @Nullable ProcessRecipe currentRecipe(RecipeManager rm) {
         ResourceLocation id = progress.recipeId();
         if (id == null || batches <= 0) return null;
+        if (id.equals(AlloyFurnace.RECIPE_ID)) return chargeRecipe;
         return rm.byKey(id).map(h -> h.value() instanceof ProcessRecipe pr ? pr : null).orElse(null);
     }
 
@@ -663,6 +689,10 @@ public final class ProcessMachineLogic implements StructureLogic, io.github.muxu
         if (quota >= 0) tag.putInt("quota", quota);
         tag.putLong("started", started);
         if (stored > 0) tag.putDouble("stored", stored);
+        if (chargeRecipe != null) {
+            ProcessRecipe.CODEC.codec().encodeStart(net.minecraft.resources.RegistryOps.create(net.minecraft.nbt.NbtOps.INSTANCE, registries), chargeRecipe)
+                    .ifSuccess(t -> tag.put("alloy_charge", t));
+        }
         CompoundTag w = new CompoundTag();
         for (WearPart part : wear) part.state().save(w);
         tag.put("wear", w);
@@ -680,6 +710,9 @@ public final class ProcessMachineLogic implements StructureLogic, io.github.muxu
         quota = tag.contains("quota") ? tag.getInt("quota") : -1;
         started = tag.getLong("started");
         stored = tag.getDouble("stored");
+        chargeRecipe = tag.contains("alloy_charge")
+                ? ProcessRecipe.CODEC.codec().parse(net.minecraft.resources.RegistryOps.create(net.minecraft.nbt.NbtOps.INSTANCE, registries), tag.get("alloy_charge")).result().orElse(null)
+                : null;
         CompoundTag w = tag.contains("wear") ? tag.getCompound("wear") : tag.getCompound("lining");
         for (WearPart part : wear) part.state().load(w);
     }

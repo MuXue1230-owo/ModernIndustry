@@ -78,7 +78,7 @@
     },
     {
       "type": "patchouli:text",
-      "text": "form a composite structure. Data pack files $(2)data/<namespace>/mi/line/*.json$() set the member order and counts (the built-in hot rolling line: caster 1 → rolling stands 0–6 → flying shear 0–1 → coiler 0–1). Before casting, the caster identifies the whole line from itself; if it has downstream stations in an order no line definition allows, "
+      "text": "form a composite structure. Structure JSON files ($(2)data/<namespace>/mi/structure/*.json$()) with $(2)\"kind\": \"composite\"$() set the member order and counts (the older $(2)mi/line/*.json$() files still work) (the built-in hot rolling line: caster 1 → rolling stands 0–6 → flying shear 0–1 → coiler 0–1). Before casting, the caster identifies the whole line from itself; if it has downstream stations in an order no line definition allows, "
     },
     {
       "type": "patchouli:text",

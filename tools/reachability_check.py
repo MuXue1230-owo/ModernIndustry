@@ -214,7 +214,70 @@ def read_recipes():
             recipes.append(Recipe(rid, inputs, outs, needs))
     for out, inputs in VANILLA_RECIPES.items():
         recipes.append(Recipe("vanilla:" + out.split(":")[1], inputs, [out], []))
+    recipes += alloy_charge_recipes()
     return recipes
+
+
+MATERIAL_DATA = os.path.join(ROOT, "mi-material", "src", "main", "resources", "data", "mi", "mi")
+
+
+def material_item(material, form):
+    """材料某形态的物品 id：existing_items 映射优先（铜锭 = 原版铜锭）。"""
+    name = material.split(":")[1]
+    p = os.path.join(MATERIAL_DATA, "material", name + ".json")
+    if os.path.exists(p):
+        existing = load(p).get("existing_items", {})
+        if "mi:" + form in existing:
+            return existing["mi:" + form]
+    return f"mi:{name}_{form}"
+
+
+def charge_counts(components, n):
+    """一炉 n 件里每种成分取几件能落在区间内（找第一组）。"""
+    def rec(i, left):
+        if i == len(components) - 1:
+            c = components[i]
+            return [[left]] if c["min"] - 1e-9 <= left / n <= c["max"] + 1e-9 else []
+        out = []
+        for k in range(left + 1):
+            c = components[i]
+            if c["min"] - 1e-9 <= k / n <= c["max"] + 1e-9:
+                out += [[k] + rest for rest in rec(i + 1, left - k)]
+        return out
+    found = rec(0, n)
+    return found[0] if found else None
+
+
+def alloy_charge_recipes():
+    """按配比投料（规格 2.5）：结构参数 alloy_charge 的熔炉，每种合金按一组合格配比当作一条配方。"""
+    out = []
+    alloys = {os.path.basename(p)[:-5]: load(p) for p in glob.glob(os.path.join(MATERIAL_DATA, "alloy", "*.json"))}
+    for name, s in sorted(read_structures().items()):
+        params = s.get("parameters", {})
+        ch = params.get("alloy_charge")
+        if not ch:
+            continue
+        n = ch.get("items", 9)
+        for aname, a in sorted(alloys.items()):
+            counts = charge_counts(a["components"], n)
+            if not counts:
+                continue
+            res = a["result"].split(":")[1]
+            item_inputs = [{"ingredient": {"item": material_item(c["material"], "ingot")}, "count": k}
+                           for c, k in zip(a["components"], counts) if k > 0]
+            d = {"type": "mi:process", "process": params["process"], "item_inputs": item_inputs,
+                 "duration": ch.get("duration", 400), "energy": ch.get("energy")}
+            if ch.get("output", "molten") == "ingot":
+                d["item_outputs"] = [{"result": {"id": material_item(a["result"], "ingot"), "count": n}}]
+                outs = [material_item(a["result"], "ingot")]
+            else:
+                d["fluid_outputs"] = [{"fluid": f"mi:molten_{res}", "amount": 144 * n}]
+                outs = ["fluid:mi:molten_" + res]
+            if not d["energy"]:
+                del d["energy"]
+            inputs = [ingredient_options(i["ingredient"]) for i in item_inputs]
+            out.append(Recipe(f"mi:alloy_charge/{name}/{aname}", inputs, outs, [("process", params["process"], d)]))
+    return out
 
 
 def read_modules():

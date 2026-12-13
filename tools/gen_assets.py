@@ -451,6 +451,7 @@ ITEMS["quartz_lens"] = ((236, 228, 220), 6, "lump")
 ITEMS["technical_dossier"] = ((60, 90, 150), 6, "plate")
 ITEMS["high_speed_processor"] = ((40, 120, 90), 10, "plate")
 ITEMS["deposit_survey_note"] = ((200, 180, 130), 8, "plate")
+ITEMS["off_spec_alloy"] = ((150, 125, 95), 10, "ingot")  # 不合格合金锭（规格 2.5）；只往后加
 LIQUIDS = ["coal_tar", "pine_oil", "flotation_reagent"]
 LIQUIDS += ["crude_oil", "naphtha", "diesel", "fuel_oil", "heavy_oil", "light_oil_mix", "titanium_tetrachloride"]
 LIQUIDS += ["sulfuric_acid", "brine", "caustic_soda", "molten_cryolite"]

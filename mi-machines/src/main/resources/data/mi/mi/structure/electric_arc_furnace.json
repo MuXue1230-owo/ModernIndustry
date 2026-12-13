@@ -86,6 +86,15 @@
   "parameters": {
     "process": "mi:electric_arc_furnace",
     "tick_interval": 10,
+    "alloy_charge": {
+      "items": 9,
+      "output": "molten",
+      "duration": 400,
+      "energy": {
+        "medium": "mi:electric",
+        "power": 300000
+      }
+    },
     "wear": [
       {
         "part": "electrodes",
