@@ -44,8 +44,17 @@ public class ControllerBlock extends Block implements EntityBlock {
         ALL.add(block);
     }
 
+    private static volatile boolean sealed;
+
+    /** 方块实体类型注册时取一次：之后再登记的控制器不会生效。 */
     public static List<Supplier<? extends ControllerBlock>> tracked() {
+        sealed = true;
         return Collections.unmodifiableList(ALL);
+    }
+
+    /** 方块实体类型是否已经取过控制器列表。 */
+    public static boolean sealed() {
+        return sealed;
     }
 
     @Override

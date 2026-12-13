@@ -30,6 +30,8 @@ public final class StructureRegistry extends SimpleJsonResourceReloadListener {
     private volatile Map<ResourceLocation, StructureDefinition> definitions = Map.of();
     private volatile Map<Block, List<StructureDefinition>> byController = Map.of();
     private volatile int generation;
+    /** 代码登记的定义（游戏测试用），数据包重载后照样保留。 */
+    private final Map<ResourceLocation, StructureDefinition> builtin = new java.util.concurrent.ConcurrentHashMap<>();
 
     private StructureRegistry() {
         super(new Gson(), "mi/structure");
@@ -48,11 +50,29 @@ public final class StructureRegistry extends SimpleJsonResourceReloadListener {
                 MiCore.LOGGER.error("结构定义 {} 加载失败：{}", id, e.getMessage());
             }
         });
+        builtin.forEach((id, def) -> {
+            if (defs.putIfAbsent(id, def) == null) controllers.computeIfAbsent(def.controller(), k -> new ArrayList<>()).add(def);
+        });
         controllers.replaceAll((k, v) -> List.copyOf(v));
         definitions = Map.copyOf(defs);
         byController = Map.copyOf(controllers);
         generation++;
         MiCore.LOGGER.info("已加载 {} 个多方块结构定义", defs.size());
+    }
+
+    /** 不经数据包直接登记一个结构定义（游戏测试用）。同 id 的数据包定义优先。 */
+    public synchronized void addBuiltin(StructureDefinition def) {
+        builtin.put(def.id(), def);
+        if (definitions.containsKey(def.id())) return;
+        Map<ResourceLocation, StructureDefinition> defs = new LinkedHashMap<>(definitions);
+        defs.put(def.id(), def);
+        Map<Block, List<StructureDefinition>> controllers = new HashMap<>(byController);
+        List<StructureDefinition> list = new ArrayList<>(controllers.getOrDefault(def.controller(), List.of()));
+        list.add(def);
+        controllers.put(def.controller(), List.copyOf(list));
+        definitions = Map.copyOf(defs);
+        byController = Map.copyOf(controllers);
+        generation++;
     }
 
     public Optional<StructureDefinition> get(ResourceLocation id) {

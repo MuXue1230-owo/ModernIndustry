@@ -51,6 +51,23 @@ public final class StructureApiImpl implements StructureApi {
         listeners.add(listener);
     }
 
+    @Override
+    public net.minecraft.world.level.block.Block newController(net.minecraft.world.level.block.state.BlockBehaviour.Properties properties) {
+        return new io.github.muxue1230.mi.multiblock.block.ControllerBlock(properties);
+    }
+
+    @Override
+    public void trackController(java.util.function.Supplier<? extends net.minecraft.world.level.block.Block> controller) {
+        java.util.Objects.requireNonNull(controller, "controller");
+        if (io.github.muxue1230.mi.multiblock.block.ControllerBlock.sealed()) {
+            throw new IllegalStateException("控制器方块实体类型已经注册，trackController 要在模组构造期调用");
+        }
+        io.github.muxue1230.mi.multiblock.block.ControllerBlock.track(() -> {
+            if (controller.get() instanceof io.github.muxue1230.mi.multiblock.block.ControllerBlock c) return c;
+            throw new IllegalStateException("trackController 登记的方块 " + controller.get() + " 不是用 newController 建的");
+        });
+    }
+
     /** 逻辑解析顺序：代码绑定 > JSON 的 logic 字段 > noop。 */
     public StructureLogic createLogic(StructureDefinition def) {
         StructureLogicFactory f = bound.get(def.id());

@@ -42,7 +42,11 @@ public final class MultiblockGameTests {
 
     /** 按结构定义在世界里搭出结构（控制器在 controller，朝 facing），返回控制器方块实体。 */
     static ControllerBlockEntity build(GameTestHelper helper, String structure, BlockPos controllerRel, Direction facing, int[] segments) {
-        StructureDefinition def = StructureRegistry.INSTANCE.get(MiConstants.id(structure))
+        return build(helper, MiConstants.id(structure), controllerRel, facing, segments);
+    }
+
+    static ControllerBlockEntity build(GameTestHelper helper, net.minecraft.resources.ResourceLocation structure, BlockPos controllerRel, Direction facing, int[] segments) {
+        StructureDefinition def = StructureRegistry.INSTANCE.get(structure)
                 .orElseThrow(() -> new IllegalStateException("缺少结构定义 " + structure));
         ServerLevel level = helper.getLevel();
         keepTicking(helper);

@@ -6,6 +6,8 @@
 ## 未发布
 
 **新增**
+- `StructureApi.newController(BlockBehaviour.Properties)` 与 `StructureApi.trackController(Supplier<? extends Block>)`：衍生模组在自己的命名空间注册多方块控制器，配上自己的结构 JSON（`controller` 字段写这个方块），成型、扳手报错、加段重新成型、失效 / 挂起 / 只取不存、拆除分批掉落都和 MI 的设施一样（issue #3）。`trackController` 要在模组构造期调用。
+- `fluid.VesselStrength`：储罐爆破压强的计算接口，默认额定耐压 × 4；MI: Physics 在模组构造期用 `VesselStrength.install` 换成按材料强度计算。
 - `energy.CurrentType`（AC / DC / ANY）与 `EnergyPort.currentType()`（默认 ANY）：交直流电网（主规格 4.6）。
 
 **公开的数据格式**（不是 Java 接口，衍生模组用自己的命名空间写数据即可）

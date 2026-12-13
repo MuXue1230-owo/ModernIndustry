@@ -25,6 +25,7 @@ public final class MiNeoForge {
     public MiNeoForge(IEventBus modBus, ModContainer container) {
         NeoForgePlatform.bindModBus(modBus);
         MiCommon.init();
+        io.github.muxue1230.mi.neoforge.gametest.ThirdPartyControllerFixture.register(modBus);
         // 交直流电网的额定频率（主规格 4.6）：创建世界时在「游戏规则」里设 50 或 60 Hz
         io.github.muxue1230.mi.machines.power.GridSync.FREQUENCY_RULE = net.minecraft.world.level.GameRules.register("miGridFrequency",
                 net.minecraft.world.level.GameRules.Category.MISC, net.minecraft.world.level.GameRules.IntegerValue.create(50));

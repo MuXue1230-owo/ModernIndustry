@@ -8,9 +8,12 @@ import io.github.muxue1230.mi.api.MiConstants;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
@@ -59,7 +62,7 @@ public final class AssetGameTests {
             } else {
                 for (String model : stateModels(states)) checkModel(model, where, problems, checkedModels, 0);
             }
-            name(block.getDescriptionId(), where, en, zh, problems);
+            name(block.getName(), where, en, zh, problems);
         }
         for (Item item : BuiltInRegistries.ITEM) {
             ResourceLocation id = BuiltInRegistries.ITEM.getKey(item);
@@ -71,7 +74,7 @@ public final class AssetGameTests {
             } else {
                 checkModel(model, where, problems, checkedModels, 0);
             }
-            if (!(item instanceof BlockItem)) name(item.getDescriptionId(), where, en, zh, problems);
+            if (!(item instanceof BlockItem)) name(item.getName(new ItemStack(item)), where, en, zh, problems);
         }
         for (String p : problems) LOG.error("资源缺失：{}", p);
         if (!problems.isEmpty()) {
@@ -81,9 +84,15 @@ public final class AssetGameTests {
         h.succeed();
     }
 
-    private static void name(String key, String where, JsonObject en, JsonObject zh, List<String> problems) {
-        if (!en.has(key)) problems.add(where + "：en_us 缺名字 " + key);
-        if (!zh.has(key)) problems.add(where + "：zh_cn 缺名字 " + key);
+    /** 名字里用到的每个翻译键（材料物品是「形态 + 材料」两层）都要在两种语言里有。 */
+    private static void name(Component c, String where, JsonObject en, JsonObject zh, List<String> problems) {
+        if (c.getContents() instanceof TranslatableContents t) {
+            String key = t.getKey();
+            if (!en.has(key)) problems.add(where + "：en_us 缺名字 " + key);
+            if (!zh.has(key)) problems.add(where + "：zh_cn 缺名字 " + key);
+            for (Object arg : t.getArgs()) if (arg instanceof Component a) name(a, where, en, zh, problems);
+        }
+        for (Component sib : c.getSiblings()) name(sib, where, en, zh, problems);
     }
 
     /** 方块状态里用到的模型（variants 和 multipart 两种写法）。 */
