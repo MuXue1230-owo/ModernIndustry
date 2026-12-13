@@ -132,6 +132,8 @@ public final class SteamAgeGameTests {
     @GameTest(template = TEMPLATE, timeoutTicks = 300)
     public static void steamHammerForgesPlatesWithSteam(GameTestHelper h) {
         BlockPos ctrl = new BlockPos(4, 2, 2);
+        // 测试模板是悬空的：砧座是会掉落的方块，先在结构下面铺一层地面
+        for (int x = 2; x <= 6; x++) for (int z = 0; z <= 6; z++) h.setBlock(new BlockPos(x, 0, z), net.minecraft.world.level.block.Blocks.STONE);
         ControllerBlockEntity be = build(h, "steam_hammer", ctrl, F, new int[0]);
         ItemPortBlockEntity in = itemIn(h, ctrl, -1, 0, 0);
         FluidPortBlockEntity steam = fluidIn(h, ctrl, 1, 0, 0);
@@ -144,7 +146,7 @@ public final class SteamAgeGameTests {
             int n = 0;
             for (int i = 0; i < out.getContainerSize(); i++) if (out.getItem(i).is(plate)) n += out.getItem(i).getCount();
             check(h, n == 2, "应锻出 2 块铁板，实际 " + n + "，" + reason(be) + "，进料口剩 " + in.count(st -> !st.isEmpty())
-                    + " 件，蒸汽剩 " + steam.tank().amount() + " mB，结构端口 " + be.context().ports());
+                    + " 件，蒸汽剩 " + steam.tank().amount() + " mB，" + (be.context().ports().isEmpty() ? "结构已失效：" + be.lastErrors() : "已成型"));
             check(h, steam.tank().amount() == 800, "两块板应用掉 200 mB 蒸汽，剩 " + steam.tank().amount());
         });
     }
