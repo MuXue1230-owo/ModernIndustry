@@ -1,0 +1,61 @@
+name: Release
+
+# 推送 v<版本> 标签时构建模组 jar，建 GitHub Release（说明取 CHANGELOG.md 里对应版本那一节），附上 jar。
+# Modrinth 上传另做，用这里 Release 的 jar 地址，保证两边是同一个文件。
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+env:
+  GRADLE_OPTS: -Dorg.gradle.daemon=false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      # 本仓库是 SHA-256 对象格式，actions/checkout 只建 SHA-1 仓库、取不到提交，所以手动浅取。
+      - name: Checkout (SHA-256)
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          git init -q --object-format=sha256 .
+          git config --local http.https://github.com/.extraheader "AUTHORIZATION: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)"
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          for i in 1 2 3; do git fetch -q --depth=1 origin "$GITHUB_SHA" && break; sleep $((i * 5)); done
+          git checkout -q --detach FETCH_HEAD
+          git log -1 --format='%H %s'
+      - name: Check tag matches mod_version
+        run: |
+          VERSION=$(grep '^mod_version=' gradle.properties | cut -d= -f2)
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          if [[ "${GITHUB_REF#refs/tags/v}" != "$VERSION" ]]; then
+            echo "::error::标签 ${GITHUB_REF#refs/tags/} 与 mod_version=$VERSION 不一致"; exit 1
+          fi
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v5
+      - run: chmod +x gradlew
+      - name: Build mod jar
+        run: ./gradlew :mi-neoforge:jar --no-daemon --console=plain
+      - name: Release notes from CHANGELOG.md
+        run: |
+          awk -v v="$VERSION" '
+            /^## / { if (on) exit; if (index($0, "## " v) == 1) { on = 1; next } }
+            on { print }
+          ' CHANGELOG.md > notes.md
+          test -s notes.md || { echo "::error::CHANGELOG.md 里没有 $VERSION 这一节"; exit 1; }
+          wc -c notes.md
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          JAR="mi-neoforge/build/libs/modern-industry-neoforge-$VERSION.jar"
+          ls -l "$JAR"; sha256sum "$JAR"
+          gh release create "${GITHUB_REF#refs/tags/}" "$JAR" --repo "$GITHUB_REPOSITORY" \
+            --title "现代工业 $VERSION" --notes-file notes.md --verify-tag
