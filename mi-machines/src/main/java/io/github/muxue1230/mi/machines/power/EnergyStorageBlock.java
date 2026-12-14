@@ -78,8 +78,36 @@ public class EnergyStorageBlock extends Block implements EntityBlock {
         return InteractionResult.sidedSuccess(level.isClientSide);
     }
 
-    public static class StorageBlockEntity extends BlockEntity implements EnergyEndpoint {
+    public static class StorageBlockEntity extends BlockEntity implements EnergyEndpoint, io.github.muxue1230.mi.machines.anim.Spinning {
         private long stored;
+        private final io.github.muxue1230.mi.machines.anim.Spin spin = new io.github.muxue1230.mi.machines.anim.Spin();
+        /** 客户端：同步来的看着的转速；服务端：上次发出去的值。 */
+        private float animRpm;
+
+        @Override
+        public io.github.muxue1230.mi.machines.anim.Spin spin() {
+            return spin;
+        }
+
+        @Override
+        public float animRpm() {
+            return animRpm;
+        }
+
+        /** 看着的转速：飞轮放电转速 / 40（15–75 rpm），超级电容不转。 */
+        float visualRpm() {
+            return (float) (rpm() / 40);
+        }
+
+        @Override
+        public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
+            return io.github.muxue1230.mi.machines.anim.Spin.syncTag(visualRpm());
+        }
+
+        @Override
+        public @Nullable net.minecraft.network.protocol.Packet<net.minecraft.network.protocol.game.ClientGamePacketListener> getUpdatePacket() {
+            return net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket.create(this);
+        }
 
         public StorageBlockEntity(BlockPos pos, BlockState state) {
             super(MiPower.STORAGE_BLOCK_ENTITY.get(), pos, state);
@@ -159,6 +187,13 @@ public class EnergyStorageBlock extends Block implements EntityBlock {
             boolean lit = stored > spec().capacity() / 100;
             BlockState s = getBlockState();
             if (s.getValue(BlockStateProperties.POWERED) != lit) level.setBlock(worldPosition, s.setValue(BlockStateProperties.POWERED, lit), 3);
+            if (spec().tier() == null && level.getGameTime() % 10 == 0) {
+                float v = visualRpm();
+                if (io.github.muxue1230.mi.machines.anim.Spin.worthSending(animRpm, v)) {
+                    animRpm = v;
+                    level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);
+                }
+            }
         }
 
         @Override
@@ -170,6 +205,10 @@ public class EnergyStorageBlock extends Block implements EntityBlock {
         @Override
         protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
             super.loadAdditional(tag, registries);
+            if (io.github.muxue1230.mi.machines.anim.Spin.isSync(tag)) {
+                animRpm = tag.getFloat(io.github.muxue1230.mi.machines.anim.Spin.SYNC_KEY);
+                return;
+            }
             stored = tag.getLong("stored");
         }
     }

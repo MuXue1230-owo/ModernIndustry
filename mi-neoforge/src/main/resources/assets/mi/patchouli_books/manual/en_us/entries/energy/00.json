@@ -14,7 +14,11 @@
     },
     {
       "type": "patchouli:text",
-      "text": "The $(l)water wheel$() is a single block that makes 500 W for each side or top face touching flowing water (source blocks don't count), up to 4 faces and 2 kW, at 60 rpm; connect shafts to it. The $(l)steam hammer$() (3×3×4, attached structure) forges 1 ingot into 1 plate with 100 mB of low pressure steam, with no electricity or shaft power, and covers every plate the forge press makes."
+      "text": "The $(l)water wheel$() is a single wooden wheel whose axle points along the face you click when placing it; each cell of flowing water around the rim that pushes along the wheel's turning direction makes 500 W (water pushing the other way cancels out; water flowing along the axle and source blocks don't count), up to 4 cells and 2 kW, at 60 rpm, and the flow decides which way it turns. Connect shafts to the axle ends. "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "The $(l)large water wheel$() is 3 blocks across and samples the ring of 8 cells it sweeps, 750 W each, up to 6 kW; a solid block in that ring jams it. The $(l)steam hammer$() (3×3×4, attached structure) forges 1 ingot into 1 plate with 100 mB of low pressure steam, with no electricity or shaft power, and covers every plate the forge press makes."
     },
     {
       "type": "patchouli:text",

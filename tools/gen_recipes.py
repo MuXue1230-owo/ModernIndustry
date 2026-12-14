@@ -99,6 +99,7 @@ shaped("water_pump", ["IBI", "IMI", "IPI"], {"I": "minecraft:iron_ingot", "B": "
 shaped("valve", ["PIP"], {"P": "steel_fluid_pipe", "I": "minecraft:iron_ingot"}, count=2)
 # 水车：贴着流动的水出轴功（不用燃料，功率小）
 shaped("water_wheel", ["IPI", "PSP", "IPI"], {"I": "minecraft:iron_ingot", "P": "#minecraft:planks", "S": "shaft"})
+shaped("large_water_wheel", ["LWL", "WSW", "LWL"], {"L": "#minecraft:logs", "W": "water_wheel", "S": "shaft"})
 shaped("gearbox", ["ISI", "SBS", "ISI"], {"I": "minecraft:iron_ingot", "S": "shaft", "B": "minecraft:iron_block"})
 shaped("prototype_controller", ["CRC", "RMR", "CRC"], {"C": "machine_casing", "R": "minecraft:redstone", "M": "minecraft:iron_block"})
 

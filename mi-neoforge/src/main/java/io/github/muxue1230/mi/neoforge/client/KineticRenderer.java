@@ -1,0 +1,237 @@
+package io.github.muxue1230.mi.neoforge.client;
+
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.math.Axis;
+import io.github.muxue1230.mi.api.MiConstants;
+import io.github.muxue1230.mi.machines.anim.Spin;
+import io.github.muxue1230.mi.machines.anim.Spinning;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
+import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.client.resources.model.BakedModel;
+import net.minecraft.client.resources.model.ModelResourceLocation;
+import net.minecraft.core.Direction;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.phys.AABB;
+import net.neoforged.neoforge.client.model.data.ModelData;
+import org.joml.Vector3f;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Consumer;
+
+/**
+ * 通用的动画部件渲染器：方块模型只画静止的部分，会动的部件做成独立模型，由这里按转速转动或往复。
+ * 部件模型和方块模型同一朝向（正面朝北），先按方块状态转到实际朝向，再做部件自己的运动。
+ * 渲染细节「最简」时部件停在初始位置。
+ */
+public final class KineticRenderer<T extends BlockEntity & Spinning> implements BlockEntityRenderer<T> {
+    /** 部件怎么动。 */
+    public enum Motion {
+        /** 绕轴转，角度 = 相位 × ratio。 */
+        ROTATE,
+        /** 沿轴来回（活塞、连杆）：位移 = amp × (1 − cos(相位 × ratio)) / 2。 */
+        SLIDE,
+        /** 锤：慢慢提起、快速落下（每圈前 75% 提起，后 25% 落下）。 */
+        HAMMER,
+        /** 曲柄销：在垂直于轴的平面里绕 pivot 公转（自身不转），amp 是曲柄半径（像素）。 */
+        ORBIT
+    }
+
+    public record Part(ModelResourceLocation model, Vector3f pivot, Vector3f axis, Motion motion, float ratio, float amp, float phase) {
+        public static Part rotate(ModelResourceLocation m, float px, float py, float pz, Direction.Axis a, float ratio) {
+            return new Part(m, new Vector3f(px, py, pz), unit(a), Motion.ROTATE, ratio, 0, 0);
+        }
+
+        public static Part slide(ModelResourceLocation m, Direction.Axis a, float ratio, float amp, float phase) {
+            return new Part(m, new Vector3f(8, 8, 8), unit(a), Motion.SLIDE, ratio, amp, phase);
+        }
+
+        public static Part orbit(ModelResourceLocation m, Direction.Axis a, float ratio, float amp, float phase) {
+            return new Part(m, new Vector3f(8, 8, 8), unit(a), Motion.ORBIT, ratio, amp, phase);
+        }
+
+        public static Part hammer(ModelResourceLocation m, float amp) {
+            return new Part(m, new Vector3f(8, 8, 8), new Vector3f(0, 1, 0), Motion.HAMMER, 1, amp, 0);
+        }
+
+        private static Vector3f unit(Direction.Axis a) {
+            return switch (a) {
+                case X -> new Vector3f(1, 0, 0);
+                case Y -> new Vector3f(0, 1, 0);
+                case Z -> new Vector3f(0, 0, 1);
+            };
+        }
+    }
+
+    private final float maxDegPerTick;
+    private final List<Part> parts;
+    private final RenderType type;
+    private final double reach;
+
+    private KineticRenderer(float maxDegPerTick, List<Part> parts, RenderType type, double reach) {
+        this.maxDegPerTick = maxDegPerTick;
+        this.parts = parts;
+        this.type = type;
+        this.reach = reach;
+    }
+
+    public static <T extends BlockEntity & Spinning> Builder<T> builder() {
+        return new Builder<>();
+    }
+
+    public static ModelResourceLocation model(String path) {
+        return ModelResourceLocation.standalone(MiConstants.id("block/" + path));
+    }
+
+    /** 所有渲染器用到的部件模型，要在 ModelEvent.RegisterAdditional 里登记。 */
+    public static final List<ModelResourceLocation> MODELS = new ArrayList<>();
+
+    public static final class Builder<T extends BlockEntity & Spinning> {
+        private float cap = 22.5f;
+        private final List<Part> parts = new ArrayList<>();
+        private RenderType type = RenderType.cutout();
+        private double reach = 0;
+
+        private Builder() {
+        }
+
+        /** 每 tick 最多转几度（N 重对称的部件取 180/N 以下，否则看着像倒转）。 */
+        public Builder<T> cap(float degPerTick) {
+            cap = degPerTick;
+            return this;
+        }
+
+        public Builder<T> part(Part p) {
+            parts.add(p);
+            if (!MODELS.contains(p.model())) MODELS.add(p.model());
+            return this;
+        }
+
+        public Builder<T> parts(Consumer<Builder<T>> add) {
+            add.accept(this);
+            return this;
+        }
+
+        public Builder<T> type(RenderType t) {
+            type = t;
+            return this;
+        }
+
+        /** 部件伸出方块外的格数（大水车、蒸汽机飞轮），扩大视锥剔除用的包围盒。 */
+        public Builder<T> reach(double blocks) {
+            reach = blocks;
+            return this;
+        }
+
+        public KineticRenderer<T> build() {
+            return new KineticRenderer<>(cap, List.copyOf(parts), type, reach);
+        }
+    }
+
+    @Override
+    public void render(T be, float partial, PoseStack pose, MultiBufferSource buffers, int light, int overlay) {
+        if (be.getLevel() == null) return;
+        long time = be.getLevel().getGameTime();
+        Spin spin = be.spin();
+        boolean animate = io.github.muxue1230.mi.core.config.MiClientConfig.animations();
+        spin.set(time, animate ? be.animRpm() : 0, maxDegPerTick);
+        float phase = animate ? spin.angle(time, partial) : 0;
+        BlockState state = be.getBlockState();
+        pose.pushPose();
+        pose.translate(0.5, 0.5, 0.5);
+        orient(pose, state);
+        pose.translate(-0.5, -0.5, -0.5);
+        for (Part p : parts) {
+            pose.pushPose();
+            move(pose, p, phase);
+            BakedModel model = Minecraft.getInstance().getModelManager().getModel(p.model());
+            Minecraft.getInstance().getBlockRenderer().getModelRenderer().renderModel(pose.last(), buffers.getBuffer(type),
+                    state, model, 1, 1, 1, light, OverlayTexture.NO_OVERLAY, ModelData.EMPTY, type);
+            pose.popPose();
+        }
+        pose.popPose();
+    }
+
+    private static void move(PoseStack pose, Part p, float phase) {
+        float a = (phase * p.ratio() + p.phase()) % 360f;
+        switch (p.motion()) {
+            case ROTATE -> {
+                pose.translate(p.pivot().x / 16f, p.pivot().y / 16f, p.pivot().z / 16f);
+                pose.mulPose(Axis.of(p.axis()).rotationDegrees(a));
+                pose.translate(-p.pivot().x / 16f, -p.pivot().y / 16f, -p.pivot().z / 16f);
+            }
+            case SLIDE -> {
+                float d = p.amp() * (1 - (float) Math.cos(Math.toRadians(a))) / 2f / 16f;
+                pose.translate(p.axis().x * d, p.axis().y * d, p.axis().z * d);
+            }
+            case HAMMER -> {
+                float t = a / 360f;
+                float lift = t < 0.75f ? t / 0.75f : 1 - (t - 0.75f) / 0.25f;
+                // 提起时先快后慢，落下是加速的
+                float h = t < 0.75f ? (float) Math.sin(lift * Math.PI / 2) : lift * lift;
+                float d = p.amp() * h / 16f;
+                pose.translate(p.axis().x * d, p.axis().y * d, p.axis().z * d);
+            }
+            case ORBIT -> {
+                // 和 ROTATE 同向：角度为 0 时在 pivot 正上方（轴为 Y 时在北边）
+                double r = Math.toRadians(a);
+                float s = (float) Math.sin(r) * p.amp() / 16f, c = (float) Math.cos(r) * p.amp() / 16f;
+                Vector3f ax = p.axis();
+                if (ax.x != 0) pose.translate(0, c, s * ax.x);
+                else if (ax.y != 0) pose.translate(-s * ax.y, 0, -c);
+                else pose.translate(-s * ax.z, c, 0);
+            }
+        }
+    }
+
+    private static void orient(PoseStack pose, BlockState state) {
+        // 方块状态旋转：先绕 X 转 x 度，再绕 Y 转 y 度（都是顺时针，所以取负）
+        int x = 0, y = 0;
+        if (state.hasProperty(BlockStateProperties.FACING)) {
+            Direction f = state.getValue(BlockStateProperties.FACING);
+            switch (f) {
+                case EAST -> y = 90;
+                case SOUTH -> y = 180;
+                case WEST -> y = 270;
+                case UP -> x = 270;
+                case DOWN -> x = 90;
+                default -> { }
+            }
+        } else if (state.hasProperty(BlockStateProperties.HORIZONTAL_FACING)) {
+            y = (int) state.getValue(BlockStateProperties.HORIZONTAL_FACING).toYRot() - 180;
+            if (y < 0) y += 360;
+        } else if (state.hasProperty(BlockStateProperties.AXIS)) {
+            switch (state.getValue(BlockStateProperties.AXIS)) {
+                case X -> { x = 90; y = 90; }
+                case Z -> x = 90;
+                default -> { }
+            }
+        } else if (state.hasProperty(BlockStateProperties.HORIZONTAL_AXIS)) {
+            // 水平轴方块（飞轮）的模型按轴沿 x 画
+            if (state.getValue(BlockStateProperties.HORIZONTAL_AXIS) == Direction.Axis.Z) y = 90;
+        }
+        if (y != 0) pose.mulPose(Axis.YP.rotationDegrees(-y));
+        if (x != 0) pose.mulPose(Axis.XP.rotationDegrees(-x));
+    }
+
+    @Override
+    public AABB getRenderBoundingBox(T be) {
+        AABB box = new AABB(be.getBlockPos());
+        return reach > 0 ? box.inflate(reach) : box;
+    }
+
+    @Override
+    public boolean shouldRenderOffScreen(T be) {
+        return reach > 0;
+    }
+
+    @Override
+    public int getViewDistance() {
+        return 96;
+    }
+}

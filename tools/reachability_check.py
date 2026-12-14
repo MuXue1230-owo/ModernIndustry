@@ -56,7 +56,7 @@ ERAS = {
         "acid_plant_controller", "electrolysis_plant_controller", "alumina_refinery_controller", "aluminum_smelter_controller",
         "machining_center_controller", "hand_assembly_bench", "assembly_station_controller", "oil_pump_controller",
         "petrochemical_plant_controller", "chemical_reactor_controller", "seawater_intake_controller",
-        "steam_engine_controller", "steam_hammer_controller", "water_wheel"],
+        "steam_engine_controller", "steam_hammer_controller", "water_wheel", "large_water_wheel"],
     2: ["direct_reduction_furnace_controller", "hv_substation_controller"],
     3: ["crystal_puller_controller", "wafer_fab_controller", "battery_bank_controller"],
     4: ["gas_turbine_controller", "heat_recovery_boiler_controller", "precision_casting_controller", "flow_battery_controller",

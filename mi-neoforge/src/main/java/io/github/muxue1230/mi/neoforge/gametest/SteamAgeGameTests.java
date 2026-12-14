@@ -19,6 +19,7 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.material.Fluids;
 import net.neoforged.neoforge.gametest.GameTestHolder;
@@ -89,24 +90,65 @@ public final class SteamAgeGameTests {
         });
     }
 
-    /** 水车：一面贴着流动的水出 500 W、60 rpm；只贴着静止的水源不转。 */
+    /**
+     * 一条沿 x 走的一格宽水槽（y 层，地板 y−1，两侧墙 z=3、z=5），水源在 src，水槽在 end 处封死。
+     * 水从 src 流向 end，槽里每格的流向都指向 end。
+     */
+    static void channel(GameTestHelper h, int y, int src, int end) {
+        int lo = Math.min(src, end), hi = Math.max(src, end);
+        for (int x = lo; x <= hi; x++) {
+            put(h, h.absolutePos(new BlockPos(x, y - 1, 4)), Blocks.STONE.defaultBlockState());
+            put(h, h.absolutePos(new BlockPos(x, y, 3)), Blocks.STONE.defaultBlockState());
+            put(h, h.absolutePos(new BlockPos(x, y, 5)), Blocks.STONE.defaultBlockState());
+        }
+        int back = src + Integer.signum(src - end);
+        put(h, h.absolutePos(new BlockPos(back, y, 4)), Blocks.STONE.defaultBlockState());
+        put(h, h.absolutePos(new BlockPos(end, y, 4)), Blocks.STONE.defaultBlockState());
+        put(h, h.absolutePos(new BlockPos(src, y, 4)), Blocks.WATER.defaultBlockState());
+    }
+
+    static net.minecraft.world.level.block.state.BlockState wheel(Block block, Direction.Axis axis) {
+        return block.defaultBlockState().setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.AXIS, axis);
+    }
+
+    /** 水车：轮轴沿 z，轮下一格的水往西流，推 1 格出 500 W、60 rpm，转向为负。 */
     @GameTest(template = TEMPLATE, timeoutTicks = 200)
     public static void waterWheelRunsOnFlowingWater(GameTestHelper h) {
-        BlockPos wheel = new BlockPos(3, 2, 4);
-        put(h, h.absolutePos(wheel), MiPower.WATER_WHEEL.get().defaultBlockState());
-        // 一条一格宽的水槽：水源在东边两格，流到水车东侧
-        for (int x = 4; x <= 6; x++) {
-            put(h, h.absolutePos(new BlockPos(x, 1, 4)), Blocks.STONE.defaultBlockState());
-            put(h, h.absolutePos(new BlockPos(x, 2, 3)), Blocks.STONE.defaultBlockState());
-            put(h, h.absolutePos(new BlockPos(x, 2, 5)), Blocks.STONE.defaultBlockState());
-        }
-        put(h, h.absolutePos(new BlockPos(7, 2, 4)), Blocks.STONE.defaultBlockState());
-        put(h, h.absolutePos(new BlockPos(6, 2, 4)), Blocks.WATER.defaultBlockState());
-        var w = (WaterWheelBlock.WheelBlockEntity) h.getLevel().getBlockEntity(h.absolutePos(wheel));
+        BlockPos pos = new BlockPos(3, 3, 4);
+        put(h, h.absolutePos(pos), wheel(MiPower.WATER_WHEEL.get(), Direction.Axis.Z));
+        channel(h, 2, 6, 1);
+        var w = (WaterWheelBlock.WheelBlockEntity) h.getLevel().getBlockEntity(h.absolutePos(pos));
         h.succeedWhen(() -> {
-            check(h, w.faces() == 1, "水车应有 1 面贴着流水，实际 " + w.faces());
-            check(h, w.power() == 500 && w.rpm() == 60, "1 面流水应出 500 W、60 rpm，实际 " + w.power() + " W");
+            check(h, w.faces() == 1, "水车应有 1 格流水推着，实际 " + w.faces());
+            check(h, w.direction() == -1, "水往西流过轮底，轮子应绕 z 反转，实际 " + w.direction());
+            check(h, w.power() == 500 && w.rpm() == 60, "1 格流水应出 500 W、60 rpm，实际 " + w.power() + " W");
             check(h, w.available() > 0, "轴功缓冲应有存量");
+        });
+    }
+
+    /** 水车：水往东流，转向反过来；功率一样。 */
+    @GameTest(template = TEMPLATE, timeoutTicks = 200)
+    public static void waterWheelTurnsWithFlow(GameTestHelper h) {
+        BlockPos pos = new BlockPos(3, 3, 4);
+        put(h, h.absolutePos(pos), wheel(MiPower.WATER_WHEEL.get(), Direction.Axis.Z));
+        channel(h, 2, 0, 6);
+        var w = (WaterWheelBlock.WheelBlockEntity) h.getLevel().getBlockEntity(h.absolutePos(pos));
+        h.succeedWhen(() -> {
+            check(h, w.direction() == 1, "水往东流过轮底，轮子应绕 z 正转，实际 " + w.direction());
+            check(h, w.power() == 500, "应出 500 W，实际 " + w.power() + " W");
+        });
+    }
+
+    /** 水车：轮轴和水流同向（水沿轴流过），推不动轮子。 */
+    @GameTest(template = TEMPLATE, timeoutTicks = 100)
+    public static void waterWheelIgnoresFlowAlongAxle(GameTestHelper h) {
+        BlockPos pos = new BlockPos(3, 3, 4);
+        put(h, h.absolutePos(pos), wheel(MiPower.WATER_WHEEL.get(), Direction.Axis.X));
+        channel(h, 2, 6, 1);
+        var w = (WaterWheelBlock.WheelBlockEntity) h.getLevel().getBlockEntity(h.absolutePos(pos));
+        h.runAfterDelay(60, () -> {
+            check(h, w.faces() == 0 && w.power() == 0, "水沿轮轴流不应推动轮子，实际 " + w.faces() + " 格");
+            h.succeed();
         });
     }
 
@@ -124,6 +166,34 @@ public final class SteamAgeGameTests {
         var w = (WaterWheelBlock.WheelBlockEntity) h.getLevel().getBlockEntity(h.absolutePos(wheel));
         h.runAfterDelay(50, () -> {
             check(h, w.faces() == 0 && w.power() == 0, "只贴着水源不应转，实际 " + w.faces() + " 面");
+            h.succeed();
+        });
+    }
+
+    /** 大水车：轮径 3 格，轮底一排 3 格流水都顺着推，3 × 750 W = 2250 W。 */
+    @GameTest(template = TEMPLATE, timeoutTicks = 200)
+    public static void largeWaterWheelSamplesRing(GameTestHelper h) {
+        BlockPos pos = new BlockPos(3, 4, 4);
+        put(h, h.absolutePos(pos), wheel(MiPower.LARGE_WATER_WHEEL.get(), Direction.Axis.Z));
+        channel(h, 3, 7, 0);
+        var w = (WaterWheelBlock.WheelBlockEntity) h.getLevel().getBlockEntity(h.absolutePos(pos));
+        h.succeedWhen(() -> {
+            check(h, !w.jammed(), "轮子扫过的格子里没有实心方块，不应卡住");
+            check(h, w.faces() == 3 && w.direction() == -1, "轮底 3 格流水应同向推，实际 " + w.faces() + " 格、转向 " + w.direction());
+            check(h, w.power() == 2250 && w.rpm() == 60, "应出 2250 W、60 rpm，实际 " + w.power() + " W");
+        });
+    }
+
+    /** 大水车：扫过的一圈里有实心方块就卡住，不出功。 */
+    @GameTest(template = TEMPLATE, timeoutTicks = 100)
+    public static void largeWaterWheelJams(GameTestHelper h) {
+        BlockPos pos = new BlockPos(3, 4, 4);
+        put(h, h.absolutePos(pos), wheel(MiPower.LARGE_WATER_WHEEL.get(), Direction.Axis.Z));
+        channel(h, 3, 7, 0);
+        put(h, h.absolutePos(new BlockPos(3, 5, 4)), Blocks.STONE.defaultBlockState());
+        var w = (WaterWheelBlock.WheelBlockEntity) h.getLevel().getBlockEntity(h.absolutePos(pos));
+        h.runAfterDelay(60, () -> {
+            check(h, w.jammed() && w.power() == 0, "轮顶被石头挡住应卡住、不出功，实际 " + w.power() + " W");
             h.succeed();
         });
     }

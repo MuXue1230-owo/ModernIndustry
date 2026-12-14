@@ -73,12 +73,15 @@ public final class MiNeoForgeClient {
         event.registerBlockEntityRenderer(io.github.muxue1230.mi.machines.MiTransport.CONVEYOR_BLOCK_ENTITY.get(), ctx -> new TransportRenderers.Conveyor());
         event.registerBlockEntityRenderer(io.github.muxue1230.mi.machines.MiTransport.ARM_BLOCK_ENTITY.get(), ctx -> new TransportRenderers.Arm());
         event.registerBlockEntityRenderer(io.github.muxue1230.mi.machines.MiPower.SHAFT_BLOCK_ENTITY.get(), ctx -> new ShaftRenderer());
+        KineticRenderers.register(event);
     }
 
     @SubscribeEvent
     public static void extraModels(net.neoforged.neoforge.client.event.ModelEvent.RegisterAdditional event) {
         event.register(TransportRenderers.ARM_HEAD);
         event.register(ShaftRenderer.ROD);
+        KineticRenderers.MODELS_READY.run();
+        KineticRenderer.MODELS.forEach(event::register);
     }
 
     /** 成型外壳换成连接纹理模型。 */

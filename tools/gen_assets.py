@@ -349,7 +349,8 @@ SIMPLE_BLOCKS = {"basic_controller": ((70, 90, 110), "cube"), "programmable_cont
                  "synchroscope": ((230, 230, 220), "cube"), "sync_check_relay": ((60, 200, 120), "cube"),
                  "generator_protection": ((200, 60, 50), "cube")}
 SIMPLE_BLOCKS["chunk_loader"] = ((90, 200, 170), "cube")
-SIMPLE_BLOCKS["water_wheel"] = ((150, 110, 70), "cube")  # 水车：art_compat 画成木轮
+SIMPLE_BLOCKS["water_wheel"] = ((150, 110, 70), "cube")  # 水车、大水车：art_kinetic 画成木轮部件
+SIMPLE_BLOCKS["large_water_wheel"] = ((150, 110, 70), "cube")
 SIMPLE_BLOCKS["legacy_placeholder"] = ((200, 60, 200), "cube")  # 遗留占位方块：不掉自己，拆时掉旧数据里的物品
 SIMPLE_BLOCKS["auto_builder"] = ((230, 180, 50), "cube")
 SIMPLE_BLOCKS["cleanroom_controller"] = ((225, 230, 236), "hfacing")
@@ -738,6 +739,8 @@ def main():
     art_compat.paint(tex, ASSETS, write_json)  # 兼容方块的手绘贴图
     import art_acdc  # noqa: E402
     art_acdc.paint(tex, ASSETS, write_json)  # 交直流电网新增方块
+    import art_kinetic  # noqa: E402
+    art_kinetic.apply(mi_style.Writer(ASSETS))  # 会动的方块：静止模型 + 动画部件模型
     used = set()
     mdir = os.path.join(ASSETS, "models")
     for sub in ("block", "item"):

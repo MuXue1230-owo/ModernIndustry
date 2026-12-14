@@ -1,3 +1,17 @@
 {
-  "parent": "mi:block/water_wheel"
+  "parent": "mi:block/water_wheel_rotor",
+  "display": {
+    "gui": {
+      "rotation": [
+        30,
+        225,
+        0
+      ],
+      "scale": [
+        0.6,
+        0.6,
+        0.6
+      ]
+    }
+  }
 }

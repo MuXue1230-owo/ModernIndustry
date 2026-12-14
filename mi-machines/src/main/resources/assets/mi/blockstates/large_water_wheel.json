@@ -1,0 +1,13 @@
+{
+  "variants": {
+    "axis=x": {
+      "model": "mi:block/large_water_wheel"
+    },
+    "axis=y": {
+      "model": "mi:block/large_water_wheel"
+    },
+    "axis=z": {
+      "model": "mi:block/large_water_wheel"
+    }
+  }
+}

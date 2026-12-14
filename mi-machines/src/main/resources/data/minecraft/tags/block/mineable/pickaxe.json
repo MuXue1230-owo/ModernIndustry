@@ -179,6 +179,7 @@
     "mi:generator_protection",
     "mi:chunk_loader",
     "mi:water_wheel",
+    "mi:large_water_wheel",
     "mi:auto_builder",
     "mi:cleanroom_controller",
     "mi:uhv_breaker",

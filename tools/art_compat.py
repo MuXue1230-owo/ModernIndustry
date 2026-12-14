@@ -92,50 +92,6 @@ WOOD = (142, 100, 58)
 WOOD_DK = (96, 64, 34)
 
 
-def water_wheel_side():
-    """侧面：木制轮辐 + 外圈 8 片桨叶，铁箍轮缘，中间铁轴毂。"""
-    from PIL import Image
-    img = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
-    px = img.load()
-    for y in range(16):
-        for x in range(16):
-            dx, dy = x - 7.5, y - 7.5
-            r = math.hypot(dx, dy)
-            a = math.atan2(dy, dx)
-            spoke = abs(math.sin(a * 4)) < 0.28
-            paddle = r >= 5.6 and abs(math.sin(a * 4 + math.pi / 4)) < 0.45
-            if r >= 6.9 and not paddle:
-                c = tint(WOOD_DK, -18)  # 桨叶之间的空当：深色
-            elif paddle:
-                c = tint(WOOD, 18 if dx + dy < 0 else -10)
-            elif 4.9 <= r < 5.8:
-                c = STEEL_DK  # 铁箍
-            elif spoke:
-                c = WOOD
-            else:
-                c = tint(WOOD_DK, -30)
-            px[x, y] = c + (255,)
-    circle(img, 7.5, 7.5, 0, 1.9, STEEL)
-    circle(img, 7.5, 7.5, 0, 0.9, GRAPHITE_DK)
-    return img
-
-
-def water_wheel_end():
-    """顶面 / 底面：木板拼成的轮宽，中间一道铁轴。"""
-    from PIL import Image
-    img = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
-    px = img.load()
-    for y in range(16):
-        for x in range(16):
-            c = tint(WOOD, ((x * 7 + y * 3) % 5) * 3 - 6)
-            if x % 4 == 0:
-                c = WOOD_DK
-            px[x, y] = c + (255,)
-    fill(img, (0, 7, 15, 8), STEEL_DK)
-    fill(img, (0, 7, 15, 7), STEEL)
-    return img
-
-
 def paint(tex, assets, write_json):
     def save(img, name):
         img.save(os.path.join(tex, name + ".png"))
@@ -147,12 +103,6 @@ def paint(tex, assets, write_json):
         "parent": "minecraft:block/cube_bottom_top",
         "textures": {"side": "mi:block/grid_tie_converter", "top": "mi:block/grid_tie_converter_top",
                      "bottom": "mi:block/grid_tie_converter_bottom"}})
-
-    save(water_wheel_side(), "water_wheel")
-    save(water_wheel_end(), "water_wheel_top")
-    write_json(os.path.join(assets, "models", "block", "water_wheel.json"), {
-        "parent": "minecraft:block/cube_column",
-        "textures": {"side": "mi:block/water_wheel", "end": "mi:block/water_wheel_top", "particle": "mi:block/water_wheel"}})
 
     save(coupler_side(), "power_coupler")
     save(coupler_front(), "power_coupler_front")
