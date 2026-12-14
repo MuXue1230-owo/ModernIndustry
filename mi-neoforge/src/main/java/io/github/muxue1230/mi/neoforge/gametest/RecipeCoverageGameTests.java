@@ -55,6 +55,8 @@ public final class RecipeCoverageGameTests {
             if (path.equals("legacy_placeholder")) continue;
             // 旧勘探笔记只在废弃矿井宝箱里找到
             if (path.equals("deposit_survey_note")) continue;
+            // 不合格合金由电弧炉按实际投料成分判定产出（配比投料模式，见 AlloyGameTests）
+            if (path.equals("off_spec_alloy")) continue;
             missing.add(path);
         }
         return missing;
