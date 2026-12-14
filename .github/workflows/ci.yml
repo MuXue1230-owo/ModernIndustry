@@ -152,7 +152,85 @@ jobs:
         run: |
           ls -l mi-neoforge/build/libs/
           sha256sum mi-neoforge/build/libs/*.jar
+      # 发布 jar 不含 gametest 等只在开发环境的类；检查 jar 里的类没有引用 jar 外的本模组类（issue #4）
+      - name: Jar link check
+        env:
+          PYTHONIOENCODING: utf-8
+        run: python3 tools/jar_link_check.py mi-neoforge/build/libs/modern-industry-neoforge-*.jar
       - uses: actions/upload-artifact@v5
         with:
           name: mi-neoforge-jar
           path: mi-neoforge/build/libs/*.jar
+
+  # 用打出来的 jar 装进一个干净的 NeoForge 专用服务器（生产环境，只读 mods 目录）真的启动一次，
+  # 起到 Done 再 stop。gametest job 读的是 classes 目录，发现不了只在 jar 里才有的问题（issue #4），
+  # 也顺带检查服务端有没有误碰客户端类。
+  jar-smoke:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      # 本仓库是 SHA-256 对象格式，actions/checkout 只建 SHA-1 仓库、取不到提交，所以手动浅取。
+      - name: Checkout (SHA-256)
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          git init -q --object-format=sha256 .
+          git config --local http.https://github.com/.extraheader "AUTHORIZATION: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)"
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          for i in 1 2 3; do git fetch -q --depth=1 origin "$GITHUB_SHA" && break; sleep $((i * 5)); done
+          git checkout -q --detach FETCH_HEAD
+          git log -1 --format='%H %s'
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/download-artifact@v5
+        with:
+          name: mi-neoforge-jar
+          path: jar
+      - name: Install NeoForge server
+        run: |
+          NEO=$(grep '^neo_version=' gradle.properties | cut -d= -f2)
+          mkdir -p server/mods && cd server
+          for i in 1 2 3; do curl -fsSL -o installer.jar "https://maven.neoforged.net/releases/net/neoforged/neoforge/$NEO/neoforge-$NEO-installer.jar" && break; sleep $((i * 10)); done
+          java -jar installer.jar --installServer > installer.log 2>&1 || { tail -50 installer.log; exit 1; }
+          cp ../jar/modern-industry-neoforge-*.jar mods/
+          ls -l mods
+          echo 'eula=true' > eula.txt
+          printf 'online-mode=false\nlevel-type=minecraft\\:flat\ngenerate-structures=false\nspawn-protection=0\n' > server.properties
+      - name: Start server with the release jar
+        working-directory: server
+        run: |
+          mkfifo console
+          (sleep infinity > console &)
+          ./run.sh nogui < console > server.log 2>&1 &
+          PID=$!
+          for i in $(seq 1 600); do
+            if grep -q 'Done (' server.log; then break; fi
+            if ! kill -0 $PID 2>/dev/null; then break; fi
+            sleep 1
+          done
+          if grep -q 'Done (' server.log; then
+            echo stop > console
+            for i in $(seq 1 60); do kill -0 $PID 2>/dev/null || break; sleep 1; done
+            kill $PID 2>/dev/null || true
+          else
+            kill $PID 2>/dev/null || true
+          fi
+          grep -nE 'Loading [0-9]+ mods|mi@|Done \(' server.log | head -20 || true
+          if grep -nE 'NoClassDefFoundError|ClassNotFoundException|Failed to create mod instance|Mod loading has failed|Exception in server tick loop' server.log; then
+            echo "::error::用发布 jar 启动服务器时出错"; tail -80 server.log; exit 1
+          fi
+          grep -q 'Done (' server.log || { echo "::error::服务器没有启动完成"; tail -80 server.log; exit 1; }
+          grep -qiE 'Modern Industry|modern-industry-neoforge|\bmi\b' server.log || { echo "::error::日志里没看到模组被加载"; exit 1; }
+      - name: Server log
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: jar-smoke-server-log
+          path: |
+            server/server.log
+            server/logs/latest.log
+            server/installer.log
+          if-no-files-found: ignore

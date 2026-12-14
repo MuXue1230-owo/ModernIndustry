@@ -25,7 +25,7 @@ public final class MiNeoForge {
     public MiNeoForge(IEventBus modBus, ModContainer container) {
         NeoForgePlatform.bindModBus(modBus);
         MiCommon.init();
-        io.github.muxue1230.mi.neoforge.gametest.ThirdPartyControllerFixture.register(modBus);
+        registerDevFixtures(modBus);
         // 交直流电网的额定频率（主规格 4.6）：创建世界时在「游戏规则」里设 50 或 60 Hz
         io.github.muxue1230.mi.machines.power.GridSync.FREQUENCY_RULE = net.minecraft.world.level.GameRules.register("miGridFrequency",
                 net.minecraft.world.level.GameRules.Category.MISC, net.minecraft.world.level.GameRules.IntegerValue.create(50));
@@ -100,5 +100,24 @@ public final class MiNeoForge {
         bus.addListener(net.neoforged.bus.api.EventPriority.LOWEST, net.neoforged.neoforge.event.entity.item.ItemExpireEvent.class, e -> {
             if (e.getExtraLife() <= 0 && e.getEntity().level() instanceof ServerLevel sl) events.fireItemExpire(sl, e.getEntity());
         });
+    }
+
+    /**
+     * 开发环境的游戏测试夹具（模拟衍生模组注册控制器）。gametest 包不进发布的 jar（见 mi-neoforge/build.gradle），
+     * 所以这里只按名字反射调用，字节码里不出现对那个类的引用；生产环境或类不存在时直接跳过（issue #4）。
+     */
+    private static void registerDevFixtures(IEventBus modBus) {
+        if (net.neoforged.fml.loading.FMLEnvironment.production) return;
+        Class<?> fixture;
+        try {
+            fixture = Class.forName("io.github.muxue1230.mi.neoforge.gametest.ThirdPartyControllerFixture");
+        } catch (ClassNotFoundException e) {
+            return;
+        }
+        try {
+            fixture.getMethod("register", IEventBus.class).invoke(null, modBus);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException("游戏测试夹具注册失败", e);
+        }
     }
 }
