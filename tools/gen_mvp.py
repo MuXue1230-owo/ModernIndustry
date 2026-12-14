@@ -46,9 +46,12 @@ def recipe(process, name, items_in=(), fluids_in=(), items_out=(), fluids_out=()
     if fluids_in:
         r["fluid_inputs"] = []
         for f in fluids_in:
+            extra_f = f[-1] if isinstance(f[-1], dict) else {}  # 末尾的 dict：纯度范围等额外字段
+            f = f[:-1] if extra_f else f
             d = {"fluid": f[0], "amount": f[1]}
             if len(f) > 2:
                 d["min_temperature"] = f[2]
+            d.update(extra_f)
             r["fluid_inputs"].append(d)
     if items_out:
         r["item_outputs"] = []
@@ -61,9 +64,12 @@ def recipe(process, name, items_in=(), fluids_in=(), items_out=(), fluids_out=()
     if fluids_out:
         r["fluid_outputs"] = []
         for o in fluids_out:
+            extra_o = o[-1] if isinstance(o[-1], dict) else {}  # 末尾的 dict：产出纯度等额外字段
+            o = o[:-1] if extra_o else o
             d = {"fluid": o[0], "amount": o[1], "temperature": o[2], "byproduct": o[3] if len(o) > 3 else False}
             if len(o) > 4:
                 d["pressure_bar"] = o[4]
+            d.update(extra_o)
             r["fluid_outputs"].append(d)
     if conditions:
         r["conditions"] = conditions
@@ -427,6 +433,10 @@ recipe("distillation", "crude_oil", [], [("mi:crude_oil", 1000)], [],
        duration=200, conditions={"min_temperature": 350, "capabilities": {"mi:segments": 5}}, priority=1)
 recipe("distillation", "crude_oil_short", [], [("mi:crude_oil", 1000)], [],
        [("mi:light_oil_mix", 750, 60), ("mi:heavy_oil", 250, 80)], duration=200, conditions={"min_temperature": 350})
+# 精馏（主规格 5.2）：三氯氢硅在 5 层以上的塔里提到电子级；只收还没到电子级的料，免得反复回炉
+recipe("distillation", "trichlorosilane_rectification", [], [("mi:trichlorosilane", 1000, {"max_purity": "high"})], [],
+       [("mi:trichlorosilane", 900, 40, False, {"purity": "electronic"})], duration=200,
+       conditions={"min_temperature": 60, "capabilities": {"mi:segments": 5}})
 
 # 裂解配方写的是 850 °C 时的收率；实际按本批平均炉温换算（780 °C 以下不裂解）
 recipe("cracking", "naphtha", [], [("mi:naphtha", 1000), ("mi:low_pressure_steam", 500)], [],
@@ -762,7 +772,7 @@ recipe("electric_arc_furnace", "metallurgical_silicon", [("mi:quartz_sand", 4), 
 recipe("chemical_reactor", "trichlorosilane", [("mi:metallurgical_silicon", 1)], [("mi:chlorine", 250), ("mi:hydrogen", 250)], [],
        [("mi:trichlorosilane", 500, 60)], duration=200, energy=("electric", 8000),
        conditions={"capabilities": {"mi:operation/heating": 1}})
-recipe("chemical_reactor", "polysilicon", [], [("mi:trichlorosilane", 1000), ("mi:hydrogen", 500)],
+recipe("chemical_reactor", "polysilicon", [], [("mi:trichlorosilane", 1000, {"min_purity": "electronic"}), ("mi:hydrogen", 500)],
        [("mi:polysilicon", 2)], [("mi:chlorine", 250, 60, True)], duration=600, energy=("electric", 30000),
        conditions={"capabilities": {"mi:operation/heating": 1}}, purity="electronic")
 recipe("chemical_reactor", "photoresist", [], [("mi:naphtha", 500), ("mi:sulfuric_acid", 50)], [],

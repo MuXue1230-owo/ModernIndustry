@@ -30,6 +30,10 @@ final class MiCapabilities {
                 (be, side) -> new PortItemHandler(be));
         event.registerBlockEntity(Capabilities.FluidHandler.BLOCK, MiLogistics.FLUID_PORT_BLOCK_ENTITY.get(),
                 (be, side) -> new PortFluidHandler(be));
+        // 现代工业流体的桶：倒出时带上桶里记着的温度、压力、纯度
+        for (NeoForgeFluids.Handle fh : NeoForgeFluids.all()) {
+            if (fh.bucket() != null) event.registerItem(Capabilities.FluidHandler.ITEM, (stack, ctx) -> new BucketState(stack), fh.bucket());
+        }
         event.registerBlockEntity(Capabilities.FluidHandler.BLOCK, io.github.muxue1230.mi.machines.env.MiEnvironment.VENT_BLOCK_ENTITY.get(),
                 (be, side) -> new VentFluidHandler(be));
         event.registerBlockEntity(Capabilities.ItemHandler.BLOCK, io.github.muxue1230.mi.machines.MiTransport.CONVEYOR_BLOCK_ENTITY.get(),
@@ -130,7 +134,21 @@ final class MiCapabilities {
         @Override public FluidStack drain(int maxDrain, FluidAction action) { return FluidStack.EMPTY; }
     }
 
-    /** 流体口的 IFluidHandler：外部注入时读取 mi:temperature 组件，没有则取流体类型的默认温度。 */
+    /** 桶的流体包装：桶上的状态组件抄到倒出来的 FluidStack 上。 */
+    static final class BucketState extends net.neoforged.neoforge.fluids.capability.wrappers.FluidBucketWrapper {
+        BucketState(ItemStack container) {
+            super(container);
+        }
+
+        @Override
+        public FluidStack getFluid() {
+            FluidStack s = super.getFluid();
+            if (!s.isEmpty()) FluidItemState.copy(container, s);
+            return s;
+        }
+    }
+
+    /** 流体口的 IFluidHandler：外部注入时读取温度、压力、纯度组件（没有的取默认），抽出时把偏离常态的状态写成组件。 */
     record PortFluidHandler(FluidPortBlockEntity port) implements IFluidHandler {
         @Override
         public int getTanks() {
@@ -140,7 +158,7 @@ final class MiCapabilities {
         @Override
         public FluidStack getFluidInTank(int tank) {
             TemperedFluid c = port.tank().content();
-            return c.isEmpty() ? FluidStack.EMPTY : new FluidStack(c.fluid(), (int) Math.min(Integer.MAX_VALUE, c.amount()));
+            return c.isEmpty() ? FluidStack.EMPTY : FluidItemState.toStack(c, (int) Math.min(Integer.MAX_VALUE, c.amount()));
         }
 
         @Override
@@ -156,9 +174,7 @@ final class MiCapabilities {
         @Override
         public int fill(FluidStack resource, FluidAction action) {
             if (resource.isEmpty()) return 0;
-            Integer t = resource.get(MiDataComponents.TEMPERATURE.get());
-            int temp = t != null ? t : defaultTemperature(resource);
-            return (int) port.fillExternal(new TemperedFluid(resource.getFluid(), resource.getAmount(), temp), action.simulate());
+            return (int) port.fillExternal(FluidItemState.fromStack(resource), action.simulate());
         }
 
         @Override
@@ -170,12 +186,7 @@ final class MiCapabilities {
         @Override
         public FluidStack drain(int maxDrain, FluidAction action) {
             TemperedFluid out = port.drainExternal(maxDrain, action.simulate());
-            return out.isEmpty() ? FluidStack.EMPTY : new FluidStack(out.fluid(), (int) out.amount());
-        }
-
-        private static int defaultTemperature(FluidStack stack) {
-            int kelvin = stack.getFluidType().getTemperature(stack);
-            return kelvin > 0 ? Temperature.ofKelvin(kelvin) : Temperature.AMBIENT;
+            return out.isEmpty() ? FluidStack.EMPTY : FluidItemState.toStack(out, (int) out.amount());
         }
     }
 }

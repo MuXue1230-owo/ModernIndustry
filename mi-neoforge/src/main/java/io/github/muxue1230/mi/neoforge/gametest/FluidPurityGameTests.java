@@ -94,4 +94,37 @@ public final class FluidPurityGameTests {
                 out.count(s -> s.is(MiItems.POLYSILICON.get()) && s.get(MiDataComponents.PURITY.get()) == PurityGrade.ELECTRONIC) == 2,
                 "应出 2 块电子级多晶硅，状态 " + reason(be))));
     }
+
+    /** 物品形态的流体：5 bar、电子级的三氯氢硅灌进空桶，桶上记着压力和纯度；倒回进料口，罐里还是 5 bar、电子级。 */
+    @GameTest(template = TEMPLATE, timeoutTicks = 200)
+    public static void bucketCarriesPressureAndPurity(GameTestHelper h) {
+        BlockPos ctrl = new BlockPos(4, 2, 1);
+        ControllerBlockEntity be = build(h, "chemical_reactor", ctrl, F, new int[0]);
+        FluidPortBlockEntity in = fluidIn(h, ctrl, 1, 0, 0);
+        FluidPortBlockEntity src = fluidOut(h, ctrl, -1, 1, 1);
+        power(h, ctrl, MiPower.MV_ENERGY_PORT.get(), 0, 0, 2, 0, 0, 3);
+        form(h, be, "反应釜");
+        src.tank().fill(new TemperedFluid(MiFluids.TRICHLOROSILANE.get(), 1000, Temperature.ofCelsius(25), Units.bar(5),
+                PurityGrade.ELECTRONIC), false);
+        h.runAfterDelay(5, () -> {
+            var level = h.getLevel();
+            var from = level.getCapability(net.neoforged.neoforge.capabilities.Capabilities.FluidHandler.BLOCK, src.getBlockPos(), null);
+            check(h, from != null, "出料口应暴露流体能力");
+            var filled = net.neoforged.neoforge.fluids.FluidUtil.tryFillContainer(
+                    new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.BUCKET), from, 1000, null, true);
+            check(h, filled.isSuccess(), "空桶应能从出料口灌满");
+            var bucket = filled.getResult();
+            check(h, bucket.is(MiFluids.TRICHLOROSILANE.bucket()), "应灌成三氯氢硅桶，实际 " + bucket);
+            check(h, Long.valueOf(Units.bar(5)).equals(bucket.get(MiDataComponents.PRESSURE.get())),
+                    "桶上应记着 5 bar，实际 " + bucket.get(MiDataComponents.PRESSURE.get()));
+            check(h, bucket.get(MiDataComponents.PURITY.get()) == PurityGrade.ELECTRONIC, "桶上应记着电子级");
+            var to = level.getCapability(net.neoforged.neoforge.capabilities.Capabilities.FluidHandler.BLOCK, in.getBlockPos(), null);
+            var emptied = net.neoforged.neoforge.fluids.FluidUtil.tryEmptyContainer(bucket, to, 1000, null, true);
+            check(h, emptied.isSuccess(), "桶应能倒进进料口");
+            TemperedFluid c = in.tank().content();
+            check(h, c.amount() == 1000 && c.pressure() == Units.bar(5) && c.purity() == PurityGrade.ELECTRONIC,
+                    "进料口应收到 1000 mB、5 bar、电子级，实际 " + c.amount() + " mB、" + Units.toBar(c.pressure()) + " bar、" + c.purity());
+            h.succeed();
+        });
+    }
 }

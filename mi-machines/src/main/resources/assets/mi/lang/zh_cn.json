@@ -1208,6 +1208,8 @@
   "mi.tooltip.off_spec_recycle": "和缺的金属一起回电弧炉重熔",
   "mi.jei.fluid_min_purity": "纯度 ≥ %s",
   "mi.jei.fluid_max_purity": "纯度 ≤ %s（未提纯的料）",
+  "mi.tooltip.fluid_temperature": "温度：%s",
+  "mi.tooltip.fluid_pressure": "压力：%s",
   "mi.ponder.transport.header": "机械臂与传送带",
   "mi.ponder.transport.text_1": "机械臂从背后的容器抓取物品，放到正面的传送带、漏斗或设施端口上",
   "mi.ponder.transport.text_2": "它吃低压电：每半秒动作一次，每次 500 J",

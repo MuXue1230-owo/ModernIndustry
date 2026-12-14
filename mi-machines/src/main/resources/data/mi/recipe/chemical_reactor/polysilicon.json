@@ -4,7 +4,8 @@
   "fluid_inputs": [
     {
       "fluid": "mi:trichlorosilane",
-      "amount": 1000
+      "amount": 1000,
+      "min_purity": "electronic"
     },
     {
       "fluid": "mi:hydrogen",

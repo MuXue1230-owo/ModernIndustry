@@ -5,7 +5,6 @@ import io.github.muxue1230.mi.platform.FluidSpec;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvents;
-import net.minecraft.world.item.BucketItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
@@ -69,7 +68,15 @@ final class NeoForgeFluids {
                 .canConvertToSource(false)
                 .supportsBoating(false)
                 .sound(SoundActions.BUCKET_FILL, spec.temperature() > 3732 ? SoundEvents.BUCKET_FILL_LAVA : SoundEvents.BUCKET_FILL)
-                .sound(SoundActions.BUCKET_EMPTY, spec.temperature() > 3732 ? SoundEvents.BUCKET_EMPTY_LAVA : SoundEvents.BUCKET_EMPTY)));
+                .sound(SoundActions.BUCKET_EMPTY, spec.temperature() > 3732 ? SoundEvents.BUCKET_EMPTY_LAVA : SoundEvents.BUCKET_EMPTY)) {
+            /** 灌桶时把流体的温度、压力、纯度抄到桶上（主规格 5.2）。 */
+            @Override
+            public net.minecraft.world.item.ItemStack getBucket(net.neoforged.neoforge.fluids.FluidStack stack) {
+                net.minecraft.world.item.ItemStack bucket = super.getBucket(stack);
+                if (!bucket.isEmpty()) FluidItemState.copy(stack, bucket);
+                return bucket;
+            }
+        });
 
         Handle h = new Handle(spec, ResourceLocation.fromNamespaceAndPath(ns, name));
         BaseFlowingFluid.Properties props = new BaseFlowingFluid.Properties(type, () -> h.source.get(), () -> h.flowing.get())
@@ -80,7 +87,7 @@ final class NeoForgeFluids {
             h.block = r.blocks.register(name, () -> new LiquidBlock((BaseFlowingFluid) h.source.get(), BlockBehaviour.Properties.of()
                     .mapColor(MapColor.FIRE).replaceable().noCollission().strength(100f).pushReaction(PushReaction.DESTROY)
                     .noLootTable().liquid().lightLevel(s -> spec.luminosity())));
-            h.bucket = r.items.register(name + "_bucket", () -> new BucketItem(h.source.get(),
+            h.bucket = r.items.register(name + "_bucket", () -> new MiBucketItem(h.source.get(),
                     new Item.Properties().craftRemainder(Items.BUCKET).stacksTo(1)));
             props.block(() -> (LiquidBlock) h.block.get()).bucket(() -> h.bucket.get());
         }

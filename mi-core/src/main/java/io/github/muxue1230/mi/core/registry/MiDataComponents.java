@@ -26,7 +26,6 @@ public final class MiDataComponents {
                     .networkSynchronized(ByteBufCodecs.VAR_INT)
                     .build());
 
-    /** 流体压力 Pa（绝对压力）：桶、罐车等物品形态的流体随身携带；S0 冻结格式，传播计算在后续里程碑。 */
     /** 技术资料的研究主题（开发规格 v1 §4.5），对应 {@code data/<ns>/mi/research/<path>.json}。 */
     public static final RegistryRef<DataComponentType<net.minecraft.resources.ResourceLocation>> RESEARCH_TOPIC =
             MiRegistries.DATA_COMPONENTS.register("research_topic", () -> DataComponentType.<net.minecraft.resources.ResourceLocation>builder()
@@ -34,6 +33,7 @@ public final class MiDataComponents {
                     .networkSynchronized(net.minecraft.resources.ResourceLocation.STREAM_CODEC)
                     .build());
 
+    /** 流体压力 Pa（绝对压力）：桶等物品形态的流体随身携带，倒回端口时原样带回（见 mi-neoforge 的 FluidItemState）。 */
     public static final RegistryRef<DataComponentType<Long>> PRESSURE = MiRegistries.DATA_COMPONENTS.register("pressure",
             () -> DataComponentType.<Long>builder()
                     .persistent(Codec.LONG)

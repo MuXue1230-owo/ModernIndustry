@@ -1208,6 +1208,8 @@
   "mi.tooltip.off_spec_recycle": "Remelt in an electric arc furnace with the missing metal",
   "mi.jei.fluid_min_purity": "Purity ≥ %s",
   "mi.jei.fluid_max_purity": "Purity ≤ %s (not yet refined)",
+  "mi.tooltip.fluid_temperature": "Temperature: %s",
+  "mi.tooltip.fluid_pressure": "Pressure: %s",
   "mi.ponder.transport.header": "Robotic Arms and Conveyors",
   "mi.ponder.transport.text_1": "The Robotic Arm grabs items from the container behind it and puts them on the conveyor, funnel or machine port in front",
   "mi.ponder.transport.text_2": "It runs on LV power: 500 J per move, one move every half second",
