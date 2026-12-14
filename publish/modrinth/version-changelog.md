@@ -1,16 +1,16 @@
-License is now LGPL-3.0-only (0.1.0 was All Rights Reserved).
+**Fixes the 0.2.0 startup crash** (`NoClassDefFoundError` while loading mods, issue #4). Please replace 0.2.0 with this version.
 
-- Optional item and fluid ports: every plant has a small internal store
-- New metallurgy: six new deposits, T0 bronze, heat treatment, forge press, drawing bench, scrap recycling, tungsten and carbide, platinum-group metals, Overworld quartz
-- Power: UHV grid and 1 GW substation, flywheel, supercapacitors, lead-acid batteries, thermoelectric generator, reverse power, under-frequency load shedding
-- Control: PLC Structured Text with arrays, program cards, network monitor, temperature sensor ranges, vibration sensors, PMU and microwave relay
-- Environmental engineering: chunk pollution, flue gas scrubber, water treatment, tailings pond, seawater intake, tank safety valves
-- Building: engineering blueprints, auto builder, clean rooms, chunk loader, reverse engineering lab with research topics, advancements T0 to T6
-- Running facilities glow, spin and make sound; contact hazards (configurable)
-- Wrench forms a structure from any of its blocks (it did nothing before except sneak-rotate); unformed controllers no longer open a screen; Jade shows the facility status on any block of a formed structure
-- Fixes: manual and Ponder sizes for the blast furnace, hot blast stove, converter and large boiler
-- mi-api 0.5.0: third-party multiblock controllers (issue #3), vessel strength
+- Steam-age power: small steam engine, water wheel and steam hammer, usable before the turbine set
+- Alloys by charge ratio: the arc furnace judges brass and bronze by the actual composition; other ratios give off-spec alloy ingots
+- Fluid purity: trichlorosilane must be rectified to electronic grade before it makes polysilicon
+- Heat treatment: water quench and temper, brine quench, or anneal in sand; each changes the hardness grade and part life
+- Buckets and other fluid containers keep temperature, pressure and purity
+- Environmental engineering: water discolours in polluted chunks, tailings ponds have a capacity, screens for chimneys, outfalls and environment monitors
+- PLC single step and forced variables
+- Client config (`config/mi-client.toml`): °C or K, bar or kPa, render detail, water tint
+- Lead and off-spec alloy ingots use the same ingot icon as other metals
+- mi-api 0.6.0: public room framework (issue #3 P2), composite and spatial structure JSON
 
-Existing worlds upgrade in place; several recipes change and new ores appear in new chunks only.
+Existing worlds upgrade in place: trichlorosilane already in tanks needs one pass through the distillation tower, tailings ponds start counting from empty, and arc furnace charges outside the brass and bronze ranges now give off-spec alloy.
 
 Full changelog: https://github.com/Nexa-MC/ModernIndustry/blob/main/CHANGELOG.md

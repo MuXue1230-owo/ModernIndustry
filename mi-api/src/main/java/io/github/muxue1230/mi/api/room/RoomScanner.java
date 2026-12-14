@@ -19,6 +19,8 @@ import java.util.function.ToDoubleFunction;
  * <p>
  * 碰到未加载的区块算漏气；体积或任一边超过上限算不封闭。扫描到的墙体格（壳层）记在 {@link #walls()}，
  * 控制器可以据此统计过滤单元之类的墙上设备。
+ *
+ * @since 0.6.0
  */
 @ApiStatus.Experimental
 public final class RoomScanner {

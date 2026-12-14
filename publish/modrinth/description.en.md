@@ -47,7 +47,7 @@ None of these are required.
 
 ## For addon authors
 
-The `mi-api` artifact (0.5.0) exposes ports, fluid state, inventory and reservation, PLC extension instructions, current types, vessel strength and registration of your own multiblock controllers. See the repository README.
+The `mi-api` artifact (0.6.0) exposes ports, fluid state, inventory and reservation, PLC extension instructions, current types, vessel strength and registration of your own multiblock controllers. See the repository README.
 
 ## Requirements
 

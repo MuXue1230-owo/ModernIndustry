@@ -2,7 +2,7 @@
 
 Minecraft 1.21.1 · NeoForge 21.1.268 · Java 21 · Mojmap + Parchment 2024.11.17 · ModDevGradle 2.0.149 · Gradle 9.2.1（Wrapper）
 
-当前版本 0.2.0（更新记录见 [CHANGELOG.md](CHANGELOG.md)）。从徒手开局（手摇破碎台、砖砌熔炉）到钢铁、发电、有色冶金、机加工与自动装配、石化塑料，外加基础控制、物流和矿床世界生成。
+当前版本 0.3.0（更新记录见 [CHANGELOG.md](CHANGELOG.md)）。从徒手开局（手摇破碎台、砖砌熔炉）到钢铁、发电、有色冶金、机加工与自动装配、石化塑料，外加基础控制、物流和矿床世界生成。
 
 玩法见 [玩家手册](docs/manual.md)（[English](docs/manual.en.md)）；每台设施的尺寸、端口和配方见 [设施参考](docs/manual-reference.md)（自动生成）；产线配比核对见 [平衡核对](docs/balance.md)。
 
@@ -130,7 +130,7 @@ Windows 控制台需要先设 `PYTHONIOENCODING=utf-8`。改数值时改脚本�
 | 整流站 / 逆变站 / 构网型逆变站 / DC-DC 变换站 | 3×3×4 多方块（功率阀组 + 铜线圈），20 MW，效率 96–97% |
 | 直流换流站 | 5×3×5，EHV，200 MW，效率 98.5%，扳手右键切换整流 / 逆变 |
 
-设施的电流类型写在结构参数里（`current_in` / `current_out` / `electrochemical` / `grid`），设施逻辑也可以实现 `CurrentTyped` 自己决定。mi-api 新增 `CurrentType` 与 `EnergyPort.currentType()`（默认 ANY，未发布）。
+设施的电流类型写在结构参数里（`current_in` / `current_out` / `electrochemical` / `grid`），设施逻辑也可以实现 `CurrentTyped` 自己决定。mi-api 新增 `CurrentType` 与 `EnergyPort.currentType()`（默认 ANY）。
 
 ![交直流新方块](docs/img/acdc_blocks.png)
 
@@ -321,7 +321,7 @@ repositories {
     maven { url = 'https://raw.githubusercontent.com/Nexa-MC/ModernIndustry/maven' }
 }
 dependencies {
-    compileOnly 'io.github.muxue1230.mi:mi-api:0.5.0'
+    compileOnly 'io.github.muxue1230.mi:mi-api:0.6.0'
 }
 ```
 

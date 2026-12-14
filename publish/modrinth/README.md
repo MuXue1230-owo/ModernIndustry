@@ -1,4 +1,4 @@
-# Modrinth 发布材料 · 现代工业 0.2.0
+# Modrinth 发布材料 · 现代工业 0.3.0
 
 | 文件 | 用途 |
 |---|---|
@@ -9,7 +9,7 @@
 | `description.zh.md` | 正文中文版；想中英双语就把它接在英文版后面 |
 | `version-changelog.md` | 版本页的 Changelog |
 | `gallery/` | 画廊截图，标题和说明见下表 |
-| jar | GitHub Release v0.2.0 的 `modern-industry-neoforge-0.2.0.jar` |
+| jar | GitHub Release v0.3.0 的 `modern-industry-neoforge-0.3.0.jar` |
 
 ## 项目设置
 
@@ -24,11 +24,11 @@
 
 ## 版本设置
 
-- **版本号**：`0.2.0`，名称 `0.2.0`，渠道 **Release**（想先小范围试玩可以选 Beta）
+- **版本号**：`0.3.0`，名称 `0.3.0`，渠道 **Release**（想先小范围试玩可以选 Beta）
 - **加载器**：NeoForge
 - **游戏版本**：1.21.1
 - **依赖**（全部 Optional）：JEI、Jade、Patchouli、Ponder、Create、Mekanism、Immersive Engineering、Applied Energistics 2
-- **文件**：`modern-industry-neoforge-0.2.0.jar`（主文件）
+- **文件**：`modern-industry-neoforge-0.3.0.jar`（主文件）
 
 ## 画廊
 

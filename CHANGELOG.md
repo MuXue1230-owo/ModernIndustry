@@ -1,6 +1,10 @@
 # 更新记录 / Changelog
 
-## 未发布 / Unreleased
+## 0.3.0（2026-12-14）
+
+Minecraft 1.21.1，NeoForge 21.1.268 及以上。`mi-api` 升到 0.6.0（只有新增，0.5.0 的代码可以直接升级）。**0.2.0 装上就启动崩溃，请直接换成这个版本。**
+
+Minecraft 1.21.1, NeoForge 21.1.268 or newer. `mi-api` goes to 0.6.0 (additions only; code written against 0.5.0 upgrades as is). **0.2.0 crashes on startup; please replace it with this version.**
 
 ### 修复 / Fixes
 

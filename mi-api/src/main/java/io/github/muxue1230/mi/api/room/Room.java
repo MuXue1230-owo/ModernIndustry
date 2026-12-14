@@ -7,6 +7,8 @@ import org.jetbrains.annotations.ApiStatus;
 /**
  * 一个已封闭的房间（多方块框架 3.4）。房间控制器扫描封闭后用 {@link RoomApi#publish} 登记，
  * 房间里的设施通过 {@link RoomApi#property} 读它的环境属性（洁净度、温度、气体成分……）。
+ *
+ * @since 0.6.0
  */
 @ApiStatus.Experimental
 public interface Room {

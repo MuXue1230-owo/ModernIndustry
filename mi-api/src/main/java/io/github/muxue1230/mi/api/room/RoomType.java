@@ -22,6 +22,8 @@ import java.util.function.Predicate;
  * @param maxEdge      任一边长上限
  * @param cellsPerTick 分帧扫描，每 tick 最多处理的格数
  * @param properties   房间的静态属性，如 {@code mi:temperature}；控制器可以在 {@link Room#property} 里给动态值
+ *
+ * @since 0.6.0
  */
 @ApiStatus.Experimental
 public record RoomType(ResourceLocation id, Optional<Block> controller, Predicate<BlockState> wall,

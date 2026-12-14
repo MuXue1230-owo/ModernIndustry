@@ -49,7 +49,7 @@ public final class MiApi {
         return STORAGE;
     }
 
-    /** 房间框架（空间式结构）：房间类型、已封闭的房间、房间环境查询。 */
+    /** 房间框架（空间式结构）：房间类型、已封闭的房间、房间环境查询。@since 0.6.0 */
     @org.jetbrains.annotations.ApiStatus.Experimental
     public static io.github.muxue1230.mi.api.room.RoomApi rooms() {
         return ROOMS;

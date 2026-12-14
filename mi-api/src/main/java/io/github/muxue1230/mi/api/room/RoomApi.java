@@ -20,6 +20,8 @@ import java.util.concurrent.ConcurrentHashMap;
  * <p>
  * 用法：控制器方块实体用 {@link RoomScanner} 分帧扫描，封闭后 {@link #publish}，失效或拆除时 {@link #withdraw}；
  * 房间里的设施用 {@link #property} 读环境。MI 的洁净室就是这样做的（类型 {@code mi:cleanroom}，属性 {@link #CLEANLINESS}）。
+ *
+ * @since 0.6.0
  */
 @ApiStatus.Experimental
 public class RoomApi {
