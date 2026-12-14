@@ -288,7 +288,8 @@ def read_modules():
             "BREAKER": "mi:breaker", "METER": "mi:meter",
             "SECTIONING": "mi:analysis/sectioning", "MICROSCOPY": "mi:analysis/microscopy", "SPECTROMETRY": "mi:analysis/spectrometry"}
     out = {}
-    for name, body in re.findall(r'module\("([a-z_0-9]+)",\s*Map\.of\(([^;]+?)\)\);', src):
+    # module("x", Map.of(...)) 和带动画的 animated("x", Map.of(...), rpm)
+    for name, body in re.findall(r'(?:module|animated)\("([a-z_0-9]+)",\s*Map\.of\(([^;]+?)\)(?:,\s*[0-9.f]+)?\);', src):
         m = re.search(r'catalyst\([^"]*"([a-z_0-9]+)"\)', body)
         if m:
             out.setdefault("mi:catalyst/" + m.group(1), []).append("mi:" + name)
@@ -296,7 +297,8 @@ def read_modules():
         for sym, cid in caps.items():
             if re.search(r'\b' + sym + r'\b', body):
                 out.setdefault(cid, []).append("mi:" + name)
-    for name, op in re.findall(r'operation\("([a-z_0-9]+)",\s*"([a-z_0-9]+)"\)', src):
+    # operation("x", "op") 和带动画的 animated("x", op("op"), rpm)
+    for name, op in re.findall(r'(?:operation|animated)\("([a-z_0-9]+)",\s*(?:op\()?"([a-z_0-9]+)"\)', src):
         out.setdefault("mi:operation/" + op, []).append("mi:" + name)
     return out
 
