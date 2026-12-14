@@ -557,19 +557,31 @@ structure("heat_treatment_furnace", {
                    "thermal": {"heat_capacity": 8000, "loss": 10, "target": 880, "max_heating": 30000,
                                "electric": True, "overheat": 1000}}})
 TREATABLE = {"hss_tool": 1, "carbon_tool_steel_tool": 1, "jaw_plate": 2, "drawing_die": 1, "flat_roll": 1, "groove_roll": 1, "piercing_roll": 1}
-ROLL_TREATED_LIFE = 3000  # 轧辊原寿命 2000 块
+ROLL_LIFE = 2000  # 轧辊原寿命 2000 块，热处理后按寿命倍数改 max_damage
+# 主规格 2.6：退火、淬火、回火改变硬度等级（mi:heat_treatment 的取值见 MiDataComponents）。三种做法在同一台炉里，
+# 靠投料区分，不会互相抢料：
+#   淬火 + 回火（1）：清水淬火，炉内回火保温，400 tick，硬度 +2，寿命 ×1.5；
+#   淬火未回火（3）：盐水急冷，不回火，200 tick，硬度 +3，偏脆，寿命 ×1.25；
+#   退火（2）：埋在沙子里随炉慢冷，600 tick，硬度 −1，寿命 ×0.8，用来消除前一次热处理。
+HEAT_TREATMENTS = {
+    "": (1, 1.5, [("minecraft:water", 100)], [], 400),
+    "_quench": (3, 1.25, [("mi:brine", 100)], [], 200),
+    "_anneal": (2, 0.8, [], [("minecraft:sand", 2)], 600),
+}
 for name, n in TREATABLE.items():
-    comps = {"mi:heat_treatment": 1}
-    if name.endswith("_roll"):
-        comps["minecraft:max_damage"] = ROLL_TREATED_LIFE
-    write(f"recipe/heat_treatment/{name}.json", {
-        "type": "mi:process", "process": "mi:heat_treatment",
-        "item_inputs": [{"ingredient": {"item": f"mi:{name}"}, "count": n}],
-        "fluid_inputs": [{"fluid": "minecraft:water", "amount": 100 * n}],
-        "item_outputs": [{"result": {"id": f"mi:{name}", "count": n, "components": comps}, "byproduct": False}],
-        "fluid_outputs": [{"fluid": "mi:low_pressure_steam", "amount": 50 * n, "temperature": 110, "byproduct": True}],
-        "conditions": {"min_temperature": 820, "max_temperature": 950},
-        "duration": 400, "energy": {"medium": "mi:electric", "power": 2000}})
+    for suffix, (value, life, fluids, extra, duration) in HEAT_TREATMENTS.items():
+        comps = {"mi:heat_treatment": value}
+        if name.endswith("_roll"):
+            comps["minecraft:max_damage"] = round(ROLL_LIFE * life)
+        write(f"recipe/heat_treatment/{name}{suffix}.json", {
+            "type": "mi:process", "process": "mi:heat_treatment",
+            "item_inputs": [{"ingredient": {"item": f"mi:{name}"}, "count": n}]
+                           + [{"ingredient": {"item": i}, "count": c} for i, c in extra],
+            "fluid_inputs": [{"fluid": f, "amount": a * n} for f, a in fluids],
+            "item_outputs": [{"result": {"id": f"mi:{name}", "count": n, "components": comps}, "byproduct": False}],
+            "fluid_outputs": [{"fluid": "mi:low_pressure_steam", "amount": 50 * n, "temperature": 110, "byproduct": True}] if fluids else [],
+            "conditions": {"min_temperature": 820, "max_temperature": 950},
+            "duration": duration, "energy": {"medium": "mi:electric", "power": 2000}})
 
 # 锻压机（3×3×3，机械轴）与拉拔机（5×3×2，机械轴，拉拔模会磨损）；配方在 gen_forms.py 里按材料生成
 structure("forge_press", {

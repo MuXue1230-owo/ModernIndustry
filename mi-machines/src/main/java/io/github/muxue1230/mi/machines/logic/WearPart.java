@@ -22,7 +22,7 @@ import org.jetbrains.annotations.Nullable;
  * 超过热模型的 overheat 温度按超限倍数加速（最多 10 倍）。手持 replace 的物品右键控制器即可更换（运行中也可以）。
  * <p>
  * replace 里可以列替代件：{@code "alternatives": [{ "item": "mi:carbon_tool_steel_tool", "life": 0.25, "treated": true }]}，
- * life 是相对主件的寿命倍数，treated = true 时只收经过热处理的件。热处理的 ×1.5 照常叠加。
+ * life 是相对主件的寿命倍数，treated = true 时只收淬过火的件（淬火回火或淬火未回火）。热处理的寿命倍数照常叠加。
  */
 record WearPart(WearState state, boolean perBatch, boolean overheat, @Nullable Item replaceItem, int replaceCount,
                 java.util.List<Alt> alternatives) {
@@ -40,7 +40,7 @@ record WearPart(WearState state, boolean perBatch, boolean overheat, @Nullable I
         if (replaceItem != null && stack.is(replaceItem)) return treat;
         for (Alt a : alternatives) {
             if (!stack.is(a.item())) continue;
-            if (a.treated() && treat <= 1.0) return -1;
+            if (a.treated() && !io.github.muxue1230.mi.core.registry.MiDataComponents.hardened(stack)) return -1;
             return a.life() * treat;
         }
         return -1;

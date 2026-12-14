@@ -116,6 +116,9 @@ def generate(code):
         outs = []
         for o in r.get("item_outputs", []):
             s = f"{name(o['result']['id'])} ×{o['result']['count']}"
+            treat = o["result"].get("components", {}).get("mi:heat_treatment")
+            if treat:
+                s += t["paren"].format(LANG.get(f"mi.heat_treatment.{treat}", str(treat)))
             if o.get("chance", 1) < 1:
                 s += t["paren"].format(f"{int(o['chance'] * 100)}%")
             outs.append(s)

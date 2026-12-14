@@ -51,8 +51,13 @@ public final class MiDataComponents {
                     .build());
 
     /**
-     * 热处理（主规格 2.6）：1 = 淬火 + 回火。磨损件（刀具、颚板、轧辊）寿命 ×1.5，
-     * 由 {@link #lifeFactor} 统一换算。
+     * 热处理（主规格 2.6）：改变件的硬度等级，进而改变刀具、颚板、拉拔模、轧辊的寿命。
+     * <ul>
+     *   <li>1 = 淬火 + 回火：硬度等级 +2，寿命 ×1.5（韧性和硬度兼顾）；</li>
+     *   <li>2 = 退火：硬度等级 −1，寿命 ×0.8（软化，消除前一次热处理）；</li>
+     *   <li>3 = 淬火未回火：硬度等级 +3，偏脆，寿命 ×1.25。</li>
+     * </ul>
+     * 由 {@link #lifeFactor}、{@link #hardnessShift}、{@link #hardened} 统一换算。
      */
     public static final RegistryRef<DataComponentType<Integer>> HEAT_TREATMENT = MiRegistries.DATA_COMPONENTS.register("heat_treatment",
             () -> DataComponentType.<Integer>builder()
@@ -60,10 +65,48 @@ public final class MiDataComponents {
                     .networkSynchronized(ByteBufCodecs.VAR_INT)
                     .build());
 
+    /** 淬火 + 回火。 */
+    public static final int QUENCHED_TEMPERED = 1;
+    /** 退火。 */
+    public static final int ANNEALED = 2;
+    /** 淬火未回火。 */
+    public static final int QUENCHED = 3;
+
     /** 热处理后的寿命倍数。 */
     public static double lifeFactor(net.minecraft.world.item.ItemStack stack) {
+        return lifeFactor(treatment(stack));
+    }
+
+    /** 某种热处理状态的寿命倍数。 */
+    public static double lifeFactor(int treatment) {
+        return switch (treatment) {
+            case QUENCHED_TEMPERED -> 1.5;
+            case ANNEALED -> 0.8;
+            case QUENCHED -> 1.25;
+            default -> 1.0;
+        };
+    }
+
+    /** 热处理让硬度等级升降多少级（原态 0）。 */
+    public static int hardnessShift(int treatment) {
+        return switch (treatment) {
+            case QUENCHED_TEMPERED -> 2;
+            case ANNEALED -> -1;
+            case QUENCHED -> 3;
+            default -> 0;
+        };
+    }
+
+    /** 件上的热处理状态，没处理过为 0。 */
+    public static int treatment(net.minecraft.world.item.ItemStack stack) {
         Integer t = stack.get(HEAT_TREATMENT.get());
-        return t != null && t >= 1 ? 1.5 : 1.0;
+        return t == null ? 0 : t;
+    }
+
+    /** 是否淬过火（淬火回火或淬火未回火）：只收「热处理过」的替代件按这个判断。 */
+    public static boolean hardened(net.minecraft.world.item.ItemStack stack) {
+        int t = treatment(stack);
+        return t == QUENCHED_TEMPERED || t == QUENCHED;
     }
 
     private MiDataComponents() {}

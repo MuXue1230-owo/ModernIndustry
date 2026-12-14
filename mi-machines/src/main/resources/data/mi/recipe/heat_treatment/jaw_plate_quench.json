@@ -1,0 +1,47 @@
+{
+  "type": "mi:process",
+  "process": "mi:heat_treatment",
+  "item_inputs": [
+    {
+      "ingredient": {
+        "item": "mi:jaw_plate"
+      },
+      "count": 2
+    }
+  ],
+  "fluid_inputs": [
+    {
+      "fluid": "mi:brine",
+      "amount": 200
+    }
+  ],
+  "item_outputs": [
+    {
+      "result": {
+        "id": "mi:jaw_plate",
+        "count": 2,
+        "components": {
+          "mi:heat_treatment": 3
+        }
+      },
+      "byproduct": false
+    }
+  ],
+  "fluid_outputs": [
+    {
+      "fluid": "mi:low_pressure_steam",
+      "amount": 100,
+      "temperature": 110,
+      "byproduct": true
+    }
+  ],
+  "conditions": {
+    "min_temperature": 820,
+    "max_temperature": 950
+  },
+  "duration": 200,
+  "energy": {
+    "medium": "mi:electric",
+    "power": 2000
+  }
+}

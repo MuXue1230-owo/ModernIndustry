@@ -1,0 +1,41 @@
+{
+  "type": "mi:process",
+  "process": "mi:heat_treatment",
+  "item_inputs": [
+    {
+      "ingredient": {
+        "item": "mi:hss_tool"
+      },
+      "count": 1
+    },
+    {
+      "ingredient": {
+        "item": "minecraft:sand"
+      },
+      "count": 2
+    }
+  ],
+  "fluid_inputs": [],
+  "item_outputs": [
+    {
+      "result": {
+        "id": "mi:hss_tool",
+        "count": 1,
+        "components": {
+          "mi:heat_treatment": 2
+        }
+      },
+      "byproduct": false
+    }
+  ],
+  "fluid_outputs": [],
+  "conditions": {
+    "min_temperature": 820,
+    "max_temperature": 950
+  },
+  "duration": 600,
+  "energy": {
+    "medium": "mi:electric",
+    "power": 2000
+  }
+}

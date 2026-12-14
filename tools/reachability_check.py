@@ -1,7 +1,7 @@
 """可达性检查（难度曲线规格 8.1）：从原版可得物品 + MI 矿石掉落出发，逐轮扩展，看哪些产物做不出来。
 
 读：全部合成配方、mi:process 工艺配方、结构定义（控制器、方块、端口、模块槽、热模型燃料）、模块能力、
-矿床掉落、物品 / 方块标签。桶装与流体互相换算；热处理过的件（mi:heat_treatment）单独算一个节点。
+矿床掉落、物品 / 方块标签。桶装与流体互相换算；淬火回火过的件（mi:heat_treatment = 1）单独算一个节点。
 
 分维度跑四轮（规格 8.1）：
   1 只用主世界原版物品  2 加下界  3 加钻石  4 加末地和下界之星
@@ -151,7 +151,7 @@ def ingredient_options(ing):
         items = ing["items"]
         ids = expand(items[1:], ITEM_TAGS) if isinstance(items, str) and items.startswith("#") else (
             [items] if isinstance(items, str) else items)
-        suffix = "@ht" if "mi:heat_treatment" in ing.get("components", {}) else ""
+        suffix = "@ht" if ing.get("components", {}).get("mi:heat_treatment") == 1 else ""
         return [i + suffix for i in ids]
     if "item" in ing:
         return [ing["item"]]
@@ -208,7 +208,7 @@ def read_recipes():
             outs = []
             for o in d.get("item_outputs", []):
                 r = o["result"]
-                outs.append(r["id"] + ("@ht" if "mi:heat_treatment" in r.get("components", {}) else ""))
+                outs.append(r["id"] + ("@ht" if r.get("components", {}).get("mi:heat_treatment") == 1 else ""))
             outs += ["fluid:" + f["fluid"] for f in d.get("fluid_outputs", [])]
             needs = [("process", d["process"], d)]
             recipes.append(Recipe(rid, inputs, outs, needs))

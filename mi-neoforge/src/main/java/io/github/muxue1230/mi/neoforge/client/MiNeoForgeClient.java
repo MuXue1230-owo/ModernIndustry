@@ -19,12 +19,18 @@ public final class MiNeoForgeClient {
     private MiNeoForgeClient() {}
 
     /** MI 的流体共用原版水的灰度贴图，按流体颜色着色。 */
-    /** 热处理过的件：提示寿命倍数。 */
+    /** 热处理过的件：提示热处理状态、硬度等级变化和寿命倍数。 */
     @SubscribeEvent
     public static void heatTreatmentTooltip(net.neoforged.neoforge.event.entity.player.ItemTooltipEvent event) {
-        Integer t = event.getItemStack().get(io.github.muxue1230.mi.core.registry.MiDataComponents.HEAT_TREATMENT.get());
-        if (t != null && t >= 1) event.getToolTip().add(net.minecraft.network.chat.Component.translatable("mi.tooltip.heat_treated")
-                .withStyle(net.minecraft.ChatFormatting.GOLD));
+        int t = io.github.muxue1230.mi.core.registry.MiDataComponents.treatment(event.getItemStack());
+        if (t == 0) return;
+        event.getToolTip().add(net.minecraft.network.chat.Component.translatable("mi.tooltip.heat_treatment",
+                net.minecraft.network.chat.Component.translatable("mi.heat_treatment." + t)).withStyle(net.minecraft.ChatFormatting.GOLD));
+        int shift = io.github.muxue1230.mi.core.registry.MiDataComponents.hardnessShift(t);
+        event.getToolTip().add(net.minecraft.network.chat.Component.translatable("mi.tooltip.hardness_shift",
+                        (shift > 0 ? "+" : "") + shift,
+                        String.format(java.util.Locale.ROOT, "%.2f", io.github.muxue1230.mi.core.registry.MiDataComponents.lifeFactor(t)).replaceAll("0+$", "").replaceAll("\\.$", ""))
+                .withStyle(net.minecraft.ChatFormatting.GRAY));
     }
 
     @SubscribeEvent
