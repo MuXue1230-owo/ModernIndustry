@@ -212,18 +212,21 @@ jobs:
             sleep 1
           done
           if grep -q 'Done (' server.log; then
+            # 放一个现代工业的方块，能放下就说明模组真的加载并注册了方块
+            echo 'setblock 0 100 0 mi:machine_casing' > console
+            for i in $(seq 1 20); do grep -qE 'Changed the block|Could not set the block|Unknown block' server.log && break; sleep 1; done
             echo stop > console
             for i in $(seq 1 60); do kill -0 $PID 2>/dev/null || break; sleep 1; done
             kill $PID 2>/dev/null || true
           else
             kill $PID 2>/dev/null || true
           fi
-          grep -nE 'Loading [0-9]+ mods|mi@|Done \(' server.log | head -20 || true
+          grep -nE 'Done \(|setblock|Changed the block' server.log | head -20 || true
           if grep -nE 'NoClassDefFoundError|ClassNotFoundException|Failed to create mod instance|Mod loading has failed|Exception in server tick loop' server.log; then
             echo "::error::用发布 jar 启动服务器时出错"; tail -80 server.log; exit 1
           fi
           grep -q 'Done (' server.log || { echo "::error::服务器没有启动完成"; tail -80 server.log; exit 1; }
-          grep -qiE 'Modern Industry|modern-industry-neoforge|\bmi\b' server.log || { echo "::error::日志里没看到模组被加载"; exit 1; }
+          grep -n 'Changed the block' server.log || { echo "::error::放不下 mi:machine_casing，模组没有加载"; tail -40 server.log; exit 1; }
       - name: Server log
         if: always()
         uses: actions/upload-artifact@v5

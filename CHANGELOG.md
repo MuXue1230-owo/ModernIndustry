@@ -2,6 +2,12 @@
 
 ## 未发布 / Unreleased
 
+### 修复 / Fixes
+
+- **0.2.0 发布包启动即崩**（issue #4）：发布 jar 里没有游戏测试的夹具类，模组入口却直接调用它，装进普通的客户端或服务器在加载模组时就 `NoClassDefFoundError`。现在只在开发环境按名字调用；CI 新增两道检查，用打出来的 jar 真的启动一次服务器。 / **0.2.0 release jar crashed on startup** (issue #4): the mod entry point called a game test fixture class that is not in the release jar, so any normal client or server failed with `NoClassDefFoundError` while loading mods. It is now only looked up by name in development; CI gained two checks and starts a real server from the built jar.
+
+- **铅锭、不合格合金锭图标**：原来画成一团圆块，改成和其他金属锭一样的锭形。 / **Lead ingot and off-spec alloy icons**: drawn as round lumps before, now the same ingot shape as every other metal ingot.
+
 ### 设施与工艺 / Facilities and processes
 
 - **蒸汽时代的动力**：新增小型蒸汽机（3×2×3，低压或高压蒸汽 → 120 rpm、最大 20 kW 轴功，乏汽冷凝回水）、水车（单方块，每面贴着流水 500 W，最多 2 kW）和蒸汽锤（低压蒸汽把锭锻成板，不用电）。汽轮机组成型之前就能带直流发电机和颚式破碎机。 / **Steam-age power**: new small steam engine (3×2×3, low or high pressure steam → 120 rpm, up to 20 kW of shaft power, exhaust condenses back to water), water wheel (single block, 500 W per face touching flowing water, up to 2 kW) and steam hammer (forges ingots into plates with low pressure steam, no electricity). DC generators and jaw crushers can run before the turbine set is built.

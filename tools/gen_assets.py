@@ -167,6 +167,18 @@ def item_blob(seed, base, var, shape="lump"):
     rnd = random.Random(seed)
     img = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
     px = img.load()
+    if shape == "ingot":
+        # 和材料体系的锭同一个形状：取 mi-material 的灰度锭模板，按底色相乘（同游戏里物品染色的算法）
+        tpl = Image.open(os.path.join(ROOT, "mi-material", "src", "main", "resources", "assets", "mi",
+                                      "textures", "item", "material", "ingot.png")).convert("RGBA")
+        tp = tpl.load()
+        for y in range(16):
+            for x in range(16):
+                r, g, b, a = tp[x, y]
+                if a:
+                    d = rnd.randint(-var, var) // 3
+                    px[x, y] = tuple(max(0, min(255, c * v // 255 + d)) for c, v in zip(base, (r, g, b))) + (a,)
+        return img
     if shape == "rod":
         dr = ImageDraw.Draw(img)
         dr.line([3, 13, 12, 4], fill=base + (255,), width=3)
