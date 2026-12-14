@@ -5,6 +5,7 @@
     "top": "mi:block/hand_crusher_top",
     "hopper": "mi:block/hand_crusher_hopper",
     "crank": "mi:block/hand_crusher_crank",
+    "grip": "mi:block/hand_crusher_grip",
     "particle": "mi:block/hand_crusher_side"
   },
   "elements": [
@@ -36,8 +37,7 @@
           "texture": "#top"
         },
         "down": {
-          "texture": "#side",
-          "cullface": "down"
+          "texture": "#side"
         }
       }
     },
@@ -76,13 +76,13 @@
     {
       "from": [
         15,
-        5,
-        7
+        4.5,
+        6.5
       ],
       "to": [
-        16,
-        7,
-        9
+        15.6,
+        7.5,
+        9.5
       ],
       "faces": {
         "north": {
@@ -110,77 +110,7 @@
             0,
             16,
             16
-          ],
-          "cullface": "east"
-        },
-        "west": {
-          "texture": "#crank",
-          "uv": [
-            0,
-            0,
-            16,
-            16
           ]
-        },
-        "up": {
-          "texture": "#crank",
-          "uv": [
-            0,
-            0,
-            16,
-            16
-          ]
-        },
-        "down": {
-          "texture": "#crank",
-          "uv": [
-            0,
-            0,
-            16,
-            16
-          ]
-        }
-      }
-    },
-    {
-      "from": [
-        15.5,
-        7,
-        7.5
-      ],
-      "to": [
-        16,
-        13,
-        8.5
-      ],
-      "faces": {
-        "north": {
-          "texture": "#crank",
-          "uv": [
-            0,
-            0,
-            16,
-            16
-          ]
-        },
-        "south": {
-          "texture": "#crank",
-          "uv": [
-            0,
-            0,
-            16,
-            16
-          ]
-        },
-        "east": {
-          "texture": "#crank",
-          "uv": [
-            0,
-            0,
-            16,
-            16
-          ],
-          "cullface": "east"
         },
         "west": {
           "texture": "#crank",

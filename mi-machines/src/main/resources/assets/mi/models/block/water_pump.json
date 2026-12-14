@@ -6,6 +6,8 @@
     "fan": "mi:block/water_pump_fan",
     "pipe": "mi:block/water_pump_pipe",
     "motor": "mi:block/water_pump_motor",
+    "shaft": "mi:block/shaft",
+    "coupling": "mi:block/shaft_coupling",
     "particle": "mi:block/machine_base"
   },
   "elements": [
@@ -37,8 +39,7 @@
           "texture": "#base"
         },
         "down": {
-          "texture": "#base",
-          "cullface": "down"
+          "texture": "#base"
         }
       }
     },
@@ -46,12 +47,12 @@
       "from": [
         3,
         2,
-        3
+        2
       ],
       "to": [
         13,
         11,
-        13
+        11
       ],
       "faces": {
         "north": {
@@ -83,7 +84,7 @@
       "to": [
         10,
         8,
-        3
+        2
       ],
       "faces": {
         "north": {
@@ -93,8 +94,7 @@
             0,
             16,
             16
-          ],
-          "cullface": "north"
+          ]
         },
         "south": {
           "texture": "#pipe",
@@ -147,12 +147,12 @@
       "from": [
         6,
         11,
-        6
+        4.5
       ],
       "to": [
         10,
         16,
-        10
+        8.5
       ],
       "faces": {
         "north": {
@@ -198,8 +198,7 @@
             0,
             16,
             16
-          ],
-          "cullface": "up"
+          ]
         },
         "down": {
           "texture": "#pipe",
@@ -215,13 +214,13 @@
     {
       "from": [
         5,
-        11,
-        9
+        4,
+        13.5
       ],
       "to": [
         11,
-        15,
-        15
+        10,
+        16
       ],
       "faces": {
         "north": {
@@ -277,6 +276,38 @@
             16,
             16
           ]
+        }
+      }
+    },
+    {
+      "from": [
+        6.5,
+        2,
+        13.5
+      ],
+      "to": [
+        9.5,
+        4,
+        15.5
+      ],
+      "faces": {
+        "north": {
+          "texture": "#base"
+        },
+        "south": {
+          "texture": "#base"
+        },
+        "east": {
+          "texture": "#base"
+        },
+        "west": {
+          "texture": "#base"
+        },
+        "up": {
+          "texture": "#base"
+        },
+        "down": {
+          "texture": "#base"
         }
       }
     }

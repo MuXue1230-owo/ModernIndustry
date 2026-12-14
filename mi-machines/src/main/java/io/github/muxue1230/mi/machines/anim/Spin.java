@@ -14,9 +14,11 @@ public final class Spin {
         return tag;
     }
 
-    /** 是不是只带动画转速的同步数据（客户端 loadAdditional 里先判断，是就只读这一个值）。 */
+    /** 是不是只带动画数据的同步包（客户端 loadAdditional 里先判断，是就只读动画值）：所有键都以 mi_anim 开头。 */
     public static boolean isSync(net.minecraft.nbt.CompoundTag tag) {
-        return tag.contains(SYNC_KEY) && tag.size() == 1;
+        if (!tag.contains(SYNC_KEY)) return false;
+        for (String k : tag.getAllKeys()) if (!k.startsWith(SYNC_KEY)) return false;
+        return true;
     }
 
     private float rpm;

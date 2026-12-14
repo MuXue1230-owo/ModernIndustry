@@ -1,10 +1,7 @@
 {
   "variants": {
-    "powered=false": {
+    "": {
       "model": "mi:block/electric_motor"
-    },
-    "powered=true": {
-      "model": "mi:block/electric_motor_running"
     }
   }
 }

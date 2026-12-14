@@ -42,7 +42,21 @@ public final class KineticRenderer<T extends BlockEntity & Spinning> implements 
         ORBIT
     }
 
-    public record Part(ModelResourceLocation model, Vector3f pivot, Vector3f axis, Motion motion, float ratio, float amp, float phase) {
+    public record Part(ModelResourceLocation model, Vector3f pivot, Vector3f axis, Motion motion, float ratio, float amp, float phase, int group) {
+        public Part(ModelResourceLocation model, Vector3f pivot, Vector3f axis, Motion motion, float ratio, float amp, float phase) {
+            this(model, pivot, axis, motion, ratio, amp, phase, 0);
+        }
+
+        /** 归到第 g 组转速（见 {@link Spinning#animRpm(int)}）。 */
+        public Part group(int g) {
+            return new Part(model, pivot, axis, motion, ratio, amp, phase, g);
+        }
+
+        /** 加一个相位偏移（度）。 */
+        public Part shift(float degrees) {
+            return new Part(model, pivot, axis, motion, ratio, amp, phase + degrees, group);
+        }
+
         public static Part rotate(ModelResourceLocation m, float px, float py, float pz, Direction.Axis a, float ratio) {
             return new Part(m, new Vector3f(px, py, pz), unit(a), Motion.ROTATE, ratio, 0, 0);
         }
@@ -72,12 +86,14 @@ public final class KineticRenderer<T extends BlockEntity & Spinning> implements 
     private final List<Part> parts;
     private final RenderType type;
     private final double reach;
+    private final int groups;
 
     private KineticRenderer(float maxDegPerTick, List<Part> parts, RenderType type, double reach) {
         this.maxDegPerTick = maxDegPerTick;
         this.parts = parts;
         this.type = type;
         this.reach = reach;
+        this.groups = parts.stream().mapToInt(Part::group).max().orElse(0) + 1;
     }
 
     public static <T extends BlockEntity & Spinning> Builder<T> builder() {
@@ -137,10 +153,13 @@ public final class KineticRenderer<T extends BlockEntity & Spinning> implements 
     public void render(T be, float partial, PoseStack pose, MultiBufferSource buffers, int light, int overlay) {
         if (be.getLevel() == null) return;
         long time = be.getLevel().getGameTime();
-        Spin spin = be.spin();
         boolean animate = io.github.muxue1230.mi.core.config.MiClientConfig.animations();
-        spin.set(time, animate ? be.animRpm() : 0, maxDegPerTick);
-        float phase = animate ? spin.angle(time, partial) : 0;
+        float[] phases = new float[groups];
+        for (int g = 0; g < groups; g++) {
+            Spin spin = be.spin(g);
+            spin.set(time, animate ? be.animRpm(g) : 0, maxDegPerTick);
+            phases[g] = animate ? spin.angle(time, partial) : 0;
+        }
         BlockState state = be.getBlockState();
         pose.pushPose();
         pose.translate(0.5, 0.5, 0.5);
@@ -148,7 +167,7 @@ public final class KineticRenderer<T extends BlockEntity & Spinning> implements 
         pose.translate(-0.5, -0.5, -0.5);
         for (Part p : parts) {
             pose.pushPose();
-            move(pose, p, phase);
+            move(pose, p, phases[p.group()]);
             BakedModel model = Minecraft.getInstance().getModelManager().getModel(p.model());
             Minecraft.getInstance().getBlockRenderer().getModelRenderer().renderModel(pose.last(), buffers.getBuffer(type),
                     state, model, 1, 1, 1, light, OverlayTexture.NO_OVERLAY, ModelData.EMPTY, type);

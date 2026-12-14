@@ -95,7 +95,32 @@ public class GearboxBlock extends Block implements EntityBlock {
         return (ServerLevel) level;
     }
 
-    public static class GearboxBlockEntity extends BlockEntity implements EnergyEndpoints.Sided, io.github.muxue1230.mi.core.gui.GuiDevice {
+    public static class GearboxBlockEntity extends BlockEntity implements EnergyEndpoints.Sided, io.github.muxue1230.mi.core.gui.GuiDevice, io.github.muxue1230.mi.machines.anim.Spinning {
+        /** 动画：第 0 组是输入轴，第 1 组是输出轴（输入转速 × 变速比）。 */
+        private final io.github.muxue1230.mi.machines.anim.Spin spinIn = new io.github.muxue1230.mi.machines.anim.Spin(), spinOut = new io.github.muxue1230.mi.machines.anim.Spin();
+        private float animIn, animRatio = 1, sentIn, sentRatio;
+
+        @Override public io.github.muxue1230.mi.machines.anim.Spin spin() { return spinIn; }
+        @Override public io.github.muxue1230.mi.machines.anim.Spin spin(int group) { return group == 1 ? spinOut : spinIn; }
+        @Override public float animRpm() { return animIn; }
+        @Override public float animRpm(int group) { return group == 1 ? animIn * animRatio : animIn; }
+
+        private CompoundTag animTag() {
+            CompoundTag t = io.github.muxue1230.mi.machines.anim.Spin.syncTag(sentIn);
+            t.putFloat(io.github.muxue1230.mi.machines.anim.Spin.SYNC_KEY + "_ratio", sentRatio);
+            return t;
+        }
+
+        @Override
+        public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
+            return animTag();
+        }
+
+        @Override
+        public @Nullable net.minecraft.network.protocol.Packet<net.minecraft.network.protocol.game.ClientGamePacketListener> getUpdatePacket() {
+            return net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket.create(this);
+        }
+
         @Override
         public void writeGui(io.github.muxue1230.mi.core.gui.GuiWriter out) {
             ServerLevel sl = (ServerLevel) level;
@@ -209,6 +234,14 @@ public class GearboxBlock extends Block implements EntityBlock {
         }
 
         void tick(ServerLevel level) {
+            if (level.getGameTime() % 10 == 0) {
+                float in = (float) inputRpm(level), r = (float) ratio();
+                if (io.github.muxue1230.mi.machines.anim.Spin.worthSending(sentIn, in) || r != sentRatio) {
+                    sentIn = in;
+                    sentRatio = r;
+                    level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), net.minecraft.world.level.block.Block.UPDATE_CLIENTS);
+                }
+            }
             // 没存能量也要让输出网络求解：负载扭矩靠它传回输入侧，堵转才不会自己解开
             Direction f = facing();
             // 输出面直接贴着机械轴口：直接送；接着传动轴：让输出网络求解
@@ -230,6 +263,11 @@ public class GearboxBlock extends Block implements EntityBlock {
         @Override
         protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
             super.loadAdditional(tag, registries);
+            if (io.github.muxue1230.mi.machines.anim.Spin.isSync(tag)) {
+                animIn = tag.getFloat(io.github.muxue1230.mi.machines.anim.Spin.SYNC_KEY);
+                animRatio = tag.contains(io.github.muxue1230.mi.machines.anim.Spin.SYNC_KEY + "_ratio") ? tag.getFloat(io.github.muxue1230.mi.machines.anim.Spin.SYNC_KEY + "_ratio") : 1;
+                return;
+            }
             stored = tag.getLong("stored");
             ratioIndex = Math.floorMod(tag.getInt("ratio"), RATIOS.length);
         }

@@ -66,7 +66,22 @@ public class ElectricMotorBlock extends Block implements EntityBlock {
         return InteractionResult.sidedSuccess(level.isClientSide);
     }
 
-    public static class MotorBlockEntity extends BlockEntity implements EnergyEndpoints.Multi, io.github.muxue1230.mi.core.gui.GuiDevice {
+    public static class MotorBlockEntity extends BlockEntity implements EnergyEndpoints.Multi, io.github.muxue1230.mi.core.gui.GuiDevice, io.github.muxue1230.mi.machines.anim.Spinning {
+        private final io.github.muxue1230.mi.machines.anim.Spin spin = new io.github.muxue1230.mi.machines.anim.Spin();
+
+        @Override
+        public io.github.muxue1230.mi.machines.anim.Spin spin() {
+            return spin;
+        }
+
+        /** 客户端动画：运行中（powered）就转，转速和轴网显示一致。 */
+        @Override
+        public float animRpm() {
+            BlockState s = getBlockState();
+            return s.hasProperty(net.minecraft.world.level.block.state.properties.BlockStateProperties.POWERED)
+                    && s.getValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.POWERED) ? 120f : 0f;
+        }
+
         @Override
         public void writeGui(io.github.muxue1230.mi.core.gui.GuiWriter out) {
             out.bar(Component.translatable("mi.gui.electric"), (double) electric.stored() / electric.capacity(), 0xFFE8C43A,

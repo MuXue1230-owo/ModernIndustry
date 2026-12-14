@@ -90,7 +90,35 @@ public class HandCrusherBlock extends Block implements EntityBlock {
     }
 
     /** 摇柄就是它的操作方式，不开界面；实现 GuiDevice 只为让 Jade 显示进度。 */
-    public static class CrusherBlockEntity extends BlockEntity implements io.github.muxue1230.mi.core.gui.GuiDevice {
+    public static class CrusherBlockEntity extends BlockEntity implements io.github.muxue1230.mi.core.gui.GuiDevice, io.github.muxue1230.mi.machines.anim.Spinning {
+        /** 摇把动画：每摇一下转一整圈（60 rpm 转 20 tick）。 */
+        private final io.github.muxue1230.mi.machines.anim.Spin spin = new io.github.muxue1230.mi.machines.anim.Spin();
+        private long crankAt = -100;
+        private int crankCount;
+        /** 客户端：上次收到的摇动计数（还没收到过时不播放）。 */
+        private int seenCount = Integer.MIN_VALUE;
+
+        @Override public io.github.muxue1230.mi.machines.anim.Spin spin() { return spin; }
+
+        @Override
+        public float animRpm() {
+            return level != null && level.getGameTime() - crankAt < 20 ? 60f : 0f;
+        }
+
+        private CompoundTag animTag() {
+            return io.github.muxue1230.mi.machines.anim.Spin.syncTag(crankCount);
+        }
+
+        @Override
+        public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
+            return animTag();
+        }
+
+        @Override
+        public @Nullable net.minecraft.network.protocol.Packet<net.minecraft.network.protocol.game.ClientGamePacketListener> getUpdatePacket() {
+            return net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket.create(this);
+        }
+
         @Override
         public void writeGui(io.github.muxue1230.mi.core.gui.GuiWriter out) {
             RecipeHolder<ProcessRecipe> h = level == null ? null : recipeFor(level, input);
@@ -131,6 +159,8 @@ public class HandCrusherBlock extends Block implements EntityBlock {
             if (h == null) return false;
             ProcessRecipe r = h.value();
             cranks++;
+            crankCount++;
+            level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);
             if (player != null) player.causeFoodExhaustion(0.3f);
             level.playSound(null, worldPosition, SoundEvents.GRINDSTONE_USE, SoundSource.BLOCKS, 0.5f, 1.2f);
             if (cranks < r.duration()) {
@@ -159,6 +189,13 @@ public class HandCrusherBlock extends Block implements EntityBlock {
         @Override
         protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
             super.loadAdditional(tag, registries);
+            if (io.github.muxue1230.mi.machines.anim.Spin.isSync(tag)) {
+                // 客户端收到新的摇动计数：从现在起转一圈
+                int c = (int) tag.getFloat(io.github.muxue1230.mi.machines.anim.Spin.SYNC_KEY);
+                if (seenCount != Integer.MIN_VALUE && c != seenCount && level != null) crankAt = level.getGameTime();
+                seenCount = c;
+                return;
+            }
             input = tag.contains("input", Tag.TAG_COMPOUND) ? ItemStack.parseOptional(registries, tag.getCompound("input")) : ItemStack.EMPTY;
             cranks = tag.getInt("cranks");
         }

@@ -57,7 +57,20 @@ public class CreativeSourceBlock extends Block implements EntityBlock {
     }
 
     /** 无限能源：每个求解周期最多送出 1 MJ（电）或 100 kJ（机械）。 */
-    public static class CreativeSourceBlockEntity extends BlockEntity implements EnergyEndpoint {
+    public static class CreativeSourceBlockEntity extends BlockEntity implements EnergyEndpoint, io.github.muxue1230.mi.machines.anim.Spinning {
+        private final io.github.muxue1230.mi.machines.anim.Spin spin = new io.github.muxue1230.mi.machines.anim.Spin();
+
+        @Override
+        public io.github.muxue1230.mi.machines.anim.Spin spin() {
+            return spin;
+        }
+
+        /** 创造马达按输出转速转；创造发电机没有转速，慢慢转着看得出是活的。 */
+        @Override
+        public float animRpm() {
+            return block().rpm > 0 ? (float) block().rpm : 30f;
+        }
+
         public CreativeSourceBlockEntity(BlockPos pos, BlockState state) {
             super(io.github.muxue1230.mi.machines.MiPower.CREATIVE_SOURCE_BLOCK_ENTITY.get(), pos, state);
         }

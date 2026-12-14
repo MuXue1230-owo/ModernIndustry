@@ -741,6 +741,12 @@ def main():
     art_acdc.paint(tex, ASSETS, write_json)  # 交直流电网新增方块
     import art_kinetic  # noqa: E402
     art_kinetic.apply(mi_style.Writer(ASSETS))  # 会动的方块：静止模型 + 动画部件模型
+    import art_machines_anim  # noqa: E402
+    art_machines_anim.apply(mi_style.Writer(ASSETS))  # 单方块机器的动画部件
+    for stale in ("electric_motor_running", "air_blower_running"):  # 改由渲染器转动，不再用动画贴图换模型
+        p = os.path.join(ASSETS, "models", "block", stale + ".json")
+        if os.path.exists(p):
+            os.remove(p)
     used = set()
     mdir = os.path.join(ASSETS, "models")
     for sub in ("block", "item"):

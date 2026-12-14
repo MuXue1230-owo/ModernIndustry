@@ -68,7 +68,22 @@ public class AirBlowerBlock extends Block implements EntityBlock {
         };
     }
 
-    public static class BlowerBlockEntity extends BlockEntity implements EnergyEndpoint, io.github.muxue1230.mi.core.gui.GuiDevice {
+    public static class BlowerBlockEntity extends BlockEntity implements EnergyEndpoint, io.github.muxue1230.mi.core.gui.GuiDevice, io.github.muxue1230.mi.machines.anim.Spinning {
+        private final io.github.muxue1230.mi.machines.anim.Spin spin = new io.github.muxue1230.mi.machines.anim.Spin();
+
+        @Override
+        public io.github.muxue1230.mi.machines.anim.Spin spin() {
+            return spin;
+        }
+
+        /** 客户端动画：运行中（powered）就转，转速和轴网显示一致。 */
+        @Override
+        public float animRpm() {
+            BlockState s = getBlockState();
+            return s.hasProperty(net.minecraft.world.level.block.state.properties.BlockStateProperties.POWERED)
+                    && s.getValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.POWERED) ? 300f : 0f;
+        }
+
         @Override
         public void writeGui(io.github.muxue1230.mi.core.gui.GuiWriter out) {
             out.value(net.minecraft.network.chat.Component.translatable("mi.gui.air_rate"), MB_PER_TICK * 20 + " mB/s");

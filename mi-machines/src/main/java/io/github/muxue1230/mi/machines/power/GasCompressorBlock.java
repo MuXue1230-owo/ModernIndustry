@@ -96,7 +96,22 @@ public class GasCompressorBlock extends Block implements EntityBlock {
     }
 
     public static class CompressorBlockEntity extends BlockEntity implements EnergyEndpoint, FluidEndpoint.Sided,
-            io.github.muxue1230.mi.core.gui.GuiDevice, io.github.muxue1230.mi.api.control.ControlPoint {
+            io.github.muxue1230.mi.core.gui.GuiDevice, io.github.muxue1230.mi.api.control.ControlPoint, io.github.muxue1230.mi.machines.anim.Spinning {
+        private final io.github.muxue1230.mi.machines.anim.Spin spin = new io.github.muxue1230.mi.machines.anim.Spin();
+
+        @Override
+        public io.github.muxue1230.mi.machines.anim.Spin spin() {
+            return spin;
+        }
+
+        /** 客户端动画：运行中（powered）就转，转速和轴网显示一致。 */
+        @Override
+        public float animRpm() {
+            BlockState s = getBlockState();
+            return s.hasProperty(net.minecraft.world.level.block.state.properties.BlockStateProperties.POWERED)
+                    && s.getValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.POWERED) ? 90f : 0f;
+        }
+
         private final EnergyBuffer electric = new EnergyBuffer(EnergyMedium.ELECTRIC, VoltageTier.MV, RATED_POWER, RATED_POWER, RATED_POWER);
         /** 吸进来还没压的低压气体。 */
         private TemperedFluid intake = TemperedFluid.EMPTY;

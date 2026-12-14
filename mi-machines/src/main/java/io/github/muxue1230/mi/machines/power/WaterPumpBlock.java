@@ -130,7 +130,22 @@ public class WaterPumpBlock extends Block implements EntityBlock {
     }
 
     public static class PumpBlockEntity extends BlockEntity implements EnergyEndpoint, FluidEndpoint, io.github.muxue1230.mi.core.gui.GuiDevice,
-            io.github.muxue1230.mi.api.control.ControlPoint {
+            io.github.muxue1230.mi.api.control.ControlPoint, io.github.muxue1230.mi.machines.anim.Spinning {
+        private final io.github.muxue1230.mi.machines.anim.Spin spin = new io.github.muxue1230.mi.machines.anim.Spin();
+
+        @Override
+        public io.github.muxue1230.mi.machines.anim.Spin spin() {
+            return spin;
+        }
+
+        /** 客户端动画：运行中（powered）就转，转速和轴网显示一致。 */
+        @Override
+        public float animRpm() {
+            BlockState s = getBlockState();
+            return s.hasProperty(net.minecraft.world.level.block.state.properties.BlockStateProperties.POWERED)
+                    && s.getValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.POWERED) ? 120f : 0f;
+        }
+
         /** 信息网络：标签、启停、泵速（0–100 %）。 */
         private String label = "";
         private boolean enabled = true;

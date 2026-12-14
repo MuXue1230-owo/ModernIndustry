@@ -7,4 +7,13 @@ public interface Spinning {
 
     /** 客户端：现在该转多快（rpm，负数反转，0 停）。 */
     float animRpm();
+
+    /** 有几组各自转速的部件（如齿轮箱的输入轴和输出轴）；默认只有一组。 */
+    default Spin spin(int group) {
+        return spin();
+    }
+
+    default float animRpm(int group) {
+        return animRpm();
+    }
 }

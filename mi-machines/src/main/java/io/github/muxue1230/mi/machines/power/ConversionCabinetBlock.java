@@ -101,7 +101,29 @@ public class ConversionCabinetBlock extends Block implements EntityBlock {
         return InteractionResult.sidedSuccess(level.isClientSide);
     }
 
-    public static class CabinetBlockEntity extends BlockEntity implements EnergyEndpoints.Sided, GuiDevice {
+    public static class CabinetBlockEntity extends BlockEntity implements EnergyEndpoints.Sided, GuiDevice, io.github.muxue1230.mi.machines.anim.Spinning {
+        /** 直流发电机的转子动画：最近 2 秒内有轴功进来就按输入转速转。 */
+        private final io.github.muxue1230.mi.machines.anim.Spin spin = new io.github.muxue1230.mi.machines.anim.Spin();
+        private float animRpm, sentRpm;
+        private long lastTurn = -100;
+
+        @Override public io.github.muxue1230.mi.machines.anim.Spin spin() { return spin; }
+        @Override public float animRpm() { return animRpm; }
+
+        private CompoundTag animTag() {
+            return io.github.muxue1230.mi.machines.anim.Spin.syncTag(sentRpm);
+        }
+
+        @Override
+        public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
+            return animTag();
+        }
+
+        @Override
+        public @Nullable net.minecraft.network.protocol.Packet<net.minecraft.network.protocol.game.ClientGamePacketListener> getUpdatePacket() {
+            return net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket.create(this);
+        }
+
         private long stored;
         private long movedAcc, movedLastSecond;
         private int clock;
@@ -137,7 +159,10 @@ public class ConversionCabinetBlock extends Block implements EntityBlock {
             @Override public long accept(long joules, double rpm) {
                 long n = Math.max(0, Math.min(joules, capacity() - stored));
                 stored += n;
-                if (rpm > 0) inRpm = rpm;
+                if (rpm > 0) {
+                    inRpm = rpm;
+                    if (level != null) lastTurn = level.getGameTime();
+                }
                 if (n > 0) setChanged();
                 return n;
             }
@@ -188,6 +213,13 @@ public class ConversionCabinetBlock extends Block implements EntityBlock {
                 LineNetworks.get(level).pump(worldPosition, EnergyMedium.ELECTRIC);
             }
             if (kind().inMedium.equals(EnergyMedium.MECHANICAL)) LineNetworks.get(level).pump(worldPosition, EnergyMedium.MECHANICAL);
+            if (kind() == Kind.DC_GENERATOR && level.getGameTime() % 10 == 0) {
+                float v = level.getGameTime() - lastTurn <= 40 ? (float) inRpm : 0f;
+                if (io.github.muxue1230.mi.machines.anim.Spin.worthSending(sentRpm, v)) {
+                    sentRpm = v;
+                    level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), net.minecraft.world.level.block.Block.UPDATE_CLIENTS);
+                }
+            }
             if (++clock >= 20) {
                 clock = 0;
                 movedLastSecond = movedAcc;

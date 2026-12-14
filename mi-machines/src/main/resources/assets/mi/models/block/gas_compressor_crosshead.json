@@ -2,91 +2,64 @@
   "parent": "minecraft:block/block",
   "textures": {
     "base": "mi:block/machine_base",
-    "body": "mi:block/air_blower_body",
-    "fan": "mi:block/fan_spin",
-    "motor": "mi:block/air_blower_motor",
+    "body": "mi:block/gas_compressor_body",
+    "front": "mi:block/gas_compressor_front",
+    "cylinder": "mi:block/gas_compressor_cylinder",
+    "head": "mi:block/pipe_flange",
+    "pipe": "mi:block/steel_fluid_pipe",
+    "shaft": "mi:block/shaft",
+    "wheel": "mi:block/gas_compressor_wheel",
+    "wheel_face": "mi:block/flywheel_disc",
+    "cross": "mi:block/shaft_coupling",
     "particle": "mi:block/machine_base"
   },
   "elements": [
     {
       "from": [
-        1,
-        0,
-        1
+        6.5,
+        8.5,
+        6.5
       ],
       "to": [
-        15,
-        2,
-        15
+        9.5,
+        9.5,
+        9.5
       ],
       "faces": {
         "north": {
-          "texture": "#base"
+          "texture": "#cross"
         },
         "south": {
-          "texture": "#base"
+          "texture": "#cross"
         },
         "east": {
-          "texture": "#base"
+          "texture": "#cross"
         },
         "west": {
-          "texture": "#base"
+          "texture": "#cross"
         },
         "up": {
-          "texture": "#base"
+          "texture": "#cross"
         },
         "down": {
-          "texture": "#base",
-          "cullface": "down"
+          "texture": "#cross"
         }
       }
     },
     {
       "from": [
-        2,
-        2,
-        2
+        7.5,
+        9.5,
+        7.5
       ],
       "to": [
-        14,
-        12,
-        14
-      ],
-      "faces": {
-        "north": {
-          "texture": "#fan"
-        },
-        "south": {
-          "texture": "#body"
-        },
-        "east": {
-          "texture": "#body"
-        },
-        "west": {
-          "texture": "#body"
-        },
-        "up": {
-          "texture": "#fan"
-        },
-        "down": {
-          "texture": "#body"
-        }
-      }
-    },
-    {
-      "from": [
-        5,
-        12,
-        5
-      ],
-      "to": [
+        8.5,
         11,
-        15,
-        11
+        8.5
       ],
       "faces": {
         "north": {
-          "texture": "#motor",
+          "texture": "#shaft",
           "uv": [
             0,
             0,
@@ -95,7 +68,7 @@
           ]
         },
         "south": {
-          "texture": "#motor",
+          "texture": "#shaft",
           "uv": [
             0,
             0,
@@ -104,7 +77,7 @@
           ]
         },
         "east": {
-          "texture": "#motor",
+          "texture": "#shaft",
           "uv": [
             0,
             0,
@@ -113,7 +86,7 @@
           ]
         },
         "west": {
-          "texture": "#motor",
+          "texture": "#shaft",
           "uv": [
             0,
             0,
@@ -122,7 +95,7 @@
           ]
         },
         "up": {
-          "texture": "#motor",
+          "texture": "#shaft",
           "uv": [
             0,
             0,
@@ -131,7 +104,7 @@
           ]
         },
         "down": {
-          "texture": "#motor",
+          "texture": "#shaft",
           "uv": [
             0,
             0,
