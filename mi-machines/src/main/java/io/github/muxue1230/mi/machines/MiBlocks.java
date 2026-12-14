@@ -166,7 +166,7 @@ public final class MiBlocks {
     public static final RegistryRef<CasingBlock> BATTERY_MODULE = casing("battery_module", MapColor.COLOR_GREEN, SoundType.METAL, 4f);
     /** 反应釜模块：搅拌器、加热套、冷却盘管。 */
     public static final RegistryRef<io.github.muxue1230.mi.machines.module.MachineModuleBlock> AGITATOR =
-            module("agitator", Map.of(StructureCapability.STIRRING, 4000L));
+            animated("agitator", Map.of(StructureCapability.STIRRING, 4000L), 60);
     public static final RegistryRef<io.github.muxue1230.mi.machines.module.MachineModuleBlock> HEATING_JACKET = operation("heating_jacket", "heating");
     public static final RegistryRef<io.github.muxue1230.mi.machines.module.MachineModuleBlock> COOLING_COIL =
             module("cooling_coil", Map.of(StructureCapability.COOLING, 8000L));
@@ -187,10 +187,10 @@ public final class MiBlocks {
     public static final RegistryRef<io.github.muxue1230.mi.machines.module.MachineModuleBlock> ENERGY_METER =
             module("energy_meter", Map.of(io.github.muxue1230.mi.machines.logic.SubstationLogic.METER, 1L));
     /** 机加工中心的机床模块：车、铣、钻、磨，各提供一种工序能力。 */
-    public static final RegistryRef<io.github.muxue1230.mi.machines.module.MachineModuleBlock> LATHE = operation("lathe", "turning");
-    public static final RegistryRef<io.github.muxue1230.mi.machines.module.MachineModuleBlock> MILLING_MACHINE = operation("milling_machine", "milling");
-    public static final RegistryRef<io.github.muxue1230.mi.machines.module.MachineModuleBlock> DRILL_PRESS = operation("drill_press", "drilling");
-    public static final RegistryRef<io.github.muxue1230.mi.machines.module.MachineModuleBlock> GRINDER = operation("grinder", "grinding");
+    public static final RegistryRef<io.github.muxue1230.mi.machines.module.MachineModuleBlock> LATHE = animated("lathe", op("turning"), 240);
+    public static final RegistryRef<io.github.muxue1230.mi.machines.module.MachineModuleBlock> MILLING_MACHINE = animated("milling_machine", op("milling"), 240);
+    public static final RegistryRef<io.github.muxue1230.mi.machines.module.MachineModuleBlock> DRILL_PRESS = animated("drill_press", op("drilling"), 240);
+    public static final RegistryRef<io.github.muxue1230.mi.machines.module.MachineModuleBlock> GRINDER = animated("grinder", op("grinding"), 240);
     /** 装配工位的工具模块：装配机器人（紧固）、焊接单元（焊接）、检测台（检测）。 */
     public static final RegistryRef<io.github.muxue1230.mi.machines.module.MachineModuleBlock> ASSEMBLY_ROBOT = operation("assembly_robot", "fastening");
     public static final RegistryRef<io.github.muxue1230.mi.machines.module.MachineModuleBlock> SOLDERING_UNIT = operation("soldering_unit", "soldering");
@@ -225,6 +225,13 @@ public final class MiBlocks {
             CLEANROOM_CONTROLLER_ENTITY = MiRegistries.BLOCK_ENTITIES.register("cleanroom_controller",
             () -> io.github.muxue1230.mi.platform.MiPlatform.get().createBlockEntityType(
                     io.github.muxue1230.mi.machines.room.CleanroomControllerBlock.RoomBlockEntity::new, CLEANROOM_CONTROLLER.get()));
+
+    /** 带动画的模块共用一个方块实体（只在客户端转动画，不存数据）。 */
+    public static final RegistryRef<net.minecraft.world.level.block.entity.BlockEntityType<io.github.muxue1230.mi.machines.module.AnimatedModuleBlock.ModuleBlockEntity>>
+            ANIMATED_MODULE_ENTITY = MiRegistries.BLOCK_ENTITIES.register("animated_module",
+            () -> io.github.muxue1230.mi.platform.MiPlatform.get().createBlockEntityType(
+                    io.github.muxue1230.mi.machines.module.AnimatedModuleBlock.ModuleBlockEntity::new,
+                    AGITATOR.get(), LATHE.get(), MILLING_MACHINE.get(), DRILL_PRESS.get(), GRINDER.get()));
 
     /** 遗留占位方块：已删除内容经重映射表指到这里（不进创造物品栏）。 */
     public static final RegistryRef<io.github.muxue1230.mi.machines.world.LegacyPlaceholderBlock> LEGACY_PLACEHOLDER =
@@ -270,7 +277,18 @@ public final class MiBlocks {
     }
 
     static RegistryRef<io.github.muxue1230.mi.machines.module.MachineModuleBlock> operation(String name, String op) {
-        return module(name, Map.of(StructureCapability.operation(io.github.muxue1230.mi.api.MiConstants.id(op)), 1L));
+        return module(name, op(op));
+    }
+
+    private static Map<StructureCapability, Long> op(String op) {
+        return Map.of(StructureCapability.operation(io.github.muxue1230.mi.api.MiConstants.id(op)), 1L);
+    }
+
+    /** 带动画的模块（机床、搅拌器）：实体模型，结构运行时刀具 / 桨叶按 rpm 转。 */
+    static RegistryRef<io.github.muxue1230.mi.machines.module.MachineModuleBlock> animated(String name, Map<StructureCapability, Long> caps, float rpm) {
+        return register(name, () -> new io.github.muxue1230.mi.machines.module.AnimatedModuleBlock(BlockBehaviour.Properties.of()
+                .mapColor(MapColor.METAL).strength(4f, 6f).sound(SoundType.METAL).requiresCorrectToolForDrops().noOcclusion(),
+                io.github.muxue1230.mi.api.MiConstants.id(name), caps, rpm));
     }
 
     static RegistryRef<io.github.muxue1230.mi.machines.module.MachineModuleBlock> module(String name, Map<StructureCapability, Long> caps) {

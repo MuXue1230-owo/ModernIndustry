@@ -1,46 +1,242 @@
 {
   "parent": "minecraft:block/block",
   "textures": {
-    "side": "mi:block/milling_machine",
-    "top": "mi:block/milling_machine_top",
-    "particle": "mi:block/milling_machine"
+    "frame": "mi:block/machine_tool_bed",
+    "ways": "mi:block/machine_tool_ways",
+    "steel": "mi:block/machine_tool_steel",
+    "tool": "mi:block/machine_tool_cutter",
+    "stock": "mi:block/machine_tool_stock",
+    "panel": "mi:block/gas_compressor_front",
+    "motor": "mi:block/electric_motor_body",
+    "body": "mi:block/milling_machine_body",
+    "particle": "mi:block/machine_tool_bed"
   },
   "elements": [
     {
       "from": [
+        1,
         0,
-        0,
-        0
+        1
       ],
       "to": [
-        16,
-        16,
-        16
+        15,
+        2,
+        15
       ],
       "faces": {
         "north": {
-          "texture": "#side",
-          "cullface": "north"
+          "texture": "#frame"
         },
         "south": {
-          "texture": "#side",
-          "cullface": "south"
+          "texture": "#frame"
         },
         "east": {
-          "texture": "#side",
-          "cullface": "east"
+          "texture": "#frame"
         },
         "west": {
-          "texture": "#side",
-          "cullface": "west"
+          "texture": "#frame"
         },
         "up": {
-          "texture": "#top",
-          "cullface": "up"
+          "texture": "#frame"
         },
         "down": {
-          "texture": "#top",
-          "cullface": "down"
+          "texture": "#frame"
+        }
+      }
+    },
+    {
+      "from": [
+        4,
+        2,
+        10
+      ],
+      "to": [
+        12,
+        16,
+        15
+      ],
+      "faces": {
+        "north": {
+          "texture": "#body"
+        },
+        "south": {
+          "texture": "#body"
+        },
+        "east": {
+          "texture": "#body"
+        },
+        "west": {
+          "texture": "#body"
+        },
+        "up": {
+          "texture": "#body"
+        },
+        "down": {
+          "texture": "#body"
+        }
+      }
+    },
+    {
+      "from": [
+        4,
+        2,
+        2
+      ],
+      "to": [
+        12,
+        5,
+        10
+      ],
+      "faces": {
+        "north": {
+          "texture": "#body"
+        },
+        "south": {
+          "texture": "#body"
+        },
+        "east": {
+          "texture": "#body"
+        },
+        "west": {
+          "texture": "#body"
+        },
+        "up": {
+          "texture": "#body"
+        },
+        "down": {
+          "texture": "#body"
+        }
+      }
+    },
+    {
+      "from": [
+        4,
+        11,
+        3.5
+      ],
+      "to": [
+        12,
+        16,
+        10
+      ],
+      "faces": {
+        "north": {
+          "texture": "#body"
+        },
+        "south": {
+          "texture": "#body"
+        },
+        "east": {
+          "texture": "#body"
+        },
+        "west": {
+          "texture": "#body"
+        },
+        "up": {
+          "texture": "#body"
+        },
+        "down": {
+          "texture": "#body"
+        }
+      }
+    },
+    {
+      "from": [
+        6.5,
+        10.5,
+        5.5
+      ],
+      "to": [
+        9.5,
+        11,
+        8.5
+      ],
+      "faces": {
+        "north": {
+          "texture": "#steel"
+        },
+        "south": {
+          "texture": "#steel"
+        },
+        "east": {
+          "texture": "#steel"
+        },
+        "west": {
+          "texture": "#steel"
+        },
+        "up": {
+          "texture": "#steel"
+        },
+        "down": {
+          "texture": "#steel"
+        }
+      }
+    },
+    {
+      "from": [
+        12,
+        12,
+        5
+      ],
+      "to": [
+        12.6,
+        15,
+        8
+      ],
+      "faces": {
+        "north": {
+          "texture": "#panel",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        },
+        "south": {
+          "texture": "#panel",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        },
+        "east": {
+          "texture": "#panel",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        },
+        "west": {
+          "texture": "#panel",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        },
+        "up": {
+          "texture": "#panel",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        },
+        "down": {
+          "texture": "#panel",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
         }
       }
     }

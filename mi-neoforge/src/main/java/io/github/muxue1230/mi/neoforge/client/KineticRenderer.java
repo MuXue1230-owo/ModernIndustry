@@ -29,7 +29,7 @@ import java.util.function.Consumer;
  * 部件模型和方块模型同一朝向（正面朝北），先按方块状态转到实际朝向，再做部件自己的运动。
  * 渲染细节「最简」时部件停在初始位置。
  */
-public final class KineticRenderer<T extends BlockEntity & Spinning> implements BlockEntityRenderer<T> {
+public final class KineticRenderer<T extends BlockEntity> implements BlockEntityRenderer<T> {
     /** 部件怎么动。 */
     public enum Motion {
         /** 绕轴转，角度 = 相位 × ratio。 */
@@ -42,19 +42,25 @@ public final class KineticRenderer<T extends BlockEntity & Spinning> implements 
         ORBIT
     }
 
-    public record Part(ModelResourceLocation model, Vector3f pivot, Vector3f axis, Motion motion, float ratio, float amp, float phase, int group) {
+    public record Part(ModelResourceLocation model, Vector3f pivot, Vector3f axis, Motion motion, float ratio, float amp, float phase, int group,
+                       Vector3f offset) {
         public Part(ModelResourceLocation model, Vector3f pivot, Vector3f axis, Motion motion, float ratio, float amp, float phase) {
-            this(model, pivot, axis, motion, ratio, amp, phase, 0);
+            this(model, pivot, axis, motion, ratio, amp, phase, 0, new Vector3f());
         }
 
         /** 归到第 g 组转速（见 {@link Spinning#animRpm(int)}）。 */
         public Part group(int g) {
-            return new Part(model, pivot, axis, motion, ratio, amp, phase, g);
+            return new Part(model, pivot, axis, motion, ratio, amp, phase, g, offset);
         }
 
         /** 加一个相位偏移（度）。 */
         public Part shift(float degrees) {
-            return new Part(model, pivot, axis, motion, ratio, amp, phase + degrees, group);
+            return new Part(model, pivot, axis, motion, ratio, amp, phase + degrees, group, offset);
+        }
+
+        /** 整个部件先平移（像素，模型坐标）：模型坐标只能在 −16..32 之内，伸到更远的部件（蒸汽机后面的飞轮）这样摆过去。 */
+        public Part at(float x, float y, float z) {
+            return new Part(model, pivot, axis, motion, ratio, amp, phase, group, new Vector3f(x, y, z));
         }
 
         public static Part rotate(ModelResourceLocation m, float px, float py, float pz, Direction.Axis a, float ratio) {
@@ -87,16 +93,18 @@ public final class KineticRenderer<T extends BlockEntity & Spinning> implements 
     private final RenderType type;
     private final double reach;
     private final int groups;
+    private final int lightBehind;
 
-    private KineticRenderer(float maxDegPerTick, List<Part> parts, RenderType type, double reach) {
+    private KineticRenderer(float maxDegPerTick, List<Part> parts, RenderType type, double reach, int lightBehind) {
         this.maxDegPerTick = maxDegPerTick;
         this.parts = parts;
         this.type = type;
         this.reach = reach;
+        this.lightBehind = lightBehind;
         this.groups = parts.stream().mapToInt(Part::group).max().orElse(0) + 1;
     }
 
-    public static <T extends BlockEntity & Spinning> Builder<T> builder() {
+    public static <T extends BlockEntity> Builder<T> builder() {
         return new Builder<>();
     }
 
@@ -107,11 +115,12 @@ public final class KineticRenderer<T extends BlockEntity & Spinning> implements 
     /** 所有渲染器用到的部件模型，要在 ModelEvent.RegisterAdditional 里登记。 */
     public static final List<ModelResourceLocation> MODELS = new ArrayList<>();
 
-    public static final class Builder<T extends BlockEntity & Spinning> {
+    public static final class Builder<T extends BlockEntity> {
         private float cap = 22.5f;
         private final List<Part> parts = new ArrayList<>();
         private RenderType type = RenderType.cutout();
         private double reach = 0;
+        private int lightBehind = 0;
 
         private Builder() {
         }
@@ -144,20 +153,38 @@ public final class KineticRenderer<T extends BlockEntity & Spinning> implements 
             return this;
         }
 
+        /**
+         * 部件画在方块后面第 n 格（多方块控制器：控制器本身不透光，按它自己的位置取亮度部件会是黑的），
+         * 亮度改取那一格的。
+         */
+        public Builder<T> lightBehind(int n) {
+            lightBehind = n;
+            return this;
+        }
+
         public KineticRenderer<T> build() {
-            return new KineticRenderer<>(cap, List.copyOf(parts), type, reach);
+            return new KineticRenderer<>(cap, List.copyOf(parts), type, reach, lightBehind);
         }
     }
 
     @Override
     public void render(T be, float partial, PoseStack pose, MultiBufferSource buffers, int light, int overlay) {
+        draw(be, (Spinning) be, partial, pose, buffers, light);
+    }
+
+    /** 方块实体自己不带转速（多方块控制器、模块）时，由调用方给一个 {@link Spinning}。 */
+    public void draw(BlockEntity be, Spinning anim, float partial, PoseStack pose, MultiBufferSource buffers, int light) {
         if (be.getLevel() == null) return;
+        if (lightBehind > 0 && be.getBlockState().hasProperty(BlockStateProperties.HORIZONTAL_FACING)) {
+            light = net.minecraft.client.renderer.LevelRenderer.getLightColor(be.getLevel(),
+                    be.getBlockPos().relative(be.getBlockState().getValue(BlockStateProperties.HORIZONTAL_FACING).getOpposite(), lightBehind));
+        }
         long time = be.getLevel().getGameTime();
         boolean animate = io.github.muxue1230.mi.core.config.MiClientConfig.animations();
         float[] phases = new float[groups];
         for (int g = 0; g < groups; g++) {
-            Spin spin = be.spin(g);
-            spin.set(time, animate ? be.animRpm(g) : 0, maxDegPerTick);
+            Spin spin = anim.spin(g);
+            spin.set(time, animate ? anim.animRpm(g) : 0, maxDegPerTick);
             phases[g] = animate ? spin.angle(time, partial) : 0;
         }
         BlockState state = be.getBlockState();
@@ -167,6 +194,7 @@ public final class KineticRenderer<T extends BlockEntity & Spinning> implements 
         pose.translate(-0.5, -0.5, -0.5);
         for (Part p : parts) {
             pose.pushPose();
+            if (p.offset().lengthSquared() > 0) pose.translate(p.offset().x / 16f, p.offset().y / 16f, p.offset().z / 16f);
             move(pose, p, phases[p.group()]);
             BakedModel model = Minecraft.getInstance().getModelManager().getModel(p.model());
             Minecraft.getInstance().getBlockRenderer().getModelRenderer().renderModel(pose.last(), buffers.getBuffer(type),
@@ -240,12 +268,20 @@ public final class KineticRenderer<T extends BlockEntity & Spinning> implements 
 
     @Override
     public AABB getRenderBoundingBox(T be) {
+        return box(be);
+    }
+
+    public AABB box(BlockEntity be) {
         AABB box = new AABB(be.getBlockPos());
         return reach > 0 ? box.inflate(reach) : box;
     }
 
     @Override
     public boolean shouldRenderOffScreen(T be) {
+        return reach > 0;
+    }
+
+    public boolean offScreen() {
         return reach > 0;
     }
 

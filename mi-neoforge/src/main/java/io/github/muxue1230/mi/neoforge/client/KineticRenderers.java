@@ -30,6 +30,10 @@ public final class KineticRenderers {
         return KineticRenderer.builder();
     }
 
+    private static <T extends BlockEntity & Spinning> KineticRenderer.Builder<T> m() {
+        return KineticRenderer.builder();
+    }
+
     private static Part spinX(String m, float px, float py, float pz) {
         return Part.rotate(model(m), px, py, pz, Direction.Axis.X, 1);
     }
@@ -94,6 +98,33 @@ public final class KineticRenderers {
             KineticRenderers.<io.github.muxue1230.mi.machines.transport.HandCrusherBlock.CrusherBlockEntity>b()
                     .part(spinX("hand_crusher_handle", 16, 6, 8)).reach(0.25).build();
 
+    // ---- 模块：结构运行时刀具 / 砂轮 / 桨叶转（模块没有朝向）
+    /** 车床：卡盘和工件绕 x 轴（主轴，高 9 像素）转。 */
+    static final KineticRenderer<io.github.muxue1230.mi.machines.module.AnimatedModuleBlock.ModuleBlockEntity> LATHE = KineticRenderers.<io.github.muxue1230.mi.machines.module.AnimatedModuleBlock.ModuleBlockEntity>m()
+            .part(spinX("lathe_spindle", 8, 9, 8)).build();
+    /** 铣床：立铣刀绕竖轴转，工作台带着工件沿 x 慢慢来回走 4 像素。 */
+    static final KineticRenderer<io.github.muxue1230.mi.machines.module.AnimatedModuleBlock.ModuleBlockEntity> MILLING_MACHINE = KineticRenderers.<io.github.muxue1230.mi.machines.module.AnimatedModuleBlock.ModuleBlockEntity>m()
+            .part(Part.rotate(model("milling_machine_cutter"), 8, 8, 7, Direction.Axis.Y, 1))
+            .part(Part.slide(model("milling_machine_table"), Direction.Axis.X, 0.05f, 4, 0)).build();
+    /** 钻床：钻夹头和钻头绕竖轴转。 */
+    static final KineticRenderer<io.github.muxue1230.mi.machines.module.AnimatedModuleBlock.ModuleBlockEntity> DRILL_PRESS = KineticRenderers.<io.github.muxue1230.mi.machines.module.AnimatedModuleBlock.ModuleBlockEntity>m()
+            .part(Part.rotate(model("drill_press_spindle"), 8, 8, 7, Direction.Axis.Y, 1)).build();
+    /** 砂轮机：两头的砂轮绕 x 轴转。 */
+    static final KineticRenderer<io.github.muxue1230.mi.machines.module.AnimatedModuleBlock.ModuleBlockEntity> GRINDER = KineticRenderers.<io.github.muxue1230.mi.machines.module.AnimatedModuleBlock.ModuleBlockEntity>m()
+            .part(spinX("grinder_wheels", 8, 8.5f, 8)).build();
+    /** 搅拌器：轴和两层桨叶绕竖轴转。 */
+    static final KineticRenderer<io.github.muxue1230.mi.machines.module.AnimatedModuleBlock.ModuleBlockEntity> AGITATOR = KineticRenderers.<io.github.muxue1230.mi.machines.module.AnimatedModuleBlock.ModuleBlockEntity>m()
+            .part(spinY("agitator_impeller")).build();
+
+    // ---- 多方块：控制器的渲染器画结构里看得见的运动件
+    /** 蒸汽锤：控制器后面一格（两侧是铁栏杆）里的锤头，慢提快落砸在下面的铁砧上。 */
+    static final KineticRenderer<io.github.muxue1230.mi.multiblock.block.ControllerBlockEntity> STEAM_HAMMER = KineticRenderer.<io.github.muxue1230.mi.multiblock.block.ControllerBlockEntity>builder()
+            .part(Part.hammer(model("steam_hammer_ram"), 8)).lightBehind(1).reach(1.0).build();
+    /** 蒸汽机：结构背面伸出来的大飞轮（直径约 2.7 格）。模型坐标放不下，整体往后挪 29 像素。 */
+    static final KineticRenderer<io.github.muxue1230.mi.multiblock.block.ControllerBlockEntity> STEAM_ENGINE = KineticRenderer.<io.github.muxue1230.mi.multiblock.block.ControllerBlockEntity>builder()
+            .part(Part.rotate(model("steam_engine_flywheel"), 8, 8, 5, Direction.Axis.Z, 1).at(0, 0, 29))
+            .lightBehind(2).reach(2.5).build();
+
     /** 碰一下这个类，保证上面的部件模型都已收进列表。 */
     public static final Runnable MODELS_READY = () -> {};
 
@@ -110,6 +141,75 @@ public final class KineticRenderers {
         reg(event, MiPower.GAS_COMPRESSOR_BLOCK_ENTITY.get(), be -> COMPRESSOR);
         reg(event, MiPower.CONVERSION_CABINET_BLOCK_ENTITY.get(), be -> is(be, MiPower.DC_GENERATOR.get()) ? DC_GENERATOR : null);
         reg(event, MiTransport.HAND_CRUSHER_BLOCK_ENTITY.get(), be -> HAND_CRUSHER);
+        reg(event, io.github.muxue1230.mi.machines.MiBlocks.ANIMATED_MODULE_ENTITY.get(), be -> {
+            if (is(be, io.github.muxue1230.mi.machines.MiBlocks.LATHE.get())) return LATHE;
+            if (is(be, io.github.muxue1230.mi.machines.MiBlocks.MILLING_MACHINE.get())) return MILLING_MACHINE;
+            if (is(be, io.github.muxue1230.mi.machines.MiBlocks.DRILL_PRESS.get())) return DRILL_PRESS;
+            if (is(be, io.github.muxue1230.mi.machines.MiBlocks.GRINDER.get())) return GRINDER;
+            if (is(be, io.github.muxue1230.mi.machines.MiBlocks.AGITATOR.get())) return AGITATOR;
+            return null;
+        });
+        event.registerBlockEntityRenderer(io.github.muxue1230.mi.multiblock.MiMultiblock.CONTROLLER_BLOCK_ENTITY.get(), ctx -> new ControllerAnim());
+    }
+
+    /**
+     * 多方块控制器：控制器方块实体是通用的，不带转速。这里按控制器方块挑渲染器，
+     * 每个控制器在客户端配一个相位，结构成型且在运行（方块状态 formed + active）时按固定转速动。
+     */
+    static final class ControllerAnim implements BlockEntityRenderer<io.github.muxue1230.mi.multiblock.block.ControllerBlockEntity> {
+        private record Entry(KineticRenderer<io.github.muxue1230.mi.multiblock.block.ControllerBlockEntity> renderer, float rpm) {}
+
+        private static final class Phase implements Spinning {
+            private final io.github.muxue1230.mi.machines.anim.Spin spin = new io.github.muxue1230.mi.machines.anim.Spin();
+            private float rpm;
+
+            @Override
+            public io.github.muxue1230.mi.machines.anim.Spin spin() {
+                return spin;
+            }
+
+            @Override
+            public float animRpm() {
+                return rpm;
+            }
+        }
+
+        private final java.util.Map<io.github.muxue1230.mi.multiblock.block.ControllerBlockEntity, Phase> phases = new java.util.WeakHashMap<>();
+
+        private static @org.jetbrains.annotations.Nullable Entry pick(io.github.muxue1230.mi.multiblock.block.ControllerBlockEntity be) {
+            if (is(be, io.github.muxue1230.mi.machines.MiBlocks.STEAM_HAMMER_CONTROLLER.get())) return new Entry(STEAM_HAMMER, 40);
+            if (is(be, io.github.muxue1230.mi.machines.MiBlocks.STEAM_ENGINE_CONTROLLER.get())) return new Entry(STEAM_ENGINE, 60);
+            return null;
+        }
+
+        @Override
+        public void render(io.github.muxue1230.mi.multiblock.block.ControllerBlockEntity be, float partial, PoseStack pose, MultiBufferSource buffers, int light, int overlay) {
+            Entry e = pick(be);
+            if (e == null) return;
+            Phase p = phases.computeIfAbsent(be, k -> new Phase());
+            net.minecraft.world.level.block.state.BlockState s = be.getBlockState();
+            boolean running = s.getValue(io.github.muxue1230.mi.multiblock.block.MiBlockStateProperties.FORMED)
+                    && s.getValue(io.github.muxue1230.mi.multiblock.block.MiBlockStateProperties.ACTIVE);
+            p.rpm = running ? e.rpm() : 0;
+            e.renderer().draw(be, p, partial, pose, buffers, light);
+        }
+
+        @Override
+        public AABB getRenderBoundingBox(io.github.muxue1230.mi.multiblock.block.ControllerBlockEntity be) {
+            Entry e = pick(be);
+            return e != null ? e.renderer().box(be) : new AABB(be.getBlockPos());
+        }
+
+        @Override
+        public boolean shouldRenderOffScreen(io.github.muxue1230.mi.multiblock.block.ControllerBlockEntity be) {
+            Entry e = pick(be);
+            return e != null && e.renderer().offScreen();
+        }
+
+        @Override
+        public int getViewDistance() {
+            return 96;
+        }
     }
 
     private static boolean is(BlockEntity be, Block block) {

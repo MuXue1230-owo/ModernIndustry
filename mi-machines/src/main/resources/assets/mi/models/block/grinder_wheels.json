@@ -1,0 +1,380 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "frame": "mi:block/machine_tool_bed",
+    "ways": "mi:block/machine_tool_ways",
+    "steel": "mi:block/machine_tool_steel",
+    "tool": "mi:block/machine_tool_cutter",
+    "stock": "mi:block/machine_tool_stock",
+    "panel": "mi:block/gas_compressor_front",
+    "motor": "mi:block/electric_motor_body",
+    "body": "mi:block/grinder_body",
+    "end": "mi:block/electric_motor_end_bell",
+    "guard": "mi:block/grinder_guard",
+    "wheel": "mi:block/grinder_wheel_rim",
+    "wheel_face": "mi:block/grinder_wheel",
+    "particle": "mi:block/machine_tool_bed"
+  },
+  "elements": [
+    {
+      "from": [
+        0.6,
+        8.0,
+        7.5
+      ],
+      "to": [
+        15.4,
+        9.0,
+        8.5
+      ],
+      "faces": {
+        "north": {
+          "texture": "#steel",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        },
+        "south": {
+          "texture": "#steel",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        },
+        "east": {
+          "texture": "#steel",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        },
+        "west": {
+          "texture": "#steel",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        },
+        "up": {
+          "texture": "#steel",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        },
+        "down": {
+          "texture": "#steel",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        }
+      }
+    },
+    {
+      "from": [
+        1,
+        4.5,
+        6.3431
+      ],
+      "to": [
+        3.4,
+        12.5,
+        9.6569
+      ],
+      "faces": {
+        "north": {
+          "texture": "#wheel"
+        },
+        "south": {
+          "texture": "#wheel"
+        },
+        "east": {
+          "texture": "#wheel_face"
+        },
+        "west": {
+          "texture": "#wheel_face"
+        },
+        "up": {
+          "texture": "#wheel"
+        },
+        "down": {
+          "texture": "#wheel"
+        }
+      }
+    },
+    {
+      "from": [
+        1,
+        4.5,
+        6.3431
+      ],
+      "to": [
+        3.4,
+        12.5,
+        9.6569
+      ],
+      "faces": {
+        "north": {
+          "texture": "#wheel"
+        },
+        "south": {
+          "texture": "#wheel"
+        },
+        "east": {
+          "texture": "#wheel_face"
+        },
+        "west": {
+          "texture": "#wheel_face"
+        },
+        "up": {
+          "texture": "#wheel"
+        },
+        "down": {
+          "texture": "#wheel"
+        }
+      },
+      "rotation": {
+        "origin": [
+          8,
+          8.5,
+          8
+        ],
+        "axis": "x",
+        "angle": 45
+      }
+    },
+    {
+      "from": [
+        1,
+        6.8431,
+        4.0
+      ],
+      "to": [
+        3.4,
+        10.1569,
+        12.0
+      ],
+      "faces": {
+        "north": {
+          "texture": "#wheel"
+        },
+        "south": {
+          "texture": "#wheel"
+        },
+        "east": {
+          "texture": "#wheel_face"
+        },
+        "west": {
+          "texture": "#wheel_face"
+        },
+        "up": {
+          "texture": "#wheel"
+        },
+        "down": {
+          "texture": "#wheel"
+        }
+      }
+    },
+    {
+      "from": [
+        1,
+        4.5,
+        6.3431
+      ],
+      "to": [
+        3.4,
+        12.5,
+        9.6569
+      ],
+      "faces": {
+        "north": {
+          "texture": "#wheel"
+        },
+        "south": {
+          "texture": "#wheel"
+        },
+        "east": {
+          "texture": "#wheel_face"
+        },
+        "west": {
+          "texture": "#wheel_face"
+        },
+        "up": {
+          "texture": "#wheel"
+        },
+        "down": {
+          "texture": "#wheel"
+        }
+      },
+      "rotation": {
+        "origin": [
+          8,
+          8.5,
+          8
+        ],
+        "axis": "x",
+        "angle": -45
+      }
+    },
+    {
+      "from": [
+        12.6,
+        4.5,
+        6.3431
+      ],
+      "to": [
+        15,
+        12.5,
+        9.6569
+      ],
+      "faces": {
+        "north": {
+          "texture": "#wheel"
+        },
+        "south": {
+          "texture": "#wheel"
+        },
+        "east": {
+          "texture": "#wheel_face"
+        },
+        "west": {
+          "texture": "#wheel_face"
+        },
+        "up": {
+          "texture": "#wheel"
+        },
+        "down": {
+          "texture": "#wheel"
+        }
+      }
+    },
+    {
+      "from": [
+        12.6,
+        4.5,
+        6.3431
+      ],
+      "to": [
+        15,
+        12.5,
+        9.6569
+      ],
+      "faces": {
+        "north": {
+          "texture": "#wheel"
+        },
+        "south": {
+          "texture": "#wheel"
+        },
+        "east": {
+          "texture": "#wheel_face"
+        },
+        "west": {
+          "texture": "#wheel_face"
+        },
+        "up": {
+          "texture": "#wheel"
+        },
+        "down": {
+          "texture": "#wheel"
+        }
+      },
+      "rotation": {
+        "origin": [
+          8,
+          8.5,
+          8
+        ],
+        "axis": "x",
+        "angle": 45
+      }
+    },
+    {
+      "from": [
+        12.6,
+        6.8431,
+        4.0
+      ],
+      "to": [
+        15,
+        10.1569,
+        12.0
+      ],
+      "faces": {
+        "north": {
+          "texture": "#wheel"
+        },
+        "south": {
+          "texture": "#wheel"
+        },
+        "east": {
+          "texture": "#wheel_face"
+        },
+        "west": {
+          "texture": "#wheel_face"
+        },
+        "up": {
+          "texture": "#wheel"
+        },
+        "down": {
+          "texture": "#wheel"
+        }
+      }
+    },
+    {
+      "from": [
+        12.6,
+        4.5,
+        6.3431
+      ],
+      "to": [
+        15,
+        12.5,
+        9.6569
+      ],
+      "faces": {
+        "north": {
+          "texture": "#wheel"
+        },
+        "south": {
+          "texture": "#wheel"
+        },
+        "east": {
+          "texture": "#wheel_face"
+        },
+        "west": {
+          "texture": "#wheel_face"
+        },
+        "up": {
+          "texture": "#wheel"
+        },
+        "down": {
+          "texture": "#wheel"
+        }
+      },
+      "rotation": {
+        "origin": [
+          8,
+          8.5,
+          8
+        ],
+        "axis": "x",
+        "angle": -45
+      }
+    }
+  ]
+}

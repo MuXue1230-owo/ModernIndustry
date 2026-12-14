@@ -1,0 +1,143 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "ram": "mi:block/steam_hammer_ram",
+    "steel": "mi:block/machine_tool_steel",
+    "rod": "mi:block/shaft",
+    "particle": "mi:block/machine_tool_steel"
+  },
+  "elements": [
+    {
+      "from": [
+        4,
+        0.2,
+        20
+      ],
+      "to": [
+        12,
+        5,
+        28
+      ],
+      "faces": {
+        "north": {
+          "texture": "#ram"
+        },
+        "south": {
+          "texture": "#ram"
+        },
+        "east": {
+          "texture": "#ram"
+        },
+        "west": {
+          "texture": "#ram"
+        },
+        "up": {
+          "texture": "#steel"
+        },
+        "down": {
+          "texture": "#steel"
+        }
+      }
+    },
+    {
+      "from": [
+        5.5,
+        5,
+        21.5
+      ],
+      "to": [
+        10.5,
+        7,
+        26.5
+      ],
+      "faces": {
+        "north": {
+          "texture": "#steel"
+        },
+        "south": {
+          "texture": "#steel"
+        },
+        "east": {
+          "texture": "#steel"
+        },
+        "west": {
+          "texture": "#steel"
+        },
+        "up": {
+          "texture": "#steel"
+        },
+        "down": {
+          "texture": "#steel"
+        }
+      }
+    },
+    {
+      "from": [
+        7,
+        7,
+        23
+      ],
+      "to": [
+        9,
+        24,
+        25
+      ],
+      "faces": {
+        "north": {
+          "texture": "#rod",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        },
+        "south": {
+          "texture": "#rod",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        },
+        "east": {
+          "texture": "#rod",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        },
+        "west": {
+          "texture": "#rod",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        },
+        "up": {
+          "texture": "#rod",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        },
+        "down": {
+          "texture": "#rod",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        }
+      }
+    }
+  ]
+}

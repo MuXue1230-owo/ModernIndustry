@@ -91,6 +91,11 @@ jobs:
         env:
           PYTHONIOENCODING: utf-8
         run: python tools/structure_check.py
+      # 模型：坐标越界、旋转角不合法、贴图 / 模型引用缺失，游戏里只会在日志报错、方块变紫黑格。
+      - name: Model check
+        env:
+          PYTHONIOENCODING: utf-8
+        run: python tools/model_check.py
 
   gametest:
     runs-on: ubuntu-latest
