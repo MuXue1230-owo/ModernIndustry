@@ -6,7 +6,11 @@
   "pages": [
     {
       "type": "patchouli:text",
-      "text": "Running plants glow, smoke, spark and vent steam, and they are dangerous up close (creative mode is unaffected; the server config $(2)hazards$() turns this off and $(2)hazardDamageMultiplier$() scales the damage):$(li)$(l)A running furnace, boiler, arc furnace, "
+      "text": "The client config $(2)config/mi-client.toml$() only changes what you see on your own machine: $(2)units.temperature$() is $(2)CELSIUS$() (°C) or $(2)KELVIN$() (K) and $(2)units.pressure$() is $(2)BAR$() or $(2)KPA$(), used in screens, tooltips, JEI and Jade; $(2)render.detail$() is $(2)FULL$(), $(2)REDUCED$() (half the machine particles) or $(2)MINIMAL$() (fewest particles, shafts do not spin) "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "for busy bases that drop frames; $(2)render.waterTint$() turns off water pollution tinting.$(br2)Running plants glow, smoke, spark and vent steam, and they are dangerous up close (creative mode is unaffected; the server config $(2)hazards$() turns this off and $(2)hazardDamageMultiplier$() scales the damage):$(li)$(l)A running furnace, boiler, arc furnace, "
     },
     {
       "type": "patchouli:text",

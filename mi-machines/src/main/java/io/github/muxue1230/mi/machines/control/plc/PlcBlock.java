@@ -266,7 +266,39 @@ public class PlcBlock extends Block implements EntityBlock {
             // 刚放下 / 刚加载时没有上次扫描：按一个扫描周期计时（不能让定时器一下子走完）
             double dt = (lastScan < 0 ? period : Math.min(now - lastScan, 200)) / 20.0;
             lastScan = now;
-            if (!running || program.isEmpty() || fault() != null) return;
+            if (!running) return;
+            scanOnce(level, now, dt);
+        }
+
+        /**
+         * 单步执行（主规格 8.2）：停机时按一次扫描一遍，按一个扫描周期计时；运行中或有故障时不动作。
+         * @return 是否真的扫描了
+         */
+        public boolean step(ServerLevel level) {
+            if (running || program.isEmpty() || fault() != null) return false;
+            scanOnce(level, level.getGameTime(), program.scanTicks() / 20.0);
+            setChanged();
+            return true;
+        }
+
+        public long scans() {
+            return scans;
+        }
+
+        /** 强制变量；「名字=值」，值可写 TRUE / FALSE。 */
+        public void force(String name, double value) {
+            vm.force(name, value);
+            setChanged();
+        }
+
+        public boolean release(String name) {
+            boolean r = vm.release(name);
+            setChanged();
+            return r;
+        }
+
+        private void scanOnce(ServerLevel level, long now, double dt) {
+            if (program.isEmpty() || fault() != null) return;
             if (cachedVersion != DataNetwork.version() || now - cachedAt > 100) {
                 devices = DataNetwork.collect(level, worldPosition);
                 cachedVersion = DataNetwork.version();
@@ -471,6 +503,10 @@ public class PlcBlock extends Block implements EntityBlock {
             out.value(Component.translatable("mi.gui.signal"), Integer.toString(signal));
             out.button(1, Component.translatable(running ? "mi.plc.stop" : "mi.plc.run"));
             out.button(2, Component.translatable("mi.plc.reset"));
+            if (!running) {
+                out.button(5, Component.translatable("mi.plc.step"));
+                out.value(Component.translatable("mi.plc.scans"), Long.toString(scans));
+            }
             if (fault != null) out.line(Component.translatable(fault).withStyle(ChatFormatting.RED));
             int n = 0;
             for (PlcProgram.Error e : program.errors()) {
@@ -478,17 +514,52 @@ public class PlcBlock extends Block implements EntityBlock {
                 out.line(Component.translatable("mi.basic_controller.error", e.line(), io.github.muxue1230.mi.core.gui.MiText.of(e.message())).withStyle(ChatFormatting.RED));
             }
             if (!missing.isEmpty()) out.line(Component.translatable("mi.basic_controller.missing", String.join(", ", missing)).withStyle(ChatFormatting.GOLD));
+            for (Map.Entry<String, Double> e : vm.forced().entrySet()) {
+                out.value(Component.literal(e.getKey()), Component.translatable("mi.plc.forced_value", number(e.getValue()))
+                        .withStyle(ChatFormatting.GOLD));
+            }
             int shown = 0;
             int maxShown = central() ? 4 : 8;
             for (Map.Entry<String, Double> e : vm.memory().entrySet()) {
-                if (e.getKey().contains("$") || shown >= maxShown || isCallFlag(e.getKey())) continue;
+                if (e.getKey().contains("$") || shown >= maxShown || isCallFlag(e.getKey()) || vm.forced().containsKey(e.getKey())) continue;
                 shown++;
-                double v = e.getValue();
-                out.value(Component.literal(e.getKey()), v == Math.rint(v) && Math.abs(v) < 1e12 ? Long.toString((long) v)
-                        : String.format(Locale.ROOT, "%.2f", v));
+                out.value(Component.literal(e.getKey()), number(e.getValue()));
             }
+            out.editor(6, "", false, Component.translatable("mi.plc.force_hint"));
+            if (!vm.forced().isEmpty()) out.button(7, Component.translatable("mi.plc.release_all"));
             if (central()) writeOrders(out);
             out.diagram(PlcDiagram.build(program, vm.memory()));
+        }
+
+        private static String number(double v) {
+            return v == Math.rint(v) && Math.abs(v) < 1e12 ? Long.toString((long) v) : String.format(Locale.ROOT, "%.2f", v);
+        }
+
+        /**
+         * 强制栏输入：「名字=值」强制（值可写 TRUE / FALSE / 数字），「-名字」解除。
+         * @return 输入是否看得懂
+         */
+        public boolean forceCommand(String text) {
+            String t = text.strip();
+            if (t.isEmpty()) return false;
+            if (t.startsWith("-")) return release(t.substring(1));
+            int eq = t.indexOf('=');
+            if (eq <= 0) return false;
+            String v = t.substring(eq + 1).strip().toUpperCase(Locale.ROOT);
+            double value;
+            switch (v) {
+                case "TRUE", "ON" -> value = 1;
+                case "FALSE", "OFF" -> value = 0;
+                default -> {
+                    try {
+                        value = Double.parseDouble(v);
+                    } catch (NumberFormatException e) {
+                        return false;
+                    }
+                }
+            }
+            force(t.substring(0, eq), value);
+            return true;
         }
 
         /** CALL 的 BUSY / OK / DONE / ERR 记账位不进界面变量表。 */
@@ -521,6 +592,10 @@ public class PlcBlock extends Block implements EntityBlock {
                 addOrder(text);
                 return true;
             }
+            if (id == 6) {
+                forceCommand(text);
+                return true;
+            }
             if (id != 0) return false;
             setProgram(text);
             return true;
@@ -550,6 +625,14 @@ public class PlcBlock extends Block implements EntityBlock {
             switch (id) {
                 case 1 -> setRunning(!running);
                 case 2 -> vm.reset();
+                case 5 -> {
+                    if (!(level instanceof ServerLevel sl)) return false;
+                    step(sl);
+                }
+                case 7 -> {
+                    vm.releaseAll();
+                    setChanged();
+                }
                 case 4 -> {
                     if (!central()) return false;
                     orders.purgeDone();
@@ -575,6 +658,11 @@ public class PlcBlock extends Block implements EntityBlock {
             CompoundTag mem = new CompoundTag();
             vm.memory().forEach(mem::putDouble);
             tag.put("memory", mem);
+            if (!vm.forced().isEmpty()) {
+                CompoundTag f = new CompoundTag();
+                vm.forced().forEach(f::putDouble);
+                tag.put("forced", f);
+            }
             if (!orders.all().isEmpty()) tag.put("orders", orders.save());
         }
 
@@ -593,6 +681,11 @@ public class PlcBlock extends Block implements EntityBlock {
             }
             program = PlcProgram.parse(source);
             vm.load(program);
+            vm.releaseAll();
+            CompoundTag f = tag.getCompound("forced");
+            for (String k : f.getAllKeys()) {
+                if (f.get(k) instanceof NumericTag n) vm.force(k, n.getAsDouble());
+            }
             orders.load(tag.getCompound("orders"));
         }
     }

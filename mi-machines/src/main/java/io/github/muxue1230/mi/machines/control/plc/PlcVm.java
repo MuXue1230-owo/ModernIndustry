@@ -37,6 +37,11 @@ public final class PlcVm {
     public enum CallStatus { DONE, PENDING, FAILED }
 
     private final Map<String, Double> mem = new LinkedHashMap<>();
+    /**
+     * 强制变量（主规格 8.2）：键是变量名、数组元素（名字[下标]）或设备点（设备.字段，字段大写）。
+     * 强制期间读到的都是强制值，程序写它也只会写进强制值（输出点照样把强制值送到设备）。
+     */
+    private final Map<String, Double> forced = new LinkedHashMap<>();
     private final Map<String, Map<String, Object>> callStates = new HashMap<>();
     private final Set<String> missing = new LinkedHashSet<>();
     private PlcProgram program = PlcProgram.EMPTY;
@@ -78,6 +83,36 @@ public final class PlcVm {
         return mem;
     }
 
+    /** 正在强制的变量（只读视图）。 */
+    public Map<String, Double> forced() {
+        return java.util.Collections.unmodifiableMap(forced);
+    }
+
+    /** 把名字规整成内存键：设备点的字段转大写，去掉空白。 */
+    public static String forceKey(String name) {
+        String n = name.strip();
+        int dot = n.lastIndexOf('.');
+        if (dot > 0 && n.indexOf('[') < 0) n = n.substring(0, dot) + "." + n.substring(dot + 1).strip().toUpperCase(java.util.Locale.ROOT);
+        return n;
+    }
+
+    /** 强制一个变量；内存里已有的同名变量立即改成强制值。 */
+    public void force(String name, double value) {
+        String k = forceKey(name);
+        if (k.isEmpty() || Double.isNaN(value)) return;
+        forced.put(k, value);
+        if (mem.containsKey(k)) mem.put(k, value);
+    }
+
+    /** 解除强制；没有强制过返回 false。 */
+    public boolean release(String name) {
+        return forced.remove(forceKey(name)) != null;
+    }
+
+    public void releaseAll() {
+        forced.clear();
+    }
+
     /** 上次扫描里找不到的设备名。 */
     public Set<String> missing() {
         return missing;
@@ -108,6 +143,9 @@ public final class PlcVm {
         this.io = io;
         this.dt = dtSeconds;
         missing.clear();
+        forced.forEach((k, v) -> {
+            if (mem.containsKey(k)) mem.put(k, v);
+        });
         used = program.cost();
         watchdog = false;
         indexFault = false;
@@ -119,6 +157,10 @@ public final class PlcVm {
             if (j == INDEX) indexFault = true;
             else watchdog = true;
         }
+        // 功能块输出、步标志这类不走 write() 的内存也守住强制值
+        forced.forEach((k, v) -> {
+            if (mem.containsKey(k)) mem.put(k, v);
+        });
     }
 
     /** 循环多转一轮：按循环体的指令数计入本次扫描的预算，超了就中止扫描。 */
@@ -325,9 +367,12 @@ public final class PlcVm {
 
     private void write(Ref r, double v) {
         if (r.index() != null) {
-            mem.put(slot(r), v);
+            String k = slot(r);
+            mem.put(k, forced.getOrDefault(k, v));
             return;
         }
+        Double f = forced.get(r.key());
+        if (f != null) v = f;
         if (r.field() == null || program.written().contains(r.name()) && !isDeviceField(r.field())) {
             mem.put(r.key(), v);
             return;
@@ -340,7 +385,13 @@ public final class PlcVm {
     }
 
     private double read(Ref r) {
-        if (r.index() != null) return mem.getOrDefault(slot(r), 0.0);
+        if (r.index() != null) {
+            String k = slot(r);
+            Double f = forced.get(k);
+            return f != null ? f : mem.getOrDefault(k, 0.0);
+        }
+        Double pinned = forced.get(r.key());
+        if (pinned != null) return pinned;
         Double m = mem.get(r.key());
         if (m != null) return m;
         if (program.written().contains(r.name())) {

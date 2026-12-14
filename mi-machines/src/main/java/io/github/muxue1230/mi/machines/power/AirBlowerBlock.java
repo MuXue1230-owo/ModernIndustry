@@ -37,7 +37,7 @@ public class AirBlowerBlock extends Block implements EntityBlock {
 
     @Override
     public void animateTick(BlockState state, net.minecraft.world.level.Level level, BlockPos pos, net.minecraft.util.RandomSource random) {
-        if (!state.getValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.POWERED)) return;
+        if (!state.getValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.POWERED) || !io.github.muxue1230.mi.core.config.MiClientConfig.smallParticles(random)) return;
         level.addParticle(net.minecraft.core.particles.ParticleTypes.CLOUD, pos.getX() + random.nextDouble(), pos.getY() + 1.0,
                 pos.getZ() + random.nextDouble(), 0, 0.03, 0);
     }

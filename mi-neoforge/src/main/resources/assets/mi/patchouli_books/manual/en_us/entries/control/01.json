@@ -46,7 +46,15 @@
     },
     {
       "type": "patchouli:text",
-      "text": "$(li)$(l)Program Card$() (paper + redstone + gold nugget, makes 2): right-click a PLC with an empty card to save its program, or sneak-right-click to save over a used card; right-click a PLC, factory controller or basic controller with a filled card to load it. The card is not used up. Handy for backups and for copying a program between identical setups."
+      "text": "$(li)$(l)Debugging$(): while the PLC is stopped its screen shows a \"Single step\" button that runs exactly one scan (devices are read and written as usual) and the scan count. Type $(2)name=value$() ($(2)TRUE$() / $(2)FALSE$() or a number) in the force field to force a variable, array element or device point ($(2)pump.run=0$(), $(2)redstone=1$()): while forced, the program reads and writes only the forced value, and the screen marks it \"forced\". $(2)-name$() releases one, "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "\"Release all forces\" clears them. Forces are saved with the block and apply while running too.$(li)$(l)Program Card$() (paper + redstone + gold nugget, makes 2): right-click a PLC with an empty card to save its program, or sneak-right-click to save over a used card; right-click a PLC, factory controller or basic controller with a filled card to load it. The card is not used up. "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Handy for backups and for copying a program between identical setups."
     }
   ]
 }

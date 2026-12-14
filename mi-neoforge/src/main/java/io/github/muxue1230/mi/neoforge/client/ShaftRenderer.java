@@ -23,7 +23,8 @@ public class ShaftRenderer implements BlockEntityRenderer<ShaftBlock.ShaftBlockE
     public void render(ShaftBlock.ShaftBlockEntity be, float partial, PoseStack pose, MultiBufferSource buffers, int light, int overlay) {
         if (be.getLevel() == null) return;
         Direction.Axis axis = be.getBlockState().getValue(BlockStateProperties.AXIS);
-        float angle = be.angleAt(be.getLevel().getGameTime(), partial);
+        // 渲染细节「最简」时轴身不转
+        float angle = io.github.muxue1230.mi.core.config.MiClientConfig.animations() ? be.angleAt(be.getLevel().getGameTime(), partial) : 0;
         pose.pushPose();
         pose.translate(0.5, 0.5, 0.5);
         switch (axis) {

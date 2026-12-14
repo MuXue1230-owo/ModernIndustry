@@ -12,7 +12,6 @@ import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.level.material.Fluid;
 
 import java.util.List;
-import java.util.Locale;
 
 /** 现代工业流体的桶：从端口灌出来时带着温度、压力、纯度，倒回端口时原样带回去。 */
 public class MiBucketItem extends BucketItem {
@@ -27,9 +26,9 @@ public class MiBucketItem extends BucketItem {
         Long p = stack.get(MiDataComponents.PRESSURE.get());
         PurityGrade g = stack.get(MiDataComponents.PURITY.get());
         if (t != null) tooltip.add(Component.translatable("mi.tooltip.fluid_temperature",
-                String.format(Locale.ROOT, "%.0f °C", Temperature.toCelsius(t))).withStyle(ChatFormatting.GRAY));
+                io.github.muxue1230.mi.core.config.MiClientConfig.temperature(Temperature.toCelsius(t), 0)).withStyle(ChatFormatting.GRAY));
         if (p != null) tooltip.add(Component.translatable("mi.tooltip.fluid_pressure",
-                String.format(Locale.ROOT, "%.1f bar", Units.toBar(p))).withStyle(ChatFormatting.GRAY));
+                io.github.muxue1230.mi.core.config.MiClientConfig.pressure(Units.toBar(p))).withStyle(ChatFormatting.GRAY));
         if (g != null) tooltip.add(Component.translatable("mi.tooltip.purity", Component.translatable(g.translationKey()))
                 .withStyle(ChatFormatting.GRAY));
     }

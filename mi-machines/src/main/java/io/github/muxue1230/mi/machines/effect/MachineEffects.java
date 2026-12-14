@@ -114,7 +114,9 @@ public final class MachineEffects {
      */
     public static void animate(Kind kind, Level level, BlockPos pos, Direction facing, RandomSource r) {
         // animateTick 对每个方块大约每秒只调用 0.4 次（和原版熔炉一样），一次放几团才看得出来
-        for (int i = 0; i < 4; i++) animateOnce(kind, level, pos, facing, r, i == 0);
+        // 渲染细节（客户端配置）：完整 4 团、精简 2 团、最简 1 团（环境音照放）
+        int passes = io.github.muxue1230.mi.core.config.MiClientConfig.effectPasses(4);
+        for (int i = 0; i < passes; i++) animateOnce(kind, level, pos, facing, r, i == 0);
     }
 
     private static void animateOnce(Kind kind, Level level, BlockPos pos, Direction facing, RandomSource r, boolean withSound) {

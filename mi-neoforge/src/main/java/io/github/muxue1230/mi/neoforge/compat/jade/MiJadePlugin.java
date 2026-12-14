@@ -81,7 +81,12 @@ public class MiJadePlugin implements IWailaPlugin {
     static Component parse(String json, HolderLookup.Provider registries) {
         try {
             Component c = Component.Serializer.fromJson(json, registries);
-            return c != null ? c : Component.empty();
+            if (c == null) return Component.empty();
+            // 客户端配置的显示单位（°C / K、bar / kPa）
+            if (!io.github.muxue1230.mi.core.config.MiClientConfig.convertsUnits()) return c;
+            String text = c.getString();
+            String converted = io.github.muxue1230.mi.core.config.MiClientConfig.convertUnits(text);
+            return converted.equals(text) ? c : Component.literal(converted).withStyle(c.getStyle());
         } catch (RuntimeException e) {
             return Component.literal(json);
         }
@@ -92,8 +97,8 @@ public class MiJadePlugin implements IWailaPlugin {
         if (!f.contains("fluid") || f.getLong("amount") <= 0) return line.append(Component.translatable("mi.gui.empty").withStyle(ChatFormatting.DARK_GRAY));
         Fluid fluid = BuiltInRegistries.FLUID.get(ResourceLocation.parse(f.getString("fluid")));
         return line.append(new FluidStack(fluid, 1).getHoverName())
-                .append(String.format(Locale.ROOT, " %,d / %,d mB · %.0f °C", f.getLong("amount"), f.getLong("cap"),
-                        Temperature.toCelsius(f.getInt("temp"))));
+                .append(String.format(Locale.ROOT, " %,d / %,d mB · ", f.getLong("amount"), f.getLong("cap"))
+                        + io.github.muxue1230.mi.core.config.MiClientConfig.temperature(Temperature.toCelsius(f.getInt("temp")), 0));
     }
 
     static void progress(ITooltip t, double p) {

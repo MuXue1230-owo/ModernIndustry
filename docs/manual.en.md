@@ -348,6 +348,7 @@ TRANS heat -> feed : heat.T >= 30s
 - **Arrays**: use `name[index]` directly, no declaration needed; indices run 0–63 (rounded at run time) and arrays live only in PLC memory, e.g. `FOR i := 0 TO 7 DO output[i] := output[i] + 1; END_FOR`. An index out of range aborts that scan and stops the PLC with an "index out of range" fault.
 - **Devices**: addressed by label on the data network: read sensors, facility readings and any data point (`blast_furnace.temperature`), write `.run`, `.open` (valves, -1 = automatic) and `.recipe` (recipe index, 0 = automatic); read another PLC's variables with `PLC_name.variable`.
 - **Running**: at most 256 instructions per scan; time literals `500ms` `5s` `2m`; variables are saved with the block. The screen shows status, instruction count and the variable table, and the "Diagram" button opens a full-screen ladder / function block / sequential function chart view where energized contacts, coils and active steps turn green live.
+- **Debugging**: while the PLC is stopped its screen shows a "Single step" button that runs exactly one scan (devices are read and written as usual) and the scan count. Type `name=value` (`TRUE` / `FALSE` or a number) in the force field to force a variable, array element or device point (`pump.run=0`, `redstone=1`): while forced, the program reads and writes only the forced value, and the screen marks it "forced". `-name` releases one, "Release all forces" clears them. Forces are saved with the block and apply while running too.
 - **Program Card** (paper + redstone + gold nugget, makes 2): right-click a PLC with an empty card to save its program, or sneak-right-click to save over a used card; right-click a PLC, factory controller or basic controller with a filled card to load it. The card is not used up. Handy for backups and for copying a program between identical setups.
 
 ### Factory Network (T6)
@@ -410,6 +411,8 @@ Read-only, with no balance tiers:
 - **Materials**: the jaw crusher turns certus quartz crystals or certus quartz dust into quartz sand (1:1); Modern Industry's metallurgical silicon and polysilicon stand in for AE2 silicon when inscribing silicon circuits.
 
 ## 7.6 Safety
+
+The client config `config/mi-client.toml` only changes what you see on your own machine: `units.temperature` is `CELSIUS` (°C) or `KELVIN` (K) and `units.pressure` is `BAR` or `KPA`, used in screens, tooltips, JEI and Jade; `render.detail` is `FULL`, `REDUCED` (half the machine particles) or `MINIMAL` (fewest particles, shafts do not spin) for busy bases that drop frames; `render.waterTint` turns off water pollution tinting.
 
 Running plants glow, smoke, spark and vent steam, and they are dangerous up close (creative mode is unaffected; the server config `hazards` turns this off and `hazardDamageMultiplier` scales the damage):
 

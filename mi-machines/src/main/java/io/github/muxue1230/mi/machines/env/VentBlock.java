@@ -66,7 +66,7 @@ public class VentBlock extends Block implements EntityBlock {
 
     @Override
     public void animateTick(BlockState state, Level level, BlockPos pos, RandomSource random) {
-        if (!state.getValue(BlockStateProperties.POWERED)) return;
+        if (!state.getValue(BlockStateProperties.POWERED) || !io.github.muxue1230.mi.core.config.MiClientConfig.smallParticles(random)) return;
         if (kind == Kind.CHIMNEY) {
             for (int i = 0; i < 2; i++) level.addParticle(ParticleTypes.LARGE_SMOKE, pos.getX() + 0.3 + random.nextDouble() * 0.4,
                     pos.getY() + 1.05, pos.getZ() + 0.3 + random.nextDouble() * 0.4, 0, 0.08, 0);

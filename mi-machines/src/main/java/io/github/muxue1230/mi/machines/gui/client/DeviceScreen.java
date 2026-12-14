@@ -142,7 +142,12 @@ public class DeviceScreen extends net.minecraft.client.gui.screens.inventory.Abs
     private Component parse(String json) {
         try {
             Component c = Component.Serializer.fromJson(json, minecraft.level.registryAccess());
-            return c != null ? c : Component.empty();
+            if (c == null) return Component.empty();
+            // 客户端配置的显示单位：服务端写的「870 °C」「5.0 bar」换成 K / kPa（换了单位的那一行只保留整体样式）
+            if (!io.github.muxue1230.mi.core.config.MiClientConfig.convertsUnits()) return c;
+            String text = c.getString();
+            String converted = io.github.muxue1230.mi.core.config.MiClientConfig.convertUnits(text);
+            return converted.equals(text) ? c : Component.literal(converted).withStyle(c.getStyle());
         } catch (RuntimeException e) {
             return Component.literal(json);
         }
@@ -259,8 +264,8 @@ public class DeviceScreen extends net.minecraft.client.gui.screens.inventory.Abs
             if (fluid != null) {
                 tip.add(MiPlatform.get().fluidName(fluid).copy().withStyle(ChatFormatting.WHITE));
                 tip.add(Component.literal(String.format(Locale.ROOT, "%,d / %,d mB", w.getLong("amount"), w.getLong("cap"))));
-                tip.add(Component.literal(String.format(Locale.ROOT, "%.0f °C · %.1f bar",
-                        Temperature.toCelsius(w.getInt("temp")), Units.toBar(w.getLong("pressure")))).withStyle(ChatFormatting.GRAY));
+                tip.add(Component.literal(io.github.muxue1230.mi.core.config.MiClientConfig.temperature(Temperature.toCelsius(w.getInt("temp")), 0) + " · "
+                        + io.github.muxue1230.mi.core.config.MiClientConfig.pressure(Units.toBar(w.getLong("pressure")))).withStyle(ChatFormatting.GRAY));
             } else {
                 tip.add(Component.translatable("mi.gui.empty").withStyle(ChatFormatting.DARK_GRAY));
             }

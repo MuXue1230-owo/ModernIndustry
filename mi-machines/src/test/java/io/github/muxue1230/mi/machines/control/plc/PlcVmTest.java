@@ -344,4 +344,32 @@ class PlcVmTest {
         assertEquals(1.0, vm.memory().get("表[63]"));
         assertTrue(PlcProgram.parse("x := 表[1].q").errors().stream().anyMatch(e -> e.message().contains("array_field")));
     }
+
+    /** 强制变量（主规格 8.2）：强制输入点盖过设备读数，强制的内存变量不被程序改写，解除后恢复。 */
+    @Test
+    void forcedVariablesOverrideReadsAndWrites() {
+        PlcVm vm = vm("([启动] | [运行]) [/停止] -> (运行) (泵.run)\n计数 := 计数 + 1");
+        FakeIo io = new FakeIo();
+        io.values.put("启动", 0.0);
+        io.values.put("停止", 0.0);
+        io.values.put("泵", 0.0);
+        vm.force("启动", 1);
+        vm.scan(io, 0.2);
+        assertEquals(1.0, vm.memory().get("运行"), "强制的启动按钮应让回路得电");
+        assertEquals(1.0, io.writes.get("泵.RUN"));
+        vm.force("泵.run", 0);
+        vm.scan(io, 0.2);
+        assertEquals(0.0, io.writes.get("泵.RUN"), "强制的输出点应送强制值");
+        vm.force("计数", 5);
+        vm.scan(io, 0.2);
+        vm.scan(io, 0.2);
+        assertEquals(5.0, vm.memory().get("计数"), "程序写不动强制的变量");
+        assertTrue(vm.release("计数"));
+        vm.scan(io, 0.2);
+        assertEquals(6.0, vm.memory().get("计数"), "解除后照常计数");
+        vm.releaseAll();
+        assertTrue(vm.forced().isEmpty());
+        assertFalse(vm.release("启动"));
+        assertEquals("泵.RUN", PlcVm.forceKey(" 泵.run "));
+    }
 }

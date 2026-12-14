@@ -32,6 +32,7 @@ public final class MiNeoForge {
         MiCapabilities.register(modBus);
 
         container.registerConfig(ModConfig.Type.SERVER, MiNeoForgeConfig.SPEC);
+        container.registerConfig(ModConfig.Type.CLIENT, MiNeoForgeClientConfig.SPEC);
         container.registerConfig(ModConfig.Type.STARTUP, io.github.muxue1230.mi.neoforge.compat.MiCompat.SPEC, "mi-common.toml");
         io.github.muxue1230.mi.neoforge.compat.MiCompat.initAdapters(modBus);
         modBus.addListener(net.neoforged.neoforge.event.AddPackFindersEvent.class,
@@ -43,8 +44,14 @@ public final class MiNeoForge {
             NeoForge.EVENT_BUS.addListener(io.github.muxue1230.mi.neoforge.compat.balance.CreateWorldHook::onRender);
         }
         modBus.addListener(net.neoforged.neoforge.registries.RegisterEvent.class, MiRemap::onRegister);
-        modBus.addListener(ModConfigEvent.Loading.class, e -> MiNeoForgeConfig.apply(e.getConfig()));
-        modBus.addListener(ModConfigEvent.Reloading.class, e -> MiNeoForgeConfig.apply(e.getConfig()));
+        modBus.addListener(ModConfigEvent.Loading.class, e -> {
+            MiNeoForgeConfig.apply(e.getConfig());
+            MiNeoForgeClientConfig.apply(e.getConfig());
+        });
+        modBus.addListener(ModConfigEvent.Reloading.class, e -> {
+            MiNeoForgeConfig.apply(e.getConfig());
+            MiNeoForgeClientConfig.apply(e.getConfig());
+        });
 
         PlatformEvents events = MiPlatform.get().events();
         modBus.addListener(FMLCommonSetupEvent.class, e -> e.enqueueWork(() -> {

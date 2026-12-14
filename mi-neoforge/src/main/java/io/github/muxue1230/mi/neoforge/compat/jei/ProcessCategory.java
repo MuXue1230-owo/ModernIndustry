@@ -107,12 +107,12 @@ class ProcessCategory implements IRecipeCategory<RecipeHolder<ProcessRecipe>> {
             if (min != null) t.add(Component.translatable("mi.jei.min_temp", fmtC(min)).withStyle(ChatFormatting.GOLD));
             if (max != null) t.add(Component.translatable("mi.jei.max_temp", fmtC(max)).withStyle(ChatFormatting.GOLD));
             if (out != null) t.add(Component.translatable("mi.jei.out_temp", fmtC(out)).withStyle(ChatFormatting.GOLD));
-            if (pressure > Units.ATMOSPHERE_PA) t.add(Component.literal(String.format(Locale.ROOT, "%.1f bar", Units.toBar(pressure))).withStyle(ChatFormatting.GRAY));
+            if (pressure > Units.ATMOSPHERE_PA) t.add(Component.literal(io.github.muxue1230.mi.core.config.MiClientConfig.pressure(Units.toBar(pressure))).withStyle(ChatFormatting.GRAY));
         });
     }
 
     static String fmtC(int t) {
-        return String.format(Locale.ROOT, "%.0f °C", Temperature.toCelsius(t));
+        return io.github.muxue1230.mi.core.config.MiClientConfig.temperature(Temperature.toCelsius(t), 0);
     }
 
     @Override
@@ -199,8 +199,8 @@ class ProcessCategory implements IRecipeCategory<RecipeHolder<ProcessRecipe>> {
             lines.add(Component.translatable("mi.jei.temperature", lo.isEmpty() ? "≤ " + hi : hi.isEmpty() ? "≥ " + lo : lo + " – " + hi));
         }
         if (c.minPressure().isPresent() || c.maxPressure().isPresent()) {
-            String lo = c.minPressure().map(p -> String.format(Locale.ROOT, "%.1f bar", Units.toBar(p))).orElse("");
-            String hi = c.maxPressure().map(p -> String.format(Locale.ROOT, "%.1f bar", Units.toBar(p))).orElse("");
+            String lo = c.minPressure().map(p -> io.github.muxue1230.mi.core.config.MiClientConfig.pressure(Units.toBar(p))).orElse("");
+            String hi = c.maxPressure().map(p -> io.github.muxue1230.mi.core.config.MiClientConfig.pressure(Units.toBar(p))).orElse("");
             lines.add(Component.translatable("mi.jei.pressure", lo.isEmpty() ? "≤ " + hi : hi.isEmpty() ? "≥ " + lo : lo + " – " + hi));
         }
         c.capabilities().forEach((k, v) -> lines.add(Component.translatable("mi.jei.capability",
