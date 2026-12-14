@@ -107,6 +107,41 @@ final class PortSet {
         return n;
     }
 
+    /** 配方的一项流体原料：温度、纯度都在范围内的才算。 */
+    long countFluid(io.github.muxue1230.mi.process.ProcessRecipe.FluidInput in) {
+        long n = 0;
+        for (FluidPortBlockEntity p : fluidIn) {
+            TemperedTank t = p.tank();
+            if (!t.isEmpty() && t.fluid() == in.fluid() && in.accepts(t.temperature(), t.content().purity())) n += t.amount();
+        }
+        return n;
+    }
+
+    /** 进料口里有这种流体、但纯度低于配方下限（用于给出「纯度不够」的原因）。 */
+    boolean hasFluidBelowPurity(io.github.muxue1230.mi.process.ProcessRecipe.FluidInput in) {
+        if (in.minPurity().isEmpty()) return false;
+        for (FluidPortBlockEntity p : fluidIn) {
+            TemperedTank t = p.tank();
+            if (!t.isEmpty() && t.fluid() == in.fluid() && !t.content().purity().atLeast(in.minPurity().get())) return true;
+        }
+        return false;
+    }
+
+    /** 按配方的一项流体原料取料：只取温度、纯度都在范围内的端口。 */
+    TemperedFluid extractFluid(io.github.muxue1230.mi.process.ProcessRecipe.FluidInput in, long amount) {
+        TemperedFluid out = TemperedFluid.EMPTY;
+        long left = amount;
+        for (FluidPortBlockEntity p : fluidIn) {
+            if (left <= 0) break;
+            TemperedTank t = p.tank();
+            if (t.isEmpty() || t.fluid() != in.fluid() || !in.accepts(t.temperature(), t.content().purity())) continue;
+            TemperedFluid got = t.drain(in.fluid(), left, false);
+            left -= got.amount();
+            out = out.mix(got);
+        }
+        return out;
+    }
+
     /** @return 取出的流体（多个端口的按体积混合温度） */
     TemperedFluid extractFluid(Fluid fluid, long amount, Predicate<Integer> temperatureOk) {
         return drainFrom(fluidIn, fluid, amount, temperatureOk);

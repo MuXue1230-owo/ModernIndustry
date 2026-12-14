@@ -116,17 +116,18 @@ public final class CopperZincPlantLogic implements StructureLogic {
     }
 
     private long countFluid(ProcessRecipe.FluidInput in, PortSet ports) {
-        return tanks.getOrDefault(in.fluid(), 0L) + ports.countFluid(in.fluid(), in::acceptsTemperature);
+        long own = in.acceptsPurity(TemperedFluid.DEFAULT_PURITY) ? tanks.getOrDefault(in.fluid(), 0L) : 0;
+        return own + ports.countFluid(in);
     }
 
     private void takeFluid(ProcessRecipe.FluidInput in, PortSet ports) {
-        long have = tanks.getOrDefault(in.fluid(), 0L);
+        long have = in.acceptsPurity(TemperedFluid.DEFAULT_PURITY) ? tanks.getOrDefault(in.fluid(), 0L) : 0;
         long take = Math.min(have, in.amount());
         if (take > 0) {
             if (have == take) tanks.remove(in.fluid());
             else tanks.put(in.fluid(), have - take);
         }
-        if (in.amount() > take) ports.extractFluid(in.fluid(), in.amount() - take, in::acceptsTemperature);
+        if (in.amount() > take) ports.extractFluid(in, in.amount() - take);
     }
 
     private boolean available(ProcessRecipe r, PortSet ports) {
@@ -253,7 +254,7 @@ public final class CopperZincPlantLogic implements StructureLogic {
                 List<TemperedFluid> fMain = new ArrayList<>(), fBy = new ArrayList<>();
                 for (ProcessRecipe.FluidOutput o : r.fluidOutputs()) {
                     (o.byproduct() ? fBy : fMain).add(new TemperedFluid(o.fluid(), o.amount(), o.temperature(), o.pressure(),
-                            r.outputPurity().orElse(TemperedFluid.DEFAULT_PURITY)));
+                            r.fluidPurity(o)));
                 }
                 List<TemperedFluid> fAll = new ArrayList<>(fMain);
                 fAll.addAll(fBy);

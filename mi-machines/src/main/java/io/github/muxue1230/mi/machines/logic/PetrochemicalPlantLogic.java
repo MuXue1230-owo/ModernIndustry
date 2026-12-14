@@ -172,7 +172,9 @@ public final class PetrochemicalPlantLogic implements StructureLogic, ValveContr
     }
 
     private long count(ProcessRecipe.FluidInput in, PortSet ports) {
-        return tanks.getOrDefault(in.fluid(), 0L) + ports.countFluid(in.fluid(), in::acceptsTemperature);
+        // 厂内暂存的料不记纯度，按工业级算
+        long own = in.acceptsPurity(TemperedFluid.DEFAULT_PURITY) ? tanks.getOrDefault(in.fluid(), 0L) : 0;
+        return own + ports.countFluid(in);
     }
 
     private boolean available(ProcessRecipe r, PortSet ports) {
@@ -183,9 +185,9 @@ public final class PetrochemicalPlantLogic implements StructureLogic, ValveContr
 
     private void consume(ProcessRecipe r, PortSet ports) {
         for (ProcessRecipe.FluidInput in : r.fluidInputs()) {
-            long own = Math.min(in.amount(), tanks.getOrDefault(in.fluid(), 0L));
+            long own = in.acceptsPurity(TemperedFluid.DEFAULT_PURITY) ? Math.min(in.amount(), tanks.getOrDefault(in.fluid(), 0L)) : 0;
             if (own > 0) take(in.fluid(), own);
-            if (in.amount() > own) ports.extractFluid(in.fluid(), in.amount() - own, in::acceptsTemperature);
+            if (in.amount() > own) ports.extractFluid(in, in.amount() - own);
         }
         for (ProcessRecipe.ItemInput in : r.itemInputs()) ports.extractItems(in.ingredient(), in.count());
     }
@@ -283,7 +285,7 @@ public final class PetrochemicalPlantLogic implements StructureLogic, ValveContr
             }
             if (distillProgress >= d.duration()) {
                 List<TemperedFluid> out = new ArrayList<>();
-                for (ProcessRecipe.FluidOutput o : d.fluidOutputs()) out.add(new TemperedFluid(o.fluid(), o.amount(), o.temperature()));
+                for (ProcessRecipe.FluidOutput o : d.fluidOutputs()) out.add(new TemperedFluid(o.fluid(), o.amount(), o.temperature(), o.pressure(), d.fluidPurity(o)));
                 if (store(out, feeds, ports)) {
                     distill = null;
                     distillProgress = 0;
@@ -327,11 +329,11 @@ public final class PetrochemicalPlantLogic implements StructureLogic, ValveContr
                     long[] split = CrackingYield.split(new long[]{outs.get(0).amount(), outs.get(1).amount(), outs.get(2).amount()}, avg);
                     for (int i = 0; i < 3; i++) {
                         ProcessRecipe.FluidOutput o = outs.get(i);
-                        if (split[i] > 0) out.add(new TemperedFluid(o.fluid(), split[i], o.temperature(), o.pressure(), TemperedFluid.DEFAULT_PURITY));
+                        if (split[i] > 0) out.add(new TemperedFluid(o.fluid(), split[i], o.temperature(), o.pressure(), c.fluidPurity(o)));
                     }
                     lastYield = CrackingYield.ethylene(avg);
                 } else {
-                    for (ProcessRecipe.FluidOutput o : outs) out.add(new TemperedFluid(o.fluid(), o.amount(), o.temperature(), o.pressure(), TemperedFluid.DEFAULT_PURITY));
+                    for (ProcessRecipe.FluidOutput o : outs) out.add(new TemperedFluid(o.fluid(), o.amount(), o.temperature(), o.pressure(), c.fluidPurity(o)));
                 }
                 if (store(out, monomers, ports)) {
                     crack = null;

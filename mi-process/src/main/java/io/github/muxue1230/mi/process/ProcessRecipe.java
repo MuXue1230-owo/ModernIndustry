@@ -96,16 +96,36 @@ public record ProcessRecipe(ResourceLocation process, List<ItemInput> itemInputs
     }
 
     /** 流体输入，可要求温度区间（例如转炉要求铁水不低于 1300 °C）。 */
-    public record FluidInput(Fluid fluid, long amount, Optional<Integer> minTemperature, Optional<Integer> maxTemperature) {
+    /**
+     * 流体原料。{@code min_purity} / {@code max_purity} 限定进料流体的纯度等级（主规格 5.2：纯度随流体保存），
+     * 例如多晶硅只收电子级三氯氢硅，精馏只收还没到高纯的料（避免把已提纯的料反复回炉）。
+     */
+    public record FluidInput(Fluid fluid, long amount, Optional<Integer> minTemperature, Optional<Integer> maxTemperature,
+                             Optional<PurityGrade> minPurity, Optional<PurityGrade> maxPurity) {
         public static final Codec<FluidInput> CODEC = RecordCodecBuilder.create(i -> i.group(
                 BuiltInRegistries.FLUID.byNameCodec().fieldOf("fluid").forGetter(FluidInput::fluid),
                 Codec.LONG.fieldOf("amount").forGetter(FluidInput::amount),
                 CELSIUS.optionalFieldOf("min_temperature").forGetter(FluidInput::minTemperature),
-                CELSIUS.optionalFieldOf("max_temperature").forGetter(FluidInput::maxTemperature)
+                CELSIUS.optionalFieldOf("max_temperature").forGetter(FluidInput::maxTemperature),
+                PurityGrade.CODEC.optionalFieldOf("min_purity").forGetter(FluidInput::minPurity),
+                PurityGrade.CODEC.optionalFieldOf("max_purity").forGetter(FluidInput::maxPurity)
         ).apply(i, FluidInput::new));
+
+        public FluidInput(Fluid fluid, long amount, Optional<Integer> minTemperature, Optional<Integer> maxTemperature) {
+            this(fluid, amount, minTemperature, maxTemperature, Optional.empty(), Optional.empty());
+        }
 
         public boolean acceptsTemperature(int t) {
             return minTemperature.map(min -> t >= min).orElse(true) && maxTemperature.map(max -> t <= max).orElse(true);
+        }
+
+        public boolean acceptsPurity(PurityGrade g) {
+            return minPurity.map(g::atLeast).orElse(true) && maxPurity.map(max -> max.atLeast(g)).orElse(true);
+        }
+
+        /** 温度和纯度都在范围内。 */
+        public boolean accepts(int temperature, PurityGrade purity) {
+            return acceptsTemperature(temperature) && acceptsPurity(purity);
         }
     }
 
@@ -120,15 +140,26 @@ public record ProcessRecipe(ResourceLocation process, List<ItemInput> itemInputs
 
     /** 流体产出，带出料温度。 */
     /** @param pressure 绝对压力 Pa；JSON 里写 {@code pressure_bar}，缺省一个大气压。 */
-    public record FluidOutput(Fluid fluid, long amount, int temperature, boolean byproduct, long pressure) {
+    public record FluidOutput(Fluid fluid, long amount, int temperature, boolean byproduct, long pressure,
+                              Optional<PurityGrade> purity) {
         private static final Codec<Long> BAR = Codec.DOUBLE.xmap(Units::bar, Units::toBar);
         public static final Codec<FluidOutput> CODEC = RecordCodecBuilder.create(i -> i.group(
                 BuiltInRegistries.FLUID.byNameCodec().fieldOf("fluid").forGetter(FluidOutput::fluid),
                 Codec.LONG.fieldOf("amount").forGetter(FluidOutput::amount),
                 CELSIUS.optionalFieldOf("temperature", Temperature.AMBIENT).forGetter(FluidOutput::temperature),
                 Codec.BOOL.optionalFieldOf("byproduct", false).forGetter(FluidOutput::byproduct),
-                BAR.optionalFieldOf("pressure_bar", Units.ATMOSPHERE_PA).forGetter(FluidOutput::pressure)
+                BAR.optionalFieldOf("pressure_bar", Units.ATMOSPHERE_PA).forGetter(FluidOutput::pressure),
+                PurityGrade.CODEC.optionalFieldOf("purity").forGetter(FluidOutput::purity)
         ).apply(i, FluidOutput::new));
+
+        public FluidOutput(Fluid fluid, long amount, int temperature, boolean byproduct, long pressure) {
+            this(fluid, amount, temperature, byproduct, pressure, Optional.empty());
+        }
+    }
+
+    /** 一份流体产出的纯度：产出自己写的 {@code purity} 优先，其次配方的 {@code output_purity}，都没写按工业级。 */
+    public PurityGrade fluidPurity(FluidOutput o) {
+        return o.purity().or(this::outputPurity).orElse(io.github.muxue1230.mi.api.fluid.TemperedFluid.DEFAULT_PURITY);
     }
 
     /** 能耗：介质 + 功率（W）。 */

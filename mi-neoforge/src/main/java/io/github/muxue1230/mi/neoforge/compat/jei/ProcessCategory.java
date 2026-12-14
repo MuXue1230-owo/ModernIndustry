@@ -141,6 +141,14 @@ class ProcessCategory implements IRecipeCategory<RecipeHolder<ProcessRecipe>> {
             var slot = b.addInputSlot(1 + (i % COLS) * 18, 1 + (i / COLS) * 18).setStandardSlotBackground()
                     .setFluidRenderer(Math.max(1000, in.amount()), false, 16, 16).addFluidStack(in.fluid(), in.amount());
             fluidTip(slot, in.minTemperature().orElse(null), in.maxTemperature().orElse(null), null, 0);
+            if (in.minPurity().isPresent() || in.maxPurity().isPresent()) {
+                slot.addRichTooltipCallback((view, t) -> {
+                    in.minPurity().ifPresent(p -> t.add(Component.translatable("mi.jei.fluid_min_purity",
+                            Component.translatable("mi.purity." + p.getSerializedName())).withStyle(ChatFormatting.AQUA)));
+                    in.maxPurity().ifPresent(p -> t.add(Component.translatable("mi.jei.fluid_max_purity",
+                            Component.translatable("mi.purity." + p.getSerializedName())).withStyle(ChatFormatting.AQUA)));
+                });
+            }
             i++;
         }
         int o = 0;
@@ -159,6 +167,8 @@ class ProcessCategory implements IRecipeCategory<RecipeHolder<ProcessRecipe>> {
             var slot = b.addOutputSlot(ox + 1 + (o % COLS) * 18, 1 + (o / COLS) * 18).setOutputSlotBackground()
                     .setFluidRenderer(Math.max(1000, out.amount()), false, 16, 16).addFluidStack(out.fluid(), out.amount());
             fluidTip(slot, null, null, out.temperature(), out.pressure());
+            out.purity().ifPresent(p -> slot.addRichTooltipCallback((view, t) -> t.add(Component.translatable("mi.jei.out_purity",
+                    Component.translatable("mi.purity." + p.getSerializedName())).withStyle(ChatFormatting.AQUA))));
             if (out.byproduct()) slot.addRichTooltipCallback((view, t) -> t.add(Component.translatable("mi.jei.byproduct").withStyle(ChatFormatting.GRAY)));
             o++;
         }

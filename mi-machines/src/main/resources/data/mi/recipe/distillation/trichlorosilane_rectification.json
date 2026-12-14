@@ -1,0 +1,27 @@
+{
+  "type": "mi:process",
+  "process": "mi:distillation",
+  "fluid_inputs": [
+    {
+      "fluid": "mi:trichlorosilane",
+      "amount": 1000,
+      "max_purity": "high"
+    }
+  ],
+  "fluid_outputs": [
+    {
+      "fluid": "mi:trichlorosilane",
+      "amount": 900,
+      "temperature": 40,
+      "byproduct": false,
+      "purity": "electronic"
+    }
+  ],
+  "conditions": {
+    "min_temperature": 60,
+    "capabilities": {
+      "mi:segments": 5
+    }
+  },
+  "duration": 200
+}

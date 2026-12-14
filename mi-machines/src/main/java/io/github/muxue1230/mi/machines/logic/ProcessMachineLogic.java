@@ -208,7 +208,12 @@ public final class ProcessMachineLogic implements StructureLogic, io.github.muxu
             for (RecipeHolder<ProcessRecipe> h : recipes(rm)) {
                 ProcessRecipe r = h.value();
                 int n = availableBatches(r, ports, maxBatches(ctx, r, k));
-                if (n <= 0) continue;
+                if (n <= 0) {
+                    // 料是有的，只是纯度不在配方范围内（例如未精馏的三氯氢硅）：报纯度不足，而不是缺料
+                    if (blockReason == null && r.fluidInputs().stream().anyMatch(ports::hasFluidBelowPurity))
+                        blockReason = ProcessEvaluator.PURITY_LOW;
+                    continue;
+                }
                 if (storageCapacity > 0) {
                     long per = storedPerBatch(r);
                     if (per > 0) n = (int) Math.min(n, (long) Math.floor((storageCapacity - stored) / per));
@@ -449,7 +454,7 @@ public final class ProcessMachineLogic implements StructureLogic, io.github.muxu
             if (n <= 0) return 0;
         }
         for (ProcessRecipe.FluidInput in : r.fluidInputs()) {
-            n = (int) Math.min(n, ports.countFluid(in.fluid(), in::acceptsTemperature) / in.amount());
+            n = (int) Math.min(n, ports.countFluid(in) / in.amount());
             if (n <= 0) return 0;
         }
         return n;
@@ -478,7 +483,7 @@ public final class ProcessMachineLogic implements StructureLogic, io.github.muxu
 
     private static void consumeInputs(ProcessRecipe r, PortSet ports, int n) {
         for (ProcessRecipe.ItemInput in : r.itemInputs()) if (in.consumed()) ports.extractItems(in.ingredient(), in.count() * n);
-        for (ProcessRecipe.FluidInput in : r.fluidInputs()) ports.extractFluid(in.fluid(), in.amount() * n, in::acceptsTemperature);
+        for (ProcessRecipe.FluidInput in : r.fluidInputs()) ports.extractFluid(in, in.amount() * n);
     }
 
     // ---------------- 出料 ----------------
@@ -499,7 +504,7 @@ public final class ProcessMachineLogic implements StructureLogic, io.github.muxu
         List<TemperedFluid> fMain = new ArrayList<>();
         List<TemperedFluid> fBy = new ArrayList<>();
         for (ProcessRecipe.FluidOutput o : r.fluidOutputs()) {
-            (o.byproduct() ? fBy : fMain).add(new TemperedFluid(o.fluid(), o.amount() * batches, o.temperature(), o.pressure(), r.outputPurity().orElse(TemperedFluid.DEFAULT_PURITY)));
+            (o.byproduct() ? fBy : fMain).add(new TemperedFluid(o.fluid(), o.amount() * batches, o.temperature(), o.pressure(), r.fluidPurity(o)));
         }
         // 主产物与副产物可能共用出料口：合并后一起模拟
         boolean sharedItems = ports.itemTargets(true) == ports.itemTargets(false);

@@ -143,7 +143,7 @@ Industrial facilities are not just faster: 1 raw ore through crushing, flotation
 
 ### T4 Electronics & Storage
 
-- **Silicon**: electric arc furnace: 4 quartz sand + 2 coke → 2 metallurgical silicon; chemical reactor (heating jacket): metallurgical silicon + chlorine + hydrogen → trichlorosilane, trichlorosilane + hydrogen → electronic-grade polysilicon (Siemens process, some chlorine recovered).
+- **Silicon**: electric arc furnace: 4 quartz sand + 2 coke → 2 metallurgical silicon; chemical reactor (heating jacket): metallurgical silicon + chlorine + hydrogen → trichlorosilane, the trichlorosilane is rectified to electronic grade in the petrochemical plant's distillation tower (5+ tower sections, at least 60 °C; 1000 → 900 mB), and electronic-grade trichlorosilane + hydrogen → electronic-grade polysilicon (Siemens process, some chlorine recovered). Unrefined trichlorosilane is not accepted for polysilicon; the facility reports "purity too low".
 - **Crystal Puller**: 3×3×4, 30 kW LV; 4 electronic-grade polysilicon + 1 quartz crucible → 1 electronic-grade monocrystalline silicon boule, 60 s. If the input is not pure enough it reports "input purity too low".
 - **Wafer Fab**: a modular clean room; each section has a HEPA filter slot, cleanliness = number of filter units, and each section runs a batch in parallel. Slicing needs cleanliness 2 (1 boule + 1 diamond wire saw → 8 wafers); integrated circuits need cleanliness 4 (wafer + electronic-grade copper + gold bonding wire + photoresist + sulfuric acid → 4 integrated circuits). Crucibles, wire saws and bonding wire carry no purity grade and do not lower "input purity".
 - **Electronic-grade copper**: electrolyze high-purity copper ingots once more in the electrolysis plant.

@@ -14,7 +14,7 @@ import org.jetbrains.annotations.ApiStatus;
  * 一份带状态的流体（主规格 5.2「温度、压力、纯度随流体保存」）。
  * <p>
  * 温度从 MVP 起就参与计算。压力：管网按压差决定流量，送达压力 = 驱动压力 − 管阻（见 Core 的 FluidNetworks）；
- * 纯度原样传递，精馏提纯排在后续里程碑。混合时压力取较高者、纯度取较低者。
+ * 纯度随流体传递：配方的流体原料可以限定纯度范围，精馏这类工艺按配方把产出提到更高的等级。混合时压力取较高者、纯度取较低者。
  *
  * @param amount      mB
  * @param temperature 0.1 K
