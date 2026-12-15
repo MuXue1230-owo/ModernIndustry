@@ -12,7 +12,6 @@ import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.Containers;
 import net.minecraft.world.InteractionHand;
@@ -162,7 +161,7 @@ public class HandCrusherBlock extends Block implements EntityBlock {
             crankCount++;
             level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);
             if (player != null) player.causeFoodExhaustion(0.3f);
-            level.playSound(null, worldPosition, SoundEvents.GRINDSTONE_USE, SoundSource.BLOCKS, 0.5f, 1.2f);
+            level.playSound(null, worldPosition, io.github.muxue1230.mi.core.registry.MiSounds.HAND_CRUSHER.get(), SoundSource.BLOCKS, 0.7f, 0.9f + level.random.nextFloat() * 0.2f);
             if (cranks < r.duration()) {
                 if (player != null) player.displayClientMessage(Component.translatable("mi.hand_crusher.progress", cranks, r.duration()), true);
                 setChanged();

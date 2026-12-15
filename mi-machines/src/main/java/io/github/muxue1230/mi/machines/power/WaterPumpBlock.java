@@ -60,6 +60,7 @@ public class WaterPumpBlock extends Block implements EntityBlock {
         if (!state.getValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.POWERED) || !io.github.muxue1230.mi.core.config.MiClientConfig.smallParticles(random)) return;
         for (int i = 0; i < 3; i++) level.addParticle(net.minecraft.core.particles.ParticleTypes.SPLASH, pos.getX() + random.nextDouble(),
                 pos.getY() + 1.0, pos.getZ() + random.nextDouble(), 0, 0.1, 0);
+        io.github.muxue1230.mi.machines.effect.MachineEffects.ambientSound(level, pos, random, io.github.muxue1230.mi.core.registry.MiSounds.PUMP.get(), 0.6f);
     }
 
     @Override

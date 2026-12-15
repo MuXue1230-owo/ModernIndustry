@@ -94,6 +94,7 @@ public class BreakerBlock extends LineBlock {
         } else if (player != null) {
             player.displayClientMessage(Component.translatable("mi.breaker.closed"), true);
         }
+        level.playSound(null, pos, io.github.muxue1230.mi.core.registry.MiSounds.BREAKER_CLOSE.get(), SoundSource.BLOCKS, 1f, 1f);
         level.setBlock(pos, state.setValue(OPEN, false), 3);
         LineNetworks.get(level).invalidate(pos);
         return true;
@@ -103,7 +104,7 @@ public class BreakerBlock extends LineBlock {
         BlockState s = level.getBlockState(pos);
         if (!(s.getBlock() instanceof BreakerBlock) || s.getValue(OPEN)) return;
         level.setBlock(pos, s.setValue(OPEN, true), 3);
-        level.playSound(null, pos, SoundEvents.IRON_TRAPDOOR_CLOSE, SoundSource.BLOCKS, 1f, 0.6f);
+        level.playSound(null, pos, io.github.muxue1230.mi.core.registry.MiSounds.BREAKER_TRIP.get(), SoundSource.BLOCKS, 1f, 1f);
         io.github.muxue1230.mi.machines.effect.MachineEffects.burst(level, pos, false);
         LineNetworks.get(level).invalidate(pos);
     }

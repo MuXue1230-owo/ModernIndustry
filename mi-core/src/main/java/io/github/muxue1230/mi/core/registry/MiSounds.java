@@ -1,0 +1,46 @@
+package io.github.muxue1230.mi.core.registry;
+
+import io.github.muxue1230.mi.api.MiConstants;
+import io.github.muxue1230.mi.platform.MiPlatform;
+import io.github.muxue1230.mi.platform.Registrar;
+import io.github.muxue1230.mi.platform.RegistryRef;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.sounds.SoundEvent;
+
+/**
+ * MI 自己的音效。声音文件由 tools/sfx.py 从零合成（不含外部采样），
+ * 写进 assets/mi/sounds/，sounds.json 和字幕键与这里的名字一一对应。
+ */
+public final class MiSounds {
+    private static final Registrar<SoundEvent> SOUNDS = MiPlatform.get().registrar(Registries.SOUND_EVENT, MiConstants.MOD_ID);
+
+    public static final RegistryRef<SoundEvent> MOTOR_RUN = register("machine.motor_run");
+    public static final RegistryRef<SoundEvent> PUMP = register("machine.pump");
+    public static final RegistryRef<SoundEvent> BLOWER = register("machine.blower");
+    public static final RegistryRef<SoundEvent> FURNACE_ROAR = register("machine.furnace_roar");
+    public static final RegistryRef<SoundEvent> ARC_FURNACE = register("machine.arc_furnace");
+    public static final RegistryRef<SoundEvent> STEAM_TURBINE = register("machine.steam_turbine");
+    public static final RegistryRef<SoundEvent> STEAM_ENGINE = register("machine.steam_engine");
+    public static final RegistryRef<SoundEvent> STEAM_HAMMER = register("machine.steam_hammer");
+    public static final RegistryRef<SoundEvent> GAS_TURBINE = register("machine.gas_turbine");
+    public static final RegistryRef<SoundEvent> TRANSFORMER_HUM = register("machine.transformer_hum");
+    public static final RegistryRef<SoundEvent> CRUSHER = register("machine.crusher");
+    public static final RegistryRef<SoundEvent> ROLLING_MILL = register("machine.rolling_mill");
+    public static final RegistryRef<SoundEvent> MACHINING = register("machine.machining");
+    public static final RegistryRef<SoundEvent> PUMPJACK = register("machine.pumpjack");
+    public static final RegistryRef<SoundEvent> CLEAN_HUM = register("machine.clean_hum");
+    public static final RegistryRef<SoundEvent> HAND_CRUSHER = register("machine.hand_crusher");
+    public static final RegistryRef<SoundEvent> STRUCTURE_FORMED = register("machine.structure_formed");
+    public static final RegistryRef<SoundEvent> BREAKER_TRIP = register("electric.breaker_trip");
+    public static final RegistryRef<SoundEvent> BREAKER_CLOSE = register("electric.breaker_close");
+
+    private MiSounds() {}
+
+    private static RegistryRef<SoundEvent> register(String name) {
+        return SOUNDS.register(name, () -> SoundEvent.createVariableRangeEvent(MiConstants.id(name)));
+    }
+
+    public static void init() {
+        // 触发静态初始化
+    }
+}

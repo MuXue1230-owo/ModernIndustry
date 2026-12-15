@@ -1,5 +1,6 @@
 package io.github.muxue1230.mi.machines.effect;
 
+import io.github.muxue1230.mi.core.registry.MiSounds;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.particles.ParticleTypes;
@@ -113,13 +114,63 @@ public final class MachineEffects {
      * facing 是控制器正面。
      */
     public static void animate(Kind kind, Level level, BlockPos pos, Direction facing, RandomSource r) {
+        animate(kind, "", level, pos, facing, r);
+    }
+
+    /** 同上；controllerName 用来挑这台设施自己的环境音（蒸汽锤、破碎机等），没有专门的就按类型放。 */
+    public static void animate(Kind kind, String controllerName, Level level, BlockPos pos, Direction facing, RandomSource r) {
         // animateTick 对每个方块大约每秒只调用 0.4 次（和原版熔炉一样），一次放几团才看得出来
         // 渲染细节（客户端配置）：完整 4 团、精简 2 团、最简 1 团（环境音照放）
         int passes = io.github.muxue1230.mi.core.config.MiClientConfig.effectPasses(4);
-        for (int i = 0; i < passes; i++) animateOnce(kind, level, pos, facing, r, i == 0);
+        for (int i = 0; i < passes; i++) animateOnce(kind, level, pos, facing, r);
+        ambient(kind, controllerName, level, pos, r);
     }
 
-    private static void animateOnce(Kind kind, Level level, BlockPos pos, Direction facing, RandomSource r, boolean withSound) {
+    /** 自制环境音（tools/sfx.py 合成）：每段 2 s 左右；animateTick 每秒约 0.4 次，1 是每次都放（接近连续），2 是一半。 */
+    private record Ambient(java.util.function.Supplier<SoundEvent> sound, int oneIn, float volume, float pitch) {}
+
+    private static Ambient amb(java.util.function.Supplier<SoundEvent> sound, int oneIn, float volume, float pitch) {
+        return new Ambient(sound, oneIn, volume, pitch);
+    }
+
+    private static final Map<String, Ambient> AMBIENT_BY_NAME = Map.ofEntries(
+            Map.entry("steam_engine_controller", amb(MiSounds.STEAM_ENGINE, 1, 0.8f, 1f)),
+            Map.entry("steam_hammer_controller", amb(MiSounds.STEAM_HAMMER, 2, 1f, 1f)),
+            Map.entry("forge_press_controller", amb(MiSounds.STEAM_HAMMER, 3, 0.9f, 0.7f)),
+            Map.entry("jaw_crusher_controller", amb(MiSounds.CRUSHER, 1, 0.9f, 1f)),
+            Map.entry("machining_center_controller", amb(MiSounds.MACHINING, 2, 0.7f, 1f)),
+            Map.entry("assembly_station_controller", amb(MiSounds.MACHINING, 2, 0.6f, 1.2f)),
+            Map.entry("oil_pump_controller", amb(MiSounds.PUMPJACK, 2, 0.8f, 1f)),
+            Map.entry("drawing_bench_controller", amb(MiSounds.ROLLING_MILL, 2, 0.6f, 1.3f)),
+            Map.entry("heat_recovery_boiler_controller", amb(MiSounds.STEAM_TURBINE, 2, 0.4f, 0.7f)));
+
+    private static Ambient ambientOf(Kind kind) {
+        return switch (kind) {
+            case FURNACE -> amb(MiSounds.FURNACE_ROAR, 2, 0.8f, 1f);
+            case ARC -> amb(MiSounds.ARC_FURNACE, 1, 1f, 1f);
+            case BOILER -> amb(MiSounds.FURNACE_ROAR, 2, 0.7f, 0.85f);
+            case STEAM -> amb(MiSounds.STEAM_TURBINE, 2, 0.6f, 1f);
+            case GAS_TURBINE -> amb(MiSounds.GAS_TURBINE, 1, 0.8f, 1f);
+            case ELECTRIC -> amb(MiSounds.TRANSFORMER_HUM, 2, 0.5f, 1f);
+            case MECHANICAL -> amb(MiSounds.ROLLING_MILL, 2, 0.7f, 1f);
+            case CLEAN -> amb(MiSounds.CLEAN_HUM, 2, 0.4f, 1f);
+            default -> null;
+        };
+    }
+
+    private static void ambient(Kind kind, String controllerName, Level level, BlockPos pos, RandomSource r) {
+        switch (kind) {
+            // 化工的气泡和火炬的火声原版就很像，继续用原版
+            case CHEMICAL -> sound(level, pos, r, SoundEvents.BUBBLE_COLUMN_UPWARDS_AMBIENT, 30, 0.3f, 1.2f);
+            case FLARE -> sound(level, pos, r, SoundEvents.FIRE_AMBIENT, 12, 0.6f, 0.9f);
+            default -> {
+                Ambient a = AMBIENT_BY_NAME.getOrDefault(controllerName, ambientOf(kind));
+                if (a != null) sound(level, pos, r, a.sound().get(), a.oneIn(), a.volume(), a.pitch());
+            }
+        }
+    }
+
+    private static void animateOnce(Kind kind, Level level, BlockPos pos, Direction facing, RandomSource r) {
         double fx = pos.getX() + 0.5 + facing.getStepX() * 0.52;
         double fy = pos.getY() + 0.2 + r.nextDouble() * 0.6;
         double fz = pos.getZ() + 0.5 + facing.getStepZ() * 0.52;
@@ -134,44 +185,36 @@ public final class MachineEffects {
                 level.addParticle(ParticleTypes.SMOKE, fx, fy + 0.2, fz, 0, 0.02, 0);
                 if (r.nextInt(5) == 0) level.addParticle(ParticleTypes.LARGE_SMOKE, tx, ty, tz, 0, 0.05, 0);
                 if (r.nextInt(8) == 0) level.addParticle(ParticleTypes.LAVA, fx, fy, fz, 0, 0, 0);
-                if (withSound) sound(level, pos, r, SoundEvents.FURNACE_FIRE_CRACKLE, 10, 1f, 1f);
             }
             case ARC -> {
                 for (int i = 0; i < 3; i++) level.addParticle(ParticleTypes.ELECTRIC_SPARK, fx, fy, fz,
                         (r.nextDouble() - 0.5) * 0.4, r.nextDouble() * 0.3, (r.nextDouble() - 0.5) * 0.4);
                 level.addParticle(ParticleTypes.FLAME, fx, fy, fz, 0, 0.01, 0);
                 if (r.nextInt(3) == 0) level.addParticle(ParticleTypes.LARGE_SMOKE, tx, ty, tz, 0, 0.06, 0);
-                if (withSound) sound(level, pos, r, SoundEvents.BLASTFURNACE_FIRE_CRACKLE, 4, 1.2f, 0.7f);
             }
             case BOILER -> {
                 level.addParticle(ParticleTypes.FLAME, fx, pos.getY() + 0.2 + r.nextDouble() * 0.3, fz, 0, 0, 0);
                 if (r.nextInt(3) == 0) level.addParticle(ParticleTypes.CAMPFIRE_COSY_SMOKE, tx, ty, tz, 0, 0.04, 0);
                 if (r.nextInt(4) == 0) level.addParticle(ParticleTypes.CLOUD, tx, ty, tz, 0, 0.03, 0);
-                if (withSound) sound(level, pos, r, SoundEvents.FURNACE_FIRE_CRACKLE, 10, 1f, 0.8f);
             }
             case STEAM -> {
                 if (r.nextInt(2) == 0) level.addParticle(ParticleTypes.CLOUD, tx, ty, tz, (r.nextDouble() - 0.5) * 0.05, 0.05, (r.nextDouble() - 0.5) * 0.05);
-                if (withSound) sound(level, pos, r, SoundEvents.FIRE_EXTINGUISH, 30, 0.15f, 1.6f);
             }
             case GAS_TURBINE -> {
                 level.addParticle(ParticleTypes.SMALL_FLAME, fx, fy, fz, 0, 0.01, 0);
                 if (r.nextInt(2) == 0) level.addParticle(ParticleTypes.SMOKE, tx, ty, tz, 0, 0.06, 0);
-                if (withSound) sound(level, pos, r, SoundEvents.BLASTFURNACE_FIRE_CRACKLE, 14, 0.6f, 1.4f);
             }
             case ELECTRIC -> {
                 if (r.nextInt(4) == 0) level.addParticle(ParticleTypes.ELECTRIC_SPARK, fx, fy, fz,
                         (r.nextDouble() - 0.5) * 0.2, r.nextDouble() * 0.15, (r.nextDouble() - 0.5) * 0.2);
-                if (withSound) sound(level, pos, r, SoundEvents.BEACON_AMBIENT, 40, 0.3f, 0.6f);
             }
             case CHEMICAL -> {
                 if (r.nextInt(2) == 0) level.addParticle(ParticleTypes.BUBBLE_POP, tx, ty, tz, 0, 0.02, 0);
                 if (r.nextInt(6) == 0) level.addParticle(ParticleTypes.DRIPPING_WATER, fx, pos.getY() + 0.1, fz, 0, 0, 0);
-                if (withSound) sound(level, pos, r, SoundEvents.BUBBLE_COLUMN_UPWARDS_AMBIENT, 30, 0.3f, 1.2f);
             }
             case FLARE -> {
                 level.addParticle(ParticleTypes.FLAME, tx, ty + 0.1, tz, 0, 0.04, 0);
                 if (r.nextInt(2) == 0) level.addParticle(ParticleTypes.LARGE_SMOKE, tx, ty + 0.3, tz, 0, 0.07, 0);
-                if (withSound) sound(level, pos, r, SoundEvents.FIRE_AMBIENT, 12, 0.6f, 0.9f);
             }
             case MECHANICAL -> {
                 if (r.nextInt(3) == 0) level.addParticle(ParticleTypes.CRIT, fx, fy, fz,
@@ -184,6 +227,11 @@ public final class MachineEffects {
             default -> {
             }
         }
+    }
+
+    /** 小型动方块（电机、泵、鼓风机）的运转声：从 animateTick 调，约一半的调用放一段。 */
+    public static void ambientSound(Level level, BlockPos pos, RandomSource r, SoundEvent sound, float volume) {
+        sound(level, pos, r, sound, 2, volume, 1f);
     }
 
     private static void sound(Level level, BlockPos pos, RandomSource r, SoundEvent sound, int oneIn, float volume, float pitch) {

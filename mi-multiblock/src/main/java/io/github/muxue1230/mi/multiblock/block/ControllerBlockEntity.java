@@ -275,6 +275,8 @@ public class ControllerBlockEntity extends BlockEntity implements io.github.muxu
         logic.onFormed(context);
         StructureApiImpl.INSTANCE.fireFormed((ServerLevel) level, worldPosition, def.id());
         io.github.muxue1230.mi.core.advancement.MiTriggers.structureFormed((ServerLevel) level, worldPosition, def.id());
+        level.playSound(null, worldPosition, io.github.muxue1230.mi.core.registry.MiSounds.STRUCTURE_FORMED.get(),
+                net.minecraft.sounds.SoundSource.BLOCKS, 0.8f, 1f);
         setChanged();
     }
 

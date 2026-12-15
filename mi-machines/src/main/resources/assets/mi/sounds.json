@@ -1,0 +1,116 @@
+{
+  "machine.motor_run": {
+    "subtitle": "subtitles.mi.machine.motor_run",
+    "sounds": [
+      "mi:machine/motor_run"
+    ]
+  },
+  "machine.pump": {
+    "subtitle": "subtitles.mi.machine.pump",
+    "sounds": [
+      "mi:machine/pump"
+    ]
+  },
+  "machine.blower": {
+    "subtitle": "subtitles.mi.machine.blower",
+    "sounds": [
+      "mi:machine/blower"
+    ]
+  },
+  "machine.furnace_roar": {
+    "subtitle": "subtitles.mi.machine.furnace_roar",
+    "sounds": [
+      "mi:machine/furnace_roar"
+    ]
+  },
+  "machine.arc_furnace": {
+    "subtitle": "subtitles.mi.machine.arc_furnace",
+    "sounds": [
+      "mi:machine/arc_furnace"
+    ]
+  },
+  "machine.steam_turbine": {
+    "subtitle": "subtitles.mi.machine.steam_turbine",
+    "sounds": [
+      "mi:machine/steam_turbine"
+    ]
+  },
+  "machine.steam_engine": {
+    "subtitle": "subtitles.mi.machine.steam_engine",
+    "sounds": [
+      "mi:machine/steam_engine"
+    ]
+  },
+  "machine.steam_hammer": {
+    "subtitle": "subtitles.mi.machine.steam_hammer",
+    "sounds": [
+      "mi:machine/steam_hammer"
+    ]
+  },
+  "machine.gas_turbine": {
+    "subtitle": "subtitles.mi.machine.gas_turbine",
+    "sounds": [
+      "mi:machine/gas_turbine"
+    ]
+  },
+  "machine.transformer_hum": {
+    "subtitle": "subtitles.mi.machine.transformer_hum",
+    "sounds": [
+      "mi:machine/transformer_hum"
+    ]
+  },
+  "machine.crusher": {
+    "subtitle": "subtitles.mi.machine.crusher",
+    "sounds": [
+      "mi:machine/crusher"
+    ]
+  },
+  "machine.rolling_mill": {
+    "subtitle": "subtitles.mi.machine.rolling_mill",
+    "sounds": [
+      "mi:machine/rolling_mill"
+    ]
+  },
+  "machine.machining": {
+    "subtitle": "subtitles.mi.machine.machining",
+    "sounds": [
+      "mi:machine/machining"
+    ]
+  },
+  "machine.pumpjack": {
+    "subtitle": "subtitles.mi.machine.pumpjack",
+    "sounds": [
+      "mi:machine/pumpjack"
+    ]
+  },
+  "machine.clean_hum": {
+    "subtitle": "subtitles.mi.machine.clean_hum",
+    "sounds": [
+      "mi:machine/clean_hum"
+    ]
+  },
+  "machine.hand_crusher": {
+    "subtitle": "subtitles.mi.machine.hand_crusher",
+    "sounds": [
+      "mi:machine/hand_crusher"
+    ]
+  },
+  "machine.structure_formed": {
+    "subtitle": "subtitles.mi.machine.structure_formed",
+    "sounds": [
+      "mi:machine/structure_formed"
+    ]
+  },
+  "electric.breaker_trip": {
+    "subtitle": "subtitles.mi.electric.breaker_trip",
+    "sounds": [
+      "mi:electric/breaker_trip"
+    ]
+  },
+  "electric.breaker_close": {
+    "subtitle": "subtitles.mi.electric.breaker_close",
+    "sounds": [
+      "mi:electric/breaker_close"
+    ]
+  }
+}

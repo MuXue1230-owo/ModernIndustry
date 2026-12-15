@@ -3,6 +3,7 @@ package io.github.muxue1230.mi.core;
 import com.mojang.logging.LogUtils;
 import io.github.muxue1230.mi.core.registry.MiDataComponents;
 import io.github.muxue1230.mi.core.registry.MiRegistries;
+import io.github.muxue1230.mi.core.registry.MiSounds;
 import io.github.muxue1230.mi.platform.MiPlatform;
 import org.slf4j.Logger;
 
@@ -20,6 +21,7 @@ public final class MiCore {
         MiRegistries.init();
         MiDataComponents.init();
         io.github.muxue1230.mi.core.advancement.MiTriggers.init();
+        MiSounds.init();
         io.github.muxue1230.mi.api.MiApi.Internal.install(io.github.muxue1230.mi.core.api.InventoryApiImpl.INSTANCE);
         io.github.muxue1230.mi.api.MiApi.Internal.install(io.github.muxue1230.mi.core.api.PlcApiImpl.INSTANCE);
     }
