@@ -1382,6 +1382,8 @@ def apply(assets, controllers, ores):
                   "cassiterite_ore": (70, 50, 40), "magnetite_ore": (30, 30, 34), "hematite_ore": (150, 50, 40),
                   "chalcopyrite_ore": (200, 170, 60), "bituminous_coal_ore": (24, 22, 22), "cryolite_ore": (225, 232, 240)}
     # 深板岩变体复用本体的矿簇贴图、底换深板岩；下界、末地矿石底换下界岩、末地石
+    import art_ores
+    art_ores.check(ores)
     hosts = {"native_sulfur_ore": "minecraft:block/netherrack", "sperrylite_ore": "minecraft:block/end_stone"}
     for i, (name, spot) in enumerate(ores.items()):
         color = ore_colors.get(name, spot)
@@ -1391,7 +1393,8 @@ def apply(assets, controllers, ores):
             if base:
                 overlay = "mi:block/" + (f"{base}_{g}" if g != 2 else base)
             else:
-                overlay = w.tex(f"{name}_{g}" if g != 2 else name, ore_overlay(500 + i, color, g))
+                img = art_ores.overlay(name, g)  # 手画的矿簇（tools/art_ores.py）
+                overlay = w.tex(f"{name}_{g}" if g != 2 else name, img if img else ore_overlay(500 + i, color, g))
             tm = {"particle": host, "stone": host, "ore": overlay}
             w.part(f"{name}_{g}", tm, [el((0, 0, 0), (16, 16, 16), "stone"), el((0, 0, 0), (16, 16, 16), "ore")],
                    render_type="minecraft:cutout")

@@ -709,8 +709,10 @@ def main():
                {"parent": "minecraft:item/generated", "textures": {"layer0": "mi:item/engineering_blueprint"}})
 
     # 材料形态模板与物品模型
+    import art_forms  # noqa: E402
     for form in FORM_SUFFIX:
-        save(gray_form(form), os.path.join(MATERIAL_ASSETS, "textures", "item", "material", f"{form}.png"))
+        save(art_forms.form(form) or gray_form(form),  # 手画模板（tools/art_forms.py）
+             os.path.join(MATERIAL_ASSETS, "textures", "item", "material", f"{form}.png"))
         write_json(os.path.join(MATERIAL_ASSETS, "models", "item", "material", f"{form}.json"),
                    {"parent": "minecraft:item/generated", "textures": {"layer0": f"mi:item/material/{form}"}})
     count = 0
