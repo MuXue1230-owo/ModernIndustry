@@ -1160,6 +1160,8 @@ class Writer:
 
 def apply(assets, controllers, ores):
     """生成全部方块的外观；controllers：控制器名 → 强调色，ores：矿石名 → 斑点颜色。"""
+    import art_controllers
+    art_controllers.check(controllers)
     w = Writer(assets)
     casing = w.tex("machine_casing", t_casing())
     refractory = w.tex("refractory_bricks", bricks((204, 178, 138), (118, 104, 90), 3))
@@ -1192,11 +1194,17 @@ def apply(assets, controllers, ores):
                    "coke_oven_controller": coke, "brick_furnace_controller": refractory}
     for name, accent in controllers.items():
         side = bricks_side.get(name, casing)
-        front = t_controller_front(accent)
+        # 手绘正面（art_controllers）；没画的才退回通用模板
+        hand = art_controllers.get(name, accent)
+        if hand:
+            front, frames, frametime = hand
+        else:
+            front = t_controller_front(accent)
+            frames, frametime = running_frames(front), 2
         tm = {"front": w.tex(name + "_front", front), "side": side, "top": side}
         w.json(f"models/block/{name}.json", model(tm, controller()))
         # 运行中：正面屏幕和指示灯动起来（动画贴图）
-        tma = dict(tm, front=w.anim(name + "_front_active", running_frames(front), 2))
+        tma = dict(tm, front=w.anim(name + "_front_active", frames, frametime))
         w.json(f"models/block/{name}_active.json", model(tma, controller()))
         variants = {}
         for active in (False, True):
