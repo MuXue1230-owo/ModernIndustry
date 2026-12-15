@@ -655,6 +655,10 @@ def t_rail():
 
 
 def t_sensor_face(color, kind):
+    import art_sensors
+    hand = art_sensors.sensor_face(kind, color)  # 手画（tools/art_sensors.py）
+    if hand:
+        return hand
     img = new()
     brushed(img, (0, 0, 15, 15), GRAPHITE, 26, var=1)
     bevel(img, (0, 0, 15, 15), hi=18, lo=-18)
@@ -1310,13 +1314,8 @@ def apply(assets, controllers, ores):
     breakers.update({f"{t}_dc_breaker": (f"{t}_cable", True) for t in ("lv", "mv", "hv", "ehv", "uhv")})
     for name, (tier, dc) in breakers.items():
         color = {"lv_cable": LV_C, "mv_cable": MV_C, "hv_cable": HV_C, "ehv_cable": EHV_C, "uhv_cable": UHV_C}[tier]
-        face = new()
-        brushed(face, (0, 0, 15, 15), (58, 70, 96) if dc else (70, 76, 84), 35)
-        bevel(face, (0, 0, 15, 15))
-        fill(face, (2, 2, 13, 3), color)
-        if dc:
-            plot(face, [(x, 12) for x in range(4, 12)], WHITE)
-            plot(face, [(x, 13) for x in range(4, 12, 2)], WHITE)
+        import art_sensors
+        face = art_sensors.breaker_face(color, dc)  # 手画面板（tools/art_sensors.py）
         tm = {"body": w.tex(name, t_plain((96, 110, 140) if dc else (110, 116, 124))), "face": w.tex(name + "_face", face),
               "lever": w.tex(name + "_lever", t_plain((60, 120, 220) if dc else (210, 60, 50)))}
         w.part(name, tm, breaker_body())
