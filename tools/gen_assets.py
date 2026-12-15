@@ -745,6 +745,8 @@ def main():
     art_machines_anim.apply(mi_style.Writer(ASSETS))  # 单方块机器的动画部件
     import art_multiblock_anim  # noqa: E402
     art_multiblock_anim.apply(mi_style.Writer(ASSETS))  # 多方块运动件、机床和搅拌器模块
+    import art_items  # noqa: E402
+    print(f"手绘物品贴图 {art_items.apply(ROOT)} 张")  # 覆盖 item_blob 生成的占位色块
     for stale in ("electric_motor_running", "air_blower_running"):  # 改由渲染器转动，不再用动画贴图换模型
         p = os.path.join(ASSETS, "models", "block", stale + ".json")
         if os.path.exists(p):
