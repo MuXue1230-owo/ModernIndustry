@@ -118,6 +118,10 @@ def port(types, other="mi:machine_casing"):
     return {"port": types, "else": other}
 
 
+# 观察窗：机壳位置也可以换成工业玻璃，看得见里面在转的机床、桨叶和转子（搭建预览取第一项：机壳）
+WINDOW = {"any_of": ["mi:machine_casing", "mi:industrial_glass"]}
+
+
 # ======================== 有色冶金 ========================
 
 # 铜锌冶炼厂：一座模块化设施。头部是燃煤冶炼炉（耐火砖）+ 可选的制酸塔催化床槽，每段一个电解槽（1–8）。
@@ -303,13 +307,13 @@ for l, props in LIQ.items():
 OPS = {"turning": "mi:lathe", "milling": "mi:milling_machine", "drilling": "mi:drill_press", "grinding": "mi:grinder"}
 structure("machining_center", {
     "kind": "fixed", "controller": "mi:machining_center_controller",
-    "keys": {"C": "mi:machine_casing", "F": "mi:steel_frame", "P": port(["item", "fluid", "energy"]),
+    "keys": {"C": "mi:machine_casing", "F": "mi:steel_frame", "P": port(["item", "fluid", "energy"]), "W": WINDOW,
              "1": {"slot": "station_1"}, "2": {"slot": "station_2"}, "3": {"slot": "station_3"}, "4": {"slot": "station_4"}},
     "slots": {f"station_{i}": {"modules": list(OPS.values()) + ["mi:five_axis_spindle"], "required": False} for i in range(1, 5)},
     "layers": [{"rows": ["CCCCC"] * 5},
-               {"rows": ["PP@PP", "C1.2C", "C...C", "C3.4C", "CCPCC"]},
-               {"rows": ["FCCCF", "C...C", "C...C", "C...C", "FCCCF"]},
-               {"rows": ["CCCCC"] * 5}],
+               {"rows": ["PP@PP", "W1.2W", "W...W", "W3.4W", "CCPCC"]},
+               {"rows": ["FWWWF", "W...W", "W...W", "W...W", "FWWWF"]},
+               {"rows": ["CCCCC", "CWWWC", "CWWWC", "CWWWC", "CCCCC"]}],
     "ports": {"item": {"min": 2, "max": 4}, "fluid": {"min": 0, "max": 1}, "energy": {"min": 1, "max": 1}},
     "logic": "mi:machining_center",
     "parameters": {"process": "mi:machining_center", "station_power": 6000,
@@ -450,14 +454,14 @@ recipe("cracking", "light_oil_mix", [], [("mi:light_oil_mix", 1000), ("mi:low_pr
 REACTOR_MODULES = ["mi:agitator", "mi:heating_jacket", "mi:cooling_coil", "mi:catalyst_bed"]
 structure("chemical_reactor", {
     "kind": "fixed", "controller": "mi:chemical_reactor_controller",
-    "keys": {"C": "mi:machine_casing", "P": port(["item", "fluid", "energy"]),
+    "keys": {"C": "mi:machine_casing", "P": port(["item", "fluid", "energy"]), "W": WINDOW,
              "1": {"slot": "module_1"}, "2": {"slot": "module_2"}},
     "slots": {"module_1": {"modules": REACTOR_MODULES, "required": False},
               "module_2": {"modules": REACTOR_MODULES, "required": False}},
     "layers": [{"rows": ["CCC", "CCC", "CCC"]},
-               {"rows": ["P@P", "C1C", "CPC"]},
-               {"rows": ["CCC", "P2P", "CCC"]},
-               {"rows": ["CPC", "PCP", "CPC"]}],
+               {"rows": ["P@P", "W1W", "CPC"]},
+               {"rows": ["CWC", "P2P", "CWC"]},
+               {"rows": ["CPC", "PWP", "CPC"]}],
     "ports": {"item": {"min": 1, "max": 4}, "fluid": {"min": 1, "max": 6}, "energy": {"min": 1, "max": 1}},
     "logic": "mi:process_machine",
     "parameters": {"process": "mi:chemical_reactor", "tick_interval": 10, "relief_pressure_bar": 20}})

@@ -466,6 +466,37 @@ public final class ProcessGameTests {
         });
     }
 
+    /**
+     * 观察窗：汽轮机叶片级两侧和顶上换成工业玻璃照样成型；成型后转子的转轴对齐机组纵向
+     * （朝东的机组是 x 轴，转子默认按 z 轴放）。
+     */
+    @GameTest(template = TEMPLATE)
+    public static void turbineWindowsFormAndRotorsAlignWithTrain(GameTestHelper helper) {
+        BlockPos ctrl = new BlockPos(5, 1, 4);
+        Direction f = Direction.EAST;
+        ControllerBlockEntity be = build(helper, "steam_turbine", ctrl, f, new int[]{1});
+        place(helper, at(helper, ctrl, f, -1, 0, 0), MiLogistics.FLUID_INPUT_PORT.get(), FluidPortBlockEntity.class);
+        place(helper, at(helper, ctrl, f, 1, 0, 0), MiLogistics.FLUID_INPUT_PORT.get(), FluidPortBlockEntity.class);
+        place(helper, at(helper, ctrl, f, -1, 0, 4), MiPower.MV_ENERGY_OUTPUT_PORT.get(), EnergyPortBlockEntity.class);
+        place(helper, at(helper, ctrl, f, 1, 0, 4), MiLogistics.FLUID_OUTPUT_PORT.get(), FluidPortBlockEntity.class);
+        var level = helper.getLevel();
+        for (int[] w : new int[][]{{-1, 0, 1}, {1, 0, 1}, {0, 1, 1}}) {
+            level.setBlockAndUpdate(at(helper, ctrl, f, w[0], w[1], w[2]), MiBlocks.INDUSTRIAL_GLASS.get().defaultBlockState());
+        }
+        BlockPos rotor = at(helper, ctrl, f, 0, 0, 1);
+        level.setBlockAndUpdate(rotor, MiBlocks.TURBINE_ROTOR.get().defaultBlockState()
+                .setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.HORIZONTAL_AXIS, Direction.Axis.Z));
+        check(helper, be.tryForm(null, true), "开观察窗的汽轮机应当成型：" + be.lastErrors());
+        helper.succeedWhen(() -> {
+            var s = level.getBlockState(rotor);
+            check(helper, s.getValue(io.github.muxue1230.mi.multiblock.block.MiBlockStateProperties.FORMED), "转子应标记已成型");
+            var axis = s.getValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.HORIZONTAL_AXIS);
+            check(helper, axis == Direction.Axis.X, "转子转轴应对齐机组纵向 x，实际 " + axis);
+            check(helper, level.getBlockEntity(rotor) instanceof io.github.muxue1230.mi.machines.module.TurbineRotorBlock.RotorBlockEntity,
+                    "转子应带方块实体（客户端画动叶）");
+        });
+    }
+
     /** 温度传感器量程：普通的 600 °C 封顶，高量程读到 900 °C；光学高温计不读流体口。 */
     @GameTest(template = TEMPLATE)
     public static void temperatureSensorsHaveRanges(GameTestHelper helper) {

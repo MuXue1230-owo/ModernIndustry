@@ -116,6 +116,12 @@ public final class KineticRenderers {
     static final KineticRenderer<io.github.muxue1230.mi.machines.module.AnimatedModuleBlock.ModuleBlockEntity> AGITATOR = KineticRenderers.<io.github.muxue1230.mi.machines.module.AnimatedModuleBlock.ModuleBlockEntity>m()
             .part(spinY("agitator_impeller")).build();
 
+    // ---- 转子级：转轴和动叶绕机组纵轴转（模型按轴沿 x 画，horizontal_axis=z 时整体转 90°）
+    static final KineticRenderer<io.github.muxue1230.mi.machines.module.TurbineRotorBlock.RotorBlockEntity> TURBINE_ROTOR = KineticRenderers.<io.github.muxue1230.mi.machines.module.TurbineRotorBlock.RotorBlockEntity>m()
+            .part(spinX("turbine_rotor_rotor", 8, 8, 8)).build();
+    static final KineticRenderer<io.github.muxue1230.mi.machines.module.TurbineRotorBlock.RotorBlockEntity> IRON_TURBINE_ROTOR = KineticRenderers.<io.github.muxue1230.mi.machines.module.TurbineRotorBlock.RotorBlockEntity>m()
+            .part(spinX("iron_turbine_rotor_rotor", 8, 8, 8)).build();
+
     // ---- 多方块：控制器的渲染器画结构里看得见的运动件
     /** 蒸汽锤：控制器后面一格（两侧是铁栏杆）里的锤头，慢提快落砸在下面的铁砧上。 */
     static final KineticRenderer<io.github.muxue1230.mi.multiblock.block.ControllerBlockEntity> STEAM_HAMMER = KineticRenderer.<io.github.muxue1230.mi.multiblock.block.ControllerBlockEntity>builder()
@@ -149,6 +155,8 @@ public final class KineticRenderers {
             if (is(be, io.github.muxue1230.mi.machines.MiBlocks.AGITATOR.get())) return AGITATOR;
             return null;
         });
+        reg(event, io.github.muxue1230.mi.machines.MiBlocks.TURBINE_ROTOR_ENTITY.get(),
+                be -> is(be, io.github.muxue1230.mi.machines.MiBlocks.IRON_TURBINE_ROTOR.get()) ? IRON_TURBINE_ROTOR : TURBINE_ROTOR);
         event.registerBlockEntityRenderer(io.github.muxue1230.mi.multiblock.MiMultiblock.CONTROLLER_BLOCK_ENTITY.get(), ctx -> new ControllerAnim());
     }
 

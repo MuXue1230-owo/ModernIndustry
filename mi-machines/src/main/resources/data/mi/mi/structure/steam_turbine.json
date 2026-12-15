@@ -3,6 +3,12 @@
   "controller": "mi:steam_turbine_controller",
   "keys": {
     "C": "mi:machine_casing",
+    "W": {
+      "any_of": [
+        "mi:machine_casing",
+        "mi:industrial_glass"
+      ]
+    },
     "R": {
       "any_of": [
         "mi:turbine_rotor",
@@ -38,10 +44,10 @@
           "CCC"
         ],
         [
-          "CRC"
+          "WRW"
         ],
         [
-          "CCC"
+          "CWC"
         ]
       ],
       "min": 1,

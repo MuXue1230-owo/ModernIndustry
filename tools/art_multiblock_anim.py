@@ -1,4 +1,4 @@
-"""第三批动画：多方块的运动件（蒸汽锤锤头、蒸汽机飞轮）和带动画的模块（车、铣、钻、磨床，搅拌器）。
+"""第三批动画：多方块的运动件（蒸汽锤锤头、蒸汽机飞轮）、带动画的模块（车、铣、钻、磨床，搅拌器）和汽轮机转子级。
 
 多方块的部件由控制器的渲染器画：坐标以控制器为原点、正面朝北，+z 是结构里面（控制器后面）。
 模块没有朝向：方块模型是机床本体，刀具 / 卡盘 / 砂轮 / 桨叶是部件，结构运行时转。
@@ -107,6 +107,22 @@ def t_blade():
     img = new()
     brushed(img, (0, 0, 15, 15), (180, 186, 194), 208, var=3)
     bevel(img, (0, 0, 15, 15), hi=24, lo=-30)
+    return img
+
+
+def t_turbine_blade(iron=False):
+    """动叶：锻钢亮钢；铁转子偏锈色。"""
+    img = new()
+    brushed(img, (0, 0, 15, 15), (150, 128, 112) if iron else (184, 192, 204), 230 + iron, var=3)
+    bevel(img, (0, 0, 15, 15), hi=26, lo=-34)
+    return img
+
+
+def t_stator():
+    """静叶和隔板：深色铸钢。"""
+    img = new()
+    brushed(img, (0, 0, 15, 15), (78, 84, 92), 232, var=3)
+    bevel(img, (0, 0, 15, 15), hi=16, lo=-26)
     return img
 
 
@@ -251,6 +267,31 @@ def agitator_impeller():
     return e
 
 
+# ---------------------------------------------------------------- 汽轮机转子级（轴沿 x，圆心 (8, 8)）
+def rotor_static():
+    """静叶：两端各半排，固定在机壳上（相邻两级拼成一整排），中间留出动叶的位置。"""
+    c = (8, 8, 8)
+    e = []
+    for x0, x1 in ((0.1, 1.4), (14.6, 15.9)):
+        e += ring(8, (x0, 8 - 0.6, 8 + 3.4), (x1, 8 + 0.6, 8 + 7.9), "stator", axis="x", center=c, offset=0)
+        s8 = 3.4 * math.tan(math.pi / 8)
+        for th in (0, 45, 90, 135):
+            e.append(polar((x0, 8 - s8, 8 - 3.4), (x1, 8 + s8, 8 + 3.4), "stator", th, axis="x", center=c))
+    return e
+
+
+def rotor_rotor(blades):
+    """转轴 + 轮盘 + 一圈动叶。"""
+    c = (8, 8, 8)
+    e = [box((0, 6.9, 6.9), (16, 9.1, 9.1), "shaft", uv_full=True)]
+    s8 = 3.0 * math.tan(math.pi / 8)
+    for th in (0, 45, 90, 135):
+        e.append(polar((4.6, 8 - s8, 8 - 3.0), (11.4, 8 + s8, 8 + 3.0), "hub", th, axis="x", center=c,
+                       over={"east": "hub_face", "west": "hub_face"}))
+    e += ring(blades, (5.6, 8 - 0.8, 8 + 2.6), (10.4, 8 + 0.8, 8 + 7.5), "blade", axis="x", center=c, offset=0)
+    return e
+
+
 def apply(w):
     shaft = MB + "shaft"
     steel = w.tex("machine_tool_steel", ms.plain_steel(STEEL, 210))
@@ -283,3 +324,12 @@ def apply(w):
     emit(w, "agitator", tm, agitator_static(), {"impeller": agitator_impeller()})
     for name in ("lathe", "milling_machine", "drill_press", "grinder", "agitator"):
         w.json(f"blockstates/{name}.json", {"variants": {"": {"model": MB + name}}})
+
+    # 汽轮机 / 燃气轮机转子级：静叶是方块模型，转轴和动叶是部件；锻钢 16 片动叶，铁转子 8 片
+    stator = w.tex("turbine_stator", t_stator())
+    for name, iron in (("turbine_rotor", False), ("iron_turbine_rotor", True)):
+        tm = {"stator": stator, "shaft": shaft, "hub": MB + "flywheel_hub_side", "hub_face": MB + "flywheel_hub",
+              "blade": w.tex(name.replace("rotor", "blade"), t_turbine_blade(iron)), "frame": stator}
+        emit(w, name, tm, rotor_static(), {"rotor": rotor_rotor(8 if iron else 16)})
+        w.json(f"blockstates/{name}.json", {"variants": {"horizontal_axis=x": {"model": MB + name},
+                                                         "horizontal_axis=z": {"model": MB + name, "y": 90}}})

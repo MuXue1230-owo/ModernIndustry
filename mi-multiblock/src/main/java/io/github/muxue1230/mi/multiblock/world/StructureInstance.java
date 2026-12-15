@@ -3,6 +3,7 @@ package io.github.muxue1230.mi.multiblock.world;
 import io.github.muxue1230.mi.api.capability.CapabilitySet;
 import io.github.muxue1230.mi.api.multiblock.PortInfo;
 import io.github.muxue1230.mi.multiblock.Transform;
+import io.github.muxue1230.mi.multiblock.block.AxisAlignedMember;
 import io.github.muxue1230.mi.multiblock.block.ControllerBlockEntity;
 import io.github.muxue1230.mi.multiblock.block.MiBlockStateProperties;
 import io.github.muxue1230.mi.multiblock.definition.BlockMatcher;
@@ -15,6 +16,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 
 import java.util.List;
 
@@ -90,6 +92,9 @@ public final class StructureInstance {
     void applyVisual(boolean formed, boolean active) {
         var level = controller.getLevel();
         if (level == null) return;
+        // 机组纵向：控制器朝向所在的水平轴（AxisAlignedMember 成员对齐到它）
+        var axis = controller.getBlockState().getOptionalValue(BlockStateProperties.HORIZONTAL_FACING)
+                .map(net.minecraft.core.Direction::getAxis).orElse(null);
         for (long key : members.keySet()) {
             BlockPos pos = BlockPos.of(key);
             if (!level.isLoaded(pos)) continue;
@@ -97,6 +102,8 @@ public final class StructureInstance {
             BlockState n = s;
             if (n.hasProperty(MiBlockStateProperties.FORMED)) n = n.setValue(MiBlockStateProperties.FORMED, formed);
             if (n.hasProperty(MiBlockStateProperties.ACTIVE)) n = n.setValue(MiBlockStateProperties.ACTIVE, formed && active);
+            if (formed && axis != null && n.getBlock() instanceof AxisAlignedMember
+                    && n.hasProperty(BlockStateProperties.HORIZONTAL_AXIS)) n = n.setValue(BlockStateProperties.HORIZONTAL_AXIS, axis);
             if (n != s) level.setBlock(pos, n, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
         }
         this.active = formed && active;

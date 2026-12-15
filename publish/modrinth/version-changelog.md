@@ -2,6 +2,7 @@
 
 - Steam-age power: small steam engine, water wheel, 3×3 large water wheel and steam hammer, usable before the turbine set
 - Moving machines: water wheels, flywheel, motors, blower, pumps, gearbox, gas compressor, DC generator, hand crusher, the steam hammer ram, the steam engine flywheel and the machine tool and agitator modules are now real models with animated parts that follow the actual speed
+- Viewing windows: steam turbine stages, the machining center and the chemical reactor accept industrial glass in place of casing, so the spinning turbine rotors, machine tools and paddles are visible
 - Alloys by charge ratio: the arc furnace judges brass and bronze by the actual composition; other ratios give off-spec alloy ingots
 - Fluid purity: trichlorosilane must be rectified to electronic grade before it makes polysilicon
 - Heat treatment: water quench and temper, brine quench, or anneal in sand; each changes the hardness grade and part life

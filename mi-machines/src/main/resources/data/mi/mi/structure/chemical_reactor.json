@@ -11,6 +11,12 @@
       ],
       "else": "mi:machine_casing"
     },
+    "W": {
+      "any_of": [
+        "mi:machine_casing",
+        "mi:industrial_glass"
+      ]
+    },
     "1": {
       "slot": "module_1"
     },
@@ -49,21 +55,21 @@
     {
       "rows": [
         "P@P",
-        "C1C",
+        "W1W",
         "CPC"
       ]
     },
     {
       "rows": [
-        "CCC",
+        "CWC",
         "P2P",
-        "CCC"
+        "CWC"
       ]
     },
     {
       "rows": [
         "CPC",
-        "PCP",
+        "PWP",
         "CPC"
       ]
     }

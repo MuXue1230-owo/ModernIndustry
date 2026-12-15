@@ -85,9 +85,9 @@ public final class MiBlocks {
     public static final RegistryRef<ControllerBlock> FORGE_PRESS_CONTROLLER = controller("forge_press_controller");
     public static final RegistryRef<ControllerBlock> DRAWING_BENCH_CONTROLLER = controller("drawing_bench_controller");
     /** 汽轮机叶片级：转子 + 钢叶片。 */
-    public static final RegistryRef<CasingBlock> TURBINE_ROTOR = casing("turbine_rotor", MapColor.METAL, SoundType.METAL, 5f);
+    public static final RegistryRef<io.github.muxue1230.mi.machines.module.TurbineRotorBlock> TURBINE_ROTOR = rotor("turbine_rotor", MapColor.METAL, 5f, 40);
     /** 铁转子：工作台用铁锭铁块拼的低档转子，只能装在汽轮机上，每装一个通流量打折（见 SteamTurbineLogic）。 */
-    public static final RegistryRef<CasingBlock> IRON_TURBINE_ROTOR = casing("iron_turbine_rotor", MapColor.COLOR_GRAY, SoundType.METAL, 4f);
+    public static final RegistryRef<io.github.muxue1230.mi.machines.module.TurbineRotorBlock> IRON_TURBINE_ROTOR = rotor("iron_turbine_rotor", MapColor.COLOR_GRAY, 4f, 30);
     /** 海晶取水格栅（规格 4.4 海晶 = 抗海洋生物附着材料）：大型海水取水口泡在海里的那一面。 */
     public static final RegistryRef<CasingBlock> INTAKE_SCREEN = casing("intake_screen", MapColor.COLOR_CYAN, SoundType.METAL, 4f);
     /** 发电机线圈：铜线圈 + 铁芯（汽轮发电机组、变电站）。 */
@@ -233,6 +233,13 @@ public final class MiBlocks {
                     io.github.muxue1230.mi.machines.module.AnimatedModuleBlock.ModuleBlockEntity::new,
                     AGITATOR.get(), LATHE.get(), MILLING_MACHINE.get(), DRILL_PRESS.get(), GRINDER.get()));
 
+    /** 转子级共用一个方块实体（只在客户端转动画，不存数据）。 */
+    public static final RegistryRef<net.minecraft.world.level.block.entity.BlockEntityType<io.github.muxue1230.mi.machines.module.TurbineRotorBlock.RotorBlockEntity>>
+            TURBINE_ROTOR_ENTITY = MiRegistries.BLOCK_ENTITIES.register("turbine_rotor",
+            () -> io.github.muxue1230.mi.platform.MiPlatform.get().createBlockEntityType(
+                    io.github.muxue1230.mi.machines.module.TurbineRotorBlock.RotorBlockEntity::new,
+                    TURBINE_ROTOR.get(), IRON_TURBINE_ROTOR.get()));
+
     /** 遗留占位方块：已删除内容经重映射表指到这里（不进创造物品栏）。 */
     public static final RegistryRef<io.github.muxue1230.mi.machines.world.LegacyPlaceholderBlock> LEGACY_PLACEHOLDER =
             MiRegistries.BLOCKS.register("legacy_placeholder", () -> new io.github.muxue1230.mi.machines.world.LegacyPlaceholderBlock(
@@ -310,6 +317,12 @@ public final class MiBlocks {
     private static RegistryRef<CasingBlock> casing(String name, MapColor color, SoundType sound, float strength) {
         return register(name, () -> new CasingBlock(BlockBehaviour.Properties.of().mapColor(color)
                 .strength(strength, 6f).sound(sound).requiresCorrectToolForDrops()));
+    }
+
+    /** 转子级：静叶是方块模型，动叶由渲染器按 rpm 转（不是整格，不遮挡相邻方块）。 */
+    private static RegistryRef<io.github.muxue1230.mi.machines.module.TurbineRotorBlock> rotor(String name, MapColor color, float strength, float rpm) {
+        return register(name, () -> new io.github.muxue1230.mi.machines.module.TurbineRotorBlock(BlockBehaviour.Properties.of().mapColor(color)
+                .strength(strength, 6f).sound(SoundType.METAL).requiresCorrectToolForDrops().noOcclusion(), rpm));
     }
 
     private static <B extends Block> RegistryRef<B> register(String name, Supplier<B> factory) {

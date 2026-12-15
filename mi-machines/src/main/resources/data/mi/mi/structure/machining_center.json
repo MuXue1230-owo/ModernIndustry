@@ -12,6 +12,12 @@
       ],
       "else": "mi:machine_casing"
     },
+    "W": {
+      "any_of": [
+        "mi:machine_casing",
+        "mi:industrial_glass"
+      ]
+    },
     "1": {
       "slot": "station_1"
     },
@@ -80,27 +86,27 @@
     {
       "rows": [
         "PP@PP",
-        "C1.2C",
-        "C...C",
-        "C3.4C",
+        "W1.2W",
+        "W...W",
+        "W3.4W",
         "CCPCC"
       ]
     },
     {
       "rows": [
-        "FCCCF",
-        "C...C",
-        "C...C",
-        "C...C",
-        "FCCCF"
+        "FWWWF",
+        "W...W",
+        "W...W",
+        "W...W",
+        "FWWWF"
       ]
     },
     {
       "rows": [
         "CCCCC",
-        "CCCCC",
-        "CCCCC",
-        "CCCCC",
+        "CWWWC",
+        "CWWWC",
+        "CWWWC",
         "CCCCC"
       ]
     }
