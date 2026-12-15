@@ -1,5 +1,28 @@
 # 更新记录 / Changelog
 
+## 0.3.1（2026-12-15）
+
+Minecraft 1.21.1，NeoForge 21.1.268 及以上。`mi-api` 不变，仍是 0.6.0。只换外观、声音和说明文字，玩法、配方和存档都不变。
+
+Minecraft 1.21.1, NeoForge 21.1.268 or newer. `mi-api` is unchanged at 0.6.0. Only looks, sounds and text change; gameplay, recipes and saves are the same.
+
+### 外观 / Looks
+
+- **手绘物品贴图**：119 个中间产物（矿物、精矿、冶金中间品、化工品、零件、芯片）换掉程序生成的色块，逐个手绘。 / **Hand-drawn item textures**: 119 intermediate products (minerals, concentrates, metallurgical intermediates, chemicals, parts, chips) replace the generated colour blobs, each drawn by hand.
+- **控制器正面**：55 台设施的控制器各画自己的工艺画面，不再共用一块曲线屏模板；运行时有动画。 / **Controller faces**: each of the 55 facility controllers shows its own process instead of one shared chart template, animated while running.
+- **矿石和材料形态**：14 种矿石按各自晶形画矿簇（品位越高矿簇越多），锭、板、棒、线、管、齿轮、粉、颗粒、废料 9 个形态模板重画。 / **Ores and material forms**: 14 ores have clusters drawn after their own crystal habit (more clusters at higher grades), and the 9 form templates (ingot, plate, rod, wire, pipe, gear, dust, granule, scrap) are redrawn.
+- **传感器和断路器**：14 种传感器正面各有自己的图标，10 种断路器面板画了操作手柄、分合闸标记和交直流符号。 / **Sensors and breakers**: the 14 sensor faces each get their own icon, and the 10 breaker panels show the lever, on and off marks and an AC or DC symbol.
+
+### 声音 / Sounds
+
+- **19 个自制音效**：设施运行、电动机、鼓风机、水泵、断路器分合闸、手摇破碎等有了自己的声音，带字幕。 / **19 original sounds**: running facilities, electric motors, air blowers, pumps, breakers opening and closing, the hand crusher and more now have their own sounds, with subtitles.
+
+### 说明 / Guides
+
+- **手册**：55 座设施的简介和新手路线重新手写，修掉原始 ID 外漏。 / **Manual**: the 55 facility introductions and the beginner route are rewritten by hand, and raw IDs no longer leak into the text.
+- **Ponder 搭建场景**：54 座设施的搭建演示各加一句它是做什么的；端口说明里的热量端口不再显示成英文 `heat`。 / **Ponder build scenes**: each of the 54 facility build scenes gains a line on what the facility does; heat ports in the port summary no longer show as raw `heat`.
+- **物品说明**：117 个中间物品的提示框里，名称下面多了一两行灰字，说明它从哪来、拿去干什么。 / **Item notes**: 117 intermediate items show a line or two under their name saying where they come from and what they are for.
+
 ## 0.3.0（2026-12-14）
 
 Minecraft 1.21.1，NeoForge 21.1.268 及以上。`mi-api` 升到 0.6.0（只有新增，0.5.0 的代码可以直接升级）。**0.2.0 装上就启动崩溃，请直接换成这个版本。**
