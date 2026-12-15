@@ -19,6 +19,24 @@ public final class MiNeoForgeClient {
     private MiNeoForgeClient() {}
 
     /** MI 的流体共用原版水的灰度贴图，按流体颜色着色。 */
+    /**
+     * 中间物品的手写说明：语言文件里有 {@code item.mi.<名字>.desc} 就在名称下面加灰字，
+     * 文本里的 {@code \n} 分成多行（说明由 tools/item_notes.py 写入）。
+     */
+    @SubscribeEvent
+    public static void itemNoteTooltip(net.neoforged.neoforge.event.entity.player.ItemTooltipEvent event) {
+        if (event.getItemStack().isEmpty()) return;
+        ResourceLocation id = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(event.getItemStack().getItem());
+        if (!MiConstants.MOD_ID.equals(id.getNamespace())) return;
+        String key = "item." + id.getNamespace() + "." + id.getPath() + ".desc";
+        if (!net.minecraft.client.resources.language.I18n.exists(key)) return;
+        var lines = event.getToolTip();
+        int at = Math.min(1, lines.size());
+        for (String line : net.minecraft.client.resources.language.I18n.get(key).split("\n")) {
+            lines.add(at++, net.minecraft.network.chat.Component.literal(line).withStyle(net.minecraft.ChatFormatting.GRAY));
+        }
+    }
+
     /** 热处理过的件：提示热处理状态、硬度等级变化和寿命倍数。 */
     @SubscribeEvent
     public static void heatTreatmentTooltip(net.neoforged.neoforge.event.entity.player.ItemTooltipEvent event) {
