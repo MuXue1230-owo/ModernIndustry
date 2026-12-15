@@ -57,11 +57,15 @@
    "at": "center"
   },
   {
+   "en": "Your first steam: coal or charcoal makes 10 bar steam for the small steam engine",
+   "at": "center"
+  },
+  {
    "en": "The controller sits in the middle of the front face, facing outwards",
    "at": "controller"
   },
   {
-   "en": "Casing in the green frames may be swapped for ports: Item 0–2, Fluid 0–4, heat 0–2",
+   "en": "Casing in the green frames may be swapped for ports: Item 0–2, Fluid 0–4, Heat 0–2",
    "at": "ports"
   },
   {

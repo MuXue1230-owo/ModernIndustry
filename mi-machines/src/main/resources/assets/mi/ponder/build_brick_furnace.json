@@ -32,11 +32,15 @@
    "at": "center"
   },
   {
+   "en": "Your first multiblock: coal or charcoal smelts crushed ore into ingots, and copper with tin into bronze",
+   "at": "center"
+  },
+  {
    "en": "The controller sits in the middle of the front face, facing outwards",
    "at": "controller"
   },
   {
-   "en": "Casing in the green frames may be swapped for ports: Item 0–3, heat 0–2",
+   "en": "Casing in the green frames may be swapped for ports: Item 0–3, Heat 0–2",
    "at": "ports"
   },
   {

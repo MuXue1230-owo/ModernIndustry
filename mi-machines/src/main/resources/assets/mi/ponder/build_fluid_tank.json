@@ -57,6 +57,10 @@
    "at": "center"
   },
   {
+   "en": "16 m³ per section. A tank can't vent by itself, so give important tanks a safety valve",
+   "at": "center"
+  },
+  {
    "en": "The controller sits in the middle of the front face, facing outwards",
    "at": "controller"
   },

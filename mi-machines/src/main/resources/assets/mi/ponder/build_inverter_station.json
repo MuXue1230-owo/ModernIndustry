@@ -92,6 +92,10 @@
    "at": "center"
   },
   {
+   "en": "Turns DC into AC for an existing grid; a generator must already be running on it",
+   "at": "center"
+  },
+  {
    "en": "The controller sits in the middle of the front face, facing outwards",
    "at": "controller"
   },

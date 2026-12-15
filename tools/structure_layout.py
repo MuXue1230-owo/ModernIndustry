@@ -27,7 +27,8 @@ FACILITIES = ["brick_furnace", "coke_oven", "blast_furnace", "hot_stove", "conve
               "steam_engine", "steam_hammer"]
 
 PORT_NAMES = {"item": ("Item", "物品"), "fluid": ("Fluid", "流体"), "energy": ("Energy", "能源"),
-              "shaft": ("Shaft", "机械轴"), "link": ("Line link", "产线连接"), "data": ("Data", "数据")}
+              "shaft": ("Shaft", "机械轴"), "link": ("Line link", "产线连接"), "data": ("Data", "数据"),
+              "heat": ("Heat", "热量")}
 
 
 def load(name):

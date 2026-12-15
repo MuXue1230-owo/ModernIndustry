@@ -123,6 +123,10 @@
    "at": "center"
   },
   {
+   "en": "Steps between MV and HV; send power far at HV and step it down where it's used",
+   "at": "center"
+  },
+  {
    "en": "The controller sits in the middle of the front face, facing outwards",
    "at": "controller"
   },

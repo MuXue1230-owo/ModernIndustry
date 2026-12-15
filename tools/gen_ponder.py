@@ -156,7 +156,11 @@ import structure_layout as SL  # noqa: E402
 BUILD_TEXTS = {}  # 场景 id → [(英文, 中文)]，顺序与 MiPonderScenes.build 里 say 的顺序一致
 
 
+import ponder_lines as PL  # noqa: E402
+
+
 def build_scene(name):
+    assert name in PL.LINES, f"Ponder 设施 {name} 缺一句手写说明（tools/ponder_lines.py）"
     lay = SL.layout(name)
     w, h, d = lay["size"]
     plate = max(w, d) + 2
@@ -169,8 +173,9 @@ def build_scene(name):
     en, zh = SL.names(name)
     info = lay["info"]
     texts = [(f"Build the {en} layer by layer, starting from the bottom", f"从最底层开始，逐层搭建{zh}"),
+             PL.LINES[name],  # 这台设施干什么（手写，tools/ponder_lines.py）
              ("The controller sits in the middle of the front face, facing outwards", "控制器放在正面中间，朝外")]
-    anchors = ["center", "controller"]
+    anchors = ["center", "center", "controller"]
     if lay["ports"]:
         pe, pz = SL.port_summary(info)
         texts.append((f"Casing in the green frames may be swapped for ports: {pe}", f"绿框里的外壳可以换成端口：{pz}"))

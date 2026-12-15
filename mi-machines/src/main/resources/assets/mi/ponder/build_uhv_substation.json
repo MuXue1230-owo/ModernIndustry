@@ -113,6 +113,10 @@
    "at": "center"
   },
   {
+   "en": "The top of the grid, EHV to UHV; it needs arc contacts and UHV breakers",
+   "at": "center"
+  },
+  {
    "en": "The controller sits in the middle of the front face, facing outwards",
    "at": "controller"
   },

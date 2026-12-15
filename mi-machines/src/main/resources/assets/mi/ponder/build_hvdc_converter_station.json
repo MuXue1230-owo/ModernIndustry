@@ -82,6 +82,10 @@
    "at": "center"
   },
   {
+   "en": "One at each end of a DC link; the wrench switches it between rectifier and inverter",
+   "at": "center"
+  },
+  {
    "en": "The controller sits in the middle of the front face, facing outwards",
    "at": "controller"
   },
