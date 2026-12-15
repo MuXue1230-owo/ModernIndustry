@@ -362,7 +362,18 @@ def book(code):
         summary = [b for b in bs if not b.startswith("$(li)") or "→" not in b]
         recipes = [b for b in bs if b not in summary]
         pages = []
-        spot_text = paginate(summary, SPOT_LINES) or [""]
+        # 首块是手写简介：展示页只放得下的整句，剩下的句子接到下一页，不在句中断开
+        spot_text = None
+        if summary and not summary[0].startswith("$(li"):
+            sents = re.split(r"(?<=[。！？])|(?<=[.!?] )", summary[0])
+            head = ""
+            while sents and lines(head + sents[0]) <= SPOT_LINES:
+                head += sents.pop(0)
+            if head:
+                rest = ([ "".join(sents).strip()] if "".join(sents).strip() else []) + summary[1:]
+                spot_text = [head.strip()] + (paginate(rest, PAGE_LINES) if rest else [])
+        if spot_text is None:
+            spot_text = paginate(summary, SPOT_LINES) or [""]
         short = SHORT.get(title, title)
         pages.append({"type": "patchouli:spotlight", "item": item, "title": short, "link_recipe": False, "text": spot_text[0]})
         rest = spot_text[1:]

@@ -9,7 +9,11 @@
       "item": "mi:acid_plant_controller",
       "title": "Sulfuric Acid Plant",
       "link_recipe": false,
-      "text": "$(li)Structure: 3×3×5 (W×D×H); controller: Sulfuric Acid Plant Controller$(li)Ports: Fluid 0–4, Energy 1–1$(li)1 module slot(s): Vanadium Pentoxide Catalyst Bed"
+      "text": "Passes sulfur dioxide and compressed air over a vanadium catalyst bed to make sulfuric acid."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Electrolysis, alumina and the chemical reactor all use acid, so it pays to build one next to the copper-zinc plant.$(li)Structure: 3×3×5 (W×D×H); controller: Sulfuric Acid Plant Controller$(li)Ports: Fluid 0–4, Energy 1–1$(li)1 module slot(s): Vanadium Pentoxide Catalyst Bed"
     },
     {
       "type": "patchouli:multiblock",

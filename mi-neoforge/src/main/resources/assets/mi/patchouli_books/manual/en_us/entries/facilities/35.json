@@ -9,7 +9,11 @@
       "item": "mi:flow_battery_controller",
       "title": "Flow Battery Station",
       "link_recipe": false,
-      "text": "$(li)Structure: Modular: head + stack 1–16 + tail, cross-section 5×3; controller: Flow Battery Station Controller$(li)Ports: Energy 2–7, Fluid 1–2"
+      "text": "Large-scale storage: capacity depends on how much vanadium electrolyte you fill it with, up to 800 MJ per section."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "It is a little less efficient than battery modules but holds much more. Make vanadium electrolyte in the chemical reactor from vanadium pentoxide and sulfuric acid.$(li)Structure: Modular: head + stack 1–16 + tail, cross-section 5×3; controller: Flow Battery Station Controller$(li)Ports: Energy 2–7, Fluid 1–2"
     },
     {
       "type": "patchouli:multiblock",

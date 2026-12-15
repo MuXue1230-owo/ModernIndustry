@@ -9,6 +9,10 @@
       "item": "mi:flying_shear_controller",
       "title": "Flying Shear",
       "link_recipe": false,
+      "text": "Cuts the moving strand to length on the rolling line, for ingots, plates and rods. It sits after the rolling stands and before the coiler."
+    },
+    {
+      "type": "patchouli:text",
       "text": "$(li)Structure: 3×3×4 (W×D×H); controller: Flying Shear Controller$(li)Ports: Line link 1–1, Item 0–2"
     },
     {

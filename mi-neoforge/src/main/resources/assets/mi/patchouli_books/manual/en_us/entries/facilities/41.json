@@ -9,6 +9,10 @@
       "item": "mi:dcdc_converter_controller",
       "title": "DC-DC Converter",
       "link_recipe": false,
+      "text": "Converts between DC grids at different voltage levels."
+    },
+    {
+      "type": "patchouli:text",
       "text": "$(li)Structure: 3×3×4 (W×D×H); controller: DC-DC Converter Controller$(li)Ports: Energy 2–12"
     },
     {

@@ -9,7 +9,15 @@
       "item": "mi:brick_furnace_controller",
       "title": "Brick Furnace",
       "link_recipe": false,
-      "text": "$(li)Structure: 3×3×3 (W×D×H); controller: Brick Furnace Controller$(li)Ports: Item 0–3, Heat 0–2$(li)Thermal: target 1150 °C, max heating 40 kW, fuel: Coal, Charcoal, Coke"
+      "text": "The first multiblock in the mod, and it runs on plain coal or charcoal."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Crushed iron and copper ore from the hand crusher smelt into ingots here, and crushed copper with crushed tin goes straight to bronze. It tops out around 1150 °C, so it can't make steel; once the blast furnace is up it mostly bakes bricks and slag cement.$(li)Structure: 3×3×3 (W×D×H); controller: Brick Furnace Controller$(li)Ports: Item 0–3, Heat 0–2$(li)Thermal: target 1150 °C, max heating 40 kW, "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "fuel: Coal, Charcoal, Coke"
     },
     {
       "type": "patchouli:multiblock",
@@ -46,7 +54,7 @@
     },
     {
       "type": "patchouli:text",
-      "text": "$(li)Crushed Iron Ore ×1 → Iron Ingot ×1 (10 s, ≥1100 °C)$(li)#c:ingots/pig_iron ×1 → Iron Ingot ×1 + Slag ×1 (20%%) (20 s, ≥1100 °C)$(li)Red Mud ×4 + Clay Ball ×1 → Bricks ×2 (10 s, ≥1000 °C)$(li)Blaze Powder ×2 + #c:plates/copper ×1 → Thermoelectric Leg ×4 (10 s, ≥900 °C)$(li)Crushed Tin Ore ×1 → Tin Ingot ×1 (10 s, ≥1100 °C)$(li)Ammonium Paratungstate ×1 → Tungsten Oxide ×1 (10 s, ≥700 °C)"
+      "text": "$(li)Crushed Iron Ore ×1 → Iron Ingot ×1 (10 s, ≥1100 °C)$(li)Pig Iron Ingot ×1 → Iron Ingot ×1 + Slag ×1 (20%%) (20 s, ≥1100 °C)$(li)Red Mud ×4 + Clay Ball ×1 → Bricks ×2 (10 s, ≥1000 °C)$(li)Blaze Powder ×2 + Copper Plate ×1 → Thermoelectric Leg ×4 (10 s, ≥900 °C)$(li)Crushed Tin Ore ×1 → Tin Ingot ×1 (10 s, ≥1100 °C)$(li)Ammonium Paratungstate ×1 → Tungsten Oxide ×1 (10 s, ≥700 °C)"
     }
   ]
 }

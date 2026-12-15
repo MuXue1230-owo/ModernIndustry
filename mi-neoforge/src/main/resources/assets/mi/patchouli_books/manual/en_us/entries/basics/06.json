@@ -1,0 +1,16 @@
+{
+  "name": "Step 5: First Power",
+  "icon": "mi:wrench",
+  "category": "mi:basics",
+  "sortnum": 6,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Build a small coal boiler. It burns coal, charcoal or spare blast furnace gas and makes 10 bar low-pressure steam, which copper pipe can carry. Pipe the steam into a small steam engine; its shaft port gives up to 20 kW of mechanical power, plenty for a jaw crusher to crush ore on its own. "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "If there's running water nearby, a water wheel is power with no fuel at all.$(br2)With automatic crushing you can add a grinding and flotation plant to turn crushed ore into concentrate, which yields more ingots than smelting crushed ore. The steam hammer becomes useful now too: it hammers ingots into plates with low-pressure steam, no power or shaft needed."
+    }
+  ]
+}

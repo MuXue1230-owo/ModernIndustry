@@ -9,6 +9,10 @@
       "item": "mi:hot_stove_controller",
       "title": "热风炉",
       "link_recipe": false,
+      "text": "高炉的搭档：把高炉煤气烧掉，换成热风送回高炉。它不产东西，只是让高炉更快、更省焦炭。高炉煤气多出来的部分可以送去锅炉烧蒸汽。"
+    },
+    {
+      "type": "patchouli:text",
       "text": "$(li)结构：3×3×7（宽×深×高）；控制器：热风炉控制器$(li)端口：流体 0–4"
     },
     {

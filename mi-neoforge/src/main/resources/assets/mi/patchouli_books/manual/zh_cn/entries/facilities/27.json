@@ -9,6 +9,10 @@
       "item": "mi:direct_reduction_furnace_controller",
       "title": "直接还原竖炉",
       "link_recipe": false,
+      "text": "不用高炉、不用焦炭，直接拿氢气或天然气把铁精矿还原成海绵铁，再送电弧炉炼钢。它还能用氢气把氧化钨还原成钨粉。这是钢铁的第二条路线，烟气少得多。"
+    },
+    {
+      "type": "patchouli:text",
       "text": "$(li)结构：3×3×6（宽×深×高）；控制器：直接还原竖炉控制器$(li)端口：物品 0–3，流体 0–3，能源 1–1"
     },
     {

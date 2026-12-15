@@ -9,6 +9,10 @@
       "item": "mi:precision_casting_controller",
       "title": "精密铸造炉",
       "link_recipe": false,
+      "text": "把高温合金水浇进陶瓷型壳，铸成透平叶片，也能直接出高温合金锭。燃气轮机的叶片只能从这里来。"
+    },
+    {
+      "type": "patchouli:text",
       "text": "$(li)结构：3×3×4（宽×深×高）；控制器：精密铸造炉控制器$(li)端口：物品 0–2，流体 0–1，能源 1–1"
     },
     {

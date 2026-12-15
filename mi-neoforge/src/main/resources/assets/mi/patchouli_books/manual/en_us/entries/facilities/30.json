@@ -9,11 +9,11 @@
       "item": "mi:wafer_fab_controller",
       "title": "Wafer Fab",
       "link_recipe": false,
-      "text": "$(li)Structure: Modular: head + bay 1–8 + tail, cross-section 5×3; controller: Wafer Fab Controller$(li)Ports: Item 0–4, Fluid 0–3, Energy 1–2"
+      "text": "Builds integrated circuits, LED chips and high-speed processors on silicon wafers; the heart of the electronics industry."
     },
     {
       "type": "patchouli:text",
-      "text": "$(li)1 module slot(s): HEPA Filter Unit"
+      "text": "High-end chips need the matching technical dossier, which is not used up.$(li)Structure: Modular: head + bay 1–8 + tail, cross-section 5×3; controller: Wafer Fab Controller$(li)Ports: Item 0–4, Fluid 0–3, Energy 1–2$(li)1 module slot(s): HEPA Filter Unit"
     },
     {
       "type": "patchouli:multiblock",
@@ -51,11 +51,11 @@
     },
     {
       "type": "patchouli:text",
-      "text": "$(l)Recipes$()$(li)Silicon Wafer ×1 + Gallium ×1 + Ammonia 100 mB + Hydrogen 50 mB → GaN LED Chip ×16 (20 s, 8 kW electric)$(li)Silicon Wafer ×1 + Integrated Circuit ×2 + Gold Bonding Wire ×2 + Technical Dossier (High-Speed Data Processor) (not consumed) ×1 → High-Speed Processor ×1 (60 s, 30 kW electric)$(li)Power Valve ×1 + Silicon Wafer ×1 + #c:plates/copper ×1 + Technical Dossier (High-Power IGBT Module) "
+      "text": "$(l)Recipes$()$(li)Silicon Wafer ×1 + Gallium ×1 + Ammonia 100 mB + Hydrogen 50 mB → GaN LED Chip ×16 (20 s, 8 kW electric)$(li)Silicon Wafer ×1 + Integrated Circuit ×2 + Gold Bonding Wire ×2 + Technical Dossier (High-Speed Data Processor) (not consumed) ×1 → High-Speed Processor ×1 (60 s, 30 kW electric)$(li)Power Valve ×1 + Silicon Wafer ×1 + Copper Plate ×1 + Technical Dossier (High-Power IGBT Module) "
     },
     {
       "type": "patchouli:text",
-      "text": "(not consumed) ×1 → High-Power IGBT Valve ×1 (30 s, 20 kW electric)$(li)Silicon Wafer ×1 + #c:ingots/copper ×1 + Gold Bonding Wire ×1 + Photoresist 50 mB + Sulfuric Acid 50 mB → Integrated Circuit ×4 (30 s, 20 kW electric)$(li)Monocrystalline Silicon Boule ×1 + Diamond Wire Saw ×1 → Silicon Wafer ×8 (20 s, 8 kW electric)"
+      "text": "(not consumed) ×1 → High-Power IGBT Valve ×1 (30 s, 20 kW electric)$(li)Silicon Wafer ×1 + Copper Ingot ×1 + Gold Bonding Wire ×1 + Photoresist 50 mB + Sulfuric Acid 50 mB → Integrated Circuit ×4 (30 s, 20 kW electric)$(li)Monocrystalline Silicon Boule ×1 + Diamond Wire Saw ×1 → Silicon Wafer ×8 (20 s, 8 kW electric)"
     }
   ]
 }

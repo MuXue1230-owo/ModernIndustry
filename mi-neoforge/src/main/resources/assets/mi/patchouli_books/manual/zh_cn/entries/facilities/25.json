@@ -9,6 +9,10 @@
       "item": "mi:petrochemical_plant_controller",
       "title": "基础石化装置",
       "link_recipe": false,
+      "text": "原油进来先常压蒸馏，再按塔板分出石脑油、柴油、燃料油这些馏分，头部还能裂解出乙烯和丙烯。每层塔板可以开一个侧线出口，想要哪种油就在对应层开口。"
+    },
+    {
+      "type": "patchouli:text",
       "text": "$(li)结构：模块化：头部 + tray 1–16 段 + 尾部，截面 3×3；控制器：基础石化装置控制器$(li)端口：物品 0–4，流体 0–20"
     },
     {

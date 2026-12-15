@@ -9,6 +9,10 @@
       "item": "mi:tailings_pond_controller",
       "title": "Tailings Pond",
       "link_recipe": false,
+      "text": "Stores tailings, red mud, ash, arc furnace dust and other waste, slowly releasing a little water. Without one, that waste fills your chests or piles up on the ground."
+    },
+    {
+      "type": "patchouli:text",
       "text": "$(li)Structure: 5×5×2 (W×D×H); controller: Tailings Pond Controller$(li)Ports: Item 0–2, Fluid 0–2"
     },
     {

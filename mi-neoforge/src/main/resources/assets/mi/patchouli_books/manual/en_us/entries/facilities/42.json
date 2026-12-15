@@ -9,6 +9,10 @@
       "item": "mi:hvdc_converter_station_controller",
       "title": "HVDC Converter Station",
       "link_recipe": false,
+      "text": "Put one at each end of a DC link, one rectifying and one inverting; switch with the wrench. AC losses grow with line length, and past roughly 2000 blocks DC is the better deal."
+    },
+    {
+      "type": "patchouli:text",
       "text": "$(li)Structure: 5×3×5 (W×D×H); controller: HVDC Converter Station Controller$(li)Ports: Energy 2–16"
     },
     {

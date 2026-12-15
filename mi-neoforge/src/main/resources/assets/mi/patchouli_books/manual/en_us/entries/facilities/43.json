@@ -9,7 +9,11 @@
       "item": "mi:heat_treatment_furnace_controller",
       "title": "Heat Treatment Furnace",
       "link_recipe": false,
-      "text": "$(li)Structure: 3×3×3 (W×D×H); controller: Heat Treatment Furnace Controller$(li)Ports: Item 0–2, Fluid 0–2, Energy 1–2, Heat 0–2$(li)Thermal: target 880 °C, max heating 30 kW, "
+      "text": "Heat-treats tools, jaw plates, drawing dies and rolls at 820–950 °C."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Water quench and temper is the usual choice; brine quench is harder but brittle; burying the part in sand and cooling slowly anneals it and removes the previous treatment. Lathes, mills and similar machines need quenched and tempered tools.$(li)Structure: 3×3×3 (W×D×H); controller: Heat Treatment Furnace Controller$(li)Ports: Item 0–2, Fluid 0–2, Energy 1–2, Heat 0–2$(li)Thermal: target 880 °C, max heating 30 kW, "
     },
     {
       "type": "patchouli:text",

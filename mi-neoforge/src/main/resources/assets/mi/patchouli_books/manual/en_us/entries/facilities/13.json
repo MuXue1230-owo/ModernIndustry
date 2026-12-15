@@ -9,7 +9,11 @@
       "item": "mi:caster_controller",
       "title": "Continuous Caster",
       "link_recipe": false,
-      "text": "$(li)Structure: 3×3×4 (W×D×H); controller: Continuous Caster Controller$(li)Ports: Line link 1–1, Fluid 0–3, Energy 1–1"
+      "text": "The first machine of the casting and rolling line: it casts molten steel, aluminum and other metals into strand."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Behind it, link 0–6 rolling stands, a flying shear and a coiler in order; if the order is wrong it won't start casting.$(li)Structure: 3×3×4 (W×D×H); controller: Continuous Caster Controller$(li)Ports: Line link 1–1, Fluid 0–3, Energy 1–1"
     },
     {
       "type": "patchouli:multiblock",

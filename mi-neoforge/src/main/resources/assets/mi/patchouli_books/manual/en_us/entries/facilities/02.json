@@ -9,7 +9,11 @@
       "item": "mi:blast_furnace_controller",
       "title": "Blast Furnace",
       "link_recipe": false,
-      "text": "$(li)Structure: 5×5×11 (W×D×H); controller: Blast Furnace Controller$(li)Ports: Item 0–4, Fluid 0–4, Heat 0–2$(li)Thermal: target 1500 °C, max heating 2000 kW, "
+      "text": "Iron concentrate, coke and limestone go in; molten pig iron and slag come out."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Pair it with a hot blast stove that burns the furnace's own gas and blows hot air back in: the same charge runs half again as fast and uses one less coke. The refractory lining wears out over time, so keep spare bricks.$(li)Structure: 5×5×11 (W×D×H); controller: Blast Furnace Controller$(li)Ports: Item 0–4, Fluid 0–4, Heat 0–2$(li)Thermal: target 1500 °C, max heating 2000 kW, "
     },
     {
       "type": "patchouli:text",

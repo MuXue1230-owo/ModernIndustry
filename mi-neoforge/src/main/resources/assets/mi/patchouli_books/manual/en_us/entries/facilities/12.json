@@ -9,11 +9,11 @@
       "item": "mi:aluminum_smelter_controller",
       "title": "Aluminum Potline",
       "link_recipe": false,
-      "text": "$(li)Structure: Modular: head + pot 2–16 + tail, cross-section 5×3; controller: Aluminum Reduction Potline Controller$(li)Ports: Item 0–2, Fluid 0–4, Energy 1–2, Heat 0–2"
+      "text": "Alumina dissolves in molten cryolite, current runs through it, aluminum collects at the cathode and the carbon anode slowly burns away."
     },
     {
       "type": "patchouli:text",
-      "text": "$(li)Thermal: target 960 °C, max heating 120 kW, electric heating"
+      "text": "Production stops if the pot drops below 920 °C, so give it a steady supply or storage. Send the cell fumes to a flue gas scrubber.$(li)Structure: Modular: head + pot 2–16 + tail, cross-section 5×3; controller: Aluminum Reduction Potline Controller$(li)Ports: Item 0–2, Fluid 0–4, Energy 1–2, Heat 0–2$(li)Thermal: target 960 °C, max heating 120 kW, electric heating"
     },
     {
       "type": "patchouli:multiblock",

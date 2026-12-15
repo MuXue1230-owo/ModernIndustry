@@ -37,11 +37,57 @@ Modular structures (coke oven, flotation, electrolysis plant, alumina refinery, 
 
 **Server administration**: `/mi profile [count]` lists the structures whose logic takes longest on average (position, average and longest microseconds), and `/mi profile reset` clears the figures. Blocks removed by a mod update turn into a **legacy placeholder**: right-click to see what it was, break it to get back the items stored inside. Controller and structure index saves migrate automatically by data version.
 
-## 2 Getting Started (T0)
+## 2 Getting Started (from day one to your first steel)
 
-1. **Hand Crusher**: right-click with raw iron / raw copper / sphalerite / bauxite / cassiterite / magnetite / hematite / chalcopyrite to put it in, then right-click the crank with an empty hand. 8 cranks give 1–2 crushed ore (1.5 on average), popped out of the top. Cobblestone cranks into gravel and gravel into sand. Cranking costs hunger.
-2. **Brick Furnace**: a small 3×3×3 brick multiblock with room for two item ports at the front (optional; you can also load it in the screen). Burn coal or charcoal to get above 1100 °C, then 1 crushed ore smelts into 1 ingot every 10 s. So 1 raw iron ≈ 1.5 ingots, half again what a vanilla furnace gives. Crushed tin ore smelts into tin ingots; 3 crushed copper ore + 1 crushed tin ore melt into 4 bronze ingots.
-3. Use vanilla materials to make coke oven bricks, fire bricks, casings and ports, and build a **Coke Oven** (coke with coal tar and coke oven gas as byproducts; logs dry-distill into charcoal and pine oil), a **Blast Furnace** and a **Hot Stove**.
+You don't need to read the whole manual first. Follow these eight steps; each one uses what the last one made, and by the end you'll have power, steel and your first machine parts. Sizes and recipes for every facility are in the Facility Reference, and right-clicking a structure with the wrench tells you exactly which block is missing.
+
+### Step 1: Hand Crusher
+
+Your first machine, made from vanilla materials. Right-click with raw iron / raw copper / sphalerite / bauxite / cassiterite / magnetite / hematite / chalcopyrite to put it in, then right-click the crank with an empty hand. 8 cranks give 1–2 crushed ore (1.5 on average), popped out of the top. Cobblestone cranks into gravel and gravel into sand. Cranking costs hunger, so bring food.
+
+Crushed ore is worth it: a raw iron smelted directly gives one ingot, while crushed it gives one and a half on average.
+
+### Step 2: Brick Furnace
+
+A small 3×3×3 brick multiblock with the controller in the middle of the front, and room for two item ports (optional; you can also load it in the screen). Burn coal or charcoal to get above 1100 °C, then 1 crushed ore smelts into 1 ingot in 10 s. Crushed tin gives tin ingots, and 3 crushed copper + 1 crushed tin melt straight into 4 bronze ingots.
+
+The goal here is a stock of iron and bronze ingots: the coke oven and blast furnace need a lot of casings and ports.
+
+### Step 3: Coke Oven
+
+Make coke oven bricks from vanilla materials and build a coke oven. It turns coal into coke with coal tar and coke oven gas on the side, and dry-distills logs into charcoal and pine oil. It's modular, and more sections mean faster coking; one or two sections are enough to start.
+
+The blast furnace burns nothing but coke, so start the coke oven first and keep it running to build up a stock.
+
+### Step 4: Blast Furnace and Hot Blast Stove
+
+The blast furnace is 5×5×11 and built from fire bricks. Iron concentrate or raw iron, coke and limestone go into the item inputs; molten pig iron, slag and blast furnace gas come out. Take the pig iron out through a fluid output into a tank or the next facility; the slag makes slag cement.
+
+Build a hot blast stove beside it and pipe the blast furnace gas in; it burns the gas and blows hot air back into the furnace, so the same charge runs half again as fast and uses one less coke. The refractory lining wears out; watch its life in Jade or the controller screen and keep bricks ready.
+
+### Step 5: First Power
+
+Build a small coal boiler. It burns coal, charcoal or spare blast furnace gas and makes 10 bar low-pressure steam, which copper pipe can carry. Pipe the steam into a small steam engine; its shaft port gives up to 20 kW of mechanical power, plenty for a jaw crusher to crush ore on its own. If there's running water nearby, a water wheel is power with no fuel at all.
+
+With automatic crushing you can add a grinding and flotation plant to turn crushed ore into concentrate, which yields more ingots than smelting crushed ore. The steam hammer becomes useful now too: it hammers ingots into plates with low-pressure steam, no power or shaft needed.
+
+### Step 6: Electricity
+
+The steam turbine generator turns boiler steam into MV power. Run MV cable to a substation, step down to LV, and run LV cable to your facilities. An LV circuit carries up to 32 kW and MV up to 1 MW; split heavy loads across circuits and put a breaker on each to guard against overload.
+
+Low-pressure steam from the small boiler is enough to get the turbine generator started. As your demand grows, move to a large coal boiler with 40 bar high-pressure steam, and remember that high-pressure steam needs steel pipe.
+
+### Step 7: First Steel
+
+The converter blows compressed air through molten pig iron to make molten steel; that's where your first steel comes from. Add a piece or two of scrap for more steel per blow. Send the steel to the casting and rolling line: the continuous caster at the front, then rolling stands, a flying shear and a coiler in that order, for steel ingots, plates, rods, wire and pipe.
+
+If you can't build the rolling line yet, that's fine: the forge press or steam hammer turns ingots into plates, and the drawing bench pulls them into rods and wire.
+
+### Step 8: Parts and Assembly
+
+With steel plate and rod, a machining center fitted with lathe, mill, drill and grinder modules makes gears, shafts, bearings, bolts and turbine blades; lathes and mills need tools that have been quenched and tempered in the heat treatment furnace. The assembly station puts parts and electronics together into electric motors, centrifugal pumps and control boards.
+
+By now you have a small factory that runs on its own. From here, follow the Tech Path into nonferrous metallurgy (copper-zinc smelting, acid, electrolysis, aluminum) and petrochemicals (oil pump, petrochemical plant, chemical reactor), and check the milestones to see how far you've come.
 
 ## 3 Tech Path
 

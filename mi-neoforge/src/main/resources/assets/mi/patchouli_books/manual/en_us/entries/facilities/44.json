@@ -9,7 +9,11 @@
       "item": "mi:forge_press_controller",
       "title": "Forge Press",
       "link_recipe": false,
-      "text": "$(li)Structure: 3×3×3 (W×D×H); controller: Forge Press Controller$(li)Ports: Item 0–2, Shaft 1–1"
+      "text": "Driven by a shaft, it forges ingots straight into plates without a whole rolling line, and forges steel rod and plate into forged steel rotors."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Early on, when you just need plates, it is much cheaper than a rolling line.$(li)Structure: 3×3×3 (W×D×H); controller: Forge Press Controller$(li)Ports: Item 0–2, Shaft 1–1"
     },
     {
       "type": "patchouli:multiblock",
@@ -44,15 +48,15 @@
     },
     {
       "type": "patchouli:text",
-      "text": "$(l)Recipes$()$(li)#c:ingots/alloy_steel ×1 → Alloy Steel Plate ×1 (5 s, 6 kW mechanical)$(li)#c:ingots/aluminum ×1 → Aluminum Plate ×1 (5 s, 6 kW mechanical)$(li)#c:ingots/brass ×1 → Brass Plate ×1 (5 s, 6 kW mechanical)$(li)#c:ingots/bronze ×1 → Bronze Plate ×1 (5 s, 6 kW mechanical)$(li)#c:ingots/copper ×1 → Copper Plate ×1 (5 s, 6 kW mechanical)"
+      "text": "$(l)Recipes$()$(li)Alloy Steel Ingot ×1 → Alloy Steel Plate ×1 (5 s, 6 kW mechanical)$(li)Aluminum Ingot ×1 → Aluminum Plate ×1 (5 s, 6 kW mechanical)$(li)Brass Ingot ×1 → Brass Plate ×1 (5 s, 6 kW mechanical)$(li)Bronze Ingot ×1 → Bronze Plate ×1 (5 s, 6 kW mechanical)$(li)Copper Ingot ×1 → Copper Plate ×1 (5 s, 6 kW mechanical)"
     },
     {
       "type": "patchouli:text",
-      "text": "$(li)#c:ingots/iron ×1 → Iron Plate ×1 (5 s, 6 kW mechanical)$(li)#c:ingots/nickel ×1 → Nickel Plate ×1 (5 s, 6 kW mechanical)$(li)#c:ingots/stainless_steel ×1 → Stainless Steel Plate ×1 (5 s, 6 kW mechanical)$(li)#c:ingots/steel ×1 → Steel Plate ×1 (5 s, 6 kW mechanical)$(li)#c:ingots/superalloy ×1 → Superalloy Plate ×1 (5 s, 6 kW mechanical)"
+      "text": "$(li)Iron Ingot ×1 → Iron Plate ×1 (5 s, 6 kW mechanical)$(li)Nickel Ingot ×1 → Nickel Plate ×1 (5 s, 6 kW mechanical)$(li)Stainless Steel Ingot ×1 → Stainless Steel Plate ×1 (5 s, 6 kW mechanical)$(li)Steel Ingot ×1 → Steel Plate ×1 (5 s, 6 kW mechanical)$(li)Superalloy Ingot ×1 → Superalloy Plate ×1 (5 s, 6 kW mechanical)$(li)Tin Ingot ×1 → Tin Plate ×1 (5 s, 6 kW mechanical)"
     },
     {
       "type": "patchouli:text",
-      "text": "$(li)#c:ingots/tin ×1 → Tin Plate ×1 (5 s, 6 kW mechanical)$(li)#c:rods/steel ×2 + #c:plates/steel ×4 → Forged Steel Turbine Rotor ×1 (10 s, 8 kW mechanical)$(li)#c:ingots/zinc ×1 → Zinc Plate ×1 (5 s, 6 kW mechanical)"
+      "text": "$(li)Steel Rod ×2 + Steel Plate ×4 → Forged Steel Turbine Rotor ×1 (10 s, 8 kW mechanical)$(li)Zinc Ingot ×1 → Zinc Plate ×1 (5 s, 6 kW mechanical)"
     }
   ]
 }

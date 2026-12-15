@@ -1,20 +1,16 @@
 {
-  "name": "Getting Started (T0)",
+  "name": "Getting Started (from day one to your first steel)",
   "icon": "mi:wrench",
   "category": "mi:basics",
   "sortnum": 1,
   "pages": [
     {
       "type": "patchouli:text",
-      "text": "$(li)$(l)Hand Crusher$(): right-click with raw iron / raw copper / sphalerite / bauxite / cassiterite / magnetite / hematite / chalcopyrite to put it in, then right-click the crank with an empty hand. 8 cranks give 1–2 crushed ore (1.5 on average), popped out of the top. Cobblestone cranks into gravel and gravel into sand. "
+      "text": "You don't need to read the whole manual first. Follow these eight steps; each one uses what the last one made, and by the end you'll have power, steel and your first machine parts. Sizes and recipes for every facility are in the Facility Reference, "
     },
     {
       "type": "patchouli:text",
-      "text": "Cranking costs hunger.$(li)$(l)Brick Furnace$(): a small 3×3×3 brick multiblock with room for two item ports at the front (optional; you can also load it in the screen). Burn coal or charcoal to get above 1100 °C, then 1 crushed ore smelts into 1 ingot every 10 s. So 1 raw iron ≈ 1.5 ingots, half again what a vanilla furnace gives. Crushed tin ore smelts into tin ingots; "
-    },
-    {
-      "type": "patchouli:text",
-      "text": "3 crushed copper ore + 1 crushed tin ore melt into 4 bronze ingots.$(li)Use vanilla materials to make coke oven bricks, fire bricks, casings and ports, and build a $(l)Coke Oven$() (coke with coal tar and coke oven gas as byproducts; logs dry-distill into charcoal and pine oil), a $(l)Blast Furnace$() and a $(l)Hot Stove$()."
+      "text": "and right-clicking a structure with the wrench tells you exactly which block is missing."
     }
   ]
 }

@@ -9,6 +9,10 @@
       "item": "mi:forge_press_controller",
       "title": "锻压机",
       "link_recipe": false,
+      "text": "接机械轴，把锭直接锻成板，不用建整条轧制线。也能把钢棒和钢板锻成锻钢转子。早期要板材，它比轧制线便宜得多。"
+    },
+    {
+      "type": "patchouli:text",
       "text": "$(li)结构：3×3×3（宽×深×高）；控制器：锻压机控制器$(li)端口：物品 0–2，机械轴 1–1"
     },
     {
@@ -44,15 +48,11 @@
     },
     {
       "type": "patchouli:text",
-      "text": "$(l)配方$()$(li)#c:ingots/alloy_steel ×1 → 合金钢板 ×1（5 s，6 kW 机械）$(li)#c:ingots/aluminum ×1 → 铝板 ×1（5 s，6 kW 机械）$(li)#c:ingots/brass ×1 → 黄铜板 ×1（5 s，6 kW 机械）$(li)#c:ingots/bronze ×1 → 青铜板 ×1（5 s，6 kW 机械）$(li)#c:ingots/copper ×1 → 铜板 ×1（5 s，6 kW 机械）$(li)#c:ingots/iron ×1 → 铁板 ×1（5 s，6 kW 机械）"
+      "text": "$(l)配方$()$(li)合金钢锭 ×1 → 合金钢板 ×1（5 s，6 kW 机械）$(li)铝锭 ×1 → 铝板 ×1（5 s，6 kW 机械）$(li)黄铜锭 ×1 → 黄铜板 ×1（5 s，6 kW 机械）$(li)青铜锭 ×1 → 青铜板 ×1（5 s，6 kW 机械）$(li)铜锭 ×1 → 铜板 ×1（5 s，6 kW 机械）$(li)铁锭 ×1 → 铁板 ×1（5 s，6 kW 机械）$(li)镍锭 ×1 → 镍板 ×1（5 s，6 kW 机械）"
     },
     {
       "type": "patchouli:text",
-      "text": "$(li)#c:ingots/nickel ×1 → 镍板 ×1（5 s，6 kW 机械）$(li)#c:ingots/stainless_steel ×1 → 不锈钢板 ×1（5 s，6 kW 机械）$(li)#c:ingots/steel ×1 → 钢板 ×1（5 s，6 kW 机械）$(li)#c:ingots/superalloy ×1 → 高温合金板 ×1（5 s，6 kW 机械）$(li)#c:ingots/tin ×1 → 锡板 ×1（5 s，6 kW 机械）$(li)#c:rods/steel ×2 + #c:plates/steel ×4 → 锻钢转子 ×1（10 s，8 kW 机械）"
-    },
-    {
-      "type": "patchouli:text",
-      "text": "$(li)#c:ingots/zinc ×1 → 锌板 ×1（5 s，6 kW 机械）"
+      "text": "$(li)不锈钢锭 ×1 → 不锈钢板 ×1（5 s，6 kW 机械）$(li)钢锭 ×1 → 钢板 ×1（5 s，6 kW 机械）$(li)高温合金锭 ×1 → 高温合金板 ×1（5 s，6 kW 机械）$(li)锡锭 ×1 → 锡板 ×1（5 s，6 kW 机械）$(li)钢棒 ×2 + 钢板 ×4 → 锻钢转子 ×1（10 s，8 kW 机械）$(li)锌锭 ×1 → 锌板 ×1（5 s，6 kW 机械）"
     }
   ]
 }

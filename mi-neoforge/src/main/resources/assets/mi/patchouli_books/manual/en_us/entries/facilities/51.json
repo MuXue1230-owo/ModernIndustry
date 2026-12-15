@@ -9,11 +9,11 @@
       "item": "mi:reverse_engineering_lab_controller",
       "title": "Reverse Engineering Lab",
       "link_recipe": false,
-      "text": "$(li)Structure: 5×3×3 (W×D×H); controller: Reverse Engineering Lab Controller$(li)Ports: Item 0–3, Energy 1–1$(li)4 module slot(s): HEPA Filter Unit, "
+      "text": "Takes a Nether Star and a real object and, through sectioning, microscopy and spectrometry, produces the matching technical dossier."
     },
     {
       "type": "patchouli:text",
-      "text": "Microscopy Station, Precision Sectioning Stage, Composition Spectrometer"
+      "text": "Every dossier that high-end recipes need starts here. Each run uses a lot of power.$(li)Structure: 5×3×3 (W×D×H); controller: Reverse Engineering Lab Controller$(li)Ports: Item 0–3, Energy 1–1$(li)4 module slot(s): HEPA Filter Unit, Microscopy Station, Precision Sectioning Stage, Composition Spectrometer"
     },
     {
       "type": "patchouli:multiblock",

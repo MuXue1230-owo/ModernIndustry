@@ -9,6 +9,10 @@
       "item": "mi:rectifier_station_controller",
       "title": "整流站",
       "link_recipe": false,
+      "text": "把交流电变成直流电，进出电压等级相同。直流设备、电池和直流输电都从这里取电。"
+    },
+    {
+      "type": "patchouli:text",
       "text": "$(li)结构：3×3×4（宽×深×高）；控制器：整流站控制器$(li)端口：能源 2–12"
     },
     {

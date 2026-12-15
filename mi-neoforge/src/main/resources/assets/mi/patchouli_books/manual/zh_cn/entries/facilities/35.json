@@ -9,6 +9,10 @@
       "item": "mi:flow_battery_controller",
       "title": "液流电池站",
       "link_recipe": false,
+      "text": "大容量储能：容量看灌进去多少钒电解液，每段最多 800 MJ，充放效率比电池模块略低但能存得多。钒电解液在反应釜里用五氧化二钒和硫酸做。"
+    },
+    {
+      "type": "patchouli:text",
       "text": "$(li)结构：模块化：头部 + stack 1–16 段 + 尾部，截面 5×3；控制器：液流电池站控制器$(li)端口：能源 2–7，流体 1–2"
     },
     {

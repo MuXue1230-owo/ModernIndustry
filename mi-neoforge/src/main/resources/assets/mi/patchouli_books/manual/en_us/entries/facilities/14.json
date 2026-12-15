@@ -9,6 +9,10 @@
       "item": "mi:rolling_stand_controller",
       "title": "Rolling Stand",
       "link_recipe": false,
+      "text": "Rolls the cast strand into plate, rod, wire and pipe. The rolls wear out, and heat-treated rolls last longer. A line takes up to 6 stands."
+    },
+    {
+      "type": "patchouli:text",
       "text": "$(li)Structure: 3×3×4 (W×D×H); controller: Rolling Stand Controller$(li)Ports: Line link 2–2, Energy 0–1, Shaft 0–1"
     },
     {

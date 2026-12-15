@@ -9,6 +9,10 @@
       "item": "mi:tailings_pond_controller",
       "title": "尾矿库",
       "link_recipe": false,
+      "text": "堆放尾矿、赤泥、灰渣、电弧炉烟尘这些废料，慢慢析出一点水。不建它，这些废料只能占箱子或者到处堆。"
+    },
+    {
+      "type": "patchouli:text",
       "text": "$(li)结构：5×5×2（宽×深×高）；控制器：尾矿库控制器$(li)端口：物品 0–2，流体 0–2"
     },
     {

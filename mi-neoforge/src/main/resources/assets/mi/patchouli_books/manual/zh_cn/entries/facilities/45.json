@@ -9,6 +9,10 @@
       "item": "mi:drawing_bench_controller",
       "title": "拉拔机",
       "link_recipe": false,
+      "text": "把锭拉成棒、把棒拉成线。拉模会磨损，硬质合金拉模比普通拉模耐用得多。电缆用的铜线都从这里来。"
+    },
+    {
+      "type": "patchouli:text",
       "text": "$(li)结构：5×3×2（宽×深×高）；控制器：拉拔机控制器$(li)端口：物品 0–2，机械轴 1–1$(li)耗损件：拉拔模 ×1，寿命 800 批"
     },
     {
@@ -38,19 +42,19 @@
     },
     {
       "type": "patchouli:text",
-      "text": "$(l)配方$()$(li)#c:ingots/alloy_steel ×1 → 合金钢棒 ×1（4 s，4 kW 机械）$(li)#c:ingots/aluminum ×1 → 铝棒 ×1（4 s，4 kW 机械）$(li)#c:rods/aluminum ×1 → 铝线 ×2（3 s，4 kW 机械）$(li)#c:ingots/brass ×1 → 黄铜棒 ×1（4 s，4 kW 机械）$(li)#c:rods/brass ×1 → 黄铜线 ×2（3 s，4 kW 机械）$(li)#c:ingots/bronze ×1 → 青铜棒 ×1（4 s，4 kW 机械）"
+      "text": "$(l)配方$()$(li)合金钢锭 ×1 → 合金钢棒 ×1（4 s，4 kW 机械）$(li)铝锭 ×1 → 铝棒 ×1（4 s，4 kW 机械）$(li)铝棒 ×1 → 铝线 ×2（3 s，4 kW 机械）$(li)黄铜锭 ×1 → 黄铜棒 ×1（4 s，4 kW 机械）$(li)黄铜棒 ×1 → 黄铜线 ×2（3 s，4 kW 机械）$(li)青铜锭 ×1 → 青铜棒 ×1（4 s，4 kW 机械）$(li)青铜棒 ×1 → 青铜线 ×2（3 s，4 kW 机械）"
     },
     {
       "type": "patchouli:text",
-      "text": "$(li)#c:rods/bronze ×1 → 青铜线 ×2（3 s，4 kW 机械）$(li)#c:ingots/copper ×1 → 铜棒 ×1（4 s，4 kW 机械）$(li)#c:rods/copper ×1 → 铜线 ×2（3 s，4 kW 机械）$(li)minecraft:gold_ingot ×1 → 金键合线 ×4（4 s，4 kW 机械）$(li)#c:ingots/iron ×1 → 铁棒 ×1（4 s，4 kW 机械）$(li)#c:rods/iron ×1 → 铁线 ×2（3 s，4 kW 机械）$(li)#c:ingots/platinum ×1 → 铂棒 ×1（4 s，4 kW 机械）"
+      "text": "$(li)铜锭 ×1 → 铜棒 ×1（4 s，4 kW 机械）$(li)铜棒 ×1 → 铜线 ×2（3 s，4 kW 机械）$(li)金锭 ×1 → 金键合线 ×4（4 s，4 kW 机械）$(li)铁锭 ×1 → 铁棒 ×1（4 s，4 kW 机械）$(li)铁棒 ×1 → 铁线 ×2（3 s，4 kW 机械）$(li)铂锭 ×1 → 铂棒 ×1（4 s，4 kW 机械）$(li)铂棒 ×1 → 铂线 ×2（3 s，4 kW 机械）$(li)聚丙烯粒 ×1 → 线 ×4（2 s，2 kW 机械）"
     },
     {
       "type": "patchouli:text",
-      "text": "$(li)#c:rods/platinum ×1 → 铂线 ×2（3 s，4 kW 机械）$(li)聚丙烯粒 ×1 → minecraft:string ×4（2 s，2 kW 机械）$(li)#c:ingots/stainless_steel ×1 → 不锈钢棒 ×1（4 s，4 kW 机械）$(li)#c:ingots/steel ×1 → 钢棒 ×1（4 s，4 kW 机械）$(li)#c:rods/steel ×1 → 钢线 ×2（3 s，4 kW 机械）$(li)#c:ingots/superalloy ×1 → 高温合金棒 ×1（4 s，4 kW 机械）"
+      "text": "$(li)不锈钢锭 ×1 → 不锈钢棒 ×1（4 s，4 kW 机械）$(li)钢锭 ×1 → 钢棒 ×1（4 s，4 kW 机械）$(li)钢棒 ×1 → 钢线 ×2（3 s，4 kW 机械）$(li)高温合金锭 ×1 → 高温合金棒 ×1（4 s，4 kW 机械）$(li)锡锭 ×1 → 锡棒 ×1（4 s，4 kW 机械）$(li)锡棒 ×1 → 锡线 ×2（3 s，4 kW 机械）$(li)钨锭 ×1 → 钨棒 ×1（4 s，4 kW 机械）$(li)钨棒 ×1 → 钨线 ×2（3 s，4 kW 机械）"
     },
     {
       "type": "patchouli:text",
-      "text": "$(li)#c:ingots/tin ×1 → 锡棒 ×1（4 s，4 kW 机械）$(li)#c:rods/tin ×1 → 锡线 ×2（3 s，4 kW 机械）$(li)#c:ingots/tungsten ×1 → 钨棒 ×1（4 s，4 kW 机械）$(li)#c:rods/tungsten ×1 → 钨线 ×2（3 s，4 kW 机械）$(li)#c:ingots/zinc ×1 → 锌棒 ×1（4 s，4 kW 机械）$(li)#c:rods/zinc ×1 → 锌线 ×2（3 s，4 kW 机械）"
+      "text": "$(li)锌锭 ×1 → 锌棒 ×1（4 s，4 kW 机械）$(li)锌棒 ×1 → 锌线 ×2（3 s，4 kW 机械）"
     }
   ]
 }

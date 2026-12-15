@@ -9,6 +9,10 @@
       "item": "mi:uhv_substation_controller",
       "title": "UHV Substation",
       "link_recipe": false,
+      "text": "The top level of the grid, stepping EHV up to UHV. It needs arc contacts and UHV breakers, so it is a late-game facility."
+    },
+    {
+      "type": "patchouli:text",
       "text": "$(li)Structure: 7×3×6 (W×D×H); controller: UHV Substation Controller$(li)Ports: Energy 2–24$(li)2 module slot(s): Energy Meter Module, Substation Breaker Module"
     },
     {

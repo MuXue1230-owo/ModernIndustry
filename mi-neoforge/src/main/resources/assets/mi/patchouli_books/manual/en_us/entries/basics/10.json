@@ -1,0 +1,28 @@
+{
+  "name": "Safety",
+  "icon": "mi:wrench",
+  "category": "mi:basics",
+  "sortnum": 10,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "The client config $(2)config/mi-client.toml$() only changes what you see on your own machine: $(2)units.temperature$() is $(2)CELSIUS$() (°C) or $(2)KELVIN$() (K) and $(2)units.pressure$() is $(2)BAR$() or $(2)KPA$(), used in screens, tooltips, JEI and Jade; $(2)render.detail$() is $(2)FULL$(), $(2)REDUCED$() (half the machine particles) or $(2)MINIMAL$() (fewest particles, shafts do not spin) "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "for busy bases that drop frames; $(2)render.waterTint$() turns off water pollution tinting.$(br2)Running plants glow, smoke, spark and vent steam, and they are dangerous up close (creative mode is unaffected; the server config $(2)hazards$() turns this off and $(2)hazardDamageMultiplier$() scales the damage):$(li)$(l)A running furnace, boiler, arc furnace, "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "gas turbine or petrochemical plant$(): Burns and sets you on fire (fire resistance protects)$(li)$(l)A running substation, converter station or battery station$(): Electric shock: damage, knockback, slowness$(li)$(l)A live HV / EHV conductor (bare wire)$(): Severe shock: more damage, slowness and weakness. LV and MV cables are insulated and safe; dead conductors are safe$(li)$(l)Superconducting cable$(): Liquid-nitrogen cold, freezing"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)A running crusher, rolling stand, turbine and so on, or a spinning shaft$(): Caught in machinery: damage and knockback$(li)$(l)Molten metal$(): Like lava: burns and sets you on fire$(li)$(l)Acids (sulfuric acid, vanadium electrolyte and so on) / caustic soda$(): Chemical burns with poison / weakness (armor does not help)$(li)$(l)Solvents (naphtha, photoresist) / crude oil, heavy oil, coal tar$(): Nausea / sticky slowness"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Breaker trips, burnt-out devices, AC/DC shorts and unsynchronized closures throw sparks and smoke. Running controllers have animated screens and blinking lamps, shafts turn at their actual speed, and motor and blower fans spin."
+    }
+  ]
+}

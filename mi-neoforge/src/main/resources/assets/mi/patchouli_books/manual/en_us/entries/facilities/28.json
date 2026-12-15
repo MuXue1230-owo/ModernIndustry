@@ -9,6 +9,10 @@
       "item": "mi:hv_substation_controller",
       "title": "HV Substation",
       "link_recipe": false,
+      "text": "Steps between MV and HV. Once the factory spreads out, send power long distances at HV for much lower losses and step it down where it's used."
+    },
+    {
+      "type": "patchouli:text",
       "text": "$(li)Structure: 3×3×5 (W×D×H); controller: HV Substation Controller$(li)Ports: Energy 2–17$(li)2 module slot(s): Energy Meter Module, Substation Breaker Module"
     },
     {

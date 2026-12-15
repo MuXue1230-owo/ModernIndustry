@@ -9,6 +9,10 @@
       "item": "mi:drawing_bench_controller",
       "title": "Drawing Bench",
       "link_recipe": false,
+      "text": "Draws ingots into rods and rods into wire. Drawing dies wear, and carbide dies last far longer than plain ones. All the copper wire for cables comes from here."
+    },
+    {
+      "type": "patchouli:text",
       "text": "$(li)Structure: 5×3×2 (W×D×H); controller: Drawing Bench Controller$(li)Ports: Item 0–2, Shaft 1–1$(li)Wear part: Drawing Die ×1, lasts 800 batches"
     },
     {
@@ -38,23 +42,23 @@
     },
     {
       "type": "patchouli:text",
-      "text": "$(l)Recipes$()$(li)#c:ingots/alloy_steel ×1 → Alloy Steel Rod ×1 (4 s, 4 kW mechanical)$(li)#c:ingots/aluminum ×1 → Aluminum Rod ×1 (4 s, 4 kW mechanical)$(li)#c:rods/aluminum ×1 → Aluminum Wire ×2 (3 s, 4 kW mechanical)$(li)#c:ingots/brass ×1 → Brass Rod ×1 (4 s, 4 kW mechanical)$(li)#c:rods/brass ×1 → Brass Wire ×2 (3 s, 4 kW mechanical)"
+      "text": "$(l)Recipes$()$(li)Alloy Steel Ingot ×1 → Alloy Steel Rod ×1 (4 s, 4 kW mechanical)$(li)Aluminum Ingot ×1 → Aluminum Rod ×1 (4 s, 4 kW mechanical)$(li)Aluminum Rod ×1 → Aluminum Wire ×2 (3 s, 4 kW mechanical)$(li)Brass Ingot ×1 → Brass Rod ×1 (4 s, 4 kW mechanical)$(li)Brass Rod ×1 → Brass Wire ×2 (3 s, 4 kW mechanical)$(li)Bronze Ingot ×1 → Bronze Rod ×1 (4 s, "
     },
     {
       "type": "patchouli:text",
-      "text": "$(li)#c:ingots/bronze ×1 → Bronze Rod ×1 (4 s, 4 kW mechanical)$(li)#c:rods/bronze ×1 → Bronze Wire ×2 (3 s, 4 kW mechanical)$(li)#c:ingots/copper ×1 → Copper Rod ×1 (4 s, 4 kW mechanical)$(li)#c:rods/copper ×1 → Copper Wire ×2 (3 s, 4 kW mechanical)$(li)Gold Ingot ×1 → Gold Bonding Wire ×4 (4 s, 4 kW mechanical)"
+      "text": "4 kW mechanical)$(li)Bronze Rod ×1 → Bronze Wire ×2 (3 s, 4 kW mechanical)$(li)Copper Ingot ×1 → Copper Rod ×1 (4 s, 4 kW mechanical)$(li)Copper Rod ×1 → Copper Wire ×2 (3 s, 4 kW mechanical)$(li)Gold Ingot ×1 → Gold Bonding Wire ×4 (4 s, 4 kW mechanical)$(li)Iron Ingot ×1 → Iron Rod ×1 (4 s, 4 kW mechanical)$(li)Iron Rod ×1 → Iron Wire ×2 (3 s, 4 kW mechanical)"
     },
     {
       "type": "patchouli:text",
-      "text": "$(li)#c:ingots/iron ×1 → Iron Rod ×1 (4 s, 4 kW mechanical)$(li)#c:rods/iron ×1 → Iron Wire ×2 (3 s, 4 kW mechanical)$(li)#c:ingots/platinum ×1 → Platinum Rod ×1 (4 s, 4 kW mechanical)$(li)#c:rods/platinum ×1 → Platinum Wire ×2 (3 s, 4 kW mechanical)$(li)Polypropylene Pellets ×1 → String ×4 (2 s, 2 kW mechanical)"
+      "text": "$(li)Platinum Ingot ×1 → Platinum Rod ×1 (4 s, 4 kW mechanical)$(li)Platinum Rod ×1 → Platinum Wire ×2 (3 s, 4 kW mechanical)$(li)Polypropylene Pellets ×1 → String ×4 (2 s, 2 kW mechanical)$(li)Stainless Steel Ingot ×1 → Stainless Steel Rod ×1 (4 s, 4 kW mechanical)$(li)Steel Ingot ×1 → Steel Rod ×1 (4 s, 4 kW mechanical)$(li)Steel Rod ×1 → Steel Wire ×2 (3 s, 4 kW mechanical)"
     },
     {
       "type": "patchouli:text",
-      "text": "$(li)#c:ingots/stainless_steel ×1 → Stainless Steel Rod ×1 (4 s, 4 kW mechanical)$(li)#c:ingots/steel ×1 → Steel Rod ×1 (4 s, 4 kW mechanical)$(li)#c:rods/steel ×1 → Steel Wire ×2 (3 s, 4 kW mechanical)$(li)#c:ingots/superalloy ×1 → Superalloy Rod ×1 (4 s, 4 kW mechanical)$(li)#c:ingots/tin ×1 → Tin Rod ×1 (4 s, 4 kW mechanical)$(li)#c:rods/tin ×1 → Tin Wire ×2 (3 s, 4 kW mechanical)"
+      "text": "$(li)Superalloy Ingot ×1 → Superalloy Rod ×1 (4 s, 4 kW mechanical)$(li)Tin Ingot ×1 → Tin Rod ×1 (4 s, 4 kW mechanical)$(li)Tin Rod ×1 → Tin Wire ×2 (3 s, 4 kW mechanical)$(li)Tungsten Ingot ×1 → Tungsten Rod ×1 (4 s, 4 kW mechanical)$(li)Tungsten Rod ×1 → Tungsten Wire ×2 (3 s, 4 kW mechanical)$(li)Zinc Ingot ×1 → Zinc Rod ×1 (4 s, 4 kW mechanical)"
     },
     {
       "type": "patchouli:text",
-      "text": "$(li)#c:ingots/tungsten ×1 → Tungsten Rod ×1 (4 s, 4 kW mechanical)$(li)#c:rods/tungsten ×1 → Tungsten Wire ×2 (3 s, 4 kW mechanical)$(li)#c:ingots/zinc ×1 → Zinc Rod ×1 (4 s, 4 kW mechanical)$(li)#c:rods/zinc ×1 → Zinc Wire ×2 (3 s, 4 kW mechanical)"
+      "text": "$(li)Zinc Rod ×1 → Zinc Wire ×2 (3 s, 4 kW mechanical)"
     }
   ]
 }

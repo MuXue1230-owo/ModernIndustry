@@ -9,11 +9,11 @@
       "item": "mi:coke_oven_controller",
       "title": "Coke Oven",
       "link_recipe": false,
-      "text": "$(li)Structure: Modular: head + chamber 1–12 + tail, cross-section 3×5; controller: Coke Oven Controller$(li)Ports: Item 0–6, Fluid 0–4, Heat 0–2"
+      "text": "Turns coal into coke, with coal tar and coke oven gas on the side. The blast furnace only burns coke, so build this first, and add sections to speed it up."
     },
     {
       "type": "patchouli:text",
-      "text": "$(li)Thermal: target 1050 °C, max heating 200 kW, fuel: Coal"
+      "text": "Keep the coal tar: carbon anodes and electrodes need it later.$(li)Structure: Modular: head + chamber 1–12 + tail, cross-section 3×5; controller: Coke Oven Controller$(li)Ports: Item 0–6, Fluid 0–4, Heat 0–2$(li)Thermal: target 1050 °C, max heating 200 kW, fuel: Coal"
     },
     {
       "type": "patchouli:multiblock",
@@ -65,7 +65,7 @@
     },
     {
       "type": "patchouli:text",
-      "text": "$(li)#minecraft:logs_that_burn ×8 → Charcoal ×4 + Pine Oil 400 mB + Coke Oven Gas 200 mB (30 s, ≥400 °C)"
+      "text": "$(li)Logs (burnable) ×8 → Charcoal ×4 + Pine Oil 400 mB + Coke Oven Gas 200 mB (30 s, ≥400 °C)"
     }
   ]
 }

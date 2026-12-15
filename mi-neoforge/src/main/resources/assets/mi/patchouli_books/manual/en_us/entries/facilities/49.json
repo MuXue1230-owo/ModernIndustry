@@ -9,11 +9,11 @@
       "item": "mi:cubic_press_controller",
       "title": "Cubic Press",
       "link_recipe": false,
-      "text": "$(li)Structure: 3×3×3 (W×D×H); controller: Cubic Press Controller$(li)Ports: Item 0–2, Energy 1–1, Heat 0–2$(li)Thermal: target 1550 °C, max heating 60 kW, "
+      "text": "Six anvils press graphite with an iron-nickel catalyst at high temperature to make industrial diamond, and the catalyst often survives."
     },
     {
       "type": "patchouli:text",
-      "text": "electric heating"
+      "text": "Diamond goes into drawing dies, wire saws and tools.$(li)Structure: 3×3×3 (W×D×H); controller: Cubic Press Controller$(li)Ports: Item 0–2, Energy 1–1, Heat 0–2$(li)Thermal: target 1550 °C, max heating 60 kW, electric heating"
     },
     {
       "type": "patchouli:multiblock",

@@ -9,6 +9,10 @@
       "item": "mi:flue_gas_scrubber_controller",
       "title": "Flue Gas Scrubber",
       "link_recipe": false,
+      "text": "Washes sulfur dioxide and dust out of flue gas with limestone and water, giving gypsum. Cell fumes and hot exhaust can both be piped in and released clean, so pollution doesn't spread."
+    },
+    {
+      "type": "patchouli:text",
       "text": "$(li)Structure: 3×3×5 (W×D×H); controller: Flue Gas Scrubber Controller$(li)Ports: Item 0–3, Fluid 0–4, Energy 1–1"
     },
     {

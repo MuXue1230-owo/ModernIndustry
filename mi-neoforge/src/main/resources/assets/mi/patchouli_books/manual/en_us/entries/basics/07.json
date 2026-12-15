@@ -1,0 +1,16 @@
+{
+  "name": "Step 6: Electricity",
+  "icon": "mi:wrench",
+  "category": "mi:basics",
+  "sortnum": 7,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "The steam turbine generator turns boiler steam into MV power. Run MV cable to a substation, step down to LV, and run LV cable to your facilities. An LV circuit carries up to 32 kW and MV up to 1 MW; split heavy loads across circuits and put a breaker on each to guard against overload."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Low-pressure steam from the small boiler is enough to get the turbine generator started. As your demand grows, move to a large coal boiler with 40 bar high-pressure steam, and remember that high-pressure steam needs steel pipe."
+    }
+  ]
+}

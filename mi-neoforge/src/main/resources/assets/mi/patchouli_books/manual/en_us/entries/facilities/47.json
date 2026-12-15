@@ -9,7 +9,11 @@
       "item": "mi:water_treatment_plant_controller",
       "title": "Water Treatment Plant",
       "link_recipe": false,
-      "text": "$(li)Structure: 5×3×3 (W×D×H); controller: Water Treatment Plant Controller$(li)Ports: Item 0–3, Fluid 0–4, Energy 1–1"
+      "text": "Cleans waste water, oily water and spent cutting fluid back into water, with sludge for the tailings pond."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Clean water goes back to the boilers and flotation, so your water use can run in a loop.$(li)Structure: 5×3×3 (W×D×H); controller: Water Treatment Plant Controller$(li)Ports: Item 0–3, Fluid 0–4, Energy 1–1"
     },
     {
       "type": "patchouli:multiblock",

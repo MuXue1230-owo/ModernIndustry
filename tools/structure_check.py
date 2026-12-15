@@ -261,7 +261,8 @@ def main():
         check_text(path, open(path, encoding="utf-8").read().splitlines(), sizes, lang)
     for f, p, fac in patchouli_texts(sizes):
         lang = 1 if os.sep + "zh_cn" + os.sep in f else 0
-        check_text(f, [p["text"]], sizes, lang, fac)
+        # 按段落和列表项分行：设施简介里提到别的设施，不能把它当成后面「结构：…」那项的主语
+        check_text(f, re.split(r"\$\((?:li2?|br2?)\)", p["text"]), sizes, lang, fac)
     if "-v" in sys.argv:
         for u in UNMATCHED:
             print("SKIP", u)

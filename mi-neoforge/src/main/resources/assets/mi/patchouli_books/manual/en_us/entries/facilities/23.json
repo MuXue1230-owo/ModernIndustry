@@ -9,11 +9,11 @@
       "item": "mi:fluid_tank_controller",
       "title": "Fluid Tank",
       "link_recipe": false,
-      "text": "$(li)Structure: Modular: head + section 1–16 + tail, cross-section 3×4; controller: Fluid Tank Controller$(li)Ports: Fluid 2–6, Energy 0–1"
+      "text": "Stores fluids, 16 m³ per section. A tank can't vent on its own: without a safety valve, a full tank blocks its inlet, and forcing more in past its burst pressure ruptures it."
     },
     {
       "type": "patchouli:text",
-      "text": "$(li)1 module slot(s): Heating Jacket"
+      "text": "Put a safety valve on any tank that matters.$(li)Structure: Modular: head + section 1–16 + tail, cross-section 3×4; controller: Fluid Tank Controller$(li)Ports: Fluid 2–6, Energy 0–1$(li)1 module slot(s): Heating Jacket"
     },
     {
       "type": "patchouli:multiblock",

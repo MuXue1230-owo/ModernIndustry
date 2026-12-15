@@ -9,6 +9,10 @@
       "item": "mi:hvdc_converter_station_controller",
       "title": "直流换流站",
       "link_recipe": false,
+      "text": "直流输电的两端各放一座，一端整流、一端逆变，用扳手切换。交流线路越长损耗越大，超过大约两千格以后改用直流更划算。"
+    },
+    {
+      "type": "patchouli:text",
       "text": "$(li)结构：5×3×5（宽×深×高）；控制器：直流换流站控制器$(li)端口：能源 2–16"
     },
     {

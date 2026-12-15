@@ -9,7 +9,11 @@
       "item": "mi:alumina_refinery_controller",
       "title": "Alumina Refinery",
       "link_recipe": false,
-      "text": "$(li)Structure: Modular: head + digester 1–4 + tail, cross-section 5×3; controller: Alumina Refinery Controller$(li)Ports: Item 0–4, Fluid 0–4, Energy 1–1"
+      "text": "Leaches alumina out of bauxite concentrate with caustic soda and steam, leaving red mud."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "It also makes cryolite from fluorite, alumina and sulfuric acid, which the aluminum potline needs as flux. Send the red mud to a tailings pond.$(li)Structure: Modular: head + digester 1–4 + tail, cross-section 5×3; controller: Alumina Refinery Controller$(li)Ports: Item 0–4, Fluid 0–4, Energy 1–1"
     },
     {
       "type": "patchouli:multiblock",
@@ -47,11 +51,11 @@
     },
     {
       "type": "patchouli:text",
-      "text": "$(l)Recipes$()$(li)Bauxite Concentrate ×4 + Caustic Soda Solution 250 mB + Low-Pressure Steam 1000 mB → Alumina ×2 + Red Mud ×1 + Caustic Soda Solution 200 mB (20 s, 16 kW electric, ≥10 bar)$(li)#c:gems/fluorite ×2 + Alumina ×1 + Sulfuric Acid 250 mB + Caustic Soda Solution 250 mB → Cryolite ×2 (20 s, 8 kW electric)"
+      "text": "$(l)Recipes$()$(li)Bauxite Concentrate ×4 + Caustic Soda Solution 250 mB + Low-Pressure Steam 1000 mB → Alumina ×2 + Red Mud ×1 + Caustic Soda Solution 200 mB (20 s, 16 kW electric, ≥10 bar)$(li)Fluorite ×2 + Alumina ×1 + Sulfuric Acid 250 mB + Caustic Soda Solution 250 mB → Cryolite ×2 (20 s, 8 kW electric)"
     },
     {
       "type": "patchouli:text",
-      "text": "$(li)Quartz Sand ×4 + Caustic Soda Solution 50 mB + Low-Pressure Steam 1000 mB → Quartz ×1 + Caustic Soda Solution 40 mB (60 s, 16 kW electric, ≥10 bar)"
+      "text": "$(li)Quartz Sand ×4 + Caustic Soda Solution 50 mB + Low-Pressure Steam 1000 mB → Nether Quartz ×1 + Caustic Soda Solution 40 mB (60 s, 16 kW electric, ≥10 bar)"
     }
   ]
 }

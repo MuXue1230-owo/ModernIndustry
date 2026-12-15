@@ -9,6 +9,10 @@
       "item": "mi:heat_recovery_boiler_controller",
       "title": "余热锅炉",
       "link_recipe": false,
+      "text": "吃燃气轮机的高温排气，出高压过热蒸汽，不用烧任何燃料。和燃气轮机配成联合循环，同样的燃气能多发不少电。"
+    },
+    {
+      "type": "patchouli:text",
       "text": "$(li)结构：3×3×4（宽×深×高）；控制器：余热锅炉控制器$(li)端口：流体 0–4"
     },
     {

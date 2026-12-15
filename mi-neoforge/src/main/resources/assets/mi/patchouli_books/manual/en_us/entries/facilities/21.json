@@ -9,7 +9,11 @@
       "item": "mi:steam_turbine_controller",
       "title": "Steam Turbine Generator",
       "link_recipe": false,
-      "text": "$(li)Structure: Modular: head + stage 1–8 + tail, cross-section 3×3; controller: Steam Turbine Generator Controller$(li)Ports: Fluid 2–3, Energy 0–1, Shaft 0–1"
+      "text": "Turns boiler steam into electricity and is the main power source of most factories. More rotor stages mean more power. Forged steel rotors are stronger and spin faster than iron ones."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "It produces MV power, so you need a substation to step it down for ordinary facilities.$(li)Structure: Modular: head + stage 1–8 + tail, cross-section 3×3; controller: Steam Turbine Generator Controller$(li)Ports: Fluid 2–3, Energy 0–1, Shaft 0–1"
     },
     {
       "type": "patchouli:multiblock",

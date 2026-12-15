@@ -9,6 +9,10 @@
       "item": "mi:coiler_controller",
       "title": "Coiler",
       "link_recipe": false,
+      "text": "The last machine on the rolling line; it coils finished wire and pipe. A line that only makes ingots and plates can leave it out."
+    },
+    {
+      "type": "patchouli:text",
       "text": "$(li)Structure: 3×3×4 (W×D×H); controller: Coiler Controller$(li)Ports: Line link 1–1, Item 0–2"
     },
     {

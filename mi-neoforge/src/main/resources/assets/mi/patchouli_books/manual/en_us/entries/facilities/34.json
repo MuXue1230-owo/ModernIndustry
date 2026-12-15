@@ -9,6 +9,10 @@
       "item": "mi:precision_casting_controller",
       "title": "Precision Casting",
       "link_recipe": false,
+      "text": "Pours molten superalloy into ceramic shells to cast turbine blades, and can also cast superalloy ingots. Gas turbine blades can only come from here."
+    },
+    {
+      "type": "patchouli:text",
       "text": "$(li)Structure: 3×3×4 (W×D×H); controller: Precision Casting Furnace Controller$(li)Ports: Item 0–2, Fluid 0–1, Energy 1–1"
     },
     {

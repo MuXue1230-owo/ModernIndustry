@@ -9,6 +9,10 @@
       "item": "mi:grid_forming_inverter_controller",
       "title": "Grid-Forming Inverter",
       "link_recipe": false,
+      "text": "Converts DC to AC like the inverter station, but it can establish a grid on its own without a generator. An island grid powered only by batteries or flow batteries needs one."
+    },
+    {
+      "type": "patchouli:text",
       "text": "$(li)Structure: 3×3×4 (W×D×H); controller: Grid-Forming Inverter Controller$(li)Ports: Energy 2–12"
     },
     {

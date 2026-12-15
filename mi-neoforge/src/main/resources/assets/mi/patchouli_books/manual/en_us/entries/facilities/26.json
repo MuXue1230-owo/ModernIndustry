@@ -9,11 +9,11 @@
       "item": "mi:chemical_reactor_controller",
       "title": "Chemical Reactor",
       "link_recipe": false,
-      "text": "$(li)Structure: 3×3×4 (W×D×H); controller: Chemical Reactor Controller$(li)Ports: Item 0–4, Fluid 0–6, Energy 1–1$(li)2 module slot(s): Agitator, "
+      "text": "The general-purpose vessel of the chemical industry: ammonia, flotation reagent, tungsten chemistry, synthetic rubber and vanadium electrolyte all happen here."
     },
     {
       "type": "patchouli:text",
-      "text": "Vanadium Pentoxide Catalyst Bed, Cooling Coil, Heating Jacket"
+      "text": "Many recipes need a heating jacket or cooling coil module. Its safety valve is set to 20 bar; if the feed pressure is higher it vents instead of charging.$(li)Structure: 3×3×4 (W×D×H); controller: Chemical Reactor Controller$(li)Ports: Item 0–4, Fluid 0–6, Energy 1–1$(li)2 module slot(s): Agitator, Vanadium Pentoxide Catalyst Bed, Cooling Coil, Heating Jacket"
     },
     {
       "type": "patchouli:multiblock",
@@ -52,35 +52,31 @@
     },
     {
       "type": "patchouli:text",
-      "text": "$(l)Recipes$()$(li)#c:ingots/iron ×1 + Hydrogen 750 mB + Compressed Air 300 mB → Iron Ingot ×1 (98%%) + Ammonia 400 mB (10 s, 12 kW electric, heating jacket)$(li)Tungsten Concentrate ×1 + Caustic Soda Solution 250 mB + Ammonia 100 mB → Ammonium Paratungstate ×1 (15 s, 12 kW electric, heating jacket)"
+      "text": "$(l)Recipes$()$(li)Iron Ingot ×1 + Hydrogen 750 mB + Compressed Air 300 mB → Iron Ingot ×1 (98%%) + Ammonia 400 mB (10 s, 12 kW electric, heating jacket)$(li)Tungsten Concentrate ×1 + Caustic Soda Solution 250 mB + Ammonia 100 mB → Ammonium Paratungstate ×1 (15 s, 12 kW electric, heating jacket)$(li)Naphtha 1000 mB + Low-Pressure Steam 500 mB → Butadiene 300 mB @12 bar + Fuel Gas 400 mB (15 s, "
     },
     {
       "type": "patchouli:text",
-      "text": "$(li)Naphtha 1000 mB + Low-Pressure Steam 500 mB → Butadiene 300 mB @12 bar + Fuel Gas 400 mB (15 s, 12 kW electric, heating jacket)$(li)Polyethylene Pellets ×2 + #c:plates/copper ×1 + Sulfuric Acid 50 mB → Circuit Board ×2 (10 s, 4 kW electric, agitator)$(li)Heavy Oil 100 mB + Water 900 mB → Cutting Fluid 1000 mB (5 s, 4 kW electric, agitator)"
+      "text": "12 kW electric, heating jacket)$(li)Polyethylene Pellets ×2 + Copper Plate ×1 + Sulfuric Acid 50 mB → Circuit Board ×2 (10 s, 4 kW electric, agitator)$(li)Heavy Oil 100 mB + Water 900 mB → Cutting Fluid 1000 mB (5 s, 4 kW electric, agitator)$(li)Arc Furnace Dust ×4 + Sulfuric Acid 250 mB → Zinc Dust ×2 + Slag ×1 (10 s, 6 kW electric, heating jacket)"
     },
     {
       "type": "patchouli:text",
-      "text": "$(li)Arc Furnace Dust ×4 + Sulfuric Acid 250 mB → Zinc Dust ×2 + Slag ×1 (10 s, 6 kW electric, heating jacket)$(li)Diesel 100 mB + Sulfuric Acid 50 mB → Flotation Reagent 200 mB (5 s, 4 kW electric, agitator)$(li)#c:plates/steel ×2 + Molten Zinc 36 mB (≥420 °C) → Galvanized Steel Plate ×2 (5 s, 4 kW electric)$(li)#c:plates/steel ×8 + #c:ingots/zinc ×1 → Galvanized Steel Plate ×8 (20 s, 8 kW electric, heating jacket)"
+      "text": "$(li)Diesel 100 mB + Sulfuric Acid 50 mB → Flotation Reagent 200 mB (5 s, 4 kW electric, agitator)$(li)Steel Plate ×2 + Molten Zinc 36 mB (≥420 °C) → Galvanized Steel Plate ×2 (5 s, 4 kW electric)$(li)Steel Plate ×8 + Zinc Ingot ×1 → Galvanized Steel Plate ×8 (20 s, 8 kW electric, heating jacket)$(li)Platinum-Group Matte ×1 + Chlorine 250 mB → Platinum Dust ×2 + Rhodium Dust ×1 (25%%) "
     },
     {
       "type": "patchouli:text",
-      "text": "$(li)Platinum-Group Matte ×1 + Chlorine 250 mB → Platinum Dust ×2 + Rhodium Dust ×1 (25%%) + Iridium Dust ×1 (10%%) (20 s, 12 kW electric, heating jacket)$(li)Naphtha 500 mB + Sulfuric Acid 50 mB → Photoresist 250 mB (10 s, 6 kW electric, agitator)$(li)Polyethylene Pellets ×4 → Naphtha 400 mB + Fuel Gas 300 mB (15 s, 12 kW electric, heating jacket)"
+      "text": "+ Iridium Dust ×1 (10%%) (20 s, 12 kW electric, heating jacket)$(li)Naphtha 500 mB + Sulfuric Acid 50 mB → Photoresist 250 mB (10 s, 6 kW electric, agitator)$(li)Polyethylene Pellets ×4 → Naphtha 400 mB + Fuel Gas 300 mB (15 s, 12 kW electric, heating jacket)$(li)Polymerization Catalyst ×1 + Ethylene 1000 mB → Polyethylene Pellets ×8 + Polymerization Catalyst ×1 (90%%) (20 s, 16 kW electric, "
     },
     {
       "type": "patchouli:text",
-      "text": "$(li)Polymerization Catalyst ×1 + Ethylene 1000 mB → Polyethylene Pellets ×8 + Polymerization Catalyst ×1 (90%%) (20 s, 16 kW electric, ≥10 bar, agitator, cooling coil)$(li)#c:dusts/aluminum ×1 + Titanium Tetrachloride 100 mB → Polymerization Catalyst ×4 (10 s, 4 kW electric, agitator)"
+      "text": "≥10 bar, agitator, cooling coil)$(li)Aluminum Dust ×1 + Titanium Tetrachloride 100 mB → Polymerization Catalyst ×4 (10 s, 4 kW electric, agitator)$(li)Polymerization Catalyst ×1 + Propylene 1000 mB → Polypropylene Pellets ×8 + Polymerization Catalyst ×1 (90%%) (20 s, 16 kW electric, ≥10 bar, agitator, cooling coil)"
     },
     {
       "type": "patchouli:text",
-      "text": "$(li)Polymerization Catalyst ×1 + Propylene 1000 mB → Polypropylene Pellets ×8 + Polymerization Catalyst ×1 (90%%) (20 s, 16 kW electric, ≥10 bar, agitator, cooling coil)$(li)Trichlorosilane 1000 mB + Hydrogen 500 mB → Polysilicon ×2 + Chlorine 250 mB (30 s, 30 kW electric, heating jacket)$(li)Seawater 2000 mB → Brine 500 mB (10 s, 8 kW electric, heating jacket)"
+      "text": "$(li)Trichlorosilane 1000 mB + Hydrogen 500 mB → Polysilicon ×2 + Chlorine 250 mB (30 s, 30 kW electric, heating jacket)$(li)Seawater 2000 mB → Brine 500 mB (10 s, 8 kW electric, heating jacket)$(li)Polymerization Catalyst ×1 + Butadiene 500 mB → Synthetic Rubber ×6 + Polymerization Catalyst ×1 (90%%) (20 s, 12 kW electric, agitator, cooling coil)"
     },
     {
       "type": "patchouli:text",
-      "text": "$(li)Polymerization Catalyst ×1 + Butadiene 500 mB → Synthetic Rubber ×6 + Polymerization Catalyst ×1 (90%%) (20 s, 12 kW electric, agitator, cooling coil)$(li)Vanadium-Titanium Slag ×1 + Chlorine 250 mB → Vanadium Pentoxide ×1 + Titanium Tetrachloride 250 mB (10 s, 8 kW electric, heating jacket)$(li)Metallurgical Silicon ×1 + Chlorine 250 mB + Hydrogen 250 mB → Trichlorosilane 500 mB (10 s, "
-    },
-    {
-      "type": "patchouli:text",
-      "text": "8 kW electric, heating jacket)$(li)Vanadium Pentoxide ×1 + Sulfuric Acid 500 mB → Vanadium Electrolyte 500 mB (10 s, 6 kW electric, agitator)"
+      "text": "$(li)Vanadium-Titanium Slag ×1 + Chlorine 250 mB → Vanadium Pentoxide ×1 + Titanium Tetrachloride 250 mB (10 s, 8 kW electric, heating jacket)$(li)Metallurgical Silicon ×1 + Chlorine 250 mB + Hydrogen 250 mB → Trichlorosilane 500 mB (10 s, 8 kW electric, heating jacket)$(li)Vanadium Pentoxide ×1 + Sulfuric Acid 500 mB → Vanadium Electrolyte 500 mB (10 s, 6 kW electric, agitator)"
     }
   ]
 }

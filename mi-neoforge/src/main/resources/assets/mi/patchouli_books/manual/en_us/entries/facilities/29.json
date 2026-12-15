@@ -9,6 +9,10 @@
       "item": "mi:crystal_puller_controller",
       "title": "Crystal Puller",
       "link_recipe": false,
+      "text": "Melts polysilicon in a fused quartz crucible and slowly pulls a single-crystal silicon boule. The boule is sliced into wafers for the wafer fab. Each pull uses a new crucible."
+    },
+    {
+      "type": "patchouli:text",
       "text": "$(li)Structure: 3×3×4 (W×D×H); controller: Crystal Puller Controller$(li)Ports: Item 0–2, Energy 1–1"
     },
     {

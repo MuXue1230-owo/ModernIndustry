@@ -9,6 +9,10 @@
       "item": "mi:uhv_substation_controller",
       "title": "特高压变电站",
       "link_recipe": false,
+      "text": "电网的最高一级，把超高压再升到特高压。建它要灭弧触头和特高压断路器，属于后期设施。"
+    },
+    {
+      "type": "patchouli:text",
       "text": "$(li)结构：7×3×6（宽×深×高）；控制器：特高压变电站控制器$(li)端口：能源 2–24$(li)模块槽 2 个：电能计量表模块、变电站断路器模块"
     },
     {

@@ -9,7 +9,11 @@
       "item": "mi:petrochemical_plant_controller",
       "title": "Petrochemical Plant",
       "link_recipe": false,
-      "text": "$(li)Structure: Modular: head + tray 1–16 + tail, cross-section 3×3; controller: Basic Petrochemical Plant Controller$(li)Ports: Item 0–4, Fluid 0–20"
+      "text": "Crude oil goes through the atmospheric still and the tray column, which separates naphtha, diesel, fuel oil and the other cuts; the head also cracks ethylene and propylene."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Each tray can have one side draw, so open an outlet at the tray for the cut you want.$(li)Structure: Modular: head + tray 1–16 + tail, cross-section 3×3; controller: Basic Petrochemical Plant Controller$(li)Ports: Item 0–4, Fluid 0–20"
     },
     {
       "type": "patchouli:multiblock",

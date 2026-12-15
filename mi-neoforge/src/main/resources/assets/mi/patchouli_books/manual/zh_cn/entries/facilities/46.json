@@ -9,6 +9,10 @@
       "item": "mi:flue_gas_scrubber_controller",
       "title": "烟气洗涤塔",
       "link_recipe": false,
+      "text": "用石灰石和水洗掉烟气里的二氧化硫和粉尘，副产石膏。电解烟气、高温排气都能接进来，处理完再排放，污染就不会往外扩。"
+    },
+    {
+      "type": "patchouli:text",
       "text": "$(li)结构：3×3×5（宽×深×高）；控制器：烟气洗涤塔控制器$(li)端口：物品 0–3，流体 0–4，能源 1–1"
     },
     {

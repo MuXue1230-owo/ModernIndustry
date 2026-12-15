@@ -9,6 +9,10 @@
       "item": "mi:seawater_intake_controller",
       "title": "大型海水取水口",
       "link_recipe": false,
+      "text": "背面贴一整面海晶取水格栅泡在海里，9 块格栅全泡水时每秒取 4500 mB 海水。只能建在海洋或海滩群系，所在区块的水污染到中度就会停抽。"
+    },
+    {
+      "type": "patchouli:text",
       "text": "$(li)结构：3×3×3（宽×深×高）；控制器：大型海水取水口控制器$(li)端口：流体 1–2，能源 1–2"
     },
     {

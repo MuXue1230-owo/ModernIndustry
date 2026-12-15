@@ -9,6 +9,10 @@
       "item": "mi:ehv_substation_controller",
       "title": "EHV Substation",
       "link_recipe": false,
+      "text": "Steps between HV and EHV. EHV lines carry large amounts of power over long distances, which suits connecting remote power plants to the main factory."
+    },
+    {
+      "type": "patchouli:text",
       "text": "$(li)Structure: 5×3×5 (W×D×H); controller: EHV Substation Controller$(li)Ports: Energy 2–20$(li)2 module slot(s): Energy Meter Module, Substation Breaker Module"
     },
     {

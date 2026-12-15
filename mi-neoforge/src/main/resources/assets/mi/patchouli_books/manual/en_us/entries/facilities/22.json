@@ -9,6 +9,10 @@
       "item": "mi:substation_controller",
       "title": "Substation",
       "link_recipe": false,
+      "text": "Steps MV down to LV, or the other way, linking grids at two voltage levels. Most facilities run on LV, so there is nearly always a substation between your generators and your machines."
+    },
+    {
+      "type": "patchouli:text",
       "text": "$(li)Structure: 3×3×4 (W×D×H); controller: Substation Controller$(li)Ports: Energy 2–17$(li)2 module slot(s): Energy Meter Module, Substation Breaker Module"
     },
     {

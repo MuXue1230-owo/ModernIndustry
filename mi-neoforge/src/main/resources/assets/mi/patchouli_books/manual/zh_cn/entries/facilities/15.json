@@ -9,6 +9,10 @@
       "item": "mi:flying_shear_controller",
       "title": "飞剪",
       "link_recipe": false,
+      "text": "在轧制线上把连续的坯料按长度剪断，出锭、板或棒。它装在轧机机架后面，卷取机前面。"
+    },
+    {
+      "type": "patchouli:text",
       "text": "$(li)结构：3×3×4（宽×深×高）；控制器：飞剪控制器$(li)端口：产线连接 1–1，物品 0–2"
     },
     {

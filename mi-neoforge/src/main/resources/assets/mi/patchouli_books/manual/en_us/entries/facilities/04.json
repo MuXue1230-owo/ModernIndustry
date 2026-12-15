@@ -9,7 +9,11 @@
       "item": "mi:converter_controller",
       "title": "Converter",
       "link_recipe": false,
-      "text": "$(li)Structure: 5×5×6 (W×D×H); controller: Converter Controller$(li)Ports: Item 0–3, Fluid 0–5"
+      "text": "Blows compressed air through molten pig iron to burn off the carbon, which gives you molten steel and your first steel ingot. Add a piece or two of scrap to get more steel per blow."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Send the steel on to the casting and rolling line for ingots, plates, rods, wire and pipe.$(li)Structure: 5×5×6 (W×D×H); controller: Converter Controller$(li)Ports: Item 0–3, Fluid 0–5"
     },
     {
       "type": "patchouli:multiblock",

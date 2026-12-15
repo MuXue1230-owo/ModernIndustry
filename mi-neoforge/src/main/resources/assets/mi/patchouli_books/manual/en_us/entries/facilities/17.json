@@ -9,11 +9,11 @@
       "item": "mi:machining_center_controller",
       "title": "Machining Center",
       "link_recipe": false,
-      "text": "$(li)Structure: 5×5×4 (W×D×H); controller: Machining Center Controller$(li)Ports: Item 0–4, Fluid 0–1, Energy 1–1$(li)4 module slot(s): Drill Press, Five-Axis Spindle, "
+      "text": "Turns plate and rod into gears, bearings, shafts and pump casings with lathe, mill, drill and grinder modules. Different parts need different module combinations."
     },
     {
       "type": "patchouli:text",
-      "text": "Grinder, Lathe, Milling Machine$(li)Wear part: High-Speed Steel Tool ×1, lasts 500 batches"
+      "text": "Tools wear, so check their life before a long run, and send used cutting fluid to water treatment.$(li)Structure: 5×5×4 (W×D×H); controller: Machining Center Controller$(li)Ports: Item 0–4, Fluid 0–1, Energy 1–1$(li)4 module slot(s): Drill Press, Five-Axis Spindle, Grinder, Lathe, Milling Machine$(li)Wear part: High-Speed Steel Tool ×1, lasts 500 batches"
     },
     {
       "type": "patchouli:multiblock",
@@ -61,23 +61,19 @@
     },
     {
       "type": "patchouli:text",
-      "text": "$(l)Recipes$()$(li)#c:plates/alloy_steel ×1 → Alloy Steel Gear ×2 + Alloy Steel Scrap ×1 (20%%) (12 s, 6 kW electric, milling machine, grinder)$(li)#c:plates/aluminum ×2 → Aluminum Gear ×1 + Aluminum Scrap ×1 (20%%) (3 s, 6 kW electric, milling machine)$(li)Steel Pipe ×1 + Steel Ball ×4 → Bearing ×2 + Steel Scrap ×1 (20%%) (12 s, 6 kW electric, lathe, grinder)$(li)#c:rods/steel ×1 → Bolt ×8 + Steel Scrap ×1 (20%%) "
+      "text": "$(l)Recipes$()$(li)Alloy Steel Plate ×1 → Alloy Steel Gear ×2 + Alloy Steel Scrap ×1 (20%%) (12 s, 6 kW electric, milling machine, grinder)$(li)Aluminum Plate ×2 → Aluminum Gear ×1 + Aluminum Scrap ×1 (20%%) (3 s, 6 kW electric, milling machine)$(li)Steel Pipe ×1 + Steel Ball ×4 → Bearing ×2 + Steel Scrap ×1 (20%%) (12 s, 6 kW electric, lathe, grinder)$(li)Steel Rod ×1 → Bolt ×8 + Steel Scrap ×1 (20%%) (4 s, "
     },
     {
       "type": "patchouli:text",
-      "text": "(4 s, 6 kW electric, lathe, drill press)$(li)#c:plates/brass ×1 → Brass Gear ×2 (8 s, 6 kW electric, milling machine)$(li)#c:plates/bronze ×2 → Bronze Gear ×1 + Bronze Scrap ×1 (20%%) (3 s, 6 kW electric, milling machine)$(li)#c:plates/copper ×2 → Copper Gear ×1 + Copper Scrap ×1 (20%%) (3 s, 6 kW electric, milling machine)$(li)#c:plates/iron ×2 → Iron Gear ×1 + Iron Scrap ×1 (20%%) (3 s, 6 kW electric, "
+      "text": "6 kW electric, lathe, drill press)$(li)Brass Plate ×1 → Brass Gear ×2 (8 s, 6 kW electric, milling machine)$(li)Bronze Plate ×2 → Bronze Gear ×1 + Bronze Scrap ×1 (20%%) (3 s, 6 kW electric, milling machine)$(li)Copper Plate ×2 → Copper Gear ×1 + Copper Scrap ×1 (20%%) (3 s, 6 kW electric, milling machine)$(li)Iron Plate ×2 → Iron Gear ×1 + Iron Scrap ×1 (20%%) (3 s, 6 kW electric, "
     },
     {
       "type": "patchouli:text",
-      "text": "milling machine)$(li)#c:rods/steel ×1 → Machined Shaft ×1 + Steel Scrap ×1 (20%%) (10 s, 6 kW electric, lathe, grinder)$(li)#c:plates/stainless_steel ×1 → Stainless Steel Gear ×2 + Stainless Steel Scrap ×1 (20%%) (8 s, 6 kW electric, milling machine)$(li)#c:rods/steel ×1 → Steel Ball ×8 + Steel Scrap ×1 (20%%) (4 s, 6 kW electric, lathe, grinder)"
+      "text": "milling machine)$(li)Steel Rod ×1 → Machined Shaft ×1 + Steel Scrap ×1 (20%%) (10 s, 6 kW electric, lathe, grinder)$(li)Stainless Steel Plate ×1 → Stainless Steel Gear ×2 + Stainless Steel Scrap ×1 (20%%) (8 s, 6 kW electric, milling machine)$(li)Steel Rod ×1 → Steel Ball ×8 + Steel Scrap ×1 (20%%) (4 s, 6 kW electric, lathe, grinder)"
     },
     {
       "type": "patchouli:text",
-      "text": "$(li)#c:plates/steel ×1 → Steel Gear ×2 + Steel Scrap ×1 (20%%) (8 s, 6 kW electric, milling machine)$(li)#c:plates/tin ×2 → Tin Gear ×1 + Tin Scrap ×1 (20%%) (3 s, 6 kW electric, milling machine)$(li)#c:plates/steel ×1 → Turbine Blade ×2 + Steel Scrap ×1 (20%%) (16 s, 6 kW electric, milling machine, grinder)$(li)#c:plates/zinc ×2 → Zinc Gear ×1 + Zinc Scrap ×1 (20%%) (3 s, 6 kW electric, "
-    },
-    {
-      "type": "patchouli:text",
-      "text": "milling machine)"
+      "text": "$(li)Steel Plate ×1 → Steel Gear ×2 + Steel Scrap ×1 (20%%) (8 s, 6 kW electric, milling machine)$(li)Tin Plate ×2 → Tin Gear ×1 + Tin Scrap ×1 (20%%) (3 s, 6 kW electric, milling machine)$(li)Steel Plate ×1 → Turbine Blade ×2 + Steel Scrap ×1 (20%%) (16 s, 6 kW electric, milling machine, grinder)$(li)Zinc Plate ×2 → Zinc Gear ×1 + Zinc Scrap ×1 (20%%) (3 s, 6 kW electric, milling machine)"
     }
   ]
 }

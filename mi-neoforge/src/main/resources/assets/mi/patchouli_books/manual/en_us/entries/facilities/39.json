@@ -9,6 +9,10 @@
       "item": "mi:inverter_station_controller",
       "title": "Inverter Station",
       "link_recipe": false,
+      "text": "Converts DC to AC and feeds an existing AC grid. It is grid-following only: a generator or grid-forming inverter must already be running on that grid, or it outputs nothing."
+    },
+    {
+      "type": "patchouli:text",
       "text": "$(li)Structure: 3×3×4 (W×D×H); controller: Inverter Station Controller$(li)Ports: Energy 2–12"
     },
     {

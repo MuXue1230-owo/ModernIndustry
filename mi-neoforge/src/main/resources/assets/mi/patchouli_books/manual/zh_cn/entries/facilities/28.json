@@ -9,6 +9,10 @@
       "item": "mi:hv_substation_controller",
       "title": "高压变电站",
       "link_recipe": false,
+      "text": "在中压和高压之间升降压。工厂铺开以后，长距离送电要用高压，线损小得多，到用电区再降回来。"
+    },
+    {
+      "type": "patchouli:text",
       "text": "$(li)结构：3×3×5（宽×深×高）；控制器：高压变电站控制器$(li)端口：能源 2–17$(li)模块槽 2 个：电能计量表模块、变电站断路器模块"
     },
     {

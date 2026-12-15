@@ -9,7 +9,11 @@
       "item": "mi:battery_bank_controller",
       "title": "Battery Storage Station",
       "link_recipe": false,
-      "text": "$(li)Structure: Modular: head + rack 1–16 + tail, cross-section 5×3; controller: Battery Storage Station Controller$(li)Ports: Energy 2–7"
+      "text": "One layer of battery modules per section."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "It charges when power is available and discharges when it isn't, which protects facilities like the aluminum potline from outages and helps with peak demand. The controller reads state of charge in %%.$(li)Structure: Modular: head + rack 1–16 + tail, cross-section 5×3; controller: Battery Storage Station Controller$(li)Ports: Energy 2–7"
     },
     {
       "type": "patchouli:multiblock",

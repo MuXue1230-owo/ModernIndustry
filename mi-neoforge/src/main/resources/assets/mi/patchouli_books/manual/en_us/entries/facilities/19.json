@@ -9,11 +9,11 @@
       "item": "mi:small_boiler_controller",
       "title": "Small Coal Boiler",
       "link_recipe": false,
-      "text": "$(li)Structure: 3×3×5 (W×D×H); controller: Small Coal Boiler Controller$(li)Ports: Item 0–2, Fluid 0–4, Heat 0–2$(li)Thermal: target 185 °C, max heating 300 kW, "
+      "text": "Your first steam: burns coal, charcoal or blast furnace gas and makes 10 bar low-pressure steam."
     },
     {
       "type": "patchouli:text",
-      "text": "fuel: Coal, Charcoal, Coke"
+      "text": "Low-pressure steam drives the small steam engine, which is where hand cranking ends and automation starts. Copper pipe is fine for it.$(li)Structure: 3×3×5 (W×D×H); controller: Small Coal Boiler Controller$(li)Ports: Item 0–2, Fluid 0–4, Heat 0–2$(li)Thermal: target 185 °C, max heating 300 kW, fuel: Coal, Charcoal, Coke"
     },
     {
       "type": "patchouli:multiblock",

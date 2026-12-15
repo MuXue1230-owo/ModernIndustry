@@ -9,7 +9,11 @@
       "item": "mi:seawater_intake_controller",
       "title": "Seawater Intake",
       "link_recipe": false,
-      "text": "$(li)Structure: 3×3×3 (W×D×H); controller: Seawater Intake Controller$(li)Ports: Fluid 1–2, Energy 1–2"
+      "text": "A full wall of seaglass intake screens on the back sits in the sea; with all 9 screens wet it draws 4500 mB of seawater per second."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "It only works in ocean or beach biomes, and stops when the chunk's water becomes moderately polluted.$(li)Structure: 3×3×3 (W×D×H); controller: Seawater Intake Controller$(li)Ports: Fluid 1–2, Energy 1–2"
     },
     {
       "type": "patchouli:multiblock",

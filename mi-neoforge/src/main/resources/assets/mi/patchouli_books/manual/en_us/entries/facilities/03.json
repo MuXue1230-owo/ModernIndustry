@@ -9,7 +9,11 @@
       "item": "mi:hot_stove_controller",
       "title": "Hot Blast Stove",
       "link_recipe": false,
-      "text": "$(li)Structure: 3×3×7 (W×D×H); controller: Hot Blast Stove Controller$(li)Ports: Fluid 0–4"
+      "text": "The blast furnace's partner. It burns blast furnace gas and sends hot blast back into the furnace. It makes nothing on its own; it just makes the furnace faster and cheaper on coke."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Spare gas can go to a boiler.$(li)Structure: 3×3×7 (W×D×H); controller: Hot Blast Stove Controller$(li)Ports: Fluid 0–4"
     },
     {
       "type": "patchouli:multiblock",

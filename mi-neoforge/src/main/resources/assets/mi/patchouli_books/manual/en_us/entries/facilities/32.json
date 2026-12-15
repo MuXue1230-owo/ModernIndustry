@@ -9,7 +9,11 @@
       "item": "mi:gas_turbine_controller",
       "title": "Gas Turbine",
       "link_recipe": false,
-      "text": "$(li)Structure: Modular: head + stage 1–6 + tail, cross-section 3×3; controller: Gas Turbine Controller$(li)Ports: Fluid 1–3, Energy 1–2"
+      "text": "Burns natural gas, fuel gas, hydrogen or fuel oil for power; quick to start and powerful."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Don't waste the hot exhaust: a heat recovery boiler behind it makes steam, and together they form a combined cycle. The turbine blades wear, so keep superalloy blades on hand.$(li)Structure: Modular: head + stage 1–6 + tail, cross-section 3×3; controller: Gas Turbine Controller$(li)Ports: Fluid 1–3, Energy 1–2"
     },
     {
       "type": "patchouli:multiblock",

@@ -9,6 +9,10 @@
       "item": "mi:battery_bank_controller",
       "title": "储能站",
       "link_recipe": false,
+      "text": "一段一层电池模块，有电就充，缺电就放。给铝电解槽这类一停电就出事的设施兜底，也能在用电高峰时补一把。控制器读数是荷电百分比。"
+    },
+    {
+      "type": "patchouli:text",
       "text": "$(li)结构：模块化：头部 + rack 1–16 段 + 尾部，截面 5×3；控制器：储能站控制器$(li)端口：能源 2–7"
     },
     {

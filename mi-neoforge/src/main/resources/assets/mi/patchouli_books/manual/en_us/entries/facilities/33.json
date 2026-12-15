@@ -9,7 +9,11 @@
       "item": "mi:heat_recovery_boiler_controller",
       "title": "Heat Recovery Boiler",
       "link_recipe": false,
-      "text": "$(li)Structure: 3×3×4 (W×D×H); controller: Heat Recovery Boiler Controller$(li)Ports: Fluid 0–4"
+      "text": "Takes the gas turbine's hot exhaust and makes superheated high-pressure steam without burning anything."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Paired with a gas turbine as a combined cycle, the same fuel gives a lot more power.$(li)Structure: 3×3×4 (W×D×H); controller: Heat Recovery Boiler Controller$(li)Ports: Fluid 0–4"
     },
     {
       "type": "patchouli:multiblock",

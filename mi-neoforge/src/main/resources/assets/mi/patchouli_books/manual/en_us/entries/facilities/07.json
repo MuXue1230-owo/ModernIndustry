@@ -9,7 +9,11 @@
       "item": "mi:flotation_plant_controller",
       "title": "Flotation Plant",
       "link_recipe": false,
-      "text": "$(li)Structure: Modular: head + cell 1–8 + tail, cross-section 5×4; controller: Grinding & Flotation Plant Controller$(li)Ports: Item 0–4, Fluid 0–3, Shaft 1–1, Energy 1–1"
+      "text": "Grinds crushed ore with water and floats off the concentrate, leaving tailings."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Pine oil or flotation reagent raises the yield; copper ore also gives sulfur concentrate, and bauxite gives a little gallium slag. Pipe the tailings and waste water to a tailings pond and a water treatment plant.$(li)Structure: Modular: head + cell 1–8 + tail, cross-section 5×4; controller: Grinding & Flotation Plant Controller$(li)Ports: Item 0–4, Fluid 0–3, Shaft 1–1, Energy 1–1"
     },
     {
       "type": "patchouli:text",
@@ -93,7 +97,7 @@
     },
     {
       "type": "patchouli:text",
-      "text": "+ Tailings ×1 + Copper Concentrate ×1 (10%%) + Water 200 mB (5 s, 2.5 kW mechanical + 4 kW electric, flotation cell)$(li)Nonferrous Scrap ×4 → Copper Scrap ×1 + Aluminum Scrap ×1 + Zinc Scrap ×1 (50%%) + Brass Scrap ×1 (50%%) + Polyethylene Pellets ×1 (25%%) (5 s, 1.5 kW mechanical + 6 kW electric, mi:separation/eddy_current)$(li)Sand ×4 + Water 250 mB → Quartz Sand ×2 + Tailings ×1 + Water 200 mB (5 s, "
+      "text": "+ Tailings ×1 + Copper Concentrate ×1 (10%%) + Water 200 mB (5 s, 2.5 kW mechanical + 4 kW electric, flotation cell)$(li)Nonferrous Scrap ×4 → Copper Scrap ×1 + Aluminum Scrap ×1 + Zinc Scrap ×1 (50%%) + Brass Scrap ×1 (50%%) + Polyethylene Pellets ×1 (25%%) (5 s, 1.5 kW mechanical + 6 kW electric, eddy current separator)$(li)Sand ×4 + Water 250 mB → Quartz Sand ×2 + Tailings ×1 + Water 200 mB (5 s, "
     },
     {
       "type": "patchouli:text",

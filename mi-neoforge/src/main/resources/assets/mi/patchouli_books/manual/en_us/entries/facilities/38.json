@@ -9,6 +9,10 @@
       "item": "mi:rectifier_station_controller",
       "title": "Rectifier Station",
       "link_recipe": false,
+      "text": "Converts AC to DC at the same voltage level. DC machines, batteries and DC transmission draw from it."
+    },
+    {
+      "type": "patchouli:text",
       "text": "$(li)Structure: 3×3×4 (W×D×H); controller: Rectifier Station Controller$(li)Ports: Energy 2–12"
     },
     {

@@ -9,6 +9,10 @@
       "item": "mi:ehv_substation_controller",
       "title": "超高压变电站",
       "link_recipe": false,
+      "text": "在高压和超高压之间升降压。超高压线路能跨很远的距离送大功率，适合把边远的电厂接回主工厂。"
+    },
+    {
+      "type": "patchouli:text",
       "text": "$(li)结构：5×3×5（宽×深×高）；控制器：超高压变电站控制器$(li)端口：能源 2–20$(li)模块槽 2 个：电能计量表模块、变电站断路器模块"
     },
     {

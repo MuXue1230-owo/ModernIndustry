@@ -9,7 +9,11 @@
       "item": "mi:steam_engine_controller",
       "title": "Small Steam Engine",
       "link_recipe": false,
-      "text": "$(li)Structure: 3×2×3 (W×D×H); controller: Small Steam Engine Controller$(li)Ports: Fluid 1–2, Shaft 1–1"
+      "text": "The earliest engine: takes low- or high-pressure steam and outputs mechanical power at its shaft port, just right for a jaw crusher or a DC generator."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "It isn't very efficient, and most of the exhaust steam condenses to water you can send back to the boiler.$(li)Structure: 3×2×3 (W×D×H); controller: Small Steam Engine Controller$(li)Ports: Fluid 1–2, Shaft 1–1"
     },
     {
       "type": "patchouli:multiblock",

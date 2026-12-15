@@ -9,6 +9,10 @@
       "item": "mi:water_treatment_plant_controller",
       "title": "水处理厂",
       "link_recipe": false,
+      "text": "把工厂的废水、污油、用脏的切削液处理成净水，剩下的污泥送去尾矿库。净水回到锅炉和浮选，用水基本能循环起来。"
+    },
+    {
+      "type": "patchouli:text",
       "text": "$(li)结构：5×3×3（宽×深×高）；控制器：水处理厂控制器$(li)端口：物品 0–3，流体 0–4，能源 1–1"
     },
     {
