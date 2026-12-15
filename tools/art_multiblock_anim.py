@@ -269,28 +269,29 @@ def agitator_impeller():
 
 # ---------------------------------------------------------------- 汽轮机转子级（轴沿 x，圆心 (8, 8)）
 def rotor_static():
-    """静叶：两端各半排，固定在机壳上（相邻两级拼成一整排），中间留出动叶的位置。"""
+    """静叶：两端各半排，固定在机壳上（相邻两级拼成一整排），内外各一道环，中间留出动叶的位置。"""
     c = (8, 8, 8)
     e = []
-    for x0, x1 in ((0.1, 1.4), (14.6, 15.9)):
-        e += ring(8, (x0, 8 - 0.6, 8 + 3.4), (x1, 8 + 0.6, 8 + 7.9), "stator", axis="x", center=c, offset=0)
-        s8 = 3.4 * math.tan(math.pi / 8)
-        for th in (0, 45, 90, 135):
-            e.append(polar((x0, 8 - s8, 8 - 3.4), (x1, 8 + s8, 8 + 3.4), "stator", th, axis="x", center=c))
+    hl = 3.4 * math.tan(math.pi / 8) + 0.05
+    for x0, x1 in ((0.1, 1.3), (14.7, 15.9)):
+        e += ring(8, (x0, 8 - 0.5, 8 + 3.4), (x1, 8 + 0.5, 8 + 7.9), "stator", axis="x", center=c, offset=0)
+        e += ring(8, (x0, 8 - hl, 8 + 2.4), (x1, 8 + hl, 8 + 3.4), "stator", axis="x", center=c, offset=0)
+        # 外圈护环：静叶外端连成一圈（贴着机壳）
+        ho = 7.9 * math.tan(math.pi / 16) + 0.05
+        e += ring(16, (x0, 8 - ho, 8 + 7.2), (x1, 8 + ho, 8 + 7.9), "stator", axis="x", center=c, offset=0)
     return e
 
 
 def rotor_rotor(blades):
-    """转轴 + 轮盘 + 一圈动叶。"""
+    """转轴 + 轮盘 + 一圈薄动叶。"""
     c = (8, 8, 8)
     e = [box((0, 6.9, 6.9), (16, 9.1, 9.1), "shaft", uv_full=True)]
-    s8 = 3.0 * math.tan(math.pi / 8)
+    s8 = 2.6 * math.tan(math.pi / 8)
     for th in (0, 45, 90, 135):
-        e.append(polar((4.6, 8 - s8, 8 - 3.0), (11.4, 8 + s8, 8 + 3.0), "hub", th, axis="x", center=c,
+        e.append(polar((5.8, 8 - s8, 8 - 2.6), (10.2, 8 + s8, 8 + 2.6), "hub", th, axis="x", center=c,
                        over={"east": "hub_face", "west": "hub_face"}))
-    e += ring(blades, (5.6, 8 - 0.8, 8 + 2.6), (10.4, 8 + 0.8, 8 + 7.5), "blade", axis="x", center=c, offset=0)
+    e += ring(blades, (6.8, 8 - 0.6, 8 + 2.2), (9.2, 8 + 0.6, 8 + 7.6), "blade", axis="x", center=c, offset=0)
     return e
-
 
 def apply(w):
     shaft = MB + "shaft"
