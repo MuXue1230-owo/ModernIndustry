@@ -12,7 +12,8 @@
   "fluid_inputs": [
     {
       "fluid": "mi:ethylene",
-      "amount": 1000
+      "amount": 1000,
+      "fluid_tag": "c:ethylene"
     }
   ],
   "item_outputs": [

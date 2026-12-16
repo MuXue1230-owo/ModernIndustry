@@ -1,0 +1,12 @@
+{
+  "replace": false,
+  "values": [
+    "mi:natural_gas",
+    "mi:refinery_gas",
+    "mi:fuel_gas",
+    "mi:ethylene",
+    "mi:propylene",
+    "mi:butadiene",
+    "mi:hydrogen"
+  ]
+}

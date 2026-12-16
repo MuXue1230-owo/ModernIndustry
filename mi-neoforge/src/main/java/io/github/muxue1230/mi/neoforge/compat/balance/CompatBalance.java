@@ -82,6 +82,11 @@ public final class CompatBalance {
             event.addPackFinders(ResourceLocation.fromNamespaceAndPath(MiConstants.MOD_ID, "compat/" + a.modId() + "_custom"),
                     PackType.SERVER_DATA, Component.translatable("mi.compat.pack.custom", name), PackSource.FEATURE, false, Pack.Position.TOP);
         }
+        // 条件数据映射包：仅在安装了 Create: Liquid Fuel 时挂载，避免未装时 NeoForge DataMapLoader 报未知 DataMap 警告
+        if (ModList.get().isLoaded("createliquidfuel") && hasPack("createliquidfuel_data")) {
+            event.addPackFinders(ResourceLocation.fromNamespaceAndPath(MiConstants.MOD_ID, "compat/createliquidfuel_data"),
+                    PackType.SERVER_DATA, Component.literal("MI Create: Liquid Fuel"), PackSource.BUILT_IN, true, Pack.Position.TOP);
+        }
     }
 
     public static boolean hasPack(String name) {

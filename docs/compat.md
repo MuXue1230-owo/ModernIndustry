@@ -33,6 +33,11 @@
 | **Patchouli** | C2 | `1.21.1-93+` | 书 + 燧石合成《现代工业手册》（含 3D 搭建投影页） | 纯数据书 | — |
 | **KubeJS** | C1 | `2101.7.2+` | 注册 `mi:process` 原生 `RecipeSchema`（通过 `kubejs.plugins.txt` 自动发现，含全部字段提示与 Codec 值域校验，不做额外 KubeJS 事件） | 随 KubeJS 自动加载 | — |
 | **Almost Unified** | C2 | `1.21.1` | 见 §3.2 协作说明与推荐配置 `docs/examples/almostunified-unify.json` | 整合包配置 | — |
+| **Immersive Petroleum（沉浸原油）** | C2 | `4.5.0-39` | 双向油气互通：MI 原油/石脑油/柴油/炼厂气经 `c:` 标签进入 IP 蒸馏塔、加氢处理器、柴油发电机与火炬塔；IP 原油/石脑油可进 MI 石化装置，IP 柴油/含硫柴油/汽油/煤油/石油气可进 MI 燃气轮机与锅炉 | 纯数据与标准 `c:` 流体标签 | — |
+| **Create: Diesel Generators** | C2 | `1.3.16` | 双向互通：MI 原油进 CDG 蒸馏塔，MI 柴油/燃料油/石脑油可驱动 CDG 柴油机/大型引擎；CDG 原油进 MI 石化装置，CDG 柴油/汽油/生物柴油进 MI 燃气轮机与锅炉 | 纯数据与标准 `c:` 流体标签 | — |
+| **Create: The Factory Must Grow (TFMG)** | C2 | `1.2.0` | 双向互通：TFMG 原油/石脑油/乙烯/丙烯/重油进 MI 石化/聚合/化工链，TFMG 柴油/煤油/汽油/LPG 进 MI 燃气轮机与锅炉；MI 原油可进 TFMG 钢制分馏塔，MI 燃料与气体挂入 `tfmg:firebox_fuel`/`flammable`/`gas` | 纯数据与标准 `c:` 流体标签 | — |
+| **PneumaticCraft: Repressurized（气动工艺）** | C2 | `8.2.24` | 双向互通：MI 原油进气动炼油厂与地震仪，MI 柴油/燃料油/石脑油/天然气/炼厂气/裂解燃料气/乙烯/氢均可进气动液体压缩机（`fuel_quality`）；气动原油进 MI 石化装置，气动柴油/煤油/汽油/LPG/生物柴油进 MI 燃气轮机与锅炉 | 纯数据与标准 `c:` 流体标签 | — |
+| **Create: Liquid Fuel** | C2 | `3.0.0` | MI 柴油、燃料油、石脑油、天然气、炼厂气、裂解燃料气经 NeoForge `liquid_fuel` DataMap 驱动 Create 烈焰人燃烧室 | 纯数据（DataMap） | — |
 | **Powah / Flux Networks / Create Crafts & Additions / Create: New Age / Oritech** | C3 | `Powah 6.2.10` / `Flux Networks 8.0.0` / `Create C&A 1.7.2` / `Create: New Age 1.2.0` / `Oritech 1.2.14` | 经并网变流器 `mi:grid_tie_converter`（默认 1 FE = 2.5 J、损耗 5%，服务端可配）直接收发 FE（5 个模组均已通过 `FeCompatGameTests` 实测），不破坏 MI 交直流电压体系 | 通用接口，无需开关 | — |
 
 > **未支持 / 不规划**：

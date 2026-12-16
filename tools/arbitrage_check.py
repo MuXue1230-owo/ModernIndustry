@@ -33,6 +33,10 @@ JARS = {
     "mekanism": "modules-2/files-2.1/mekanism/Mekanism/*/*/Mekanism-*.jar",
     "immersiveengineering": "modules-2/files-2.1/blusunrize.immersiveengineering/ImmersiveEngineering/*/*/ImmersiveEngineering-*.jar",
     "ae2": "modules-2/files-2.1/maven.modrinth/ae2/*/*/ae2-*.jar",
+    "immersivepetroleum": "modules-2/files-2.1/maven.modrinth/immersivepetroleum/*/*/immersivepetroleum-*.jar",
+    "createdieselgenerators": "modules-2/files-2.1/maven.modrinth/create-diesel-generators/*/*/create-diesel-generators-*.jar",
+    "tfmg": "modules-2/files-2.1/maven.modrinth/create-tfmg/*/*/create-tfmg-*.jar",
+    "pneumaticcraft": "modules-2/files-2.1/maven.modrinth/pneumaticcraft-repressurized/*/*/pneumaticcraft-repressurized-*.jar",
 }
 RECIPE = re.compile(r"^data/([^/]+)/recipes?/(.+)\.json$")
 TAG = re.compile(r"^data/([^/]+)/tags/(items?|fluids?)/(.+)\.json$")
@@ -61,7 +65,7 @@ class Source:
 def find_jar(mod):
     hits = sorted(p for p in glob.glob(os.path.join(GRADLE, JARS[mod])) if "sources" not in p and "-api" not in p)
     if not hits:
-        sys.exit(f"找不到 {mod} 的 jar；先用 -Pwith_compat 跑一次开发环境让 Gradle 下载")
+        sys.exit(f"找不到 {mod} 的 jar；先用 -Pwith_compat / -Pwith_oil_compat 跑一次开发环境让 Gradle 下载")
     return hits[-1]
 
 
@@ -98,14 +102,24 @@ def load(sources, loaded):
     return recipes, tags
 
 
+def _cond_ok(c, loaded):
+    t = c.get("type", "")
+    if t == "neoforge:mod_loaded":
+        return c.get("modid") in loaded
+    if t == "neoforge:not":
+        return not _cond_ok(c.get("value", {}), loaded)
+    if t == "neoforge:or":
+        return any(_cond_ok(v, loaded) for v in c.get("values", []))
+    if t == "neoforge:and":
+        return all(_cond_ok(v, loaded) for v in c.get("values", []))
+    if t == "neoforge:false":
+        return False
+    return True
+
+
 def conditions_ok(data, loaded):
     for c in data.get("neoforge:conditions", []) if isinstance(data, dict) else []:
-        t = c.get("type", "")
-        if t == "neoforge:mod_loaded" and c.get("modid") not in loaded:
-            return False
-        if t == "neoforge:not" and c.get("value", {}).get("type") == "neoforge:mod_loaded" and c["value"].get("modid") in loaded:
-            return False
-        if t == "neoforge:false":
+        if not _cond_ok(c, loaded):
             return False
     return True
 
@@ -129,7 +143,9 @@ def stack(obj, default_count=1.0):
         return [(k, v * chance) for k, v in stack(obj["result"], default_count)]
     if "output" in obj and isinstance(obj["output"], dict):  # 沉浸工程的概率副产 {chance, output}
         return [(k, v * chance) for k, v in stack(obj["output"], default_count)]
-    if "fluid" in obj or ("tag" in obj and "amount" in obj and "count" not in obj and obj.get("type", "").find("fluid") >= 0):
+    if "fluid_tag" in obj:
+        return [(f"#fluid:{obj['fluid_tag']}", obj.get("amount", 1000) / FLUID_UNIT * chance)]
+    if "fluid" in obj or ("tag" in obj and "amount" in obj and "count" not in obj):
         amount = obj.get("amount", 1000) / FLUID_UNIT
         if "fluid" in obj:
             return [(f"fluid:{obj['fluid']}", amount * chance)]
@@ -144,8 +160,6 @@ def stack(obj, default_count=1.0):
             return [(f"item:{obj[key]}", count * chance)]
     if "tag" in obj:
         return [(f"#item:{obj['tag']}", count * chance)]
-    if "fluid_tag" in obj:
-        return [(f"#fluid:{obj['fluid_tag']}", obj.get("amount", 1000) / FLUID_UNIT * chance)]
     return []
 
 
@@ -154,7 +168,7 @@ IN_KEYS = ("ingredients", "ingredient", "item_inputs", "fluid_inputs", "input", 
            "left_chemical_input", "right_chemical_input", "base", "addition", "template", "input0", "input1")
 OUT_KEYS = ("result", "results", "item_outputs", "fluid_outputs", "output", "outputs", "itemOutput", "fluidOutput",
             "item_output", "chemical_output", "fluid_output", "main_output", "secondary_output",
-            "mainOutput", "secondaryOutput", "secondary", "slag", "secondaries")
+            "mainOutput", "secondaryOutput", "secondary", "slag", "secondaries", "byproducts")
 # 种植类：种子 / 树苗不消耗，相当于农场，本来就是可再生来源，不算循环
 SKIP_TYPES = ("immersiveengineering:cloche", "immersiveengineering:fertilizer", "minecraft:crafting_special", "minecraft:crafting_decorated_pot", "minecraft:smithing_trim")
 

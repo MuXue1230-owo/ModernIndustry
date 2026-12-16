@@ -1,0 +1,51 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:or",
+      "values": [
+        {
+          "type": "neoforge:mod_loaded",
+          "modid": "immersivepetroleum"
+        },
+        {
+          "type": "neoforge:mod_loaded",
+          "modid": "createdieselgenerators"
+        },
+        {
+          "type": "neoforge:mod_loaded",
+          "modid": "tfmg"
+        },
+        {
+          "type": "neoforge:mod_loaded",
+          "modid": "pneumaticcraft"
+        }
+      ]
+    }
+  ],
+  "type": "mi:process",
+  "process": "mi:large_boiler",
+  "fluid_inputs": [
+    {
+      "fluid_tag": "c:gasoline",
+      "amount": 72
+    },
+    {
+      "fluid": "minecraft:water",
+      "amount": 800
+    }
+  ],
+  "fluid_outputs": [
+    {
+      "fluid": "mi:high_pressure_steam",
+      "amount": 800,
+      "temperature": 400,
+      "byproduct": false,
+      "pressure_bar": 40
+    }
+  ],
+  "conditions": {
+    "min_temperature": 390
+  },
+  "duration": 20,
+  "heat": 192500
+}

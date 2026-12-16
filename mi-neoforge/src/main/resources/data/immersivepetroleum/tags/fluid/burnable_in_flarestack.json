@@ -1,0 +1,14 @@
+{
+  "replace": false,
+  "values": [
+    "mi:fuel_oil",
+    "mi:heavy_oil",
+    "mi:light_oil_mix",
+    "mi:natural_gas",
+    "mi:refinery_gas",
+    "mi:fuel_gas",
+    "mi:ethylene",
+    "mi:propylene",
+    "mi:butadiene"
+  ]
+}

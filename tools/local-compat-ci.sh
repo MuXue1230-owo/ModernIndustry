@@ -8,6 +8,7 @@
 #   bash tools/local-compat-ci.sh --only smoke    # 只跑打包与开服冒烟（含四模组组合）
 #   bash tools/local-compat-ci.sh --with-fe       # 额外跑阶段 4 FE 验证组
 #   bash tools/local-compat-ci.sh --with-rs       # 额外跑阶段 4 Refined Storage 组
+#   bash tools/local-compat-ci.sh --with-oil      # 额外跑石油/天然气衍生模组兼容组（IP/CDG/TFMG/PNC/CLF）
 
 set -euo pipefail
 
@@ -18,13 +19,15 @@ ONLY=""
 COMBO=""
 WITH_FE=0
 WITH_RS=0
+WITH_OIL=0
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --only) ONLY="${2:-}"; shift 2 ;;
     --combo) COMBO="${2:-}"; shift 2 ;;
     --with-fe) WITH_FE=1; shift ;;
     --with-rs) WITH_RS=1; shift ;;
-    -h|--help) sed -n '2,12p' "$0"; exit 0 ;;
+    --with-oil) WITH_OIL=1; shift ;;
+    -h|--help) sed -n '2,13p' "$0"; exit 0 ;;
     *) echo "未知参数: $1" >&2; exit 2 ;;
   esac
 done
@@ -123,6 +126,7 @@ run_matrix() {
       all-compat) run_gametest_combo "all-compat" 13 -Pwith_compat ;;
       rs) run_gametest_combo "rs" 1 -Pwith_rs ;;
       fe-compat) run_gametest_combo "fe-compat" 11 -Pwith_fe_compat ;;
+      oil-compat) run_gametest_combo "oil-compat" 13 -Pwith_oil_compat ;;
       *) echo "未知组合: $COMBO" >&2; return 2 ;;
     esac
     return 0
@@ -138,6 +142,9 @@ run_matrix() {
   fi
   if [[ "$WITH_FE" -eq 1 ]]; then
     run_gametest_combo "fe-compat" 11 -Pwith_fe_compat
+  fi
+  if [[ "$WITH_OIL" -eq 1 ]]; then
+    run_gametest_combo "oil-compat" 13 -Pwith_oil_compat
   fi
 }
 

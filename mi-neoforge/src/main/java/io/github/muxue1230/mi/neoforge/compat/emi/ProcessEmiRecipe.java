@@ -43,7 +43,7 @@ final class ProcessEmiRecipe implements EmiRecipe {
             op.part().ifPresent(p -> inputs.add(EmiIngredient.of(p.ingredient(), p.count())));
         }
         for (ProcessRecipe.FluidInput in : r.fluidInputs()) {
-            inputs.add(EmiStack.of(in.fluid(), in.amount()));
+            inputs.add(fluidIngredient(in));
         }
         for (ProcessRecipe.ItemOutput out : r.itemOutputs()) {
             EmiStack stack = EmiStack.of(out.stack().copy());
@@ -58,6 +58,12 @@ final class ProcessEmiRecipe implements EmiRecipe {
         int lines = Math.max(1, ViewerData.infoLines(r).size());
         this.gridRows = rows;
         this.height = rows * 18 + 4 + lines * 10;
+    }
+
+    private static EmiIngredient fluidIngredient(ProcessRecipe.FluidInput in) {
+        var fluids = in.matchingFluids();
+        if (fluids.size() == 1) return EmiStack.of(fluids.getFirst(), in.amount());
+        return EmiIngredient.of(fluids.stream().map(f -> EmiStack.of(f, in.amount())).toList());
     }
 
     @Override public EmiRecipeCategory getCategory() { return category; }
@@ -94,7 +100,7 @@ final class ProcessEmiRecipe implements EmiRecipe {
             i++;
         }
         for (ProcessRecipe.FluidInput in : r.fluidInputs()) {
-            SlotWidget slot = w.addTank(EmiStack.of(in.fluid(), in.amount()), (i % cols) * 18, (i / cols) * 18, 18, 18,
+            SlotWidget slot = w.addTank(fluidIngredient(in), (i % cols) * 18, (i / cols) * 18, 18, 18,
                     (int) Math.max(1000L, Math.min(Integer.MAX_VALUE, in.amount())));
             for (Component tip : ViewerData.fluidTooltips(in.minTemperature().orElse(null), in.maxTemperature().orElse(null), null, 0)) {
                 slot.appendTooltip(tip);

@@ -45,10 +45,12 @@ neoForge {
             def expected = []
             def allCompat = project.hasProperty('with_compat')
             def withFe = project.hasProperty('with_fe_compat')
-            def withCreate = allCompat || project.hasProperty('with_create') || withFe || project.hasProperty('with_create_ca') || project.hasProperty('with_create_new_age')
+            def withOil = project.hasProperty('with_oil_compat')
+            def withCreate = allCompat || project.hasProperty('with_create') || withFe || project.hasProperty('with_create_ca') || project.hasProperty('with_create_new_age') || withOil || project.hasProperty('with_cdg') || project.hasProperty('with_tfmg') || project.hasProperty('with_clf')
+            def withIe = allCompat || project.hasProperty('with_ie') || withOil || project.hasProperty('with_ip')
             if (withCreate) expected << 'create'
             if (allCompat || project.hasProperty('with_mekanism')) expected << 'mekanism'
-            if (allCompat || project.hasProperty('with_ie')) expected << 'immersiveengineering'
+            if (withIe) expected << 'immersiveengineering'
             if (allCompat || project.hasProperty('with_ae2')) expected << 'ae2'
             if (project.hasProperty('with_rs')) expected << 'refinedstorage'
             if (project.hasProperty('with_kubejs')) expected << 'kubejs'
@@ -58,6 +60,11 @@ neoForge {
             if (withFe || project.hasProperty('with_create_ca')) expected << 'createaddition'
             if (withFe || project.hasProperty('with_create_new_age')) expected << 'create_new_age'
             if (withFe || project.hasProperty('with_oritech')) expected << 'oritech'
+            if (withOil || project.hasProperty('with_ip')) expected << 'immersivepetroleum'
+            if (withOil || project.hasProperty('with_cdg')) expected << 'createdieselgenerators'
+            if (withOil || project.hasProperty('with_tfmg')) expected << 'tfmg'
+            if (withOil || project.hasProperty('with_pnc')) expected << 'pneumaticcraft'
+            if (withOil || project.hasProperty('with_clf')) expected << 'createliquidfuel'
             if (!expected.isEmpty()) systemProperty 'mi.expectedCompat', expected.join(',')
         }
         configureEach {
@@ -146,10 +153,12 @@ dependencies {
     compileOnly("maven.modrinth:refined-storage:${rs_version}") { transitive = false }
     def withAll = project.hasProperty('with_compat')
     def withFe = project.hasProperty('with_fe_compat')
-    def withCreate = withAll || project.hasProperty('with_create') || withFe || project.hasProperty('with_create_ca') || project.hasProperty('with_create_new_age')
+    def withOil = project.hasProperty('with_oil_compat')
+    def withCreate = withAll || project.hasProperty('with_create') || withFe || project.hasProperty('with_create_ca') || project.hasProperty('with_create_new_age') || withOil || project.hasProperty('with_cdg') || project.hasProperty('with_tfmg') || project.hasProperty('with_clf')
+    def withIe = withAll || project.hasProperty('with_ie') || withOil || project.hasProperty('with_ip')
     def needGuideMe = withAll || project.hasProperty('with_ae2') || withFe || project.hasProperty('with_powah')
     if (withAll || project.hasProperty('with_mekanism')) runtimeOnly("mekanism:Mekanism:${mekanism_version}") { transitive = false }
-    if (withAll || project.hasProperty('with_ie')) runtimeOnly("blusunrize.immersiveengineering:ImmersiveEngineering:${ie_version}") { transitive = false }
+    if (withIe) runtimeOnly("blusunrize.immersiveengineering:ImmersiveEngineering:${ie_version}") { transitive = false }
     if (withAll || project.hasProperty('with_ae2')) runtimeOnly("maven.modrinth:ae2:${ae2_version}") { transitive = false }
     if (project.hasProperty('with_rs')) runtimeOnly("maven.modrinth:refined-storage:${rs_version}") { transitive = false }
     if (needGuideMe) runtimeOnly("maven.modrinth:guideme:${guideme_version}") { transitive = false }
@@ -172,6 +181,22 @@ dependencies {
         runtimeOnly("maven.modrinth:athena-ctm:${athena_version}") { transitive = false }
         runtimeOnly("maven.modrinth:geckolib:${geckolib_version}") { transitive = false }
         runtimeOnly("maven.modrinth:architectury-api:${architectury_version}") { transitive = false }
+    }
+    // 石油与天然气衍生模组兼容验证组（仅 runtimeOnly，纯数据 + 核心流体标签互通）
+    if (withOil || project.hasProperty('with_ip')) {
+        runtimeOnly("maven.modrinth:immersivepetroleum:${ip_version}") { transitive = false }
+    }
+    if (withOil || project.hasProperty('with_cdg')) {
+        runtimeOnly("maven.modrinth:create-diesel-generators:${cdg_version}") { transitive = false }
+    }
+    if (withOil || project.hasProperty('with_tfmg')) {
+        runtimeOnly("maven.modrinth:create-tfmg:${tfmg_version}") { transitive = false }
+    }
+    if (withOil || project.hasProperty('with_pnc')) {
+        runtimeOnly("maven.modrinth:pneumaticcraft-repressurized:${pnc_version}") { transitive = false }
+    }
+    if (withOil || project.hasProperty('with_clf')) {
+        runtimeOnly("maven.modrinth:create-liquid-fuel:${clf_version}") { transitive = false }
     }
     // 开发环境默认单独带 Ponder；带 Create 时换成只带 Create（Create 自带 Ponder，用来核对「只装 Create」也能 W 思考）
     if (withCreate) {

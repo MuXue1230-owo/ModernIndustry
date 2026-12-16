@@ -112,7 +112,7 @@ final class PortSet {
         long n = 0;
         for (FluidPortBlockEntity p : fluidIn) {
             TemperedTank t = p.tank();
-            if (!t.isEmpty() && t.fluid() == in.fluid() && in.accepts(t.temperature(), t.content().purity())) n += t.amount();
+            if (!t.isEmpty() && in.matches(t.fluid()) && in.accepts(t.temperature(), t.content().purity())) n += t.amount();
         }
         return n;
     }
@@ -122,7 +122,7 @@ final class PortSet {
         if (in.minPurity().isEmpty()) return false;
         for (FluidPortBlockEntity p : fluidIn) {
             TemperedTank t = p.tank();
-            if (!t.isEmpty() && t.fluid() == in.fluid() && !t.content().purity().atLeast(in.minPurity().get())) return true;
+            if (!t.isEmpty() && in.matches(t.fluid()) && !t.content().purity().atLeast(in.minPurity().get())) return true;
         }
         return false;
     }
@@ -134,8 +134,8 @@ final class PortSet {
         for (FluidPortBlockEntity p : fluidIn) {
             if (left <= 0) break;
             TemperedTank t = p.tank();
-            if (t.isEmpty() || t.fluid() != in.fluid() || !in.accepts(t.temperature(), t.content().purity())) continue;
-            TemperedFluid got = t.drain(in.fluid(), left, false);
+            if (t.isEmpty() || !in.matches(t.fluid()) || !in.accepts(t.temperature(), t.content().purity())) continue;
+            TemperedFluid got = t.drain(t.fluid(), left, false);
             left -= got.amount();
             out = out.mix(got);
         }

@@ -139,7 +139,10 @@ class ProcessCategory implements IRecipeCategory<RecipeHolder<ProcessRecipe>> {
         }
         for (ProcessRecipe.FluidInput in : r.fluidInputs()) {
             var slot = b.addInputSlot(1 + (i % COLS) * 18, 1 + (i / COLS) * 18).setStandardSlotBackground()
-                    .setFluidRenderer(Math.max(1000, in.amount()), false, 16, 16).addFluidStack(in.fluid(), in.amount());
+                    .setFluidRenderer(Math.max(1000, in.amount()), false, 16, 16);
+            for (var f : in.matchingFluids()) {
+                slot.addFluidStack(f, in.amount());
+            }
             fluidTip(slot, in.minTemperature().orElse(null), in.maxTemperature().orElse(null), null, 0);
             if (in.minPurity().isPresent() || in.maxPurity().isPresent()) {
                 slot.addRichTooltipCallback((view, t) -> {

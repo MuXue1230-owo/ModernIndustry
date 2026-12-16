@@ -5,7 +5,8 @@
   "fluid_inputs": [
     {
       "fluid": "mi:crude_oil",
-      "amount": 1000
+      "amount": 1000,
+      "fluid_tag": "c:crude_oil"
     }
   ],
   "fluid_outputs": [

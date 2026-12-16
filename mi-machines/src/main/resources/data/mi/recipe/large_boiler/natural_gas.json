@@ -4,7 +4,8 @@
   "fluid_inputs": [
     {
       "fluid": "mi:natural_gas",
-      "amount": 375
+      "amount": 375,
+      "fluid_tag": "c:natural_gas"
     },
     {
       "fluid": "minecraft:water",

@@ -173,7 +173,12 @@ public final class PetrochemicalPlantLogic implements StructureLogic, ValveContr
 
     private long count(ProcessRecipe.FluidInput in, PortSet ports) {
         // 厂内暂存的料不记纯度，按工业级算
-        long own = in.acceptsPurity(TemperedFluid.DEFAULT_PURITY) ? tanks.getOrDefault(in.fluid(), 0L) : 0;
+        long own = 0;
+        if (in.acceptsPurity(TemperedFluid.DEFAULT_PURITY)) {
+            for (var e : tanks.entrySet()) {
+                if (in.matches(e.getKey())) own += e.getValue();
+            }
+        }
         return own + ports.countFluid(in);
     }
 
@@ -185,9 +190,20 @@ public final class PetrochemicalPlantLogic implements StructureLogic, ValveContr
 
     private void consume(ProcessRecipe r, PortSet ports) {
         for (ProcessRecipe.FluidInput in : r.fluidInputs()) {
-            long own = in.acceptsPurity(TemperedFluid.DEFAULT_PURITY) ? Math.min(in.amount(), tanks.getOrDefault(in.fluid(), 0L)) : 0;
-            if (own > 0) take(in.fluid(), own);
-            if (in.amount() > own) ports.extractFluid(in, in.amount() - own);
+            long left = in.amount();
+            if (in.acceptsPurity(TemperedFluid.DEFAULT_PURITY)) {
+                for (Fluid f : List.copyOf(tanks.keySet())) {
+                    if (left <= 0) break;
+                    if (!in.matches(f)) continue;
+                    long have = tanks.getOrDefault(f, 0L);
+                    long n = Math.min(have, left);
+                    if (n > 0) {
+                        take(f, n);
+                        left -= n;
+                    }
+                }
+            }
+            if (left > 0) ports.extractFluid(in, left);
         }
         for (ProcessRecipe.ItemInput in : r.itemInputs()) ports.extractItems(in.ingredient(), in.count());
     }
