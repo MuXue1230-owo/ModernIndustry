@@ -101,6 +101,8 @@ ERAS = {
          "Chip Off the Old Block", "芯片", "Make an integrated circuit", "做出集成电路", "goal"),
         ("battery_bank", "mi:battery_bank_controller", "structure", "mi:battery_bank",
          "Stored Away", "存起来", "Form a battery bank", "储能站成型"),
+        ("programmable_controller", "mi:programmable_controller", "item", ["mi:programmable_controller"],
+         "Automate Everything", "全都自动化", "Make a programmable controller", "做出可编程控制器"),
     ]),
     "t5": ("root", "mi:industrial_diamond", "minecraft:textures/block/diamond_block.png", [
         ("root", "mi:industrial_diamond", "item", ["mi:industrial_diamond"],
@@ -116,10 +118,8 @@ ERAS = {
         ("technical_dossier", "mi:technical_dossier", "item", ["mi:technical_dossier"],
          "What Was It Made Of?", "它是怎么做的？", "Write your first technical dossier", "写出第一份技术资料", "challenge"),
     ]),
-    "t6": ("root", "mi:programmable_controller", "minecraft:textures/block/polished_blackstone.png", [
-        ("root", "mi:programmable_controller", "item", ["mi:programmable_controller"],
-         "Automate Everything", "全都自动化", "Make a programmable controller", "做出可编程控制器"),
-        ("factory_controller", "mi:factory_controller", "item", ["mi:factory_controller"],
+    "t6": ("root", "mi:factory_controller", "minecraft:textures/block/polished_blackstone.png", [
+        ("root", "mi:factory_controller", "item", ["mi:factory_controller"],
          "Plant Manager", "厂长", "Make a factory controller", "做出工厂中控"),
         ("telemetry_board", "mi:telemetry_board", "item", ["mi:telemetry_board"],
          "Control Room", "中控室", "Make a telemetry board", "做出遥测看板"),

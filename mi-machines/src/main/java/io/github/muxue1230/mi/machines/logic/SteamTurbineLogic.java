@@ -70,7 +70,8 @@ public final class SteamTurbineLogic implements StructureLogic, io.github.muxue1
     private double flow;
     /** 调速阀开度 0..1；manual < 0 为自动调节，否则为控制器写入的开度。 */
     private double valve;
-    private int manual = -1;
+    private int manual;
+    private double tripRpm = TRIP_RPM;
     private boolean tripped;
     /** 同期并网（主规格 4.6）：频率相位、发电机绕组、保护闭锁。 */
     private final GeneratorSync sync;
@@ -92,6 +93,7 @@ public final class SteamTurbineLogic implements StructureLogic, io.github.muxue1
         double hours = p.contains("blade_life_hours") ? p.getDouble("blade_life_hours") : 200;
         this.blades = new io.github.muxue1230.mi.core.machine.WearState("blades", Math.max(1, Math.round(hours * 3600 * 20)));
         this.sync = new GeneratorSync(ratedRpm);
+        this.manual = io.github.muxue1230.mi.core.config.MiServerConfig.defaultControllerOff() ? 0 : -1;
     }
 
     public GeneratorSync sync() {
@@ -114,7 +116,18 @@ public final class SteamTurbineLogic implements StructureLogic, io.github.muxue1
 
     @Override
     public boolean writeControl(String field, double value) {
-        return sync.write(field, value);
+        return switch (field) {
+            case "SP" -> sync.write("SETPOINT_RPM", value);
+            case "OPEN" -> {
+                setValveOpening(value < 0 ? -1 : (int) Math.round(Math.clamp(value, 0.0, 100.0)));
+                yield true;
+            }
+            case "OVERSPEED" -> {
+                tripRpm = Math.clamp(value, ratedRpm * 1.02, TRIP_RPM);
+                yield true;
+            }
+            default -> sync.write(field, value);
+        };
     }
 
     private static double omega(double rpm) {
@@ -362,7 +375,7 @@ public final class SteamTurbineLogic implements StructureLogic, io.github.muxue1
 
         flow = used / seconds;
         power = delivered / seconds;
-        if (rpm > TRIP_RPM) {
+        if (rpm > tripRpm) {
             tripped = true;
             valve = 0;
             ctx.blocked(OVERSPEED);
@@ -417,6 +430,9 @@ public final class SteamTurbineLogic implements StructureLogic, io.github.muxue1
         sink.put("rpm", Math.round(rpm));
         sink.put("valve", valveOpening());
         sink.put("governor", manual < 0 ? "auto" : "manual");
+        sink.put("sp", Math.round(sync.setpointRpm()));
+        sink.put("auto", manual < 0 ? 1 : 0);
+        sink.put("overspeed", Math.round(tripRpm));
         if (tripped) sink.put("tripped", true);
         blades.writeDataPoints(sink);
         sink.put("power", Math.round(power));
@@ -432,6 +448,7 @@ public final class SteamTurbineLogic implements StructureLogic, io.github.muxue1
         tag.putDouble("steam_carry", steamCarry);
         tag.putDouble("valve", valve);
         tag.putInt("manual", manual);
+        tag.putDouble("trip_rpm", tripRpm);
         tag.putBoolean("tripped", tripped);
         tag.putDouble("iron_rotor_share", ironRotorShare);
         CompoundTag w = new CompoundTag();
@@ -446,6 +463,7 @@ public final class SteamTurbineLogic implements StructureLogic, io.github.muxue1
         steamCarry = tag.getDouble("steam_carry");
         valve = tag.getDouble("valve");
         manual = tag.contains("manual") ? tag.getInt("manual") : -1;
+        tripRpm = tag.contains("trip_rpm") ? Math.clamp(tag.getDouble("trip_rpm"), ratedRpm * 1.02, TRIP_RPM) : TRIP_RPM;
         tripped = tag.getBoolean("tripped");
         ironRotorShare = tag.getDouble("iron_rotor_share");
         blades.load(tag.getCompound("blades"));

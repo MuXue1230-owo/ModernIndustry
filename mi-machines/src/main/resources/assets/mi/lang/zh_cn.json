@@ -1144,8 +1144,8 @@
   "advancements.mi.t5.reverse_engineering_lab.description": "逆向工程实验室成型",
   "advancements.mi.t5.technical_dossier.title": "它是怎么做的？",
   "advancements.mi.t5.technical_dossier.description": "写出第一份技术资料",
-  "advancements.mi.t6.root.title": "全都自动化",
-  "advancements.mi.t6.root.description": "做出可编程控制器",
+  "advancements.mi.t6.root.title": "厂长",
+  "advancements.mi.t6.root.description": "做出工厂中控",
   "advancements.mi.t6.factory_controller.title": "厂长",
   "advancements.mi.t6.factory_controller.description": "做出工厂中控",
   "advancements.mi.t6.telemetry_board.title": "中控室",
@@ -1726,5 +1726,7 @@
   "item.mi.control_board.desc": "多数机器的大脑。加集成电路升级",
   "item.mi.advanced_control_board.desc": "最复杂的机器和高能量密度电池要用",
   "item.mi.prospector.desc": "右键找最近的矿床和地下油藏",
-  "item.mi.network_monitor.desc": "右键数据线缆列出整个网络；\n潜行右键控制器看它的数据点"
+  "item.mi.network_monitor.desc": "右键数据线缆列出整个网络；\n潜行右键控制器看它的数据点",
+  "advancements.mi.t4.programmable_controller.title": "全都自动化",
+  "advancements.mi.t4.programmable_controller.description": "做出可编程控制器"
 }

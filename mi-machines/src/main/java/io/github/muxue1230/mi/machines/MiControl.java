@@ -102,6 +102,11 @@ public final class MiControl {
                     FLOW_SENSOR.get(), RPM_SENSOR.get(), COUNTER_SENSOR.get(), STRUCTURE_SENSOR.get(),
                     HIGH_TEMPERATURE_SENSOR.get(), ULTRA_HIGH_TEMPERATURE_SENSOR.get(), PYROMETER_SENSOR.get(),
                     VIBRATION_SENSOR.get(), PRECISE_VIBRATION_SENSOR.get()));
+    public static final RegistryRef<BlockEntityType<BreakerBlock.BreakerBlockEntity>> BREAKER_BLOCK_ENTITY =
+            MiRegistries.BLOCK_ENTITIES.register("breaker", () -> MiPlatform.get().createBlockEntityType(
+                    BreakerBlock.BreakerBlockEntity::new, LV_BREAKER.get(), MV_BREAKER.get(), HV_BREAKER.get(),
+                    EHV_BREAKER.get(), UHV_BREAKER.get(), LV_DC_BREAKER.get(), MV_DC_BREAKER.get(),
+                    HV_DC_BREAKER.get(), EHV_DC_BREAKER.get(), UHV_DC_BREAKER.get()));
 
     private MiControl() {}
 

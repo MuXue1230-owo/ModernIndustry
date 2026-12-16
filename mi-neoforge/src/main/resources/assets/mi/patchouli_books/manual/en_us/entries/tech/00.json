@@ -14,11 +14,11 @@
     },
     {
       "type": "patchouli:text",
-      "text": "pump assemblies, control boards$(li)$(l)Petrochemicals$(): Oil pump, petrochemical plant, chemical reactor; Fuel oil, ethylene, polyethylene, flotation reagent, titanium tetrachloride$(li)$(l)T3$(): Direct reduction furnace, HV substation; Sponge iron, stainless steel, alloy steel, synthetic rubber, natural gas$(li)$(l)T4 electronics & storage$(): Crystal puller, wafer fab, battery bank; "
+      "text": "pump assemblies, control boards$(li)$(l)Petrochemicals$(): Oil pump, petrochemical plant, chemical reactor; Fuel oil, ethylene, polyethylene, flotation reagent, titanium tetrachloride$(li)$(l)T3$(): Direct reduction furnace, HV substation; Sponge iron, stainless steel, alloy steel, synthetic rubber, natural gas$(li)$(l)T4 electronics & storage$(): Crystal puller, wafer fab, battery bank, "
     },
     {
       "type": "patchouli:text",
-      "text": "Electronic-grade silicon, integrated circuits, advanced control boards$(li)$(l)T5 advanced manufacturing$(): Gas turbine, heat recovery boiler, precision casting furnace, flow battery, EHV substation; Superalloy blades, superconducting wire, combined-cycle power$(li)$(l)T6 factory information$(): Programmable controller, factory controller, telemetry board; Orders, scheduling programs (written by you)"
+      "text": "programmable controller; Electronic-grade silicon, integrated circuits, advanced control boards, PLC control$(li)$(l)T5 advanced manufacturing$(): Gas turbine, heat recovery boiler, precision casting furnace, flow battery, EHV substation; Superalloy blades, superconducting wire, combined-cycle power$(li)$(l)T6 factory information$(): Factory controller, telemetry board; Orders, scheduling programs (written by you)"
     },
     {
       "type": "patchouli:text",

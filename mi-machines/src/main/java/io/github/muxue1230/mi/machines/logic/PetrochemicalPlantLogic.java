@@ -44,7 +44,8 @@ import java.util.Set;
  * 裂解炉的燃料阀可由基础控制器接管（VALVE 指令写开度，调炉温）；控制器读数为炉管温度 °C。
  * 原料罐、燃料气罐满了，多出的从出料口送出。
  */
-public final class PetrochemicalPlantLogic implements StructureLogic, ValveControlled, ControlReadable {
+public final class PetrochemicalPlantLogic implements StructureLogic, ValveControlled, ControlReadable,
+        io.github.muxue1230.mi.machines.control.ControlWritable {
     public static final ResourceLocation TYPE = MiConstants.id("petrochemical_plant");
     static final ResourceLocation DISTILL = MiConstants.id("distillation");
     static final ResourceLocation CRACK = MiConstants.id("cracking");
@@ -60,7 +61,10 @@ public final class PetrochemicalPlantLogic implements StructureLogic, ValveContr
     private double coilK = ThermalModel.AMBIENT_K;
     private double towerBuf;
     private double coilBuf;
-    private int opening = -1;
+    private double towerSpK;
+    private double coilSpK;
+    private int towerHeat;
+    private int opening;
     private @Nullable ResourceLocation distill;
     private int distillProgress;
     private @Nullable ResourceLocation crack;
@@ -75,6 +79,11 @@ public final class PetrochemicalPlantLogic implements StructureLogic, ValveContr
     public PetrochemicalPlantLogic(CompoundTag p) {
         towerHeater = ThermalModel.parse(p.getCompound("tower_heater"));
         coilHeater = ThermalModel.parse(p.getCompound("coil_heater"));
+        towerSpK = towerHeater.target();
+        coilSpK = coilHeater.target();
+        int initMode = io.github.muxue1230.mi.core.config.MiServerConfig.defaultControllerOff() ? 0 : -1;
+        towerHeat = initMode;
+        opening = initMode;
         for (Tag t : p.getList("internal_fuels", Tag.TAG_STRING)) {
             ResourceLocation id = ResourceLocation.tryParse(t.getAsString());
             if (id != null) BuiltInRegistries.FLUID.getOptional(id).ifPresent(internalFuels::add);
@@ -119,12 +128,26 @@ public final class PetrochemicalPlantLogic implements StructureLogic, ValveContr
         return Math.round(coilCelsius());
     }
 
+    @Override
+    public boolean writeControl(String field, double value) {
+        switch (field) {
+            case "SP", "COIL_SP" -> coilSpK = Temperature.toKelvin(Temperature.ofCelsius(Math.clamp(value, 20.0, 1100.0)));
+            case "TOWER_SP" -> towerSpK = Temperature.toKelvin(Temperature.ofCelsius(Math.clamp(value, 20.0, 1100.0)));
+            case "TOWER_HEAT", "TOWER_OPEN" -> towerHeat = value < 0 ? -1 : (int) Math.round(Math.clamp(value, 0.0, 100.0));
+            case "HEAT", "COIL_HEAT", "OPEN" -> setValveOpening(value < 0 ? -1 : (int) Math.round(Math.clamp(value, 0.0, 100.0)));
+            default -> {
+                return false;
+            }
+        }
+        return true;
+    }
+
     // ---------------- 炉子 ----------------
 
-    private double heat(double kelvin, double[] buf, ThermalModel m, PortSet ports, double seconds, boolean want, double factor, boolean thermostat) {
+    private double heat(double kelvin, double[] buf, ThermalModel m, double spK, PortSet ports, double seconds, boolean want, double factor, boolean thermostat) {
         kelvin = m.cool(kelvin, seconds, 1);
         if (!want || m.maxHeating() <= 0 || factor <= 0) return kelvin;
-        double need = thermostat ? (m.target() - kelvin) * m.heatCapacity() : Double.MAX_VALUE;
+        double need = thermostat ? (spK - kelvin) * m.heatCapacity() : Double.MAX_VALUE;
         if (need <= 0) return kelvin;
         double want2 = Math.min(need, m.maxHeating() * factor * seconds);
         while (buf[0] < want2 && burn(buf, m, ports)) {
@@ -252,10 +275,17 @@ public final class PetrochemicalPlantLogic implements StructureLogic, ValveContr
         boolean coilWant = crack != null;
         for (RecipeHolder<ProcessRecipe> h : crackRecipes) coilWant |= available(h.value(), ports);
         double[] b = {towerBuf};
-        towerK = heat(towerK, b, towerHeater, ports, seconds, towerWant, 1, true);
+        towerK = Math.min(heat(towerK, b, towerHeater, towerSpK, ports, seconds,
+                towerHeat < 0 ? towerWant : towerHeat > 0,
+                towerHeat < 0 ? 1 : towerHeat / 100.0,
+                towerHeat < 0),
+                Temperature.toKelvin(Temperature.ofCelsius(1100)));
         towerBuf = b[0];
         b[0] = coilBuf;
-        coilK = Math.min(heat(coilK, b, coilHeater, ports, seconds, coilWant, opening < 0 ? 1 : opening / 100.0, opening < 0),
+        coilK = Math.min(heat(coilK, b, coilHeater, coilSpK, ports, seconds,
+                opening < 0 ? coilWant : opening > 0,
+                opening < 0 ? 1 : opening / 100.0,
+                opening < 0),
                 Temperature.toKelvin(Temperature.ofCelsius(1100)));
         coilBuf = b[0];
 
@@ -409,6 +439,14 @@ public final class PetrochemicalPlantLogic implements StructureLogic, ValveContr
         sink.put("tower_temperature", Math.round(towerCelsius()));
         sink.put("coil_temperature", Math.round(coilCelsius()));
         sink.put("valve", valveOpening());
+        sink.put("sp", Math.round(coilSpK - 273.15));
+        sink.put("coil_sp", Math.round(coilSpK - 273.15));
+        sink.put("tower_sp", Math.round(towerSpK - 273.15));
+        sink.put("heat", opening);
+        sink.put("tower_heat", towerHeat);
+        sink.put("auto", opening < 0 ? 1 : 0);
+        sink.put("coil_auto", opening < 0 ? 1 : 0);
+        sink.put("tower_auto", towerHeat < 0 ? 1 : 0);
         sink.put("ethylene_yield", Math.round(lastYield * 100));
         for (var e : tanks.entrySet()) sink.put("tank." + BuiltInRegistries.FLUID.getKey(e.getKey()).getPath(), e.getValue());
     }
@@ -419,6 +457,9 @@ public final class PetrochemicalPlantLogic implements StructureLogic, ValveContr
         tag.putDouble("coil_k", coilK);
         tag.putDouble("tower_buf", towerBuf);
         tag.putDouble("coil_buf", coilBuf);
+        tag.putDouble("tower_sp_k", towerSpK);
+        tag.putDouble("coil_sp_k", coilSpK);
+        tag.putInt("tower_heat", towerHeat);
         tag.putInt("opening", opening);
         if (distill != null) tag.putString("distill", distill.toString());
         tag.putInt("distill_progress", distillProgress);
@@ -438,6 +479,9 @@ public final class PetrochemicalPlantLogic implements StructureLogic, ValveContr
         coilK = tag.contains("coil_k") ? tag.getDouble("coil_k") : ThermalModel.AMBIENT_K;
         towerBuf = tag.getDouble("tower_buf");
         coilBuf = tag.getDouble("coil_buf");
+        towerSpK = tag.contains("tower_sp_k") ? tag.getDouble("tower_sp_k") : towerHeater.target();
+        coilSpK = tag.contains("coil_sp_k") ? tag.getDouble("coil_sp_k") : coilHeater.target();
+        towerHeat = tag.contains("tower_heat") ? tag.getInt("tower_heat") : -1;
         opening = tag.contains("opening") ? tag.getInt("opening") : -1;
         distill = tag.contains("distill") ? ResourceLocation.tryParse(tag.getString("distill")) : null;
         distillProgress = tag.getInt("distill_progress");

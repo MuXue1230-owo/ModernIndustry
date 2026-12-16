@@ -86,6 +86,11 @@ jobs:
         env:
           PYTHONIOENCODING: utf-8
         run: python tools/automation_check.py
+      # 控制面：每个内置控制回路开放设定值与执行量；每个手持右键配置项在册且入网。
+      - name: Control surface check
+        env:
+          PYTHONIOENCODING: utf-8
+        run: python tools/control_surface_check.py
       # 多方块尺寸：结构定义按 repeat 展开后的宽×深×高，要和帕秋莉 3D 页、Ponder 演示、设施参考和手写手册里的「A×B×C」一致。
       - name: Structure size check
         env:

@@ -61,6 +61,8 @@ public final class GasTurbineLogic implements StructureLogic, io.github.muxue123
     private double exhaustCarry;
     private double power;
     private double heatRate;
+    /** 燃料执行量：-1 交给默认控制器（按输出口空间负荷跟随），0..100 手动固定燃料供给比例。 */
+    private double manualFuel;
     /** 同期并网（主规格 4.6）：燃气轮机没有转子模型，运行时转速 = 转速设定。 */
     private final GeneratorSync sync = new GeneratorSync(3000);
     private long ratedPowerW = 1;
@@ -74,6 +76,7 @@ public final class GasTurbineLogic implements StructureLogic, io.github.muxue123
         tickInterval = p.contains("tick_interval") ? p.getInt("tick_interval") : 4;
         double hours = p.contains("blade_life_hours") ? p.getDouble("blade_life_hours") : 400;
         blades = new WearState("blades", Math.max(1, Math.round(hours * 3600 * 20)));
+        manualFuel = io.github.muxue1230.mi.core.config.MiServerConfig.defaultControllerOff() ? 0 : -1;
     }
 
     public GeneratorSync sync() {
@@ -93,7 +96,14 @@ public final class GasTurbineLogic implements StructureLogic, io.github.muxue123
 
     @Override
     public boolean writeControl(String field, double value) {
-        return sync.write(field, value);
+        return switch (field) {
+            case "FUEL" -> {
+                manualFuel = value < 0 ? -1 : Math.clamp(value, 0.0, 100.0);
+                yield true;
+            }
+            case "SP" -> sync.write("SETPOINT_RPM", value);
+            default -> sync.write(field, value);
+        };
     }
 
     @Override
@@ -156,6 +166,13 @@ public final class GasTurbineLogic implements StructureLogic, io.github.muxue123
             ctx.setActive(false);
             return;
         }
+        if (manualFuel == 0) {
+            sync.stopMotoring(electric);
+            ctx.idle();
+            ctx.setActive(false);
+            ctx.markDirty();
+            return;
+        }
         // 燃料：第一种有存量的可燃流体
         Fluid fuel = null;
         long available = 0;
@@ -191,7 +208,7 @@ public final class GasTurbineLogic implements StructureLogic, io.github.muxue123
         double room = 0;
         for (EnergyPortBlockEntity p : electric) room += p.buffer().capacity() - p.buffer().stored();
         double maxHeat = heatPerSegment * Math.max(1, ctx.segmentCount()) * seconds;
-        double wantHeat = Math.min(maxHeat, room / efficiency);
+        double wantHeat = manualFuel < 0 ? Math.min(maxHeat, room / efficiency) : maxHeat * (manualFuel / 100.0);
         long value = heatValue(fuel);
         double wantMb = wantHeat / value + fuelCarry;
         long take = Math.min(available, (long) Math.floor(wantMb));
@@ -258,6 +275,9 @@ public final class GasTurbineLogic implements StructureLogic, io.github.muxue123
     public void writeDataPoints(DataPointSink sink) {
         sink.put("power", Math.round(power));
         sink.put("heat_input", Math.round(heatRate));
+        sink.put("fuel", manualFuel < 0 ? -1 : Math.round(manualFuel));
+        sink.put("sp", Math.round(sync.setpointRpm()));
+        sink.put("auto", manualFuel < 0 ? 1 : 0);
         blades.writeDataPoints(sink);
         sync.writeDataPoints(sink);
     }
@@ -268,6 +288,7 @@ public final class GasTurbineLogic implements StructureLogic, io.github.muxue123
         tag.putBoolean("running", running);
         tag.putDouble("fuel_carry", fuelCarry);
         tag.putDouble("exhaust_carry", exhaustCarry);
+        tag.putDouble("manual_fuel", manualFuel);
         CompoundTag w = new CompoundTag();
         blades.save(w);
         tag.put("blades", w);
@@ -279,6 +300,7 @@ public final class GasTurbineLogic implements StructureLogic, io.github.muxue123
         running = tag.getBoolean("running");
         fuelCarry = tag.getDouble("fuel_carry");
         exhaustCarry = tag.getDouble("exhaust_carry");
+        manualFuel = tag.contains("manual_fuel") ? tag.getDouble("manual_fuel") : -1;
         blades.load(tag.getCompound("blades"));
     }
 }

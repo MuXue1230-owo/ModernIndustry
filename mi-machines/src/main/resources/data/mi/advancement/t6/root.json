@@ -1,7 +1,7 @@
 {
   "display": {
     "icon": {
-      "id": "mi:programmable_controller"
+      "id": "mi:factory_controller"
     },
     "title": {
       "translate": "advancements.mi.t6.root.title"
@@ -21,7 +21,7 @@
       "conditions": {
         "items": [
           {
-            "items": "mi:programmable_controller"
+            "items": "mi:factory_controller"
           }
         ]
       }

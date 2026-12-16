@@ -195,6 +195,7 @@ public class ConveyorBlock extends Block implements EntityBlock {
                 case "ITEMS" -> stack.getCount();
                 case "SPEED" -> 20.0 / ticksPerBlock();
                 case "DIVERT" -> divert;
+                case "FILTER" -> io.github.muxue1230.mi.machines.control.DataLabels.filterId(filter);
                 default -> Double.NaN;
             };
         }
@@ -216,6 +217,7 @@ public class ConveyorBlock extends Block implements EntityBlock {
                         setChanged();
                     }
                 }
+                case "FILTER" -> setFilter(io.github.muxue1230.mi.machines.control.DataLabels.filterStack(value));
                 default -> {
                     return false;
                 }

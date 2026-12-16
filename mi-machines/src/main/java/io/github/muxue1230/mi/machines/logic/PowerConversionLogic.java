@@ -44,6 +44,8 @@ public final class PowerConversionLogic implements StructureLogic, CurrentTyped,
     private final CurrentType out;
     /** 直流换流站当前在逆变（交换进出两侧的类型）。 */
     private boolean inverting;
+    /** 由 PLC 切换了整流/逆变后，下一次 tick 刷新端口电网拓扑。 */
+    private boolean dirtyTopology;
     private double power;
     /** 构网型逆变站（主规格 4.6）：频率偏移（Hz，±1）与相位，PLC 写 FREQUENCY（Hz）、PHASE_OFFSET（度，相对移相）。 */
     private final io.github.muxue1230.mi.machines.power.PhaseSource.State phase = new io.github.muxue1230.mi.machines.power.PhaseSource.State(50);
@@ -80,6 +82,15 @@ public final class PowerConversionLogic implements StructureLogic, CurrentTyped,
 
     @Override
     public boolean writeControl(String field, double value) {
+        if ("INVERTING".equals(field)) {
+            if (!reversible) return false;
+            boolean next = value != 0;
+            if (next != inverting) {
+                inverting = next;
+                dirtyTopology = true;
+            }
+            return true;
+        }
         if (following || currentOut() != CurrentType.AC) return false;
         switch (field) {
             case "FREQUENCY" -> frequencyOffset = value <= 0 ? 0 : Math.clamp(value - Math.round(phase.frequency() - frequencyOffset), -1, 1);
@@ -128,6 +139,12 @@ public final class PowerConversionLogic implements StructureLogic, CurrentTyped,
 
     @Override
     public void tick(StructureContext ctx, int dt) {
+        if (dirtyTopology) {
+            dirtyTopology = false;
+            if (ctx.level() instanceof net.minecraft.server.level.ServerLevel sl) {
+                for (PortInfo p : ctx.ports()) io.github.muxue1230.mi.machines.power.LineNetworks.get(sl).invalidate(p.pos());
+            }
+        }
         List<EnergyPortBlockEntity> ins = new ArrayList<>(), outs = new ArrayList<>();
         for (PortInfo p : ctx.ports()) {
             if (ctx.level().getBlockEntity(p.pos()) instanceof EnergyPortBlockEntity ep
@@ -177,6 +194,7 @@ public final class PowerConversionLogic implements StructureLogic, CurrentTyped,
     public boolean useItem(StructureContext ctx, ItemStack stack, Player player) {
         if (!reversible || !stack.is(io.github.muxue1230.mi.multiblock.MiMultiblock.WRENCH.get())) return false;
         inverting = !inverting;
+        dirtyTopology = false;
         player.displayClientMessage(Component.translatable(inverting ? "mi.hvdc.inverting" : "mi.hvdc.rectifying"), true);
         for (PortInfo p : ctx.ports()) {
             if (ctx.level() instanceof net.minecraft.server.level.ServerLevel sl) {

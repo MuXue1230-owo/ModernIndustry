@@ -1144,8 +1144,8 @@
   "advancements.mi.t5.reverse_engineering_lab.description": "Form a reverse engineering lab",
   "advancements.mi.t5.technical_dossier.title": "What Was It Made Of?",
   "advancements.mi.t5.technical_dossier.description": "Write your first technical dossier",
-  "advancements.mi.t6.root.title": "Automate Everything",
-  "advancements.mi.t6.root.description": "Make a programmable controller",
+  "advancements.mi.t6.root.title": "Plant Manager",
+  "advancements.mi.t6.root.description": "Make a factory controller",
   "advancements.mi.t6.factory_controller.title": "Plant Manager",
   "advancements.mi.t6.factory_controller.description": "Make a factory controller",
   "advancements.mi.t6.telemetry_board.title": "Control Room",
@@ -1726,5 +1726,7 @@
   "item.mi.control_board.desc": "Brains of most machines. Upgrade it\nwith an integrated circuit.",
   "item.mi.advanced_control_board.desc": "For the most complex machines and\nhigh-density batteries.",
   "item.mi.prospector.desc": "Right-click to find the nearest ore\ndeposit and oil reservoir.",
-  "item.mi.network_monitor.desc": "Right-click a data cable to list the\nnetwork. Sneak on a controller for data."
+  "item.mi.network_monitor.desc": "Right-click a data cable to list the\nnetwork. Sneak on a controller for data.",
+  "advancements.mi.t4.programmable_controller.title": "Automate Everything",
+  "advancements.mi.t4.programmable_controller.description": "Make a programmable controller"
 }

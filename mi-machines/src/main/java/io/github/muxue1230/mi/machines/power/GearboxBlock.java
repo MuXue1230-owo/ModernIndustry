@@ -71,8 +71,23 @@ public class GearboxBlock extends Block implements EntityBlock {
     }
 
     @Override
+    protected void onPlace(BlockState state, Level level, BlockPos pos, BlockState old, boolean moving) {
+        super.onPlace(state, level, pos, old, moving);
+        if (!old.is(state.getBlock())) io.github.muxue1230.mi.machines.control.DataNetwork.changed();
+    }
+
+    @Override
+    protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean moving) {
+        if (!newState.is(state.getBlock())) io.github.muxue1230.mi.machines.control.DataNetwork.changed();
+        super.onRemove(state, level, pos, newState, moving);
+    }
+
+    @Override
     protected ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player,
                                               InteractionHand hand, BlockHitResult hit) {
+        if (io.github.muxue1230.mi.machines.control.DataLabels.nameTag(stack, level, pos, player)) {
+            return ItemInteractionResult.sidedSuccess(level.isClientSide);
+        }
         if (!stack.is(MiMultiblock.WRENCH.get())) return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
         if (!level.isClientSide && level.getBlockEntity(pos) instanceof GearboxBlockEntity g) {
             g.cycle();
@@ -95,7 +110,50 @@ public class GearboxBlock extends Block implements EntityBlock {
         return (ServerLevel) level;
     }
 
-    public static class GearboxBlockEntity extends BlockEntity implements EnergyEndpoints.Sided, io.github.muxue1230.mi.core.gui.GuiDevice, io.github.muxue1230.mi.machines.anim.Spinning {
+    public static class GearboxBlockEntity extends BlockEntity implements EnergyEndpoints.Sided, io.github.muxue1230.mi.core.gui.GuiDevice,
+            io.github.muxue1230.mi.machines.anim.Spinning, io.github.muxue1230.mi.api.control.ControlPoint {
+        private String label = "";
+
+        @Override
+        public String label() {
+            return label;
+        }
+
+        @Override
+        public void setLabel(String l) {
+            label = l == null ? "" : l.trim();
+            setChanged();
+            io.github.muxue1230.mi.machines.control.DataNetwork.changed();
+        }
+
+        @Override
+        public double readControl(String field) {
+            return switch (field) {
+                case "", "RATIO" -> ratioIndex;
+                case "FACTOR" -> ratio();
+                case "INPUT_RPM" -> level instanceof ServerLevel sl ? inputRpm(sl) : 0;
+                case "OUTPUT_RPM", "RPM" -> level instanceof ServerLevel sl ? outputRpm(sl) : 0;
+                default -> Double.NaN;
+            };
+        }
+
+        @Override
+        public boolean writeControl(String field, double value) {
+            if (!"RATIO".equals(field)) return false;
+            int idx = (int) Math.clamp(Math.round(value), 0, RATIOS.length - 1);
+            if (idx != ratioIndex) {
+                ratioIndex = idx;
+                setChanged();
+            }
+            return true;
+        }
+
+        @Override
+        public boolean guiText(net.minecraft.server.level.ServerPlayer player, int id, String text) {
+            if (id != 1) return false;
+            setLabel(text);
+            return true;
+        }
         /** 动画：第 0 组是输入轴，第 1 组是输出轴（输入转速 × 变速比）。 */
         private final io.github.muxue1230.mi.machines.anim.Spin spinIn = new io.github.muxue1230.mi.machines.anim.Spin(), spinOut = new io.github.muxue1230.mi.machines.anim.Spin();
         private float animIn, animRatio = 1, sentIn, sentRatio;
@@ -128,6 +186,7 @@ public class GearboxBlock extends Block implements EntityBlock {
             out.value(Component.translatable("mi.gui.input_rpm"), String.format(Locale.ROOT, "%.0f", inputRpm(sl)));
             out.value(Component.translatable("mi.gui.output_rpm"), String.format(Locale.ROOT, "%.0f", outputRpm(sl)));
             out.button(0, Component.translatable("mi.gui.next_ratio"));
+            out.editor(1, label, false, Component.translatable("mi.gui.label_hint"));
         }
 
         @Override
@@ -258,6 +317,7 @@ public class GearboxBlock extends Block implements EntityBlock {
             super.saveAdditional(tag, registries);
             tag.putLong("stored", stored);
             tag.putInt("ratio", ratioIndex);
+            if (!label.isEmpty()) tag.putString("label", label);
         }
 
         @Override
@@ -270,6 +330,7 @@ public class GearboxBlock extends Block implements EntityBlock {
             }
             stored = tag.getLong("stored");
             ratioIndex = Math.floorMod(tag.getInt("ratio"), RATIOS.length);
+            label = tag.getString("label");
         }
     }
 }

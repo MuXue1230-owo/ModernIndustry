@@ -43,7 +43,7 @@ import java.util.Map;
  * 冶炼炉有炉温：配方写了温度窗口（例如钠化焙烧 800–850 °C）时，炉子先升 / 降到窗口中点（每 tick {@value #FURNACE_RATE} °C），
  * 不在窗口里不计进度；没写温度的配方（铜冶炼、锌焙烧）不受炉温限制。空闲时炉子慢慢冷却。
  */
-public final class CopperZincPlantLogic implements StructureLogic {
+public final class CopperZincPlantLogic implements StructureLogic, io.github.muxue1230.mi.machines.control.ControlWritable {
     public static final ResourceLocation TYPE = MiConstants.id("copper_zinc_plant");
     static final ResourceLocation SMELT = MiConstants.id("copper_smelter");
     static final ResourceLocation ACID = MiConstants.id("acid_plant");
@@ -86,8 +86,26 @@ public final class CopperZincPlantLogic implements StructureLogic {
     private int working;
     /** 冶炼炉炉温 °C。 */
     private double furnaceC = AMBIENT_C;
+    /** 炉温设定值 °C（< 0 自动跟踪配方窗口中点，否则跟踪设定值）。 */
+    private double furnaceSp = -1;
+    /** 炉温加热执行量（-1 默认控制器，0..100 手动按比例加热）。 */
+    private double manualHeat;
 
-    public CopperZincPlantLogic(CompoundTag p) {}
+    public CopperZincPlantLogic(CompoundTag p) {
+        this.manualHeat = io.github.muxue1230.mi.core.config.MiServerConfig.defaultControllerOff() ? 0 : -1;
+    }
+
+    @Override
+    public boolean writeControl(String field, double value) {
+        switch (field) {
+            case "SP" -> furnaceSp = value < 0 ? -1 : Math.clamp(value, AMBIENT_C, 1500.0);
+            case "HEAT" -> manualHeat = value < 0 ? -1 : Math.clamp(value, 0.0, 100.0);
+            default -> {
+                return false;
+            }
+        }
+        return true;
+    }
 
     @Override
     public int tickInterval() {
@@ -193,8 +211,12 @@ public final class CopperZincPlantLogic implements StructureLogic {
         working = 0;
         boolean active = false;
 
-        // 1. 冶炼炉（空闲时冷却）
-        if (furnace.recipe == null) furnaceC = Math.max(AMBIENT_C, furnaceC - FURNACE_COOL * dt);
+        // 1. 冶炼炉（手动模式按执行量升降温；自动模式空闲时冷却）
+        if (manualHeat >= 0) {
+            furnaceC = Math.clamp(furnaceC - FURNACE_COOL * dt + FURNACE_RATE * (manualHeat / 100.0) * dt, AMBIENT_C, 1500.0);
+        } else if (furnace.recipe == null) {
+            furnaceC = Math.max(AMBIENT_C, furnaceC - FURNACE_COOL * dt);
+        }
         active |= runUnit(furnace, recipes(rm, SMELT), ctx, ports, dt, why, (r, p) -> {
             List<ItemStack> keep = new ArrayList<>(), main = new ArrayList<>(), by = new ArrayList<>();
             for (ProcessRecipe.ItemOutput o : r.itemOutputs()) {
@@ -351,10 +373,13 @@ public final class CopperZincPlantLogic implements StructureLogic {
         // 配方条件存的是 0.1 K（Temperature 的内部单位），炉温按 °C 算
         double lo = c.minTemperature().map(io.github.muxue1230.mi.api.unit.Temperature::toCelsius).orElse(-273.0);
         double hi = c.maxTemperature().map(io.github.muxue1230.mi.api.unit.Temperature::toCelsius).orElse(1e9);
-        double target = c.minTemperature().isPresent() && c.maxTemperature().isPresent() ? (lo + hi) / 2
-                : c.minTemperature().isPresent() ? lo + 25 : hi - 25;
-        double step = FURNACE_RATE * dt;
-        furnaceC = furnaceC < target ? Math.min(target, furnaceC + step) : Math.max(target, furnaceC - step);
+        if (manualHeat < 0) {
+            double target = furnaceSp >= 0 ? furnaceSp
+                    : c.minTemperature().isPresent() && c.maxTemperature().isPresent() ? (lo + hi) / 2
+                    : c.minTemperature().isPresent() ? lo + 25 : hi - 25;
+            double step = FURNACE_RATE * dt;
+            furnaceC = furnaceC < target ? Math.min(target, furnaceC + step) : Math.max(target, furnaceC - step);
+        }
         if (furnaceC < lo) return ReasonCode.TEMPERATURE_LOW;
         if (furnaceC > hi) return ReasonCode.OVERHEAT;
         return null;
@@ -367,6 +392,9 @@ public final class CopperZincPlantLogic implements StructureLogic {
     @Override
     public void writeDataPoints(DataPointSink sink) {
         sink.put("temperature", Math.round(furnaceC));
+        sink.put("sp", furnaceSp < 0 ? -1 : Math.round(furnaceSp));
+        sink.put("heat", manualHeat < 0 ? -1 : Math.round(manualHeat));
+        sink.put("auto", manualHeat < 0 ? 1 : 0);
         sink.put("cells", cells.size());
         sink.put("working", working);
         for (var e : bin.entrySet()) sink.put("bin." + BuiltInRegistries.ITEM.getKey(e.getKey()).getPath(), e.getValue());
@@ -395,12 +423,16 @@ public final class CopperZincPlantLogic implements StructureLogic {
         for (var e : tanks.entrySet()) t.putLong(BuiltInRegistries.FLUID.getKey(e.getKey()).toString(), e.getValue());
         tag.put("tanks", t);
         tag.putDouble("furnace_c", furnaceC);
+        tag.putDouble("furnace_sp", furnaceSp);
+        tag.putDouble("manual_heat", manualHeat);
     }
 
     @Override
     public void load(CompoundTag tag, HolderLookup.Provider registries) {
         furnace.load(tag.getCompound("furnace"));
         furnaceC = tag.contains("furnace_c") ? tag.getDouble("furnace_c") : AMBIENT_C;
+        furnaceSp = tag.contains("furnace_sp") ? tag.getDouble("furnace_sp") : -1;
+        manualHeat = tag.contains("manual_heat") ? tag.getDouble("manual_heat") : -1;
         tower.load(tag.getCompound("tower"));
         cells.clear();
         for (Tag t : tag.getList("cells", Tag.TAG_COMPOUND)) {

@@ -60,7 +60,7 @@ import java.util.List;
  * 投料在一批开始时扣除；产物在完成时放入输出口，放不下则停在「出料满」等待（不丢产物、不再进料）。
  */
 public final class ProcessMachineLogic implements StructureLogic, io.github.muxue1230.mi.api.machine.WearView.Provider, io.github.muxue1230.mi.machines.gui.GuiProgress,
-        io.github.muxue1230.mi.machines.control.RecipeSelectable {
+        io.github.muxue1230.mi.machines.control.RecipeSelectable, io.github.muxue1230.mi.machines.control.ControlWritable {
     /** 结构的段数（模块化结构），供配方条件使用。 */
     public static final io.github.muxue1230.mi.api.capability.StructureCapability SEGMENTS =
             io.github.muxue1230.mi.api.capability.StructureCapability.register(MiConstants.id("segments"),
@@ -94,13 +94,19 @@ public final class ProcessMachineLogic implements StructureLogic, io.github.muxu
     private boolean finished;
     private double kelvin = ThermalModel.AMBIENT_K;
     private double heatBuffer;
+    /** 恒温器设定温度 K（默认取结构 JSON thermal.target，可由 .sp 修改）。 */
+    private double setpointK;
+    /** 加热执行量：-1 交给默认恒温器，0..100 手动按比例给热功率上限（可由 .heat 修改）。 */
+    private double manualHeat;
     /** 本批投料时进料流体的压力 Pa。 */
     private long batchPressure;
     private double lastRpm;
     /** 当前超温倍数（1 = 未超温），用于超限加速磨损。 */
     private double overheat = 1.0;
-    /** 安全阀整定压力 Pa；0 = 没有安全阀（不限压）。 */
+    /** 安全阀设计上限压力 Pa；0 = 没有安全阀（不限压）。 */
     private final long reliefPressure;
+    /** 当前安全阀整定压力 Pa（可由 .relief 写 bar，不超过设计上限）。 */
+    private long reliefSetting;
     private long vented;
     private final io.github.muxue1230.mi.machines.env.ReliefVent relief = new io.github.muxue1230.mi.machines.env.ReliefVent();
     private int lastDuration;
@@ -131,7 +137,10 @@ public final class ProcessMachineLogic implements StructureLogic, io.github.muxu
         }
         this.tickInterval = p.contains("tick_interval") ? p.getInt("tick_interval") : 4;
         this.reliefPressure = p.contains("relief_pressure_bar") ? Units.bar(p.getDouble("relief_pressure_bar")) : 0;
+        this.reliefSetting = this.reliefPressure;
         this.thermal = p.contains("thermal") ? ThermalModel.parse(p.getCompound("thermal")) : null;
+        this.setpointK = this.thermal != null ? this.thermal.target() : ThermalModel.AMBIENT_K;
+        this.manualHeat = io.github.muxue1230.mi.core.config.MiServerConfig.defaultControllerOff() ? 0 : -1;
         this.ratedRpm = p.contains("rated_rpm") ? p.getDouble("rated_rpm") : 60;
         this.maxRpm = p.contains("max_rpm") ? p.getDouble("max_rpm") : 240;
         this.storageCapacity = Math.max(0, p.getLong("storage_capacity"));
@@ -327,11 +336,39 @@ public final class ProcessMachineLogic implements StructureLogic, io.github.muxu
         ports.autoPush();
     }
 
+    @Override
+    public boolean writeControl(String field, double value) {
+        switch (field) {
+            case "SP" -> {
+                if (thermal == null) return false;
+                double targetC = Temperature.toCelsius(Temperature.ofKelvin(thermal.target()));
+                double maxC = thermal.overheat() < Double.MAX_VALUE
+                        ? Math.max(targetC, Temperature.toCelsius(Temperature.ofKelvin(thermal.overheat())) + 200)
+                        : Math.max(2500, targetC * 1.5);
+                setpointK = Temperature.toKelvin(Temperature.ofCelsius(Math.clamp(value, 20.0, maxC)));
+                return true;
+            }
+            case "HEAT" -> {
+                if (thermal == null) return false;
+                manualHeat = value < 0 ? -1 : Math.clamp(value, 0.0, 100.0);
+                return true;
+            }
+            case "RELIEF" -> {
+                if (reliefPressure <= 0) return false;
+                reliefSetting = Math.clamp(Units.bar(value), Units.bar(1), reliefPressure);
+                return true;
+            }
+            default -> {
+                return false;
+            }
+        }
+    }
+
     /** 安全阀：进料口里压力超过整定值的流体按 {@value #RELIEF_RATE} mB/s 泄放，计入环境排放。@return 是否在泄放 */
     private boolean relieve(StructureContext ctx, PortSet ports, int dt) {
         boolean any = false;
         for (io.github.muxue1230.mi.logistics.port.FluidPortBlockEntity fp : ports.fluidIn) {
-            if (fp.tank().isEmpty() || fp.tank().content().pressure() <= reliefPressure) continue;
+            if (fp.tank().isEmpty() || fp.tank().content().pressure() <= reliefSetting) continue;
             long n = Math.min(fp.tank().amount(), Math.max(1, RELIEF_RATE * dt / 20));
             var fluid = fp.tank().fluid();
             fp.tank().drain(fluid, n, false);
@@ -536,21 +573,30 @@ public final class ProcessMachineLogic implements StructureLogic, io.github.muxu
         ThermalModel t = thermal;
         if (t == null) return;
         kelvin = t.cool(kelvin, seconds, scale);
-        if (wantHeat && kelvin < t.target() && t.maxHeating() > 0) {
+        if (t.maxHeating() > 0) {
             double capacity = t.heatCapacity() * scale;
-            double need = (t.target() - kelvin) * capacity;
-            double budget = t.maxHeating() * scale * seconds;
-            double want = Math.min(need, budget);
-            while (heatBuffer < want && burnOneFuel(ports, t)) {
-                // 一次烧一个燃料，多余的热量留在缓冲里
+            double want;
+            if (manualHeat >= 0) {
+                want = t.maxHeating() * scale * (manualHeat / 100.0) * seconds;
+            } else if (wantHeat && kelvin < setpointK) {
+                double need = (setpointK - kelvin) * capacity;
+                double budget = t.maxHeating() * scale * seconds;
+                want = Math.min(need, budget);
+            } else {
+                want = 0;
             }
-            // 热网：缺的热量先从热口（热管送来的热）取
-            if (heatBuffer < want) heatBuffer += ports.drawEnergy(EnergyMedium.HEAT, (long) Math.ceil(want - heatBuffer));
-            // 电加热（铝电解槽预热、保温）：缺的热量从电能口取
-            if (t.electric() && heatBuffer < want) heatBuffer += ports.drawEnergy(EnergyMedium.ELECTRIC, (long) Math.ceil(want - heatBuffer));
-            double used = Math.min(want, heatBuffer);
-            heatBuffer -= used;
-            kelvin += used / capacity;
+            if (want > 0) {
+                while (heatBuffer < want && burnOneFuel(ports, t)) {
+                    // 一次烧一个燃料，多余的热量留在缓冲里
+                }
+                // 热网：缺的热量先从热口（热管送来的热）取
+                if (heatBuffer < want) heatBuffer += ports.drawEnergy(EnergyMedium.HEAT, (long) Math.ceil(want - heatBuffer));
+                // 电加热（铝电解槽预热、保温）：缺的热量从电能口取
+                if (t.electric() && heatBuffer < want) heatBuffer += ports.drawEnergy(EnergyMedium.ELECTRIC, (long) Math.ceil(want - heatBuffer));
+                double used = Math.min(want, heatBuffer);
+                heatBuffer -= used;
+                kelvin += used / capacity;
+            }
         }
         overheat = WearState.acceleration(Math.round(kelvin * 10), Math.round(t.overheat() * 10));
     }
@@ -665,9 +711,17 @@ public final class ProcessMachineLogic implements StructureLogic, io.github.muxu
         sink.put("recipe_select", pinnedRecipe);
         sink.put("quota", quota);
         sink.put("batches_done", started);
-        if (thermal != null) sink.put("temperature", Temperature.toCelsius(temperature()));
+        if (thermal != null) {
+            sink.put("temperature", Temperature.toCelsius(temperature()));
+            sink.put("sp", Math.round(Temperature.toCelsius(Temperature.ofKelvin(setpointK))));
+            sink.put("heat", manualHeat < 0 ? -1 : Math.round(manualHeat));
+            sink.put("auto", manualHeat < 0 ? 1 : 0);
+        }
         if (lastRpm > 0) sink.put("rpm", Math.round(lastRpm));
-        if (reliefPressure > 0) sink.put("vented", vented);
+        if (reliefPressure > 0) {
+            sink.put("vented", vented);
+            sink.put("relief", Math.round(reliefSetting / 1000.0) / 100.0);
+        }
         if (storageCapacity > 0) {
             sink.put("stored", stored());
             sink.put("storage_capacity", storageCapacity);
@@ -689,6 +743,11 @@ public final class ProcessMachineLogic implements StructureLogic, io.github.muxu
         tag.putBoolean("finished", finished);
         tag.putDouble("kelvin", kelvin);
         tag.putDouble("heat_buffer", heatBuffer);
+        if (thermal != null) {
+            tag.putDouble("setpoint_k", setpointK);
+            tag.putDouble("manual_heat", manualHeat);
+        }
+        if (reliefPressure > 0) tag.putLong("relief_setting", reliefSetting);
         tag.putLong("batch_pressure", batchPressure);
         if (pinnedRecipe > 0) tag.putInt("pinned_recipe", pinnedRecipe);
         if (quota >= 0) tag.putInt("quota", quota);
@@ -710,6 +769,9 @@ public final class ProcessMachineLogic implements StructureLogic, io.github.muxu
         finished = tag.getBoolean("finished");
         kelvin = tag.contains("kelvin") ? tag.getDouble("kelvin") : ThermalModel.AMBIENT_K;
         heatBuffer = tag.getDouble("heat_buffer");
+        setpointK = thermal != null && tag.contains("setpoint_k") ? tag.getDouble("setpoint_k") : (thermal != null ? thermal.target() : ThermalModel.AMBIENT_K);
+        manualHeat = tag.contains("manual_heat") ? tag.getDouble("manual_heat") : -1;
+        reliefSetting = reliefPressure > 0 && tag.contains("relief_setting") ? Math.clamp(tag.getLong("relief_setting"), Units.bar(1), reliefPressure) : reliefPressure;
         batchPressure = tag.getLong("batch_pressure");
         pinnedRecipe = tag.getInt("pinned_recipe");
         quota = tag.contains("quota") ? tag.getInt("quota") : -1;

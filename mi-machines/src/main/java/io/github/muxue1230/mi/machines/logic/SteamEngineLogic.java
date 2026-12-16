@@ -33,7 +33,8 @@ import java.util.List;
  *   <li>乏汽 80% 冷凝成 60 °C 的水，从流体出口出（没有出口或满了就排到大气）。</li>
  * </ul>
  */
-public final class SteamEngineLogic implements StructureLogic {
+public final class SteamEngineLogic implements StructureLogic, io.github.muxue1230.mi.machines.control.ValveControlled,
+        io.github.muxue1230.mi.machines.control.ControlWritable {
     public static final ResourceLocation TYPE = MiConstants.id("steam_engine");
     private static final long HP_JOULES_PER_MB = 3_000;
     private static final long LP_JOULES_PER_MB = 2_000;
@@ -47,6 +48,8 @@ public final class SteamEngineLogic implements StructureLogic {
     private double power;
     private double flow;
     private boolean running;
+    /** 进汽阀开度：-1 交给默认调速器（输出满自动减汽），0..100 手动固定开度（不自动减汽）。 */
+    private int manual;
     /** 不足 1 mB 的进汽留到下次。 */
     private double steamCarry;
 
@@ -56,6 +59,26 @@ public final class SteamEngineLogic implements StructureLogic {
         this.ratedRpm = p.contains("rated_rpm") ? p.getDouble("rated_rpm") : 120;
         this.condensate = p.contains("condensate") ? p.getDouble("condensate") : 0.8;
         this.tickInterval = p.contains("tick_interval") ? p.getInt("tick_interval") : 4;
+        this.manual = io.github.muxue1230.mi.core.config.MiServerConfig.defaultControllerOff() ? 0 : -1;
+    }
+
+    @Override
+    public void setValveOpening(int percent) {
+        manual = percent < 0 ? -1 : Math.min(100, percent);
+    }
+
+    @Override
+    public int valveOpening() {
+        return manual < 0 ? 100 : manual;
+    }
+
+    @Override
+    public boolean writeControl(String field, double value) {
+        if ("OPEN".equals(field)) {
+            setValveOpening(value < 0 ? -1 : (int) Math.round(Math.clamp(value, 0.0, 100.0)));
+            return true;
+        }
+        return false;
     }
 
     @Override
@@ -107,16 +130,26 @@ public final class SteamEngineLogic implements StructureLogic {
         }
         double room = 0;
         for (EnergyPortBlockEntity p : shaft) room += p.buffer().capacity() - p.buffer().stored();
+        if (manual == 0) {
+            power = 0;
+            flow = 0;
+            running = false;
+            ctx.idle();
+            ctx.setActive(false);
+            ctx.markDirty();
+            return;
+        }
         if (steam == null) {
             stop(ctx, ReasonCode.MISSING_INPUT);
             return;
         }
-        if (shaft.isEmpty() || room < 1) {
+        if (manual < 0 && (shaft.isEmpty() || room < 1)) {
             stop(ctx, ReasonCode.OUTPUT_FULL);
             return;
         }
         double perMb = joulesPerMb(steam);
-        double want = Math.min(ratedPower * seconds, room) / perMb + steamCarry;
+        double targetPower = manual < 0 ? Math.min(ratedPower * seconds, room) : ratedPower * (manual / 100.0) * seconds;
+        double want = targetPower / perMb + steamCarry;
         long take = Math.min(available, (long) Math.floor(want));
         steamCarry = Math.min(1, Math.max(0, want - take));
         long left = take;
@@ -168,17 +201,21 @@ public final class SteamEngineLogic implements StructureLogic {
         sink.put("power", Math.round(power));
         sink.put("steam_flow", Math.round(flow));
         sink.put("rated_power", ratedPower);
+        sink.put("open", manual);
+        sink.put("auto", manual < 0 ? 1 : 0);
     }
 
     @Override
     public void save(CompoundTag tag, HolderLookup.Provider registries) {
         tag.putDouble("steam_carry", steamCarry);
         tag.putBoolean("running", running);
+        tag.putInt("manual", manual);
     }
 
     @Override
     public void load(CompoundTag tag, HolderLookup.Provider registries) {
         steamCarry = tag.getDouble("steam_carry");
         running = tag.getBoolean("running");
+        manual = tag.contains("manual") ? tag.getInt("manual") : -1;
     }
 }

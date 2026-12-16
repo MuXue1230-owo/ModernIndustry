@@ -1,14 +1,14 @@
 {
-  "parent": "mi:t6/root",
+  "parent": "mi:t4/root",
   "display": {
     "icon": {
-      "id": "mi:factory_controller"
+      "id": "mi:programmable_controller"
     },
     "title": {
-      "translate": "advancements.mi.t6.factory_controller.title"
+      "translate": "advancements.mi.t4.programmable_controller.title"
     },
     "description": {
-      "translate": "advancements.mi.t6.factory_controller.description"
+      "translate": "advancements.mi.t4.programmable_controller.description"
     },
     "frame": "task",
     "show_toast": true,
@@ -21,7 +21,7 @@
       "conditions": {
         "items": [
           {
-            "items": "mi:factory_controller"
+            "items": "mi:programmable_controller"
           }
         ]
       }

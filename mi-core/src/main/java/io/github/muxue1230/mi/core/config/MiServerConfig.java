@@ -35,9 +35,24 @@ public final class MiServerConfig {
     /** 拆除结构时排队掉落的物品，每 tick 生成的堆数。 */
     public static volatile int dropStacksPerTick = 8;
 
+    /** 设施内置默认控制器的出厂模式。 */
+    public enum DefaultControllerMode {
+        /** 默认开启：新建成的设施由内置默认控制器自动调节（执行量初值 -1）。 */
+        ON,
+        /** 新建成设施默认交给外部控制（执行量初值 0，老存档保持原有设置）。 */
+        NEW_OFF
+    }
+
+    /** 设施内置默认控制器模式（设计规格 3.3 / D08）。 */
+    public static volatile DefaultControllerMode defaultControllerMode = DefaultControllerMode.ON;
+
     private MiServerConfig() {}
 
     public static boolean infiniteDeposits() {
         return depositReserveMultiplier <= 0;
+    }
+
+    public static boolean defaultControllerOff() {
+        return defaultControllerMode == DefaultControllerMode.NEW_OFF;
     }
 }

@@ -46,7 +46,7 @@ import java.util.List;
  *       破坏方块受 mobGriefing 规则控制。没炸毁时储罐锁定为「罐体破裂」故障，重新成型后恢复。</li>
  * </ul>
  */
-public final class FluidTankLogic implements StructureLogic {
+public final class FluidTankLogic implements StructureLogic, io.github.muxue1230.mi.machines.control.ControlWritable {
     public static final ResourceLocation TYPE = MiConstants.id("fluid_tank");
     /** 旧版本超压锁死用的原因码；现在超压走安全阀，留着给旧存档里的故障显示。 */
     public static final ReasonCode OVERPRESSURE = ReasonCode.of("overpressure");
@@ -64,6 +64,12 @@ public final class FluidTankLogic implements StructureLogic {
     private final double insulatedLoss;
     private final double heaterWatts;
     private final int heaterTarget;
+    /** 加热夹套设定温度 0.1 K（默认 heaterTarget，可由 .sp 修改）。 */
+    private int heaterSp;
+    /** 加热执行量：-1 交给默认恒温器，0..100 手动按比例耗电加热（可由 .heat 修改）。 */
+    private double manualHeat;
+    /** 安全阀整定压力 Pa（不超过罐体额定耐压 maxPressure，可由 .relief 写 bar）。 */
+    private long reliefSetting;
     private long capacity = 1;
     /** 从下往上（密度从大到小）的各层。 */
     private final List<TemperedTank> layers = new ArrayList<>();
@@ -118,6 +124,22 @@ public final class FluidTankLogic implements StructureLogic {
         this.insulatedLoss = p.contains("insulated_loss_factor") ? p.getDouble("insulated_loss_factor") : 0.1;
         this.heaterWatts = p.contains("heater_watts") ? p.getDouble("heater_watts") : 2000;
         this.heaterTarget = Temperature.ofCelsius(p.contains("heater_target") ? p.getDouble("heater_target") : 90);
+        this.heaterSp = this.heaterTarget;
+        this.manualHeat = io.github.muxue1230.mi.core.config.MiServerConfig.defaultControllerOff() ? 0 : -1;
+        this.reliefSetting = this.maxPressure;
+    }
+
+    @Override
+    public boolean writeControl(String field, double value) {
+        switch (field) {
+            case "SP" -> heaterSp = Temperature.ofCelsius(Math.clamp(value, 20.0, 500.0));
+            case "HEAT" -> manualHeat = value < 0 ? -1 : Math.clamp(value, 0.0, 100.0);
+            case "RELIEF" -> reliefSetting = Math.clamp(Units.bar(value), Units.bar(1), maxPressure);
+            default -> {
+                return false;
+            }
+        }
+        return true;
     }
 
     @Override
@@ -252,17 +274,17 @@ public final class FluidTankLogic implements StructureLogic {
         for (FluidPortBlockEntity p : in) {
             TemperedFluid c = p.tank().content();
             if (c.isEmpty()) continue;
-            if (c.pressure() > maxPressure) {
-                if (valves == 0) {
-                    if (c.pressure() > Math.max(maxPressure, VesselStrength.get().burstPressure(ctx, maxPressure))) {
-                        rupture(ctx, c);
-                        return;
-                    }
-                    blocked = true;
-                    continue;
-                }
+            if (valves > 0 && c.pressure() > reliefSetting) {
                 long n = relieve(ctx, p, c);
                 if (n > 0) moved = true;
+                continue;
+            }
+            if (c.pressure() > maxPressure) {
+                if (c.pressure() > Math.max(maxPressure, VesselStrength.get().burstPressure(ctx, maxPressure))) {
+                    rupture(ctx, c);
+                    return;
+                }
+                blocked = true;
                 continue;
             }
             long n = fill(c, false);
@@ -298,9 +320,10 @@ public final class FluidTankLogic implements StructureLogic {
      * n × 进料压力/耐压 mB，差额从安全阀排掉；罐满收不下时不取料，也就不排。@return 消耗的进料 mB
      */
     private long relieve(StructureContext ctx, FluidPortBlockEntity port, TemperedFluid c) {
+        long limit = Math.min(maxPressure, reliefSetting);
         boolean gas = FluidPropertiesManager.INSTANCE.get(c.fluid()).gaseous();
-        long keep = gas ? Math.max(1, (long) Math.floor(c.amount() * (double) maxPressure / c.pressure())) : c.amount();
-        long n = fill(c.withAmount(keep).withPressure(maxPressure), false);
+        long keep = gas ? Math.max(1, (long) Math.floor(c.amount() * (double) limit / c.pressure())) : c.amount();
+        long n = fill(c.withAmount(keep).withPressure(limit), false);
         if (n <= 0) {
             // 罐满后继续高压灌入：进料全部从安全阀排掉
             if (totalAmount() < capacity) return 0;
@@ -309,7 +332,7 @@ public final class FluidTankLogic implements StructureLogic {
             relief.vent(ctx.level(), port.getBlockPos(), c.fluid(), c.amount());
             return c.amount();
         }
-        long used = gas ? Math.min(c.amount(), (long) Math.ceil(n * (double) c.pressure() / maxPressure)) : n;
+        long used = gas ? Math.min(c.amount(), (long) Math.ceil(n * (double) c.pressure() / limit)) : n;
         port.tank().drain(null, used, false);
         long out = used - n;
         if (out > 0) {
@@ -333,10 +356,16 @@ public final class FluidTankLogic implements StructureLogic {
         long jackets = ctx.capabilities().getOrZero(HEATING);
         double heater = 0;
         if (jackets > 0 && !energy.isEmpty()) {
-            boolean cold = false;
-            for (TemperedTank t : layers) cold |= t.temperature() < heaterTarget;
-            if (cold) {
-                long want = (long) Math.ceil(heaterWatts * jackets * dt / 20.0);
+            double powerScale;
+            if (manualHeat >= 0) {
+                powerScale = manualHeat / 100.0;
+            } else {
+                boolean cold = false;
+                for (TemperedTank t : layers) cold |= t.temperature() < heaterSp;
+                powerScale = cold ? 1.0 : 0.0;
+            }
+            if (powerScale > 0) {
+                long want = (long) Math.ceil(heaterWatts * jackets * powerScale * dt / 20.0);
                 long got = 0;
                 for (EnergyPortBlockEntity ep : energy) {
                     if (got >= want) break;
@@ -346,13 +375,17 @@ public final class FluidTankLogic implements StructureLogic {
             }
         }
         lastHeaterWatts = heater;
+        int manualCap = Temperature.ofCelsius(500);
         for (TemperedTank t : layers) {
             double share = t.amount() / (double) total;
             FluidProperties props = FluidPropertiesManager.INSTANCE.get(t.fluid());
             int next = FluidThermal.coolTowardsAmbient(t.temperature(), Temperature.AMBIENT, t.amount(), props,
                     loss * share, heater * share, dt);
-            // 加热只到设定温度为止
-            if (heater > 0 && t.temperature() <= heaterTarget) next = Math.min(next, Math.max(heaterTarget, t.temperature()));
+            // 自动恒温只加热到设定温度；手动加热按功率推温（封顶 500 °C）
+            if (heater > 0) {
+                if (manualHeat < 0 && t.temperature() <= heaterSp) next = Math.min(next, Math.max(heaterSp, t.temperature()));
+                else if (manualHeat >= 0) next = Math.min(next, Math.max(manualCap, t.temperature()));
+            }
             t.setTemperature(next);
         }
     }
@@ -375,6 +408,10 @@ public final class FluidTankLogic implements StructureLogic {
         if (lastHeaterWatts > 0) sink.put("heater_w", Math.round(lastHeaterWatts));
         if (vented > 0) sink.put("vented", vented);
         sink.put("safety_valve", valves > 0 ? 1 : 0);
+        sink.put("sp", Math.round(Temperature.toCelsius(heaterSp)));
+        sink.put("heat", manualHeat < 0 ? -1 : Math.round(manualHeat));
+        sink.put("auto", manualHeat < 0 ? 1 : 0);
+        sink.put("relief", Math.round(reliefSetting / 1000.0) / 100.0);
     }
 
     @Override
@@ -387,6 +424,9 @@ public final class FluidTankLogic implements StructureLogic {
         tag.putLong("vented", vented);
         tag.putInt("valves", valves);
         tag.putBoolean("ruptured", ruptured);
+        tag.putInt("heater_sp", heaterSp);
+        tag.putDouble("manual_heat", manualHeat);
+        tag.putLong("relief_setting", reliefSetting);
     }
 
     @Override
@@ -410,6 +450,9 @@ public final class FluidTankLogic implements StructureLogic {
         // 旧存档的储罐自带安全阀：重新成型前照旧泄放
         valves = tag.contains("valves") ? tag.getInt("valves") : 1;
         ruptured = tag.getBoolean("ruptured");
+        heaterSp = tag.contains("heater_sp") ? tag.getInt("heater_sp") : heaterTarget;
+        manualHeat = tag.contains("manual_heat") ? tag.getDouble("manual_heat") : -1;
+        reliefSetting = tag.contains("relief_setting") ? Math.clamp(tag.getLong("relief_setting"), Units.bar(1), maxPressure) : maxPressure;
         sortLayers();
     }
 }

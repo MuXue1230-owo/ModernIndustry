@@ -29,4 +29,17 @@ public final class DataLabels {
     public static boolean isRun(String field) {
         return field.isEmpty() || field.equals("RUN") || field.equals("ON");
     }
+
+    /** 物品过滤的数值 ID（0 = 未设过滤，其余同 {@code CALL("mi:item_id")}）。 */
+    public static int filterId(ItemStack filter) {
+        return filter.isEmpty() ? 0 : net.minecraft.core.registries.BuiltInRegistries.ITEM.getId(filter.getItem());
+    }
+
+    /** 按数值 ID 构造 1 个过滤物品（<= 0 或空气为清空）。 */
+    public static ItemStack filterStack(double value) {
+        int id = (int) Math.round(value);
+        if (id <= 0) return ItemStack.EMPTY;
+        net.minecraft.world.item.Item item = net.minecraft.core.registries.BuiltInRegistries.ITEM.byId(id);
+        return item == Items.AIR ? ItemStack.EMPTY : new ItemStack(item);
+    }
 }

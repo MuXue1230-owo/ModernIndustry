@@ -123,12 +123,17 @@ public class RoboticArmBlock extends Block implements EntityBlock {
             return switch (field) {
                 case "", "RUN", "ON" -> enabled ? 1 : 0;
                 case "COUNT" -> moved;
+                case "FILTER" -> io.github.muxue1230.mi.machines.control.DataLabels.filterId(filter);
                 default -> Double.NaN;
             };
         }
 
         @Override
         public boolean writeControl(String field, double value) {
+            if ("FILTER".equals(field)) {
+                setFilter(io.github.muxue1230.mi.machines.control.DataLabels.filterStack(value));
+                return true;
+            }
             if (!io.github.muxue1230.mi.machines.control.DataLabels.isRun(field)) return false;
             if ((value != 0) != enabled) {
                 enabled = value != 0;

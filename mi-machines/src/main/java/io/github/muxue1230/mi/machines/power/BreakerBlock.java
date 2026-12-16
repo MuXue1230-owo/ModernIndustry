@@ -5,6 +5,8 @@ import io.github.muxue1230.mi.api.energy.VoltageTier;
 import io.github.muxue1230.mi.multiblock.MiMultiblock;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
@@ -16,17 +18,21 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.EntityBlock;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.level.block.state.properties.IntegerProperty;
 import net.minecraft.world.phys.BlockHitResult;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * 断路器（主规格 6.2 保护装置）：串在 LV / MV 电缆里的一格。所在网络的传输功率超过整定值就跳闸断开，
  * 空手右键合闸；扳手右键切换整定值 25% / 50% / 75% / 100% 回路容量。
+ * 接入数据网络后可读 CLOSED / TRIPPED / SETTING / POWER，写 CLOSE / OPEN（脉冲）/ SETTING（0–3）。
  */
-public class BreakerBlock extends LineBlock {
+public class BreakerBlock extends LineBlock implements EntityBlock {
     public static final BooleanProperty OPEN = BooleanProperty.create("open");
     public static final IntegerProperty SETTING = IntegerProperty.create("setting", 0, 3);
 
@@ -47,6 +53,23 @@ public class BreakerBlock extends LineBlock {
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
         super.createBlockStateDefinition(builder);
         builder.add(OPEN, SETTING);
+    }
+
+    @Override
+    public @Nullable BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
+        return new BreakerBlockEntity(pos, state);
+    }
+
+    @Override
+    protected void onPlace(BlockState state, Level level, BlockPos pos, BlockState old, boolean moving) {
+        super.onPlace(state, level, pos, old, moving);
+        if (!old.is(state.getBlock())) io.github.muxue1230.mi.machines.control.DataNetwork.changed();
+    }
+
+    @Override
+    protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean moving) {
+        if (!newState.is(state.getBlock())) io.github.muxue1230.mi.machines.control.DataNetwork.changed();
+        super.onRemove(state, level, pos, newState, moving);
     }
 
     @Override
@@ -96,6 +119,7 @@ public class BreakerBlock extends LineBlock {
         }
         level.playSound(null, pos, io.github.muxue1230.mi.core.registry.MiSounds.BREAKER_CLOSE.get(), SoundSource.BLOCKS, 1f, 1f);
         level.setBlock(pos, state.setValue(OPEN, false), 3);
+        if (level.getBlockEntity(pos) instanceof BreakerBlockEntity be) be.setTripped(false);
         LineNetworks.get(level).invalidate(pos);
         return true;
     }
@@ -104,14 +128,28 @@ public class BreakerBlock extends LineBlock {
         BlockState s = level.getBlockState(pos);
         if (!(s.getBlock() instanceof BreakerBlock) || s.getValue(OPEN)) return;
         level.setBlock(pos, s.setValue(OPEN, true), 3);
+        if (level.getBlockEntity(pos) instanceof BreakerBlockEntity be) be.setTripped(true);
         level.playSound(null, pos, io.github.muxue1230.mi.core.registry.MiSounds.BREAKER_TRIP.get(), SoundSource.BLOCKS, 1f, 1f);
         io.github.muxue1230.mi.machines.effect.MachineEffects.burst(level, pos, false);
+        LineNetworks.get(level).invalidate(pos);
+    }
+
+    /** 遥控分闸：断开回路并刷新电网，不计为故障跳闸。 */
+    public void remoteOpen(ServerLevel level, BlockPos pos) {
+        BlockState s = level.getBlockState(pos);
+        if (!(s.getBlock() instanceof BreakerBlock) || s.getValue(OPEN)) return;
+        level.setBlock(pos, s.setValue(OPEN, true), 3);
+        if (level.getBlockEntity(pos) instanceof BreakerBlockEntity be) be.setTripped(false);
+        level.playSound(null, pos, io.github.muxue1230.mi.core.registry.MiSounds.BREAKER_TRIP.get(), SoundSource.BLOCKS, 0.7f, 1.1f);
         LineNetworks.get(level).invalidate(pos);
     }
 
     @Override
     protected ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player,
                                               InteractionHand hand, BlockHitResult hit) {
+        if (io.github.muxue1230.mi.machines.control.DataLabels.nameTag(stack, level, pos, player)) {
+            return ItemInteractionResult.sidedSuccess(level.isClientSide);
+        }
         if (!stack.is(MiMultiblock.WRENCH.get())) return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
         if (level instanceof ServerLevel sl) {
             BlockState next = state.setValue(SETTING, (state.getValue(SETTING) + 1) % 4);
@@ -131,5 +169,86 @@ public class BreakerBlock extends LineBlock {
             }
         }
         return InteractionResult.sidedSuccess(level.isClientSide);
+    }
+
+    public static class BreakerBlockEntity extends BlockEntity implements io.github.muxue1230.mi.api.control.ControlPoint {
+        private String label = "";
+        private boolean tripped;
+
+        public BreakerBlockEntity(BlockPos pos, BlockState state) {
+            super(io.github.muxue1230.mi.machines.MiControl.BREAKER_BLOCK_ENTITY.get(), pos, state);
+        }
+
+        @Override
+        public String label() {
+            return label;
+        }
+
+        @Override
+        public void setLabel(String l) {
+            label = l == null ? "" : l.trim();
+            setChanged();
+            io.github.muxue1230.mi.machines.control.DataNetwork.changed();
+        }
+
+        public boolean tripped() {
+            return tripped;
+        }
+
+        void setTripped(boolean tripped) {
+            if (this.tripped != tripped) {
+                this.tripped = tripped;
+                setChanged();
+            }
+        }
+
+        @Override
+        public double readControl(String field) {
+            BlockState s = getBlockState();
+            return switch (field) {
+                case "", "CLOSED" -> s.getValue(OPEN) ? 0 : 1;
+                case "OPEN" -> s.getValue(OPEN) ? 1 : 0;
+                case "TRIPPED" -> tripped ? 1 : 0;
+                case "SETTING" -> s.getValue(SETTING);
+                case "POWER" -> s.getBlock() instanceof BreakerBlock b ? b.tripPower(s) : 0;
+                default -> Double.NaN;
+            };
+        }
+
+        @Override
+        public boolean writeControl(String field, double value) {
+            if (!(level instanceof ServerLevel sl)) return false;
+            BlockState s = getBlockState();
+            switch (field) {
+                case "CLOSE" -> {
+                    if (value != 0) BreakerBlock.tryClose(sl, worldPosition, null);
+                }
+                case "OPEN" -> {
+                    if (value != 0 && s.getBlock() instanceof BreakerBlock b) b.remoteOpen(sl, worldPosition);
+                }
+                case "SETTING" -> {
+                    int next = (int) Math.clamp(Math.round(value), 0, 3);
+                    if (s.getValue(SETTING) != next) sl.setBlock(worldPosition, s.setValue(SETTING, next), 3);
+                }
+                default -> {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        @Override
+        protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+            super.saveAdditional(tag, registries);
+            if (!label.isEmpty()) tag.putString("label", label);
+            if (tripped) tag.putBoolean("tripped", true);
+        }
+
+        @Override
+        protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+            super.loadAdditional(tag, registries);
+            label = tag.getString("label");
+            tripped = tag.getBoolean("tripped");
+        }
     }
 }
