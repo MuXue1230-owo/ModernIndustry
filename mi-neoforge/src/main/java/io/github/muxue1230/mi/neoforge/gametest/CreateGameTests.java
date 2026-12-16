@@ -27,31 +27,29 @@ public final class CreateGameTests {
     /** 现代工业 → Create：创造模式电动机 120 rpm 带动耦合器，Create 一侧也是 120 rpm、提供应力。 */
     @GameTest(template = TEMPLATE, timeoutTicks = 100)
     public static void couplerExportsToCreate(GameTestHelper h) {
-        if (!MiCompat.active("create")) {
-            h.succeed();
-            return;
-        }
+        if (!CompatTestGuard.requireAdapter(h, "create", "CreateGameTests.couplerExportsToCreate")) return;
         Probe.export(h);
     }
 
     /** Create → 现代工业：Create 创造马达带动耦合器，现代工业齿轮箱收到同样的转速。 */
     @GameTest(template = TEMPLATE, timeoutTicks = 100)
     public static void couplerImportsFromCreate(GameTestHelper h) {
-        if (!MiCompat.active("create")) {
-            h.succeed();
-            return;
-        }
+        if (!CompatTestGuard.requireAdapter(h, "create", "CreateGameTests.couplerImportsFromCreate")) return;
         Probe.imports(h);
     }
 
     /** 现代工业 → Create，中间隔一段现代工业传动轴。 */
     @GameTest(template = TEMPLATE, timeoutTicks = 200)
     public static void couplerExportsThroughShaft(GameTestHelper h) {
-        if (!MiCompat.active("create")) {
-            h.succeed();
-            return;
-        }
+        if (!CompatTestGuard.requireAdapter(h, "create", "CreateGameTests.couplerExportsThroughShaft")) return;
         Probe.exportShaft(h);
+    }
+
+    /** G3 验收：在配置中关闭 create 适配器时，耦合器方块仍已注册但停止动力传输。 */
+    @GameTest(template = TEMPLATE, timeoutTicks = 60)
+    public static void couplerDisabledWhenConfigOff(GameTestHelper h) {
+        if (!CompatTestGuard.requireAdapter(h, "create", "CreateGameTests.couplerDisabledWhenConfigOff")) return;
+        Probe.disabledConfig(h);
     }
 
     /** 引用 Create 类的部分单独放，没装 Create 时不加载。 */
@@ -103,6 +101,26 @@ public final class CreateGameTests {
                 check(h, Math.round(rpm) == Math.round(Math.abs(c.getSpeed())), "齿轮箱输入应等于 Create 转速 " + c.getSpeed() + "，实际 " + rpm);
                 h.succeed();
             });
+        }
+
+        static void disabledConfig(GameTestHelper h) {
+            BlockPos pos = h.absolutePos(new BlockPos(2, 1, 2));
+            put(h, pos, io.github.muxue1230.mi.neoforge.compat.create.CreateCompat.POWER_COUPLER.get().defaultBlockState()
+                    .setValue(BlockStateProperties.FACING, Direction.EAST));
+            var c = (io.github.muxue1230.mi.neoforge.compat.create.PowerCouplerBlockEntity) h.getLevel().getBlockEntity(pos);
+            check(h, c != null, "耦合器方块实体应已注册");
+            MiCompat.setEnabledOverrideForTest("create", false);
+            try {
+                check(h, c.endpoint(io.github.muxue1230.mi.api.energy.EnergyMedium.MECHANICAL, Direction.WEST) == null,
+                        "配置关闭时耦合器不应暴露机械能端点");
+                check(h, c.getGeneratedSpeed() == 0f, "配置关闭时耦合器转速应为 0");
+                check(h, c.calculateAddedStressCapacity() == 0f, "配置关闭时耦合器应力容量应为 0");
+                check(h, c.calculateStressApplied() == 0f, "配置关闭时耦合器应力影响应为 0");
+                check(h, !c.guiButton(null, 1), "配置关闭时耦合器界面切换按钮应被禁用");
+            } finally {
+                MiCompat.setEnabledOverrideForTest("create", null);
+            }
+            h.succeed();
         }
     }
 }

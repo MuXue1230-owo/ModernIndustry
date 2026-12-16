@@ -15,7 +15,7 @@ public final class CreateWorldHook {
     private CreateWorldHook() {}
 
     public static void onInit(ScreenEvent.Init.Post event) {
-        if (!(event.getScreen() instanceof CreateWorldScreen screen) || MiCompat.activeAdapters().isEmpty()) return;
+        if (!(event.getScreen() instanceof CreateWorldScreen screen) || MiCompat.balanceAdapters().isEmpty()) return;
         button = Button.builder(Component.translatable("mi.compat.button"), b -> screen.getMinecraft().setScreen(new CompatBalanceScreen(screen)))
                 .bounds(0, 0, 210, 20).build();
         button.visible = false;

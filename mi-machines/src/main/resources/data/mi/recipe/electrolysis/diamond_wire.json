@@ -10,7 +10,7 @@
     },
     {
       "ingredient": {
-        "tag": "c:dusts/diamond"
+        "item": "mi:diamond_dust"
       },
       "count": 1
     }

@@ -42,12 +42,21 @@ neoForge {
             // 性能基准：gradlew :mi-neoforge:runGameTestServer -Pmi_bench=1000
             if (project.hasProperty('mi_bench')) systemProperty 'mi.bench', project.property('mi_bench')
             if (project.hasProperty('mi_bench_grid')) systemProperty 'mi.bench.grid', project.property('mi_bench_grid')
+            def expected = []
+            def allCompat = project.hasProperty('with_compat')
+            if (allCompat || project.hasProperty('with_create')) expected << 'create'
+            if (allCompat || project.hasProperty('with_mekanism')) expected << 'mekanism'
+            if (allCompat || project.hasProperty('with_ie')) expected << 'immersiveengineering'
+            if (allCompat || project.hasProperty('with_ae2')) expected << 'ae2'
+            if (!expected.isEmpty()) systemProperty 'mi.expectedCompat', expected.join(',')
         }
         configureEach {
             systemProperty 'forge.logging.markers', 'REGISTRIES'
             logLevel = org.slf4j.event.Level.INFO
         }
     }
+
+    addModdingDependenciesTo(sourceSets.test)
 
     // 开发环境中，所有通用模块的源集都算作同一个模组 "mi"
     mods {

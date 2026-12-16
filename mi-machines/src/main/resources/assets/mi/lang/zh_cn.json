@@ -763,6 +763,7 @@
   "mi.coupler.overstressed": "Create 网络过载，没有传动力",
   "mi.coupler.to_import": "改为 Create → 现代工业",
   "mi.coupler.to_export": "改为现代工业 → Create",
+  "mi.coupler.disabled": "Create 适配器已在 mi-common.toml 中关闭",
   "mi.gui.current_type": "电流类型",
   "mi.current.ac": "交流",
   "mi.current.dc": "直流",

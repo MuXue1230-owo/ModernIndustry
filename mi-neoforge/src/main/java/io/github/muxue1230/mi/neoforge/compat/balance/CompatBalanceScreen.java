@@ -23,14 +23,14 @@ public final class CompatBalanceScreen extends Screen {
         super(Component.translatable("mi.compat.screen.title"));
         this.parent = parent;
         List<String> enabled = parent.getUiState().getSettings().dataConfiguration().dataPacks().getEnabled();
-        for (MiCompat.Adapter a : MiCompat.activeAdapters()) choice.put(a.modId(), CompatBalance.tierOf(a.modId(), enabled));
+        for (MiCompat.Adapter a : MiCompat.balanceAdapters()) choice.put(a.modId(), CompatBalance.tierOf(a.modId(), enabled));
     }
 
     @Override
     protected void init() {
         int y = 54;
         int x = width / 2 - 155;
-        for (MiCompat.Adapter a : MiCompat.activeAdapters()) {
+        for (MiCompat.Adapter a : MiCompat.balanceAdapters()) {
             String mod = a.modId();
             addRenderableWidget(CycleButton.builder(CompatBalance.Tier::label)
                     .withValues(CompatBalance.Tier.values())

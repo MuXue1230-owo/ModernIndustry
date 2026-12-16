@@ -31,7 +31,11 @@ public final class CreateCompat {
 
     private CreateCompat() {}
 
-    public static void init(IEventBus modBus) {
+    /**
+     * 仅按「Create 是否安装」注册方块/物品/方块实体与客户端渲染，与 mi-common.toml 开关脱钩（避免双端注册表不一致）。
+     * 运行期行为由 {@link io.github.muxue1230.mi.neoforge.compat.MiCompat#active(String)} 控制。
+     */
+    public static void registerContent(IEventBus modBus) {
         POWER_COUPLER = MiRegistries.BLOCKS.register("power_coupler", () -> new PowerCouplerBlock(
                 BlockBehaviour.Properties.of().mapColor(MapColor.METAL).strength(5f, 6f).sound(SoundType.METAL)
                         .requiresCorrectToolForDrops().noOcclusion()));

@@ -27,20 +27,14 @@ public final class MekanismGameTests {
     /** 对照表里每种化学品都对得上现代工业的流体；流体口里的氢气对 Mekanism 显示为 mekanism:hydrogen。 */
     @GameTest(template = TEMPLATE)
     public static void fluidPortExposesChemicals(GameTestHelper h) {
-        if (!MiCompat.active("mekanism")) {
-            h.succeed();
-            return;
-        }
+        if (!CompatTestGuard.requireAdapter(h, "mekanism", "MekanismGameTests.fluidPortExposesChemicals")) return;
         Probe.run(h);
     }
 
     /** 并网变流器送出模式往相邻的 Mekanism 通用线缆推 FE（代码放置的能量立方各面默认关闭，所以用线缆测）。 */
     @GameTest(template = TEMPLATE, timeoutTicks = 100)
     public static void converterPushesIntoMekanism(GameTestHelper h) {
-        if (!MiCompat.active("mekanism")) {
-            h.succeed();
-            return;
-        }
+        if (!CompatTestGuard.requireAdapter(h, "mekanism", "MekanismGameTests.converterPushesIntoMekanism")) return;
         BlockPos pos = h.absolutePos(new BlockPos(2, 1, 2));
         ProcessGameTests.put(h, pos, io.github.muxue1230.mi.machines.MiPower.GRID_TIE_CONVERTER.get().defaultBlockState());
         var c = (io.github.muxue1230.mi.machines.power.GridTieConverterBlock.ConverterBlockEntity) h.getLevel().getBlockEntity(pos);

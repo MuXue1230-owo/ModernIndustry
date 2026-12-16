@@ -110,13 +110,14 @@ public class PowerCouplerBlockEntity extends GeneratingKineticBlockEntity implem
 
     @Override
     public @Nullable EnergyEndpoint endpoint(EnergyMedium medium, Direction side) {
+        if (!io.github.muxue1230.mi.neoforge.compat.MiCompat.active("create")) return null;
         if (!medium.equals(EnergyMedium.MECHANICAL) || side != facing().getOpposite()) return null;
         return export ? miInput : miOutput;
     }
 
     /** 并入时 Create 那边按当前转速交出的功率 W。 */
     private double importWatts() {
-        if (export || overStressed) return 0;
+        if (export || overStressed || !io.github.muxue1230.mi.neoforge.compat.MiCompat.active("create")) return 0;
         return CreateCompat.impactPerRpm * Math.abs(getSpeed()) * CreateCompat.wattsPerSu;
     }
 
@@ -128,12 +129,16 @@ public class PowerCouplerBlockEntity extends GeneratingKineticBlockEntity implem
 
     @Override
     public float getGeneratedSpeed() {
-        if (!export) return 0;
+        if (!export || !io.github.muxue1230.mi.neoforge.compat.MiCompat.active("create")) return 0;
         return (float) Math.min(MAX_RPM, Math.round(miRpm()));
     }
 
     @Override
     public float calculateAddedStressCapacity() {
+        if (!io.github.muxue1230.mi.neoforge.compat.MiCompat.active("create")) {
+            lastCapacityProvided = 0;
+            return 0;
+        }
         float speed = Math.abs(getGeneratedSpeed());
         float perRpm = export && speed > 0 ? offeredSu / speed : 0;
         lastCapacityProvided = perRpm;
@@ -142,6 +147,10 @@ public class PowerCouplerBlockEntity extends GeneratingKineticBlockEntity implem
 
     @Override
     public float calculateStressApplied() {
+        if (!io.github.muxue1230.mi.neoforge.compat.MiCompat.active("create")) {
+            lastStressApplied = 0;
+            return 0;
+        }
         float impact = export ? 0 : (float) CreateCompat.impactPerRpm;
         lastStressApplied = impact;
         return impact;
@@ -151,6 +160,15 @@ public class PowerCouplerBlockEntity extends GeneratingKineticBlockEntity implem
     public void tick() {
         super.tick();
         if (!(level instanceof ServerLevel sl)) return;
+        if (!io.github.muxue1230.mi.neoforge.compat.MiCompat.active("create")) {
+            if (offeredSu != 0 || getGeneratedSpeed() != 0) {
+                offeredSu = 0;
+                drawnWatts = 0;
+                sentWatts = 0;
+                updateGeneratedRotation();
+            }
+            return;
+        }
         if (export) tickExport(sl);
         else tickImport(sl);
         LineNetworks.get(sl).pump(worldPosition, EnergyMedium.MECHANICAL);
@@ -218,6 +236,10 @@ public class PowerCouplerBlockEntity extends GeneratingKineticBlockEntity implem
 
     @Override
     public void writeGui(GuiWriter out) {
+        if (!io.github.muxue1230.mi.neoforge.compat.MiCompat.active("create")) {
+            out.line(Component.translatable("mi.coupler.disabled"));
+            return;
+        }
         out.value(Component.translatable("mi.coupler.mode"), Component.translatable(export ? "mi.coupler.export" : "mi.coupler.import"));
         out.value(Component.translatable("mi.coupler.mi_rpm"), String.format(Locale.ROOT, "%.0f rpm", export ? miRpm() : Math.abs(getSpeed())));
         out.value(Component.translatable("mi.coupler.create_rpm"), String.format(Locale.ROOT, "%.0f rpm", Math.abs(getSpeed())));
@@ -235,6 +257,7 @@ public class PowerCouplerBlockEntity extends GeneratingKineticBlockEntity implem
 
     @Override
     public boolean guiButton(ServerPlayer player, int id) {
+        if (!io.github.muxue1230.mi.neoforge.compat.MiCompat.active("create")) return false;
         if (id != 1) return false;
         toggle();
         return true;

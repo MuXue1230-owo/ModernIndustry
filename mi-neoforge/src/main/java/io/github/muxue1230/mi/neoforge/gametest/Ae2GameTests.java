@@ -26,10 +26,7 @@ public final class Ae2GameTests {
     /** 创造能源元件 + ME 驱动器（插 1k 存储元件）组成的网络：现代工业的库存接口从驱动器和元件上都能读到整个网络的物品。 */
     @GameTest(template = TEMPLATE, timeoutTicks = 120)
     public static void inventoryReadsMeNetwork(GameTestHelper h) {
-        if (!MiCompat.active("ae2")) {
-            h.succeed();
-            return;
-        }
+        if (!CompatTestGuard.requireAdapter(h, "ae2", "Ae2GameTests.inventoryReadsMeNetwork")) return;
         Probe.run(h);
     }
 

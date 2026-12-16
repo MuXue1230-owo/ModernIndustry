@@ -107,7 +107,8 @@ public final class MiNeoForgeConfig {
         MiServerConfig.dropStacksPerTick = DROP_STACKS.get();
         io.github.muxue1230.mi.machines.power.GridTieConverterBlock.joulesPerUnit = FE_JOULES.get();
         io.github.muxue1230.mi.machines.power.GridTieConverterBlock.loss = FE_LOSS.get();
-        if (io.github.muxue1230.mi.neoforge.compat.MiCompat.active("create")) applyCreate();
+        if (io.github.muxue1230.mi.neoforge.compat.MiCompat.loaded("create")
+                && !io.github.muxue1230.mi.neoforge.compat.MiCompat.failed("create")) applyCreate();
     }
 
     private static void applyCreate() {

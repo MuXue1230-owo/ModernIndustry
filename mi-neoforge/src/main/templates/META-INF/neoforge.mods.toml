@@ -53,27 +53,27 @@ file="META-INF/accesstransformer.cfg"
 [[dependencies.${mod_id}]]
     modId="create"
     type="optional"
-    versionRange="[0,)"
+    versionRange="[6.0.11,7)"
     ordering="AFTER"
     side="BOTH"
 
 [[dependencies.${mod_id}]]
     modId="mekanism"
     type="optional"
-    versionRange="[0,)"
+    versionRange="[10.7.19,10.8)"
     ordering="AFTER"
     side="BOTH"
 
 [[dependencies.${mod_id}]]
     modId="immersiveengineering"
     type="optional"
-    versionRange="[0,)"
+    versionRange="[12.4.2,13)"
     ordering="AFTER"
     side="BOTH"
 
 [[dependencies.${mod_id}]]
     modId="ae2"
     type="optional"
-    versionRange="[0,)"
+    versionRange="[19.2.20,20)"
     ordering="AFTER"
     side="BOTH"

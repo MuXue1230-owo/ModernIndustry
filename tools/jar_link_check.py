@@ -64,9 +64,29 @@ def constant_pool(data):
     return refs
 
 
+FORBIDDEN_PREFIXES = (
+    "com/simibubi/create/",
+    "mekanism/",
+    "blusunrize/",
+    "appeng/",
+    "dev/emi/",
+    "dev/latvian/",
+    "com/refinedmods/",
+    "mezz/jei/",
+    "snownee/jade/",
+    "net/createmod/ponder/",
+)
+
+
 def main(path):
     with zipfile.ZipFile(path) as jar:
         classes = {n[:-6] for n in jar.namelist() if n.endswith(".class")}
+        leaked = sorted(c for c in classes if any(c.startswith(p) for p in FORBIDDEN_PREFIXES))
+        if leaked:
+            print(f"{path}：发布 jar 误打入了 {len(leaked)} 个第三方模组类：")
+            for c in leaked[:20]:
+                print(f"  {c}")
+            return 1
         missing = {}
         for name in sorted(classes):
             if not name.startswith(PREFIX):
@@ -80,7 +100,7 @@ def main(path):
         for ref, users in sorted(missing.items()):
             print(f"  {ref}  ← {', '.join(users[:5])}{' …' if len(users) > 5 else ''}")
         return 1
-    print(f"{path}：{own} 个类，模组内引用全部能在 jar 里找到")
+    print(f"{path}：{own} 个类，模组内引用全部能在 jar 里找到，且无第三方模组类泄漏")
     return 0
 
 

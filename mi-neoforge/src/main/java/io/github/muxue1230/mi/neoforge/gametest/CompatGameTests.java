@@ -76,4 +76,16 @@ public final class CompatGameTests {
         check(h, CompatBalance.tierOf("create", n) == CompatBalance.Tier.NATIVE && n.equals(base), "原始数值应去掉两个包");
         h.succeed();
     }
+
+    /** G4 验收：有平衡内容的模组有真实平衡包，AE2 没有空壳平衡包也不出现在平衡适配器列表里。 */
+    @GameTest(template = TEMPLATE)
+    public static void balancePacksMatchRealContent(GameTestHelper h) {
+        check(h, CompatBalance.hasPack("create_balanced"), "create_balanced 应包含实际配方文件");
+        check(h, CompatBalance.hasPack("mekanism_balanced"), "mekanism_balanced 应包含实际配方文件");
+        check(h, CompatBalance.hasPack("immersiveengineering_balanced"), "immersiveengineering_balanced 应包含实际配方文件");
+        check(h, !CompatBalance.hasPack("ae2_balanced"), "ae2 不应存在空壳平衡包");
+        check(h, io.github.muxue1230.mi.neoforge.compat.MiCompat.balanceAdapters().stream()
+                .noneMatch(a -> a.modId().equals("ae2")), "ae2 不应出现在平衡适配器列表中");
+        h.succeed();
+    }
 }

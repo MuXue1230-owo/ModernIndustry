@@ -763,6 +763,7 @@
   "mi.coupler.overstressed": "Create network overstressed: nothing transferred",
   "mi.coupler.to_import": "Switch to Create → MI",
   "mi.coupler.to_export": "Switch to MI → Create",
+  "mi.coupler.disabled": "Create adapter is disabled in mi-common.toml",
   "mi.gui.current_type": "Current",
   "mi.current.ac": "AC",
   "mi.current.dc": "DC",

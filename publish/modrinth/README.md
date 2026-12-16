@@ -27,7 +27,7 @@
 - **版本号**：`0.3.1`，名称 `0.3.1`，渠道 **Release**（想先小范围试玩可以选 Beta）
 - **加载器**：NeoForge
 - **游戏版本**：1.21.1
-- **依赖**（全部 Optional）：JEI、Jade、Patchouli、Ponder、Create、Mekanism、Immersive Engineering、Applied Energistics 2
+- **依赖**（全部 Optional）：JEI、Jade、Patchouli、Create、Mekanism、Immersive Engineering、Applied Energistics 2（注：Ponder 1.21.1 已随 Create 内置，Modrinth 上无 Create 团队官方独立 Ponder 项目，勿挂第三方 `the-ponderer`）
 - **文件**：`modern-industry-neoforge-0.3.1.jar`（主文件）
 
 ## 画廊

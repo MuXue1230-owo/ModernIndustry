@@ -32,9 +32,8 @@ ORE_GROUND = {b: ("deepslate" if b.startswith("deepslate_") else "netherrack" if
 # 矿石掉落物（闪锌矿、铝土矿……）不挂 c:raw_materials：别的模组会把「粗矿」直接放进熔炉炼成锭，
 # 那样就绕过了现代工业的焙烧、拜耳法这些工序。反过来，现代工业的破碎机另加配方接收别的模组的粗矿（见 gen_mvp.py）。
 RAW = {}
-# 非金属材料
-GEMS = {"mi:fluorite": "c:gems/fluorite", "mi:rock_salt": "c:dusts/salt", "mi:lead_ingot": "c:ingots/lead",
-        "mi:diamond_dust": "c:dusts/diamond"}
+# 非金属材料（注意：mi:diamond_dust 是 1 钻石碎 4 份的研磨粉，不能挂 c:dusts/diamond，否则 Mekanism 1 粉→1 钻石会 4 倍刷钻石）
+GEMS = {"mi:fluorite": "c:gems/fluorite", "mi:rock_salt": "c:dusts/salt", "mi:lead_ingot": "c:ingots/lead"}
 
 
 def _materials():
