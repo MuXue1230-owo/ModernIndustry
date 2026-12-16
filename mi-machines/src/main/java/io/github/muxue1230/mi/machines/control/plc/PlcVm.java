@@ -5,6 +5,7 @@ import io.github.muxue1230.mi.machines.control.plc.vm.PlcBytecode;
 import io.github.muxue1230.mi.machines.control.plc.vm.PlcBytecode.FbDesc;
 import io.github.muxue1230.mi.machines.control.plc.vm.PlcBytecode.SfcStep;
 import io.github.muxue1230.mi.machines.control.plc.vm.PlcBytecode.SfcTrans;
+import io.github.muxue1230.mi.machines.control.plc.vm.PlcBytecode.SubDesc;
 import io.github.muxue1230.mi.machines.control.plc.vm.PlcCompiler;
 import net.minecraft.nbt.CompoundTag;
 import org.jetbrains.annotations.Nullable;
@@ -51,16 +52,18 @@ public final class PlcVm {
 
     public enum CallStatus { DONE, PENDING, FAILED }
 
-    /** 显式调用帧（为 M5c 自定义函数 / M5d 挂起态预留）。 */
+    /** 显式调用帧（M5c 自定义函数/功能块递归 & M5d 挂起态）。 */
     public static final class Frame {
         public int returnPc;
-        public int baseLocal;
-        public int baseSp;
+        public int prevBaseLocal;
+        public int prevLocalTop;
+        public @Nullable String prevFbInstance;
+        public boolean isFb;
     }
 
     private static final int INITIAL_STACK = 256;
     private static final int MAX_STACK = 4096;
-    private static final int INITIAL_FRAMES = 64;
+    private static final int MAX_FRAMES_HARD = 256;
 
     private final Map<String, Double> mem = new LinkedHashMap<>();
     /**
@@ -81,14 +84,19 @@ public final class PlcVm {
     // 显式字节码执行状态（可暂停/序列化骨架）
     private double[] stack = new double[INITIAL_STACK];
     private int sp;
-    private double[] locals = new double[32];
-    private final Frame[] frames = new Frame[INITIAL_FRAMES];
+    private double[] locals = new double[64];
+    private int baseLocal;
+    private int localTop;
+    private @Nullable String currentFb;
+    private final Frame[] frames = new Frame[MAX_FRAMES_HARD];
     private int fp;
     private int pc;
 
     private Io io;
     private double dt;
     private int instructionLimit = PlcProgram.MAX_INSTRUCTIONS;
+    private int maxCallDepth = PlcHardware.RAM_1.maxCallDepth();
+    private int maxRamCells = PlcHardware.RAM_1.cells();
     private int used;
     private boolean watchdog;
     private boolean indexFault;
@@ -113,6 +121,15 @@ public final class PlcVm {
 
     public int instructionLimit() {
         return instructionLimit;
+    }
+
+    public void setRamLimits(int cells, int callDepth) {
+        this.maxRamCells = Math.max(1, cells);
+        this.maxCallDepth = Math.max(1, Math.min(MAX_FRAMES_HARD, callDepth));
+    }
+
+    public int maxCallDepth() {
+        return maxCallDepth;
     }
 
     /** 最近一次扫描实际消耗的指令预算（供 M5b .scan_used 与双跑回归验证）。 */
@@ -313,7 +330,7 @@ public final class PlcVm {
         forced.forEach((k, v) -> {
             if (mem.containsKey(k)) mem.put(k, v);
         });
-        used = program.cost();
+        used = program.mainCost();
         watchdog = false;
         indexFault = false;
         stackFault = false;
@@ -382,9 +399,20 @@ public final class PlcVm {
         return sp > 0 ? stack[--sp] : 0.0;
     }
 
+    private void ensureLocals(int needed) {
+        if (needed > locals.length) {
+            int next = Math.max(needed, locals.length * 2);
+            locals = Arrays.copyOf(locals, next);
+        }
+    }
+
     private void runFrom(int startPc) {
         sp = 0;
         fp = 0;
+        baseLocal = 0;
+        localTop = bytecode.localCount();
+        ensureLocals(localTop + 16);
+        currentFb = null;
         pc = startPc;
         byte[] ops = bytecode.ops();
         int[] a1 = bytecode.arg1();
@@ -392,6 +420,7 @@ public final class PlcVm {
         double[] nums = bytecode.numPool();
         String[] strs = bytecode.strPool();
         FbDesc[] fbs = bytecode.fbPool();
+        SubDesc[] subs = bytecode.subPool();
 
         while (pc < ops.length) {
             byte op = ops[pc];
@@ -404,8 +433,18 @@ public final class PlcVm {
                 case OP_PUSH_NUM -> push(nums[x]);
                 case OP_POP -> pop();
                 case OP_DUP -> push(sp > 0 ? stack[sp - 1] : 0.0);
-                case OP_LOAD_LOCAL -> push(locals[x]);
-                case OP_STORE_LOCAL -> locals[x] = pop();
+                case OP_LOAD_LOCAL -> push(locals[baseLocal + x]);
+                case OP_STORE_LOCAL -> locals[baseLocal + x] = pop();
+                case OP_LOAD_FB_FIELD -> {
+                    String key = currentFb + "." + strs[x];
+                    Double pinned = forced.get(key);
+                    push(pinned != null ? pinned : mem.getOrDefault(key, 0.0));
+                }
+                case OP_STORE_FB_FIELD -> {
+                    String key = currentFb + "." + strs[x];
+                    double val = pop();
+                    mem.put(key, forced.getOrDefault(key, val));
+                }
                 case OP_LOAD_REF -> push(readRef(strs[x], y < 0 ? null : strs[y]));
                 case OP_STORE_REF -> writeRef(strs[x], y < 0 ? null : strs[y], pop());
                 case OP_LOAD_ARR -> push(readArr(strs[x], pop()));
@@ -493,6 +532,56 @@ public final class PlcVm {
                     }
                 }
                 case OP_FB_EXEC -> execFb(fbs[x]);
+                case OP_CALL_SUB -> {
+                    SubDesc sub = subs[x];
+                    used += 2 + sub.paramCount() + sub.bodyCost();
+                    if (used > instructionLimit) throw WATCHDOG_FAULT;
+                    if (fp >= maxCallDepth || fp >= frames.length) throw STACK_FAULT;
+                    int newBase = localTop;
+                    int newTop = newBase + sub.localCount();
+                    if (newTop > maxRamCells) throw STACK_FAULT;
+                    ensureLocals(newTop);
+                    Arrays.fill(locals, newBase, newTop, 0.0);
+                    Frame f = frames[fp++];
+                    f.returnPc = pc;
+                    f.prevBaseLocal = baseLocal;
+                    f.prevLocalTop = localTop;
+                    f.prevFbInstance = currentFb;
+                    f.isFb = sub.isFb();
+                    if (sub.isFb()) {
+                        String inst = strs[y];
+                        String[] inNames = sub.inputNames();
+                        for (int k = inNames.length - 1; k >= 0; k--) {
+                            double val = pop();
+                            String key = inst + "." + inNames[k];
+                            mem.put(key, forced.getOrDefault(key, val));
+                        }
+                        String[] initK = sub.stateInitKeys();
+                        double[] initV = sub.stateInitVals();
+                        for (int k = 0; k < initK.length; k++) {
+                            mem.putIfAbsent(inst + "." + initK[k], initV[k]);
+                        }
+                        currentFb = inst;
+                    } else {
+                        for (int k = sub.paramCount(); k >= 1; k--) {
+                            locals[newBase + k] = pop();
+                        }
+                        currentFb = null;
+                    }
+                    baseLocal = newBase;
+                    localTop = newTop;
+                    pc = sub.entryPc();
+                }
+                case OP_RET -> {
+                    if (fp <= 0) return;
+                    Frame f = frames[--fp];
+                    double retVal = f.isFb ? 0.0 : locals[baseLocal];
+                    baseLocal = f.prevBaseLocal;
+                    localTop = f.prevLocalTop;
+                    currentFb = f.prevFbInstance;
+                    pc = f.returnPc;
+                    if (!f.isFb) push(retVal);
+                }
                 default -> {}
             }
         }

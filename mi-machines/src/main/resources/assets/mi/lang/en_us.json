@@ -1823,6 +1823,7 @@
   "mi.plc.fault.hardware_missing": "Missing hardware: %s",
   "mi.plc.fault.power": "Halted: LV power starved",
   "mi.plc.fault.ram": "Out of RAM: %d / %d cells",
+  "mi.plc.fault.stack": "Call stack overflow (exceeded RAM depth limit)",
   "mi.plc.rom.empty": "Empty ROM (capacity %d)",
   "mi.plc.rom.used": "Program size: %d / %d",
   "mi.plc.rom.missing": "Insert a ROM into the main ROM slot first",

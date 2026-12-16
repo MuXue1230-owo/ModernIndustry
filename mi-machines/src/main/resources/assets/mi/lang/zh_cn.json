@@ -1823,6 +1823,7 @@
   "mi.plc.fault.hardware_missing": "缺少部件：%s",
   "mi.plc.fault.power": "停机：LV 供电不足",
   "mi.plc.fault.ram": "内存不足：%d / %d 格",
+  "mi.plc.fault.stack": "调用栈溢出（超出 RAM 栈深上限）",
   "mi.plc.rom.empty": "空 ROM（容量 %d 条）",
   "mi.plc.rom.used": "程序占用：%d / %d 条",
   "mi.plc.rom.missing": "请先在主 ROM 槽插入 ROM",

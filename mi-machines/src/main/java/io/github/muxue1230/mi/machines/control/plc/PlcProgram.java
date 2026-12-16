@@ -44,11 +44,14 @@ public final class PlcProgram {
 
     // ---------------- 表达式 ----------------
 
-    public sealed interface Expr permits Num, Str, Ref, Unary, Binary, Fn {}
+    public sealed interface Expr permits Num, Str, Ref, Unary, Binary, Fn, UserCallExpr {}
 
     public record Num(double value) implements Expr {}
 
     public record Str(String value) implements Expr {}
+
+    /** 自定义函数调用表达式（M5c）：支持位置参数与命名参数。 */
+    public record UserCallExpr(String name, List<Expr> positionalArgs, Map<String, Expr> namedArgs) implements Expr {}
 
     /** 数组下标范围 0 … ARRAY_SIZE-1（每个数组最多 64 个元素，只存在 PLC 内存里）。 */
     public static final int ARRAY_SIZE = 64;
@@ -85,7 +88,25 @@ public final class PlcProgram {
 
     // ---------------- 语句 ----------------
 
-    public sealed interface Stmt permits Assign, Act, FbCall, Rung, If, Case, For, While, Repeat, Exit {}
+    public sealed interface Stmt permits Assign, Act, FbCall, UserFbCall, Rung, If, Case, For, While, Repeat, Exit {}
+
+    /** 自定义功能块调用语句（M5c）：ST {@code inst(pv := ...)} / FBD {@code inst := MyFb(...)} / 梯形图 {@code {MyFb inst ...}}。 */
+    public record UserFbCall(String instance, String fbType, List<Expr> positionalArgs, Map<String, Expr> namedArgs) implements Stmt {}
+
+    /** 自定义函数定义（M5c）：局部栈帧、不跨调用保留。 */
+    public record FuncDef(String name, List<String> inputs, List<String> locals, Map<String, Double> initialLocals,
+                          List<Stmt> body, int bodyCost, boolean externalRom) {}
+
+    /** 自定义功能块定义（M5c）：有状态实例，字段常驻 RAM。 */
+    public record FbDef(String name, List<String> inputs, List<String> outputs, List<String> stateVars,
+                        Map<String, Double> initialStates, List<Stmt> body, int bodyCost, boolean externalRom) {
+        public int fieldCount() {
+            return inputs.size() + outputs.size() + stateVars.size();
+        }
+    }
+
+    /** {@code #@use} 解析结果：source 为库源码，externalRom 为真表示来自中控库 ROM（不重复计入主 ROM 容量，D32）。 */
+    public record LibrarySource(String source, boolean externalRom) {}
 
     // ---- 结构化文本（ST）：跨行的块语句 ----
 
@@ -133,8 +154,13 @@ public final class PlcProgram {
      */
     public record Element(String kind, Expr expr, String label, @Nullable String edgeKey) implements Contact {}
 
-    /** 梯形图输出。kind：COIL、NCOIL、SET、RESET、MOVE（条件成立时赋值）、ACT（动作）、FB（功能块，能流接主输入）。 */
-    public record Out(String kind, @Nullable Ref target, @Nullable Expr value, @Nullable Act act, @Nullable FbCall fb) {}
+    /** 梯形图输出。kind：COIL、NCOIL、SET、RESET、MOVE（条件成立时赋值）、ACT（动作）、FB（内置功能块）、USER_FB（自定义功能块）。 */
+    public record Out(String kind, @Nullable Ref target, @Nullable Expr value, @Nullable Act act, @Nullable FbCall fb,
+                      @Nullable UserFbCall userFb) {
+        public Out(String kind, @Nullable Ref target, @Nullable Expr value, @Nullable Act act, @Nullable FbCall fb) {
+            this(kind, target, value, act, fb, null);
+        }
+    }
 
     // ---------------- 顺序功能图 ----------------
 
@@ -158,27 +184,42 @@ public final class PlcProgram {
     private final Map<String, Double> initial;
     private final Set<String> written;
     private final Map<String, ArrayDecl> arrays;
+    private final Map<String, FuncDef> functions;
+    private final Map<String, FbDef> functionBlocks;
+    private final Map<String, String> fbInstances;
+    private final List<String> unresolvedUses;
+    private final boolean usesExternalRom;
     private final int staticRamCells;
     private final List<Error> errors;
     private final int scanTicks;
     private final int cost;
+    private final int mainCost;
 
     private PlcProgram(List<Network> networks, List<Step> steps, List<Transition> transitions, Map<String, Double> initial,
-                       Set<String> written, Map<String, ArrayDecl> arrays, int staticRamCells,
-                       List<Error> errors, int scanTicks, int cost) {
+                       Set<String> written, Map<String, ArrayDecl> arrays,
+                       Map<String, FuncDef> functions, Map<String, FbDef> functionBlocks, Map<String, String> fbInstances,
+                       List<String> unresolvedUses, boolean usesExternalRom,
+                       int staticRamCells, List<Error> errors, int scanTicks, int cost, int mainCost) {
         this.networks = List.copyOf(networks);
         this.steps = List.copyOf(steps);
         this.transitions = List.copyOf(transitions);
         this.initial = Map.copyOf(initial);
         this.written = Set.copyOf(written);
         this.arrays = Map.copyOf(arrays);
+        this.functions = Map.copyOf(functions);
+        this.functionBlocks = Map.copyOf(functionBlocks);
+        this.fbInstances = Map.copyOf(fbInstances);
+        this.unresolvedUses = List.copyOf(unresolvedUses);
+        this.usesExternalRom = usesExternalRom;
         this.staticRamCells = staticRamCells;
         this.errors = List.copyOf(errors);
         this.scanTicks = scanTicks;
         this.cost = cost;
+        this.mainCost = mainCost;
     }
 
-    public static final PlcProgram EMPTY = new PlcProgram(List.of(), List.of(), List.of(), Map.of(), Set.of(), Map.of(), 0, List.of(), DEFAULT_SCAN, 0);
+    public static final PlcProgram EMPTY = new PlcProgram(List.of(), List.of(), List.of(), Map.of(), Set.of(), Map.of(),
+            Map.of(), Map.of(), Map.of(), List.of(), false, 0, List.of(), DEFAULT_SCAN, 0, 0);
 
     public List<Network> networks() { return networks; }
     public List<Step> steps() { return steps; }
@@ -188,13 +229,25 @@ public final class PlcProgram {
     public Set<String> written() { return written; }
     /** 所有数组（含声明式数组与未声明但访问过的 64 格老式数组）。 */
     public Map<String, ArrayDecl> arrays() { return arrays; }
-    /** 静态占用的 RAM 格数（标量变量 + 全部数组元素）。 */
+    /** 自定义函数定义表（按规范大写名索引）。 */
+    public Map<String, FuncDef> functions() { return functions; }
+    /** 自定义功能块定义表（按规范大写名索引）。 */
+    public Map<String, FbDef> functionBlocks() { return functionBlocks; }
+    /** 已声明的自定义功能块实例：实例名 → 功能块类型名（大写）。 */
+    public Map<String, String> fbInstances() { return fbInstances; }
+    /** 未解析到的 {@code #@use} 引用列表（用于区分缺少库 ROM 的硬件故障）。 */
+    public List<String> unresolvedUses() { return unresolvedUses; }
+    /** 是否引用了中控库 ROM 里的定义。 */
+    public boolean usesExternalRom() { return usesExternalRom; }
+    /** 静态占用的 RAM 格数（标量变量 + 全部数组元素 + 功能块实例字段）。 */
     public int staticRamCells() { return staticRamCells; }
     public List<Error> errors() { return errors; }
     public int scanTicks() { return scanTicks; }
-    /** 每次扫描的指令数（静态估计：每个表达式节点、每条语句、每个功能块各 1–2 条）。 */
+    /** 占用主 ROM 的指令数（顶层代码 + 本程序和程序库内联的函数/功能块定义，不含中控库 ROM）。 */
     public int cost() { return cost; }
-    public boolean isEmpty() { return networks.isEmpty() && steps.isEmpty(); }
+    /** 顶层周期任务基础扫描指令数（不含函数/功能块定义体，调用时按实耗计费）。 */
+    public int mainCost() { return mainCost; }
+    public boolean isEmpty() { return networks.isEmpty() && steps.isEmpty() && functions.isEmpty() && functionBlocks.isEmpty(); }
 
     // ---------------- 功能块与函数表 ----------------
 
@@ -215,18 +268,84 @@ public final class PlcProgram {
     // ---------------- 解析 ----------------
 
     public static PlcProgram parse(String source) {
-        Builder b = new Builder();
-        String[] lines = source.replace("\r", "").split("\n");
-        for (int i = 0; i < lines.length; i++) {
-            String line = stripComment(lines[i]).strip();
-            if (line.isEmpty()) continue;
-            try {
-                b.line(i + 1, line);
-            } catch (IllegalArgumentException e) {
-                b.errors.add(new Error(i + 1, e.getMessage()));
+        return parse(source, null);
+    }
+
+    public static PlcProgram parse(String source, @Nullable java.util.function.Function<String, @Nullable LibrarySource> libResolver) {
+        String cleanMain = stripBlockComments(source == null ? "" : source);
+        ProgramPackage pkg = ProgramPackage.parse(source == null ? "" : source);
+        List<LibrarySource> resolvedLibs = new ArrayList<>();
+        List<String> unresolved = new ArrayList<>();
+        boolean extRom = false;
+        Set<String> loadedLibKeys = new LinkedHashSet<>();
+        for (String use : pkg.uses()) {
+            LibrarySource lib = libResolver == null ? null : libResolver.apply(use);
+            if (lib == null || lib.source() == null || lib.source().isBlank()) {
+                unresolved.add(use);
+            } else {
+                String dedup = (lib.externalRom() ? "ext:" : "in:") + lib.source();
+                if (loadedLibKeys.add(dedup)) {
+                    resolvedLibs.add(new LibrarySource(stripBlockComments(lib.source()), lib.externalRom()));
+                }
+                if (lib.externalRom()) extRom = true;
             }
         }
+
+        Builder b = new Builder(unresolved, extRom);
+        // Pass 1：预扫所有 FUNCTION / FUNCTION_BLOCK 名字，支持递归与前向引用
+        for (LibrarySource lib : resolvedLibs) b.prescanDefs(lib.source());
+        b.prescanDefs(cleanMain);
+
+        // Pass 2：先解析引用的库定义（只接收 FUNCTION / FUNCTION_BLOCK），再解析主程序
+        for (LibrarySource lib : resolvedLibs) {
+            b.parseSource(lib.source(), true, lib.externalRom());
+        }
+        b.parseSource(cleanMain, false, false);
         return b.build();
+    }
+
+    /** 剥离 IEC 61131-3 块注释 (* ... *)，保留换行以维持准确行号。 */
+    static String stripBlockComments(String src) {
+        if (!src.contains("(*")) return src;
+        StringBuilder sb = new StringBuilder(src.length());
+        int n = src.length();
+        boolean inQuote = false;
+        char quoteChar = 0;
+        int depth = 0;
+        for (int i = 0; i < n; i++) {
+            char c = src.charAt(i);
+            if (depth > 0) {
+                if (c == '(' && i + 1 < n && src.charAt(i + 1) == '*') {
+                    depth++;
+                    i++;
+                } else if (c == '*' && i + 1 < n && src.charAt(i + 1) == ')') {
+                    depth--;
+                    i++;
+                } else if (c == '\n') {
+                    sb.append('\n');
+                }
+                continue;
+            }
+            if (inQuote) {
+                sb.append(c);
+                if (c == quoteChar) inQuote = false;
+                else if (c == '\n') inQuote = false;
+                continue;
+            }
+            if (c == '"' || c == '\'') {
+                inQuote = true;
+                quoteChar = c;
+                sb.append(c);
+                continue;
+            }
+            if (c == '(' && i + 1 < n && src.charAt(i + 1) == '*') {
+                depth = 1;
+                i++;
+                continue;
+            }
+            sb.append(c);
+        }
+        return sb.toString();
     }
 
     static String stripComment(String line) {
@@ -248,11 +367,90 @@ public final class PlcProgram {
         final Set<String> written = new LinkedHashSet<>();
         final Map<String, ArrayDecl> declaredArrays = new LinkedHashMap<>();
         final Set<String> accessedArrays = new LinkedHashSet<>();
+        final Set<String> knownFunctions = new LinkedHashSet<>();
+        final Set<String> knownFbs = new LinkedHashSet<>();
+        final Map<String, FuncDef> functions = new LinkedHashMap<>();
+        final Map<String, FbDef> functionBlocks = new LinkedHashMap<>();
+        final Map<String, String> fbInstances = new LinkedHashMap<>();
+        final List<String> unresolvedUses;
+        final boolean usesExternalRom;
         final List<Error> errors = new ArrayList<>();
         boolean inVarBlock;
+        String varSection = "VAR"; // VAR / VAR_INPUT / VAR_OUTPUT
         int scan = DEFAULT_SCAN;
         int edges;
         int cost;
+        int mainCost;
+        boolean parsingDefsOnly;
+        boolean currentExternalRom;
+
+        /** 当前正在解析的 FUNCTION 或 FUNCTION_BLOCK 定义；null 表示在顶层主程序。 */
+        @Nullable DefBuilder activeDef;
+
+        static final class DefBuilder {
+            final boolean isFb;
+            final String name;
+            final String key;
+            final int line;
+            final int startCost;
+            final boolean externalRom;
+            final List<String> inputs = new ArrayList<>();
+            final List<String> outputs = new ArrayList<>();
+            final List<String> locals = new ArrayList<>();
+            final Map<String, Double> inits = new LinkedHashMap<>();
+            final List<Stmt> body = new ArrayList<>();
+
+            DefBuilder(boolean isFb, String name, int line, int startCost, boolean externalRom) {
+                this.isFb = isFb;
+                this.name = name;
+                this.key = name.toUpperCase(Locale.ROOT);
+                this.line = line;
+                this.startCost = startCost;
+                this.externalRom = externalRom;
+            }
+        }
+
+        Builder(List<String> unresolvedUses, boolean usesExternalRom) {
+            this.unresolvedUses = unresolvedUses;
+            this.usesExternalRom = usesExternalRom;
+        }
+
+        void prescanDefs(String src) {
+            for (String raw : src.replace("\r", "").split("\n")) {
+                String line = stripComment(raw).strip();
+                if (line.isEmpty()) continue;
+                try {
+                    List<Token> toks = PlcLexer.lex(line);
+                    if (toks.size() >= 2 && toks.get(0).kind() == Kind.ID && toks.get(1).kind() == Kind.ID) {
+                        String kw = toks.get(0).text().toUpperCase(Locale.ROOT);
+                        String nm = toks.get(1).text().toUpperCase(Locale.ROOT);
+                        if (kw.equals("FUNCTION")) knownFunctions.add(nm);
+                        else if (kw.equals("FUNCTION_BLOCK")) knownFbs.add(nm);
+                    }
+                } catch (IllegalArgumentException ignored) {}
+            }
+        }
+
+        void parseSource(String src, boolean defsOnly, boolean externalRom) {
+            this.parsingDefsOnly = defsOnly;
+            this.currentExternalRom = externalRom;
+            String[] lines = src.replace("\r", "").split("\n");
+            for (int i = 0; i < lines.length; i++) {
+                String line = stripComment(lines[i]).strip();
+                if (line.isEmpty()) continue;
+                try {
+                    line(i + 1, line);
+                } catch (IllegalArgumentException e) {
+                    if (!defsOnly) errors.add(new Error(i + 1, e.getMessage()));
+                    else errors.add(new Error(i + 1, "[lib] " + e.getMessage()));
+                }
+            }
+            if (activeDef != null) {
+                errors.add(new Error(activeDef.line, "Unclosed " + (activeDef.isFb ? "FUNCTION_BLOCK" : "FUNCTION") + " " + activeDef.name));
+                activeDef = null;
+            }
+            inVarBlock = false;
+        }
 
         /** 还没写完的 ST 块（IF / CASE / FOR / WHILE / REPEAT），最内层在栈顶。 */
         final java.util.ArrayDeque<Frame> blocks = new java.util.ArrayDeque<>();
@@ -264,8 +462,72 @@ public final class PlcProgram {
                 parseVarDecls(p);
                 return;
             }
+            if (t.is("FUNCTION") && activeDef == null && blocks.isEmpty()) {
+                p.next();
+                String name = p.ident();
+                if (p.accept(":")) p.ident(); // 返回类型如 REAL / BOOL
+                p.accept(";");
+                p.end();
+                activeDef = new DefBuilder(false, name, no, cost, currentExternalRom);
+                knownFunctions.add(activeDef.key);
+                return;
+            }
+            if (t.is("FUNCTION_BLOCK") && activeDef == null && blocks.isEmpty()) {
+                p.next();
+                String name = p.ident();
+                p.accept(";");
+                p.end();
+                activeDef = new DefBuilder(true, name, no, cost, currentExternalRom);
+                knownFbs.add(activeDef.key);
+                return;
+            }
+            if (t.is("END_FUNCTION") && activeDef != null && !activeDef.isFb) {
+                p.next();
+                p.accept(";");
+                p.end();
+                if (!blocks.isEmpty()) throw err("mi.error.st_unclosed", blocks.peek().kind, blocks.peek().endWord());
+                int defCost = Math.max(1, cost - activeDef.startCost);
+                if (activeDef.externalRom) cost = activeDef.startCost; // 库 ROM 不占主 ROM 容量（D32）
+                functions.put(activeDef.key, new FuncDef(activeDef.name, List.copyOf(activeDef.inputs),
+                        List.copyOf(activeDef.locals), Map.copyOf(activeDef.inits), List.copyOf(activeDef.body), defCost, activeDef.externalRom));
+                activeDef = null;
+                return;
+            }
+            if (t.is("END_FUNCTION_BLOCK") && activeDef != null && activeDef.isFb) {
+                p.next();
+                p.accept(";");
+                p.end();
+                if (!blocks.isEmpty()) throw err("mi.error.st_unclosed", blocks.peek().kind, blocks.peek().endWord());
+                int defCost = Math.max(1, cost - activeDef.startCost);
+                if (activeDef.externalRom) cost = activeDef.startCost; // 库 ROM 不占主 ROM 容量（D32）
+                functionBlocks.put(activeDef.key, new FbDef(activeDef.name, List.copyOf(activeDef.inputs),
+                        List.copyOf(activeDef.outputs), List.copyOf(activeDef.locals), Map.copyOf(activeDef.inits),
+                        List.copyOf(activeDef.body), defCost, activeDef.externalRom));
+                activeDef = null;
+                return;
+            }
+            if (parsingDefsOnly && activeDef == null) {
+                // 库源码里在定义块之外的语句忽略（如 SCAN 或注释头）
+                return;
+            }
+            if (activeDef != null && (t.is("VAR_INPUT") || t.is("VAR_OUTPUT") || t.is("VAR")) && blocks.isEmpty()) {
+                varSection = t.text().toUpperCase(Locale.ROOT);
+                p.next();
+                inVarBlock = true;
+                if (p.peek().kind() != Kind.END) parseVarDecls(p);
+                return;
+            }
             if (!blocks.isEmpty() || t.kind() == Kind.ID && ST_OPENERS.contains(t.text().toUpperCase(Locale.ROOT))) {
+                int before = cost;
                 st(no, p);
+                if (activeDef == null) mainCost += (cost - before);
+            } else if (activeDef != null) {
+                do {
+                    if (p.peek().kind() == Kind.END) break;
+                    activeDef.body.add(p.statement(false));
+                    cost += 1;
+                } while (p.accept(";"));
+                p.end();
             } else if (t.is("SCAN")) {
                 p.next();
                 double v = p.number();
@@ -273,6 +535,7 @@ public final class PlcProgram {
                 if (v < 1 || v > 20) throw new IllegalArgumentException(io.github.muxue1230.mi.core.gui.MiText.key("mi.error.scan_range"));
                 scan = (int) v;
             } else if (t.is("VAR")) {
+                varSection = "VAR";
                 p.next();
                 if (p.peek().kind() == Kind.END) {
                     inVarBlock = true;
@@ -293,6 +556,7 @@ public final class PlcProgram {
                 } while (p.accept(","));
                 p.end();
             } else if (t.is("STEP")) {
+                int before = cost;
                 p.next();
                 String name = p.ident();
                 boolean init = p.acceptWord("INITIAL") || p.acceptWord("INIT");
@@ -308,7 +572,9 @@ public final class PlcProgram {
                 steps.add(new Step(name, init, actions));
                 written.add(name);
                 cost += 2;
+                mainCost += (cost - before);
             } else if (t.is("TRANS")) {
+                int before = cost;
                 p.next();
                 String from = p.ident();
                 p.expect("->");
@@ -318,17 +584,22 @@ public final class PlcProgram {
                 p.end();
                 transitions.add(new Transition(from, to, c));
                 cost += 1;
+                mainCost += (cost - before);
             } else if (t.sym("[") || t.sym("(")) {
+                int before = cost;
                 networks.add(new Network(no, p.rung()));
                 p.end();
                 cost += 1;
+                mainCost += (cost - before);
             } else {
+                int before = cost;
                 do {
                     if (p.peek().kind() == Kind.END) break;
                     networks.add(new Network(no, p.statement(false)));
                     cost += 1;
                 } while (p.accept(";"));
                 p.end();
+                mainCost += (cost - before);
             }
         }
 
@@ -370,12 +641,13 @@ public final class PlcProgram {
             return new IllegalArgumentException(io.github.muxue1230.mi.core.gui.MiText.key(key, args));
         }
 
-        /** 把一条语句放进最内层的块；不在块里就是一个独立网络。 */
+        /** 把一条语句放进最内层的块；不在块里时进入当前函数/功能块体或独立网络。 */
         void emit(int no, Stmt s) {
             cost += 1;
             Frame f = blocks.peek();
             if (f == null) {
-                networks.add(new Network(no, s));
+                if (activeDef != null) activeDef.body.add(s);
+                else networks.add(new Network(no, s));
                 return;
             }
             if (f.current == null) throw err("mi.error.st_case_label");
@@ -453,7 +725,11 @@ public final class PlcProgram {
                         Expr to = p.expr();
                         Expr by = p.acceptWord("BY") ? p.expr() : null;
                         p.expectWord("DO");
-                        written.add(v.name());
+                        if (activeDef == null) {
+                            written.add(v.name());
+                        } else if (!activeDef.isFb && !activeDef.inputs.contains(v.name()) && !activeDef.locals.contains(v.name()) && !activeDef.name.equalsIgnoreCase(v.name())) {
+                            activeDef.locals.add(v.name());
+                        }
                         cost += 2;
                         Frame f = new Frame("FOR", no, cost);
                         f.variable = v;
@@ -583,11 +859,30 @@ public final class PlcProgram {
                         written.add(nm);
                     }
                 } else {
-                    p.ident(); // REAL / BOOL / 类型名
-                    double init = p.accept(":=") ? p.signedNumber() : 0.0;
-                    for (String nm : names) {
-                        initial.put(nm, init);
-                        written.add(nm);
+                    String typeName = p.ident();
+                    String typeKey = typeName.toUpperCase(Locale.ROOT);
+                    if (activeDef != null) {
+                        double init = p.accept(":=") ? p.signedNumber() : 0.0;
+                        for (String nm : names) {
+                            String fieldKey = activeDef.isFb ? nm.toUpperCase(Locale.ROOT) : nm;
+                            switch (varSection) {
+                                case "VAR_INPUT" -> activeDef.inputs.add(fieldKey);
+                                case "VAR_OUTPUT" -> activeDef.outputs.add(fieldKey);
+                                default -> activeDef.locals.add(fieldKey);
+                            }
+                            if (init != 0.0) activeDef.inits.put(fieldKey, init);
+                        }
+                    } else if (knownFbs.contains(typeKey)) {
+                        for (String nm : names) {
+                            fbInstances.put(nm, typeKey);
+                            written.add(nm);
+                        }
+                    } else {
+                        double init = p.accept(":=") ? p.signedNumber() : 0.0;
+                        for (String nm : names) {
+                            initial.put(nm, init);
+                            written.add(nm);
+                        }
                     }
                 }
                 p.accept(";");
@@ -608,10 +903,16 @@ public final class PlcProgram {
             }
             int ramCells = 0;
             for (ArrayDecl d : allArrays.values()) ramCells += d.size();
-            for (String w : written) {
-                if (!allArrays.containsKey(w)) ramCells += 1;
+            for (Map.Entry<String, String> inst : fbInstances.entrySet()) {
+                FbDef def = functionBlocks.get(inst.getValue());
+                ramCells += def == null ? 1 : Math.max(1, def.fieldCount());
             }
-            return new PlcProgram(networks, steps, transitions, initial, written, allArrays, ramCells, errors, scan, cost);
+            for (String w : written) {
+                if (!allArrays.containsKey(w) && !fbInstances.containsKey(w)) ramCells += 1;
+            }
+            return new PlcProgram(networks, steps, transitions, initial, written, allArrays,
+                    functions, functionBlocks, fbInstances, unresolvedUses, usesExternalRom,
+                    ramCells, errors, scan, cost, mainCost);
         }
     }
 
@@ -707,23 +1008,45 @@ public final class PlcProgram {
                 next();
                 Ref r = ref();
                 Expr v = accept(":=") ? expr() : new Num(w.equals("S") ? 1 : 0);
-                b.written.add(r.name());
+                if (b.activeDef == null) b.written.add(r.name());
                 b.cost += 1;
                 return new Assign(r, v, w.equals("S") ? AssignKind.SET : AssignKind.RESET);
             }
+            // 自定义功能块实例调用：高炉温控(pv := ..., sp := 1500)
+            if (k.kind() == Kind.ID && peek(1).sym("(") && b.fbInstances.containsKey(k.text())) {
+                String inst = next().text();
+                String fbType = b.fbInstances.get(inst);
+                List<Expr> posArgs = new ArrayList<>();
+                Map<String, Expr> namedArgs = new LinkedHashMap<>();
+                parseUserCallArgs(posArgs, namedArgs);
+                b.cost += 1;
+                return new UserFbCall(inst, fbType, List.copyOf(posArgs), Map.copyOf(namedArgs));
+            }
             Ref target = ref();
             expect(":=");
-            // 目标 := 功能块(…) → 实例
+            // 目标 := 内置功能块(…) → 实例
             if (peek().kind() == Kind.ID && FB_TYPES.containsKey(peek().text().toUpperCase(Locale.ROOT)) && peek(1).sym("(")) {
                 if (target.field() != null) throw new IllegalArgumentException(io.github.muxue1230.mi.core.gui.MiText.key("mi.error.fb_instance_dot", target.key()));
                 String type = next().text().toUpperCase(Locale.ROOT);
                 Map<String, Expr> args = callArgs(type);
-                b.written.add(target.name());
+                if (b.activeDef == null) b.written.add(target.name());
                 b.cost += 2;
                 return new FbCall(target.name(), type, args);
             }
+            // 目标 := 自定义功能块(…) → 自动声明实例并调用
+            if (peek().kind() == Kind.ID && b.knownFbs.contains(peek().text().toUpperCase(Locale.ROOT)) && peek(1).sym("(")) {
+                if (target.field() != null) throw new IllegalArgumentException(io.github.muxue1230.mi.core.gui.MiText.key("mi.error.fb_instance_dot", target.key()));
+                String fbType = next().text().toUpperCase(Locale.ROOT);
+                List<Expr> posArgs = new ArrayList<>();
+                Map<String, Expr> namedArgs = new LinkedHashMap<>();
+                parseUserCallArgs(posArgs, namedArgs);
+                b.fbInstances.putIfAbsent(target.name(), fbType);
+                if (b.activeDef == null) b.written.add(target.name());
+                b.cost += 2;
+                return new UserFbCall(target.name(), fbType, List.copyOf(posArgs), Map.copyOf(namedArgs));
+            }
             Expr v = expr();
-            if (target.field() == null) b.written.add(target.name());
+            if (target.field() == null && b.activeDef == null) b.written.add(target.name());
             return new Assign(target, v, AssignKind.NORMAL);
         }
 
@@ -821,6 +1144,23 @@ public final class PlcProgram {
         Out output() {
             if (accept("{")) {
                 String type = ident().toUpperCase(Locale.ROOT);
+                if (type.equals("FB") || b.knownFbs.contains(type)) {
+                    String inst = ident();
+                    String fbType = type.equals("FB") ? b.fbInstances.get(inst) : type;
+                    if (fbType == null) throw new IllegalArgumentException(io.github.muxue1230.mi.core.gui.MiText.key("mi.error.unknown_fb", inst));
+                    b.fbInstances.putIfAbsent(inst, fbType);
+                    Map<String, Expr> named = new LinkedHashMap<>();
+                    while (!accept("}")) {
+                        if (peek().kind() == Kind.END) throw new IllegalArgumentException(io.github.muxue1230.mi.core.gui.MiText.key("mi.error.fb_unclosed"));
+                        String n = ident().toUpperCase(Locale.ROOT);
+                        expect(":=");
+                        named.put(n, expr());
+                        accept(",");
+                    }
+                    b.written.add(inst);
+                    b.cost += 2;
+                    return new Out("USER_FB", null, null, null, null, new UserFbCall(inst, fbType, List.of(), Map.copyOf(named)));
+                }
                 if (!FB_TYPES.containsKey(type)) throw new IllegalArgumentException(io.github.muxue1230.mi.core.gui.MiText.key("mi.error.unknown_fb", type));
                 String inst = ident();
                 Map<String, Expr> args = new LinkedHashMap<>();
@@ -872,6 +1212,7 @@ public final class PlcProgram {
                 case Binary bin -> label(bin.a()) + " " + bin.op() + " " + label(bin.b());
                 case Unary u -> u.op() + " " + label(u.e());
                 case Fn f -> f.name() + "(…)";
+                case UserCallExpr u -> u.name() + "(…)";
                 case Str s -> "\"" + s.value() + "\"";
             };
         }
@@ -975,6 +1316,13 @@ public final class PlcProgram {
                     if (up.equals("FALSE")) { next(); return new Num(0); }
                     if (peek(1).sym("(")) {
                         if (FB_TYPES.containsKey(up)) throw new IllegalArgumentException(io.github.muxue1230.mi.core.gui.MiText.key("mi.error.fb_own_line", up));
+                        if (b.knownFunctions.contains(up)) {
+                            next();
+                            List<Expr> posArgs = new ArrayList<>();
+                            Map<String, Expr> namedArgs = new LinkedHashMap<>();
+                            parseUserCallArgs(posArgs, namedArgs);
+                            return new UserCallExpr(up, List.copyOf(posArgs), Map.copyOf(namedArgs));
+                        }
                         Integer n = FUNCTIONS.get(up);
                         if (n == null) throw new IllegalArgumentException(io.github.muxue1230.mi.core.gui.MiText.key("mi.error.unknown_function", k.text()));
                         next();
@@ -990,6 +1338,22 @@ public final class PlcProgram {
                     return ref();
                 }
                 default -> throw new IllegalArgumentException(io.github.muxue1230.mi.core.gui.MiText.key("mi.error.incomplete_expr"));
+            }
+        }
+
+        void parseUserCallArgs(List<Expr> posArgs, Map<String, Expr> namedArgs) {
+            expect("(");
+            if (!accept(")")) {
+                do {
+                    if (peek().kind() == Kind.ID && peek(1).sym(":=")) {
+                        String nm = next().text().toUpperCase(Locale.ROOT);
+                        next();
+                        namedArgs.put(nm, expr());
+                    } else {
+                        posArgs.add(expr());
+                    }
+                } while (accept(","));
+                expect(")");
             }
         }
     }

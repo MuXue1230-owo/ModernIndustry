@@ -72,8 +72,10 @@ public final class PlcBytecode {
     public static final byte OP_FB_EXEC = 48;      // a = fbPool idx
     public static final byte OP_DIRECT_IO_WRITE = 49; // a = target strIdx, b = field strIdx (pops value; SFC 离开步直接写设备)
     public static final byte OP_TRUNC = 50;        // (double)(int) top
+    public static final byte OP_LOAD_FB_FIELD = 51;  // a = fieldUpper strIdx (M5c 读当前 FB 实例字段)
+    public static final byte OP_STORE_FB_FIELD = 52; // a = fieldUpper strIdx (M5c 写当前 FB 实例字段)
 
-    public static final byte OP_HALT = 51;
+    public static final byte OP_HALT = 53;
 
     /** 编译后的内置功能块 / CALL 描述符。 */
     public record FbDesc(
@@ -85,6 +87,19 @@ public final class PlcBytecode {
             Map<String, String> strArgs
     ) {}
 
+    /** 编译后的自定义 FUNCTION / FUNCTION_BLOCK 子程序描述符（M5c）。 */
+    public record SubDesc(
+            String name,
+            boolean isFb,
+            int entryPc,
+            int paramCount,
+            int localCount,
+            String[] inputNames,
+            String[] stateInitKeys,
+            double[] stateInitVals,
+            int bodyCost
+    ) {}
+
     /** 编译后的 SFC 步信息：离开步复位子程序 + 活动步动作子程序。 */
     public record SfcStep(String name, boolean initial, int resetStartPc, int actionStartPc) {}
 
@@ -93,7 +108,7 @@ public final class PlcBytecode {
 
     public static final PlcBytecode EMPTY = new PlcBytecode(
             new byte[]{OP_HALT}, new int[]{0}, new int[]{0},
-            new double[0], new String[0], new FbDesc[0],
+            new double[0], new String[0], new FbDesc[0], new SubDesc[0],
             0, 0, List.of(), List.of());
 
     private final byte[] ops;
@@ -102,19 +117,21 @@ public final class PlcBytecode {
     private final double[] numPool;
     private final String[] strPool;
     private final FbDesc[] fbPool;
+    private final SubDesc[] subPool;
     private final int mainStartPc;
     private final int localCount;
     private final List<SfcStep> sfcSteps;
     private final List<SfcTrans> sfcTransitions;
 
     public PlcBytecode(byte[] ops, int[] arg1, int[] arg2, double[] numPool, String[] strPool, FbDesc[] fbPool,
-                       int mainStartPc, int localCount, List<SfcStep> sfcSteps, List<SfcTrans> sfcTransitions) {
+                       SubDesc[] subPool, int mainStartPc, int localCount, List<SfcStep> sfcSteps, List<SfcTrans> sfcTransitions) {
         this.ops = ops;
         this.arg1 = arg1;
         this.arg2 = arg2;
         this.numPool = numPool;
         this.strPool = strPool;
         this.fbPool = fbPool;
+        this.subPool = subPool;
         this.mainStartPc = mainStartPc;
         this.localCount = localCount;
         this.sfcSteps = List.copyOf(sfcSteps);
@@ -127,6 +144,7 @@ public final class PlcBytecode {
     public double[] numPool() { return numPool; }
     public String[] strPool() { return strPool; }
     public FbDesc[] fbPool() { return fbPool; }
+    public SubDesc[] subPool() { return subPool; }
     public int mainStartPc() { return mainStartPc; }
     public int localCount() { return localCount; }
     public List<SfcStep> sfcSteps() { return sfcSteps; }

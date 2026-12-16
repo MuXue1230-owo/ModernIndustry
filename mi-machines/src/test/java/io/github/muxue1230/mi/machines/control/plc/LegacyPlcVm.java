@@ -232,6 +232,7 @@ final class LegacyPlcVm {
             }
             case Act a -> act(a);
             case FbCall f -> fb(f, null);
+            case UserFbCall ignored -> {}
             case Rung r -> {
                 boolean power = contact(r.condition());
                 for (Out o : r.outputs()) output(o, power);
@@ -420,6 +421,7 @@ final class LegacyPlcVm {
             case Unary u -> u.op().equals("NOT") ? (truth(eval(u.e())) ? 0 : 1) : -eval(u.e());
             case Binary b -> binary(b.op(), eval(b.a()), b.b());
             case Fn f -> fn(f);
+            case UserCallExpr ignored -> 0.0;
         };
     }
 

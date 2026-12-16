@@ -31,6 +31,14 @@ public final class PlcCompiler {
     private final List<String> strs = new ArrayList<>();
     private final Map<String, Integer> strIdx = new LinkedHashMap<>();
     private final List<FbDesc> fbs = new ArrayList<>();
+    private final List<SubDesc> subs = new ArrayList<>();
+    private final Map<String, Integer> funcSubIdx = new LinkedHashMap<>();
+    private final Map<String, Integer> fbSubIdx = new LinkedHashMap<>();
+    private PlcProgram program = PlcProgram.EMPTY;
+    /** 当前编译中的 FUNCTION 局部槽映射（变量名大写 → 帧内槽号）。null 表示不在 FUNCTION 中。 */
+    private Map<String, Integer> activeFuncLocals;
+    /** 当前编译中的 FUNCTION_BLOCK 实例字段集合（大写）。null 表示不在 FUNCTION_BLOCK 中。 */
+    private java.util.Set<String> activeFbFields;
     private final Deque<List<Integer>> exitPatches = new ArrayDeque<>();
     private int nextLocal;
     private int maxLocals;
@@ -43,11 +51,23 @@ public final class PlcCompiler {
     }
 
     private PlcBytecode doCompile(PlcProgram p) {
+        this.program = p;
+        // 预先为所有 FUNCTION 与 FUNCTION_BLOCK 分配子程序索引，支持递归和前向调用
+        for (String fnKey : p.functions().keySet()) {
+            funcSubIdx.put(fnKey, subs.size());
+            subs.add(null);
+        }
+        for (String fbKey : p.functionBlocks().keySet()) {
+            fbSubIdx.put(fbKey, subs.size());
+            subs.add(null);
+        }
+
         int mainStart = pc();
         for (Network n : p.networks()) {
             compileStmt(n.stmt());
         }
         emit(OP_HALT, 0, 0);
+        int mainLocals = maxLocals;
 
         List<SfcTrans> trans = new ArrayList<>();
         for (Transition t : p.transitions()) {
@@ -80,6 +100,56 @@ public final class PlcCompiler {
             emit(OP_HALT, 0, 0);
             steps.add(new SfcStep(s.name(), s.initial(), resetStart, actStart));
         }
+        mainLocals = Math.max(mainLocals, maxLocals);
+
+        // 编译自定义 FUNCTION 子程序
+        for (var e : p.functions().entrySet()) {
+            FuncDef fn = e.getValue();
+            int subId = funcSubIdx.get(e.getKey());
+            int entry = pc();
+            activeFuncLocals = new LinkedHashMap<>();
+            activeFbFields = null;
+            int slot = 0;
+            activeFuncLocals.put(fn.name().toUpperCase(java.util.Locale.ROOT), slot++); // slot 0 = 返回值
+            for (String in : fn.inputs()) activeFuncLocals.put(in.toUpperCase(java.util.Locale.ROOT), slot++);
+            for (String loc : fn.locals()) activeFuncLocals.putIfAbsent(loc.toUpperCase(java.util.Locale.ROOT), slot++);
+            nextLocal = slot;
+            maxLocals = slot;
+            for (var init : fn.initialLocals().entrySet()) {
+                Integer ls = activeFuncLocals.get(init.getKey().toUpperCase(java.util.Locale.ROOT));
+                if (ls != null) {
+                    emitNum(init.getValue());
+                    emit(OP_STORE_LOCAL, ls, 0);
+                }
+            }
+            for (Stmt st : fn.body()) compileStmt(st);
+            emit(OP_RET, 0, 0);
+            subs.set(subId, new SubDesc(fn.name(), false, entry, fn.inputs().size(), maxLocals,
+                    fn.inputs().toArray(String[]::new), new String[0], new double[0], fn.bodyCost()));
+            activeFuncLocals = null;
+        }
+
+        // 编译自定义 FUNCTION_BLOCK 子程序
+        for (var e : p.functionBlocks().entrySet()) {
+            FbDef fb = e.getValue();
+            int subId = fbSubIdx.get(e.getKey());
+            int entry = pc();
+            activeFuncLocals = null;
+            activeFbFields = new java.util.LinkedHashSet<>();
+            activeFbFields.addAll(fb.inputs());
+            activeFbFields.addAll(fb.outputs());
+            activeFbFields.addAll(fb.stateVars());
+            nextLocal = 0;
+            maxLocals = 0;
+            for (Stmt st : fb.body()) compileStmt(st);
+            emit(OP_RET, 0, 0);
+            String[] initKeys = fb.initialStates().keySet().toArray(String[]::new);
+            double[] initVals = new double[initKeys.length];
+            for (int k = 0; k < initKeys.length; k++) initVals[k] = fb.initialStates().get(initKeys[k]);
+            subs.set(subId, new SubDesc(fb.name(), true, entry, fb.inputs().size(), maxLocals,
+                    fb.inputs().toArray(String[]::new), initKeys, initVals, fb.bodyCost()));
+            activeFbFields = null;
+        }
 
         byte[] opArr = new byte[ops.size()];
         int[] arg1Arr = new int[a1.size()];
@@ -91,8 +161,9 @@ public final class PlcCompiler {
         }
         double[] numArr = new double[nums.size()];
         for (int i = 0; i < nums.size(); i++) numArr[i] = nums.get(i);
-        return new PlcBytecode(opArr, arg1Arr, arg2Arr, numArr, strs.toArray(String[]::new), fbs.toArray(FbDesc[]::new),
-                mainStart, maxLocals, steps, trans);
+        return new PlcBytecode(opArr, arg1Arr, arg2Arr, numArr, strs.toArray(String[]::new),
+                fbs.toArray(FbDesc[]::new), subs.toArray(SubDesc[]::new),
+                mainStart, mainLocals, steps, trans);
     }
 
     // ---------------- 辅助发射 ----------------
@@ -162,6 +233,7 @@ public final class PlcCompiler {
             }
             case Act act -> compileAct(act);
             case FbCall fb -> compileFb(fb, -1);
+            case UserFbCall ufb -> compileUserFb(ufb, -1);
             case Rung r -> compileRung(r);
             case If f -> compileIf(f);
             case Case c -> compileCase(c);
@@ -222,6 +294,7 @@ public final class PlcCompiler {
                     patchJump(skip, pc());
                 }
                 case "FB" -> compileFb(o.fb(), powerSlot);
+                case "USER_FB" -> compileUserFb(o.userFb(), powerSlot);
                 default -> {}
             }
         }
@@ -467,14 +540,74 @@ public final class PlcCompiler {
         emit(OP_FB_EXEC, fbIdx, 0);
     }
 
+    private void compileUserFb(UserFbCall call, int powerSlot) {
+        FbDef def = program.functionBlocks().get(call.fbType());
+        Integer subId = fbSubIdx.get(call.fbType());
+        if (def == null || subId == null) return;
+        boolean hasEn = def.inputs().contains("EN");
+        int skip = -1;
+        if (powerSlot >= 0 && !hasEn) {
+            emit(OP_LOAD_LOCAL, powerSlot, 0);
+            skip = emit(OP_JZ, 0, 0);
+        }
+        List<String> ins = def.inputs();
+        for (int k = 0; k < ins.size(); k++) {
+            String inKey = ins.get(k);
+            if (powerSlot >= 0 && inKey.equals("EN")) {
+                emit(OP_LOAD_LOCAL, powerSlot, 0);
+            } else if (call.namedArgs().containsKey(inKey)) {
+                compileExpr(call.namedArgs().get(inKey));
+            } else if (k < call.positionalArgs().size()) {
+                compileExpr(call.positionalArgs().get(k));
+            } else {
+                // 未传入的可选输入保持实例原值
+                emit(OP_LOAD_REF, str(call.instance()), str(inKey));
+            }
+        }
+        emit(OP_CALL_SUB, subId, str(call.instance()));
+        if (skip >= 0) patchJump(skip, pc());
+    }
+
+    private void compileUserFunc(UserCallExpr call) {
+        FuncDef def = program.functions().get(call.name());
+        Integer subId = funcSubIdx.get(call.name());
+        if (def == null || subId == null) {
+            emitNum(0.0);
+            return;
+        }
+        List<String> ins = def.inputs();
+        for (int k = 0; k < ins.size(); k++) {
+            String inKey = ins.get(k).toUpperCase(java.util.Locale.ROOT);
+            if (call.namedArgs().containsKey(inKey)) {
+                compileExpr(call.namedArgs().get(inKey));
+            } else if (k < call.positionalArgs().size()) {
+                compileExpr(call.positionalArgs().get(k));
+            } else {
+                emitNum(0.0);
+            }
+        }
+        emit(OP_CALL_SUB, subId, -1);
+    }
+
     // ---------------- 表达式编译 ----------------
 
     private void emitLoadRef(Ref r) {
         if (r.index() != null) {
             compileExpr(r.index());
             emit(OP_LOAD_ARR, str(r.name()), 0);
+        } else if (r.field() == null) {
+            String up = r.name().toUpperCase(java.util.Locale.ROOT);
+            if (activeFuncLocals != null && activeFuncLocals.containsKey(up)) {
+                emit(OP_LOAD_LOCAL, activeFuncLocals.get(up), 0);
+                return;
+            }
+            if (activeFbFields != null && activeFbFields.contains(up)) {
+                emit(OP_LOAD_FB_FIELD, str(up), 0);
+                return;
+            }
+            emit(OP_LOAD_REF, str(r.name()), -1);
         } else {
-            emit(OP_LOAD_REF, str(r.name()), r.field() == null ? -1 : str(r.field()));
+            emit(OP_LOAD_REF, str(r.name()), str(r.field()));
         }
     }
 
@@ -485,9 +618,21 @@ public final class PlcCompiler {
             emitValue.run();
             compileExpr(target.index());
             emit(OP_STORE_ARR, str(target.name()), 0);
+        } else if (target.field() == null) {
+            String up = target.name().toUpperCase(java.util.Locale.ROOT);
+            emitValue.run();
+            if (activeFuncLocals != null && activeFuncLocals.containsKey(up)) {
+                emit(OP_STORE_LOCAL, activeFuncLocals.get(up), 0);
+                return;
+            }
+            if (activeFbFields != null && activeFbFields.contains(up)) {
+                emit(OP_STORE_FB_FIELD, str(up), 0);
+                return;
+            }
+            emit(OP_STORE_REF, str(target.name()), -1);
         } else {
             emitValue.run();
-            emit(OP_STORE_REF, str(target.name()), target.field() == null ? -1 : str(target.field()));
+            emit(OP_STORE_REF, str(target.name()), str(target.field()));
         }
     }
 
@@ -506,6 +651,7 @@ public final class PlcCompiler {
                 emit(binaryOp(b.op()), 0, 0);
             }
             case Fn f -> compileFn(f);
+            case UserCallExpr u -> compileUserFunc(u);
         }
     }
 

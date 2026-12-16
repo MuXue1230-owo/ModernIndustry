@@ -24,6 +24,7 @@ public final class PlcDiagram {
             switch (n.stmt()) {
                 case Rung r -> net.rung(r);
                 case FbCall f -> net.box(0, 0, f);
+                case UserFbCall u -> net.cell(0, 0, "fb", u.fbType() + " " + u.instance(), mem.get(u.instance() + ".Q"));
                 case Assign a -> net.cell(0, 0, "assign", a.target().key() + " := " + label(a.value()), mem.get(a.target().key()));
                 case Act a -> net.cell(0, 0, "act", actLabel(a), null);
                 case If f -> net.cell(0, 0, "assign", "IF " + label(f.conditions().get(0)) + " THEN …", null);
@@ -75,6 +76,7 @@ public final class PlcDiagram {
             case Binary b -> label(b.a()) + " " + b.op() + " " + label(b.b());
             case Unary u -> (u.op().equals("NOT") ? "NOT " : "-") + label(u.e());
             case Fn f -> f.name() + "(…)";
+            case UserCallExpr u -> u.name() + "(…)";
         };
     }
 

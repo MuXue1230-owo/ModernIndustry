@@ -209,6 +209,7 @@ public class PlcBlock extends Block implements EntityBlock {
         /** ST 循环超出指令上限被看门狗停机；重新启动或改程序后清除。 */
         private boolean watchdog;
         private boolean indexFault;
+        private boolean stackFault;
         private int signal;
         private String label = "";
         private long lastScan = Long.MIN_VALUE / 2;
@@ -434,6 +435,13 @@ public class PlcBlock extends Block implements EntityBlock {
                 } else {
                     loadFromRomStack(next);
                 }
+            } else if (slot == libRomSlot() && libRomSlot() >= 0) {
+                if (!source.isEmpty()) {
+                    loadFromRomStack(hw.get(mainRomSlot()));
+                    if (!program.unresolvedUses().isEmpty()) {
+                        running = false;
+                    }
+                }
             } else if (slot == ramSlot1() || slot == ramSlot2()) {
                 if (!prev.isEmpty() && next.isEmpty()) {
                     // 拔下 RAM：数据区清空并停机（D26）
@@ -441,6 +449,7 @@ public class PlcBlock extends Block implements EntityBlock {
                     running = false;
                     watchdog = false;
                     indexFault = false;
+                    stackFault = false;
                 }
             } else if (slot == cpuSlot()) {
                 if (next.isEmpty()) {
@@ -456,17 +465,63 @@ public class PlcBlock extends Block implements EntityBlock {
             setChanged();
         }
 
+        /** 解析 #@use 引用：优先查工厂中控库 ROM（槽 1，独立计容量 D32），再查数据包程序库 PlcLibrary。 */
+        private @Nullable PlcProgram.LibrarySource resolveLibrary(String useRef) {
+            if (useRef == null || useRef.isBlank()) return null;
+            String ref = useRef.strip();
+            if (central() && libRomSlot() >= 0) {
+                ItemStack libStack = hw.get(libRomSlot());
+                String libText = PlcRomItem.readProgram(libStack);
+                if (!libText.isEmpty()) {
+                    ProgramPackage libPkg = ProgramPackage.parse(libText);
+                    String libName = libPkg.name();
+                    String prefix = ref.contains("/") ? ref.substring(0, ref.indexOf('/')) : ref;
+                    String sym = ref.contains("/") ? ref.substring(ref.lastIndexOf('/') + 1) : ref;
+                    if (ref.equalsIgnoreCase("rom") || ref.equalsIgnoreCase("lib") || ref.equalsIgnoreCase("library")
+                            || (!libName.isEmpty() && (ref.equalsIgnoreCase(libName) || prefix.equalsIgnoreCase(libName)))
+                            || definesSymbol(libText, sym)) {
+                        return new PlcProgram.LibrarySource(libText, true);
+                    }
+                }
+            }
+            ResourceLocation id = ResourceLocation.tryParse(ref);
+            PlcLibrary.Entry entry = id == null ? null : PlcLibrary.INSTANCE.get(id);
+            if (entry == null && ref.contains("/")) {
+                int slash = ref.lastIndexOf('/');
+                ResourceLocation baseId = ResourceLocation.tryParse(ref.substring(0, slash));
+                if (baseId != null) entry = PlcLibrary.INSTANCE.get(baseId);
+            }
+            if (entry != null) return new PlcProgram.LibrarySource(entry.source(), false);
+            return null;
+        }
+
+        private static boolean definesSymbol(String src, String sym) {
+            if (sym.isEmpty()) return false;
+            String up = sym.toUpperCase(Locale.ROOT);
+            for (String raw : src.replace("\r", "").split("\n")) {
+                String line = PlcProgram.stripComment(raw).strip();
+                if (line.isEmpty()) continue;
+                String[] parts = line.split("\\s+");
+                if (parts.length >= 2 && (parts[0].equalsIgnoreCase("FUNCTION") || parts[0].equalsIgnoreCase("FUNCTION_BLOCK"))
+                        && parts[1].replace(":", "").replace(";", "").toUpperCase(Locale.ROOT).equals(up)) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
         private void loadFromRomStack(ItemStack romStack) {
             String text = PlcRomItem.readProgram(romStack);
             source = text;
             pkg = ProgramPackage.parse(source);
-            program = PlcProgram.parse(source);
+            program = PlcProgram.parse(source, this::resolveLibrary);
             vm.load(program);
             applyPackageParams();
             validateBindings();
             programRevision++;
             watchdog = false;
             indexFault = false;
+            stackFault = false;
         }
 
         private void tryFlushPendingProgram() {
@@ -474,7 +529,7 @@ public class PlcBlock extends Block implements EntityBlock {
             if (MiServerConfig.plcRequirePower && isPowerStarvedNow()) return;
             ItemStack rom = hw.get(mainRomSlot());
             if (!PlcRomItem.readProgram(rom).isEmpty()) return;
-            PlcProgram parsed = PlcProgram.parse(pendingProgram);
+            PlcProgram parsed = PlcProgram.parse(pendingProgram, this::resolveLibrary);
             if (parsed.cost() > romCapacity()) {
                 romOverflowCost = parsed.cost();
                 return;
@@ -628,7 +683,7 @@ public class PlcBlock extends Block implements EntityBlock {
             ItemStack rom = hw.get(mainRomSlot());
             PlcHardware.RomSpec spec = PlcHardware.romOf(rom);
             if (spec == null) return false;
-            PlcProgram parsed = PlcProgram.parse(clipped);
+            PlcProgram parsed = PlcProgram.parse(clipped, this::resolveLibrary);
             if (!clipped.isEmpty() && parsed.cost() > spec.capacity()) {
                 romOverflowCost = parsed.cost();
                 setChanged();
@@ -650,6 +705,7 @@ public class PlcBlock extends Block implements EntityBlock {
             programRevision++;
             watchdog = false;
             indexFault = false;
+            stackFault = false;
             setChanged();
             return true;
         }
@@ -671,6 +727,7 @@ public class PlcBlock extends Block implements EntityBlock {
             if (on) {
                 watchdog = false;
                 indexFault = false;
+                stackFault = false;
             }
             setChanged();
         }
@@ -682,20 +739,23 @@ public class PlcBlock extends Block implements EntityBlock {
         /** 不能运行的原因（语言键）；能运行返回 null。 */
         public @Nullable String fault() {
             if (!hasAllHardware()) return "mi.plc.fault.hardware";
+            if (!program.unresolvedUses().isEmpty()) return "mi.plc.fault.hardware";
             if (isPowerStarvedNow()) return "mi.plc.fault.power";
             if (!program.errors().isEmpty()) return "mi.plc.fault.errors";
             if (program.cost() > romCapacity()) return "mi.plc.fault.hardware";
             if (ramUsed() > ramCapacity()) return "mi.plc.fault.ram";
             if (!bindFault.isEmpty()) return "mi.plc.fault.bind_type";
+            if (stackFault) return "mi.plc.fault.stack";
             if (watchdog) return "mi.plc.fault.watchdog";
             if (indexFault) return "mi.plc.fault.index";
-            if (program.cost() > instructionLimit()) return "mi.plc.fault.budget";
+            if (program.mainCost() > instructionLimit()) return "mi.plc.fault.budget";
             return null;
         }
 
         /** 停机原因码（对应 ReasonCode 常量）。 */
         public @Nullable ReasonCode reasonCode() {
-            if (!hasAllHardware() || program.cost() > romCapacity() || ramUsed() > ramCapacity()) return ReasonCode.HARDWARE;
+            if (!hasAllHardware() || !program.unresolvedUses().isEmpty()
+                    || program.cost() > romCapacity() || ramUsed() > ramCapacity()) return ReasonCode.HARDWARE;
             if (isPowerStarvedNow()) return ReasonCode.POWER;
             return null;
         }
@@ -791,7 +851,13 @@ public class PlcBlock extends Block implements EntityBlock {
             }
             if (program.isEmpty() || fault() != null) return;
             vm.setInstructionLimit(instructionLimit());
+            vm.setRamLimits(ramCapacity(), maxCallDepth());
             vm.scan(new WorldIo(level, now), dt);
+            if (vm.stackFault()) {
+                stackFault = true;
+                running = false;
+                setChanged();
+            }
             if (vm.indexFault()) {
                 indexFault = true;
                 running = false;
@@ -1343,7 +1409,7 @@ public class PlcBlock extends Block implements EntityBlock {
                 if (mem.get(k) instanceof NumericTag n) vm.memory().put(k, n.getAsDouble());
             }
             pkg = ProgramPackage.parse(source);
-            program = PlcProgram.parse(source);
+            program = PlcProgram.parse(source, this::resolveLibrary);
             vm.load(program);
             vm.loadArrays(tag.getCompound("arrays"));
             applyPackageParams();
