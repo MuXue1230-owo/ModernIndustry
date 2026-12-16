@@ -14,10 +14,10 @@
   "processing_time": 250,
   "results": [
     {
-      "id": "mi:sulfur"
+      "id": "mi:native_sulfur"
     },
     {
-      "id": "mi:sulfur",
+      "id": "mi:native_sulfur",
       "chance": 0.5
     },
     {

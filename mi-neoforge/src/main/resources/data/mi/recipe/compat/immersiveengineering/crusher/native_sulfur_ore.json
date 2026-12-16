@@ -11,13 +11,13 @@
     "item": "mi:native_sulfur_ore"
   },
   "result": {
-    "id": "mi:sulfur"
+    "id": "mi:native_sulfur"
   },
   "secondaries": [
     {
       "chance": 0.5,
       "output": {
-        "item": "mi:sulfur"
+        "item": "mi:native_sulfur"
       }
     }
   ]

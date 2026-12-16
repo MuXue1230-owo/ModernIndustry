@@ -85,7 +85,8 @@ def mi_outputs_as_results(r):
 
 
 # 现代工业矿石方块 → 掉落的矿物；颚式破碎机处理的矿物
-ORE_DROPS = {o: "mi:" + ("rock_salt" if m == "salt" else m) for o, m in unify.ORES.items()}
+ORE_DROP_NAME = {"salt": "rock_salt", "sulfur": "native_sulfur"}
+ORE_DROPS = {o: "mi:" + ORE_DROP_NAME.get(m, m) for o, m in unify.ORES.items()}
 CRUSHABLE = ("sphalerite", "bauxite", "pentlandite", "chromite", "cassiterite", "magnetite", "hematite", "chalcopyrite")
 
 
