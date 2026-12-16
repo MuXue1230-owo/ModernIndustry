@@ -287,7 +287,18 @@ public class PlcBlock extends Block implements EntityBlock {
         }
 
         public @Nullable PlcHardware.CpuSpec cpuSpec() {
-            return PlcHardware.cpuOf(hw.get(cpuSlot()));
+            PlcHardware.CpuSpec raw = PlcHardware.cpuOf(hw.get(cpuSlot()));
+            return raw == null ? null : PlcCpuProfiles.ofCpu(raw).toCpuSpec();
+        }
+
+        public PlcHardware.Isa currentIsa() {
+            PlcHardware.CpuSpec c = cpuSpec();
+            return c == null ? PlcHardware.Isa.GENERIC : c.isa();
+        }
+
+        /** 按当前处理器架构落地后的主 ROM 占用条数（M5e）。 */
+        public int romUsed() {
+            return program.isEmpty() ? 0 : vm.bytecode().romInstructions();
         }
 
         public boolean hasAllHardware() {
@@ -458,7 +469,9 @@ public class PlcBlock extends Block implements EntityBlock {
                     powerFault = false;
                     poweredLastTick = false;
                 } else {
+                    vm.load(program, currentIsa());
                     vm.setInstructionLimit(instructionLimit());
+                    if (romUsed() > romCapacity()) running = false;
                 }
             }
             tryFlushPendingProgram();
@@ -515,7 +528,7 @@ public class PlcBlock extends Block implements EntityBlock {
             source = text;
             pkg = ProgramPackage.parse(source);
             program = PlcProgram.parse(source, this::resolveLibrary);
-            vm.load(program);
+            vm.load(program, currentIsa());
             applyPackageParams();
             validateBindings();
             programRevision++;
@@ -684,13 +697,14 @@ public class PlcBlock extends Block implements EntityBlock {
             PlcHardware.RomSpec spec = PlcHardware.romOf(rom);
             if (spec == null) return false;
             PlcProgram parsed = PlcProgram.parse(clipped, this::resolveLibrary);
-            if (!clipped.isEmpty() && parsed.cost() > spec.capacity()) {
-                romOverflowCost = parsed.cost();
+            int loweredCost = io.github.muxue1230.mi.machines.control.plc.vm.PlcCompiler.estimateRomInstructions(parsed, currentIsa());
+            if (!clipped.isEmpty() && loweredCost > spec.capacity()) {
+                romOverflowCost = loweredCost;
                 setChanged();
                 return false;
             }
-            if (!PlcRomItem.writeProgram(rom, clipped, parsed.cost())) {
-                romOverflowCost = parsed.cost();
+            if (!PlcRomItem.writeProgram(rom, clipped, loweredCost)) {
+                romOverflowCost = loweredCost;
                 setChanged();
                 return false;
             }
@@ -699,7 +713,7 @@ public class PlcBlock extends Block implements EntityBlock {
             source = clipped;
             pkg = ProgramPackage.parse(source);
             program = parsed;
-            vm.load(program);
+            vm.load(program, currentIsa());
             applyPackageParams();
             validateBindings();
             programRevision++;
@@ -742,20 +756,20 @@ public class PlcBlock extends Block implements EntityBlock {
             if (!program.unresolvedUses().isEmpty()) return "mi.plc.fault.hardware";
             if (isPowerStarvedNow()) return "mi.plc.fault.power";
             if (!program.errors().isEmpty()) return "mi.plc.fault.errors";
-            if (program.cost() > romCapacity()) return "mi.plc.fault.hardware";
+            if (romUsed() > romCapacity()) return "mi.plc.fault.hardware";
             if (ramUsed() > ramCapacity() || program.tasks().size() > maxTasks()) return "mi.plc.fault.ram";
             if (!bindFault.isEmpty()) return "mi.plc.fault.bind_type";
             if (stackFault) return "mi.plc.fault.stack";
             if (watchdog) return "mi.plc.fault.watchdog";
             if (indexFault) return "mi.plc.fault.index";
-            if (program.mainCost() > instructionLimit()) return "mi.plc.fault.budget";
+            if (currentIsa() == PlcHardware.Isa.GENERIC && program.mainCost() > instructionLimit()) return "mi.plc.fault.budget";
             return null;
         }
 
         /** 停机原因码（对应 ReasonCode 常量）。 */
         public @Nullable ReasonCode reasonCode() {
             if (!hasAllHardware() || !program.unresolvedUses().isEmpty()
-                    || program.cost() > romCapacity() || ramUsed() > ramCapacity()
+                    || romUsed() > romCapacity() || ramUsed() > ramCapacity()
                     || program.tasks().size() > maxTasks()) return ReasonCode.HARDWARE;
             if (isPowerStarvedNow()) return ReasonCode.POWER;
             return null;
@@ -909,7 +923,7 @@ public class PlcBlock extends Block implements EntityBlock {
             if (d instanceof PlcBlockEntity other) {
                 if (f.isEmpty()) return other.signal;
                 switch (f) {
-                    case "ROM_USED" -> { return other.program.cost(); }
+                    case "ROM_USED" -> { return other.romUsed(); }
                     case "ROM_CAP" -> { return other.romCapacity(); }
                     case "RAM_USED" -> { return other.ramUsed(); }
                     case "RAM_CAP" -> { return other.ramCapacity(); }
@@ -1095,10 +1109,13 @@ public class PlcBlock extends Block implements EntityBlock {
             meta.putInt("len", source.length());
             meta.putString("target", programTarget());
             meta.putString("bind_fault", bindFault);
-            meta.putInt("cost", program.cost());
+            meta.putInt("cost", romUsed());
             meta.putInt("limit", instructionLimit());
-            meta.putInt("rom_used", program.cost());
+            meta.putInt("rom_used", romUsed());
             meta.putInt("rom_cap", romCapacity());
+            meta.putInt("rom_generic", io.github.muxue1230.mi.machines.control.plc.vm.PlcCompiler.estimateRomInstructions(program, PlcHardware.Isa.GENERIC));
+            meta.putInt("rom_risc", io.github.muxue1230.mi.machines.control.plc.vm.PlcCompiler.estimateRomInstructions(program, PlcHardware.Isa.RISC));
+            meta.putInt("rom_cisc", io.github.muxue1230.mi.machines.control.plc.vm.PlcCompiler.estimateRomInstructions(program, PlcHardware.Isa.CISC));
             meta.putInt("ram_used", ramUsed());
             meta.putInt("ram_cap", ramCapacity());
             meta.putInt("scan_used", vm.lastUsed());
@@ -1134,7 +1151,7 @@ public class PlcBlock extends Block implements EntityBlock {
                     : running ? Component.translatable("mi.plc.state.run").withStyle(ChatFormatting.DARK_GREEN)
                     : Component.translatable("mi.plc.state.stop").withStyle(ChatFormatting.GOLD);
             out.value(Component.translatable("mi.gui.state"), state);
-            out.value(Component.literal("ROM"), program.cost() + " / " + romCapacity());
+            out.value(Component.literal("ROM"), romUsed() + " / " + romCapacity());
             out.value(Component.literal("RAM"), ramUsed() + " / " + ramCapacity());
             out.value(Component.literal("CPU"), vm.lastUsed() + " / " + instructionLimit());
             if (MiServerConfig.plcRequirePower) {
@@ -1413,7 +1430,7 @@ public class PlcBlock extends Block implements EntityBlock {
             }
             pkg = ProgramPackage.parse(source);
             program = PlcProgram.parse(source, this::resolveLibrary);
-            vm.load(program);
+            vm.load(program, currentIsa());
             vm.loadArrays(tag.getCompound("arrays"));
             applyPackageParams();
             vm.releaseAll();

@@ -281,7 +281,8 @@ public final class PlcProgram {
     public static final Map<String, Integer> FUNCTIONS = Map.ofEntries(
             Map.entry("MIN", -1), Map.entry("MAX", -1), Map.entry("LIMIT", 3), Map.entry("ABS", 1), Map.entry("SQRT", 1),
             Map.entry("SEL", 3), Map.entry("MUX", -1), Map.entry("ROUND", 1), Map.entry("FLOOR", 1), Map.entry("CEIL", 1),
-            Map.entry("IF", 3), Map.entry("SCALE", 5));
+            Map.entry("IF", 3), Map.entry("SCALE", 5),
+            Map.entry("ARR_SUM", 3), Map.entry("ARR_FIND", 4), Map.entry("ARR_COPY", 5));
 
     // ---------------- 解析 ----------------
 
@@ -1452,6 +1453,12 @@ public final class PlcProgram {
                             expect(")");
                         }
                         if (n >= 0 ? args.size() != n : args.isEmpty()) throw new IllegalArgumentException(io.github.muxue1230.mi.core.gui.MiText.key("mi.error.arg_count", up));
+                        if ((up.equals("ARR_SUM") || up.equals("ARR_FIND")) && args.get(0) instanceof Ref r0) {
+                            b.accessedArrays.add(r0.name());
+                        } else if (up.equals("ARR_COPY")) {
+                            if (args.get(0) instanceof Ref r0) b.accessedArrays.add(r0.name());
+                            if (args.get(2) instanceof Ref r2) b.accessedArrays.add(r2.name());
+                        }
                         return new Fn(up, args);
                     }
                     return ref();

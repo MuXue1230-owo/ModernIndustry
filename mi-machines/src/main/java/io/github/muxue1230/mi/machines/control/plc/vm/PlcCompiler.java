@@ -1,5 +1,7 @@
 package io.github.muxue1230.mi.machines.control.plc.vm;
 
+import io.github.muxue1230.mi.machines.control.plc.PlcCpuProfiles;
+import io.github.muxue1230.mi.machines.control.plc.PlcHardware;
 import io.github.muxue1230.mi.machines.control.plc.PlcProgram;
 import io.github.muxue1230.mi.machines.control.plc.PlcProgram.*;
 
@@ -41,15 +43,43 @@ public final class PlcCompiler {
     private Map<String, Integer> activeFuncLocals;
     /** 当前编译中的 FUNCTION_BLOCK 实例字段集合（大写）。null 表示不在 FUNCTION_BLOCK 中。 */
     private java.util.Set<String> activeFbFields;
+    private final PlcHardware.Isa isa;
+    private final PlcCpuProfiles.Profile profile;
+    private double romAcc;
+    private boolean countRom = true;
     private final Deque<List<Integer>> exitPatches = new ArrayDeque<>();
     private int nextLocal;
     private int maxLocals;
 
-    private PlcCompiler() {}
+    private PlcCompiler(PlcHardware.Isa isa) {
+        this.isa = isa == null ? PlcHardware.Isa.GENERIC : isa;
+        this.profile = PlcCpuProfiles.of(this.isa);
+    }
 
     public static PlcBytecode compile(PlcProgram program) {
+        return compile(program, PlcHardware.Isa.GENERIC);
+    }
+
+    public static PlcBytecode compile(PlcProgram program, PlcHardware.Isa isa) {
         if (program == null || program.isEmpty()) return PlcBytecode.EMPTY;
-        return new PlcCompiler().doCompile(program);
+        return new PlcCompiler(isa).doCompile(program);
+    }
+
+    /** 静态估算指定架构落地后的 ROM 条数（供编辑器三栏对比）。 */
+    public static int estimateRomInstructions(PlcProgram program, PlcHardware.Isa isa) {
+        if (program == null || program.isEmpty()) return 0;
+        if (isa == null || isa == PlcHardware.Isa.GENERIC) return program.cost();
+        return compile(program, isa).romInstructions();
+    }
+
+    private void addRom(double n) {
+        if (countRom) romAcc += n;
+    }
+
+    private void emitIsaCharge(double cycles) {
+        if (isa == PlcHardware.Isa.GENERIC) return;
+        int tenths = Math.max(1, (int) Math.round(cycles * 10.0));
+        emit(OP_ISA_CHARGE, tenths, 0);
     }
 
     private PlcBytecode doCompile(PlcProgram p) {
@@ -77,6 +107,8 @@ public final class PlcCompiler {
         List<SfcTrans> trans = new ArrayList<>();
         for (Transition t : p.transitions()) {
             int start = pc();
+            addRom(profile.romSfc());
+            emitIsaCharge(profile.cycSfc());
             compileExpr(t.condition());
             emit(OP_HALT, 0, 0);
             trans.add(new SfcTrans(t.from(), t.to(), start));
@@ -84,6 +116,7 @@ public final class PlcCompiler {
 
         List<SfcStep> steps = new ArrayList<>();
         for (Step s : p.steps()) {
+            addRom(profile.romSfc());
             int resetStart = pc();
             for (Stmt a : s.actions()) {
                 if (a instanceof Assign as && as.kind() == AssignKind.NORMAL) {
@@ -110,6 +143,7 @@ public final class PlcCompiler {
         // 编译自定义 FUNCTION 子程序
         for (var e : p.functions().entrySet()) {
             FuncDef fn = e.getValue();
+            countRom = !fn.externalRom();
             int subId = funcSubIdx.get(e.getKey());
             int entry = pc();
             activeFuncLocals = new LinkedHashMap<>();
@@ -137,6 +171,7 @@ public final class PlcCompiler {
         // 编译自定义 FUNCTION_BLOCK 子程序
         for (var e : p.functionBlocks().entrySet()) {
             FbDef fb = e.getValue();
+            countRom = !fb.externalRom();
             int subId = fbSubIdx.get(e.getKey());
             int entry = pc();
             activeFuncLocals = null;
@@ -157,6 +192,7 @@ public final class PlcCompiler {
         }
 
         // 编译跨扫描后台任务（M5d）
+        countRom = true;
         for (TaskDef td : p.tasks()) {
             int trigPc = -1;
             if (!td.continuous() && td.trigger() != null) {
@@ -185,7 +221,8 @@ public final class PlcCompiler {
         }
         double[] numArr = new double[nums.size()];
         for (int i = 0; i < nums.size(); i++) numArr[i] = nums.get(i);
-        return new PlcBytecode(opArr, arg1Arr, arg2Arr, numArr, strs.toArray(String[]::new),
+        int finalRom = isa == PlcHardware.Isa.GENERIC ? p.cost() : Math.max(1, (int) Math.round(romAcc));
+        return new PlcBytecode(isa, finalRom, opArr, arg1Arr, arg2Arr, numArr, strs.toArray(String[]::new),
                 fbs.toArray(FbDesc[]::new), subs.toArray(SubDesc[]::new), compiledTasks.toArray(TaskDesc[]::new),
                 mainStart, mainLocals, steps, trans);
     }
@@ -239,6 +276,8 @@ public final class PlcCompiler {
     private void compileStmt(Stmt s) {
         switch (s) {
             case Assign a -> {
+                addRom(profile.romAlu());
+                emitIsaCharge(profile.cycAlu());
                 switch (a.kind()) {
                     case NORMAL -> emitStoreRefWithValue(a.target(), () -> compileExpr(a.value()));
                     case SET -> {
@@ -278,6 +317,8 @@ public final class PlcCompiler {
     }
 
     private void compileAct(Act a) {
+        addRom(profile.romAlu());
+        emitIsaCharge(profile.cycAlu());
         if (a.value() != null) {
             compileExpr(a.value());
             emit(OP_ACT_VAL, str(a.verb()), str(a.target()));
@@ -286,7 +327,18 @@ public final class PlcCompiler {
         }
     }
 
+    private static int countContacts(Contact c) {
+        return switch (c) {
+            case Series s -> s.items().stream().mapToInt(PlcCompiler::countContacts).sum();
+            case Parallel p -> p.branches().stream().mapToInt(PlcCompiler::countContacts).sum();
+            case Element ignored -> 1;
+        };
+    }
+
     private void compileRung(Rung r) {
+        int contacts = countContacts(r.condition());
+        addRom(profile.romRungBase() + contacts * profile.romRungContact());
+        emitIsaCharge(profile.cycRungBase() + contacts * profile.cycRungContact());
         int mark = nextLocal;
         int powerSlot = allocLocal();
         compileContact(r.condition());
@@ -373,6 +425,8 @@ public final class PlcCompiler {
     private void compileIf(If f) {
         List<Integer> endJumps = new ArrayList<>();
         for (int i = 0; i < f.conditions().size(); i++) {
+            addRom(profile.romBranch());
+            emitIsaCharge(profile.cycBranchFall());
             compileExpr(f.conditions().get(i));
             int nextArm = emit(OP_JZ, 0, 0);
             for (Stmt st : f.bodies().get(i)) compileStmt(st);
@@ -385,6 +439,8 @@ public final class PlcCompiler {
     }
 
     private void compileCase(Case c) {
+        addRom(profile.romBranch());
+        emitIsaCharge(profile.cycBranchFall());
         int mark = nextLocal;
         int selSlot = allocLocal();
         compileExpr(c.selector());
@@ -418,6 +474,7 @@ public final class PlcCompiler {
     }
 
     private void compileFor(For f) {
+        addRom(profile.romLoop());
         int mark = nextLocal;
         int locI = allocLocal();
         int locTo = allocLocal();
@@ -469,6 +526,7 @@ public final class PlcCompiler {
     }
 
     private void compileWhile(While w) {
+        addRom(profile.romLoop());
         int mark = nextLocal;
         int locFirst = allocLocal();
         emitNum(1.0);
@@ -499,6 +557,7 @@ public final class PlcCompiler {
     }
 
     private void compileRepeat(Repeat r) {
+        addRom(profile.romLoop());
         int mark = nextLocal;
         int locFirst = allocLocal();
         emitNum(1.0);
@@ -526,6 +585,8 @@ public final class PlcCompiler {
     }
 
     private void compileFb(FbCall f, int powerSlot) {
+        addRom(profile.romFbBuiltin());
+        emitIsaCharge(profile.cycFbBuiltin());
         String primary = PlcProgram.FB_TYPES.getOrDefault(f.type(), "");
         boolean hasPower = powerSlot >= 0;
         if (f.type().equals("CALL")) {
@@ -573,6 +634,7 @@ public final class PlcCompiler {
         FbDef def = program.functionBlocks().get(call.fbType());
         Integer subId = fbSubIdx.get(call.fbType());
         if (def == null || subId == null) return;
+        addRom(profile.romSubCall());
         boolean hasEn = def.inputs().contains("EN");
         int skip = -1;
         if (powerSlot >= 0 && !hasEn) {
@@ -604,6 +666,7 @@ public final class PlcCompiler {
             emitNum(0.0);
             return;
         }
+        addRom(profile.romSubCall());
         List<String> ins = def.inputs();
         for (int k = 0; k < ins.size(); k++) {
             String inKey = ins.get(k).toUpperCase(java.util.Locale.ROOT);
@@ -671,10 +734,14 @@ public final class PlcCompiler {
             case Str ignored -> emitNum(0.0);
             case Ref r -> emitLoadRef(r);
             case Unary u -> {
+                addRom(profile.romAlu() * 0.5);
+                emitIsaCharge(profile.cycAlu() * 0.5);
                 compileExpr(u.e());
                 emit(u.op().equals("NOT") ? OP_NOT : OP_NEG, 0, 0);
             }
             case Binary b -> {
+                addRom(profile.romAlu() * 0.5);
+                emitIsaCharge(profile.cycAlu() * 0.5);
                 compileExpr(b.a());
                 compileExpr(b.b());
                 emit(binaryOp(b.op()), 0, 0);
@@ -770,8 +837,34 @@ public final class PlcCompiler {
             case "FLOOR" -> { compileExpr(a.get(0)); emit(OP_FN_FLOOR, 0, 0); }
             case "CEIL" -> { compileExpr(a.get(0)); emit(OP_FN_CEIL, 0, 0); }
             case "SCALE" -> {
+                addRom(profile.romAlu());
+                emitIsaCharge(profile.cycAlu());
                 for (int i = 0; i < 5; i++) compileExpr(a.get(i));
                 emit(OP_FN_SCALE, 0, 0);
+            }
+            case "ARR_SUM" -> {
+                addRom(profile.romArrBlock());
+                String arrName = a.get(0) instanceof Ref r ? r.name() : "";
+                compileExpr(a.get(1)); // start
+                compileExpr(a.get(2)); // count
+                emit(OP_ARR_SUM, str(arrName), 0);
+            }
+            case "ARR_FIND" -> {
+                addRom(profile.romArrBlock());
+                String arrName = a.get(0) instanceof Ref r ? r.name() : "";
+                compileExpr(a.get(1)); // start
+                compileExpr(a.get(2)); // count
+                compileExpr(a.get(3)); // target
+                emit(OP_ARR_FIND, str(arrName), 0);
+            }
+            case "ARR_COPY" -> {
+                addRom(profile.romArrBlock());
+                String dstName = a.get(0) instanceof Ref r ? r.name() : "";
+                String srcName = a.get(2) instanceof Ref r ? r.name() : "";
+                compileExpr(a.get(1)); // dstStart
+                compileExpr(a.get(3)); // srcStart
+                compileExpr(a.get(4)); // count
+                emit(OP_ARR_COPY, str(dstName), str(srcName));
             }
             default -> emitNum(0.0);
         }

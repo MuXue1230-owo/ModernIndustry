@@ -329,13 +329,16 @@ public class PlcEditorScreen extends Screen {
             }
         }
 
-        // 底部状态栏
+        // 底部状态栏（含 M5e 通用 / RISC / CISC 三栏 ROM 占用与周期对比）
         int footY = height - 16;
         int len = currentSource().length();
         String bindFault = meta().getString("bind_fault");
-        String foot = len + " / " + ProgramCardItem.MAX_LENGTH + " chars | cost "
-                + meta().getInt("cost") + "/" + meta().getInt("limit")
-                + (bindFault.isEmpty() ? "" : " | BIND TYPE MISMATCH: " + bindFault);
+        String isaBar = meta().contains("rom_risc")
+                ? " | GEN " + meta().getInt("rom_generic") + " · RISC " + meta().getInt("rom_risc")
+                  + " · CISC " + meta().getInt("rom_cisc") + " | " + meta().getInt("scan_used") + "/" + meta().getInt("scan_cap")
+                : " | cost " + meta().getInt("cost") + "/" + meta().getInt("limit");
+        String foot = len + "/" + ProgramCardItem.MAX_LENGTH + isaBar
+                + (bindFault.isEmpty() ? "" : " | BIND MISMATCH: " + bindFault);
         g.drawString(font, foot, x, footY, bindFault.isEmpty() ? 0xFFCCCCCC : 0xFFFF5555, false);
         if (!statusMsg.isEmpty()) {
             int sw = font.width(statusMsg);

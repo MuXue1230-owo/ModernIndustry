@@ -1,0 +1,33 @@
+{
+  "isa": "risc",
+  "tier": 3,
+  "plc_budget": 3072,
+  "central_budget": 12288,
+  "idle_watts": 600,
+  "full_watts": 3000,
+  "rom_weights": {
+    "alu_op": 2.0,
+    "branch": 2.0,
+    "loop_step": 3.0,
+    "rung_base": 1.0,
+    "rung_contact": 2.0,
+    "fb_builtin": 14.0,
+    "arr_block": 12.0,
+    "sub_call": 4.0,
+    "sfc_step": 4.0
+  },
+  "cycle_weights": {
+    "alu_op": 1.0,
+    "branch_fallthrough": 1.0,
+    "branch_taken": 1.5,
+    "loop_step": 2.0,
+    "rung_base": 1.0,
+    "rung_contact": 2.5,
+    "fb_builtin": 18.0,
+    "arr_block_base": 4.0,
+    "arr_block_per_elem": 4.0,
+    "sub_call_base": 8.0,
+    "sub_call_per_arg": 2.5,
+    "sfc_step": 4.0
+  }
+}

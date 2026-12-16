@@ -132,6 +132,9 @@ public final class PlcVm {
     private int instructionLimit = PlcProgram.MAX_INSTRUCTIONS;
     private int maxCallDepth = PlcHardware.RAM_1.maxCallDepth();
     private int maxRamCells = PlcHardware.RAM_1.cells();
+    private PlcHardware.Isa isa = PlcHardware.Isa.GENERIC;
+    private PlcCpuProfiles.Profile cpuProfile = PlcCpuProfiles.DEFAULT_GENERIC_1;
+    private double usedCycles;
     private int used;
     private boolean watchdog;
     private boolean indexFault;
@@ -261,10 +264,17 @@ public final class PlcVm {
         }
     }
 
-    /** 换程序：编译字节码，保留同名变量的值，分配声明式数组缓冲区，补上初值，顺序功能图没有活动步时激活初始步。 */
+    /** 换程序（默认通用 I 架构）。 */
     public void load(PlcProgram p) {
+        load(p, this.isa);
+    }
+
+    /** 换程序并按指定处理器架构落地编译（M5e）。 */
+    public void load(PlcProgram p, PlcHardware.Isa targetIsa) {
+        this.isa = targetIsa == null ? PlcHardware.Isa.GENERIC : targetIsa;
+        this.cpuProfile = PlcCpuProfiles.of(this.isa);
         program = p == null ? PlcProgram.EMPTY : p;
-        bytecode = PlcCompiler.compile(program);
+        bytecode = PlcCompiler.compile(program, this.isa);
         if (locals.length < bytecode.localCount() + 16) {
             locals = new double[Math.max(32, bytecode.localCount() + 16)];
         }
@@ -520,7 +530,14 @@ public final class PlcVm {
         forced.forEach((k, v) -> {
             if (mem.containsKey(k)) mem.put(k, v);
         });
-        used = program.mainCost();
+        this.cpuProfile = PlcCpuProfiles.of(this.isa);
+        if (this.isa == PlcHardware.Isa.GENERIC) {
+            used = program.mainCost();
+            usedCycles = used;
+        } else {
+            used = 0;
+            usedCycles = 0.0;
+        }
         watchdog = false;
         indexFault = false;
         stackFault = false;
@@ -575,7 +592,8 @@ public final class PlcVm {
             }
             ranThisScan[idx] = true;
             ts.scans++;
-            used++; // 恢复任务切片的基础调度开销
+            usedCycles += 1.0;
+            used = (int) Math.ceil(usedCycles); // 恢复任务切片的基础调度开销
 
             // 切换到该后台任务的执行上下文
             double[] savedStack = this.stack;
@@ -798,8 +816,24 @@ public final class PlcVm {
                     push(outLo + t * (outHi - outLo));
                 }
                 case OP_JMP -> pc = x;
-                case OP_JZ -> { if (!truth(pop())) pc = x; }
-                case OP_JNZ -> { if (truth(pop())) pc = x; }
+                case OP_JZ -> {
+                    if (!truth(pop())) {
+                        pc = x;
+                        if (isa == PlcHardware.Isa.RISC) {
+                            usedCycles += Math.max(0.0, cpuProfile.cycBranchTaken() - cpuProfile.cycBranchFall());
+                            used = (int) Math.ceil(usedCycles);
+                        }
+                    }
+                }
+                case OP_JNZ -> {
+                    if (truth(pop())) {
+                        pc = x;
+                        if (isa == PlcHardware.Isa.RISC) {
+                            usedCycles += Math.max(0.0, cpuProfile.cycBranchTaken() - cpuProfile.cycBranchFall());
+                            used = (int) Math.ceil(usedCycles);
+                        }
+                    }
+                }
                 case OP_FIX_BY -> {
                     double v = pop();
                     push(v == 0 || Double.isNaN(v) ? 1.0 : v);
@@ -808,14 +842,91 @@ public final class PlcVm {
                     double by = pop(), to = pop(), i = pop();
                     push((by > 0 ? i <= to : i >= to) ? 1.0 : 0.0);
                 }
+                case OP_ISA_CHARGE -> {
+                    usedCycles += x / 10.0;
+                    used = (int) Math.ceil(usedCycles);
+                    didWork = true;
+                    if (!background && used > instructionLimit) throw WATCHDOG_FAULT;
+                }
                 case OP_LOOP_CHARGE -> {
-                    used += Math.max(1, x);
+                    if (isa == PlcHardware.Isa.GENERIC) {
+                        used += Math.max(1, x);
+                        usedCycles = used;
+                    } else {
+                        usedCycles += cpuProfile.cycLoopStep();
+                        used = (int) Math.ceil(usedCycles);
+                    }
                     didWork = true;
                     if (background) {
                         if (used >= instructionLimit) return RunOutcome.SUSPENDED;
                     } else if (used > instructionLimit) {
                         throw WATCHDOG_FAULT;
                     }
+                }
+                case OP_ARR_SUM -> {
+                    int cnt = (int) Math.rint(sp > 0 ? stack[sp - 1] : 0.0);
+                    if (cnt < 0 || cnt > 256) throw INDEX_FAULT;
+                    double blkCost = cpuProfile.cycArrBase() + cnt * cpuProfile.cycArrPerElem();
+                    if (background && isa == PlcHardware.Isa.CISC && didWork && usedCycles + blkCost > instructionLimit) {
+                        pc--;
+                        return RunOutcome.SUSPENDED;
+                    }
+                    usedCycles += blkCost;
+                    used = (int) Math.ceil(usedCycles);
+                    didWork = true;
+                    if (!background && used > instructionLimit) throw WATCHDOG_FAULT;
+                    pop(); // count
+                    int start = (int) Math.rint(pop());
+                    String arr = strs[x];
+                    double sum = 0.0;
+                    for (int i = 0; i < cnt; i++) sum += readArr(arr, start + i);
+                    push(sum);
+                }
+                case OP_ARR_FIND -> {
+                    int cnt = (int) Math.rint(sp >= 2 ? stack[sp - 2] : 0.0);
+                    if (cnt < 0 || cnt > 256) throw INDEX_FAULT;
+                    double blkCost = cpuProfile.cycArrBase() + cnt * cpuProfile.cycArrPerElem();
+                    if (background && isa == PlcHardware.Isa.CISC && didWork && usedCycles + blkCost > instructionLimit) {
+                        pc--;
+                        return RunOutcome.SUSPENDED;
+                    }
+                    usedCycles += blkCost;
+                    used = (int) Math.ceil(usedCycles);
+                    didWork = true;
+                    if (!background && used > instructionLimit) throw WATCHDOG_FAULT;
+                    double target = pop();
+                    pop(); // count
+                    int start = (int) Math.rint(pop());
+                    String arr = strs[x];
+                    double found = -1.0;
+                    for (int i = 0; i < cnt; i++) {
+                        if (Math.abs(readArr(arr, start + i) - target) < 1e-9) {
+                            found = start + i;
+                            break;
+                        }
+                    }
+                    push(found);
+                }
+                case OP_ARR_COPY -> {
+                    int cnt = (int) Math.rint(sp > 0 ? stack[sp - 1] : 0.0);
+                    if (cnt < 0 || cnt > 256) throw INDEX_FAULT;
+                    double blkCost = cpuProfile.cycArrBase() + cnt * cpuProfile.cycArrPerElem();
+                    if (background && isa == PlcHardware.Isa.CISC && didWork && usedCycles + blkCost > instructionLimit) {
+                        pc--;
+                        return RunOutcome.SUSPENDED;
+                    }
+                    usedCycles += blkCost;
+                    used = (int) Math.ceil(usedCycles);
+                    didWork = true;
+                    if (!background && used > instructionLimit) throw WATCHDOG_FAULT;
+                    pop(); // count
+                    int srcStart = (int) Math.rint(pop());
+                    int dstStart = (int) Math.rint(pop());
+                    String dst = strs[x], src = strs[y];
+                    double[] tmp = new double[cnt];
+                    for (int i = 0; i < cnt; i++) tmp[i] = readArr(src, srcStart + i);
+                    for (int i = 0; i < cnt; i++) writeArr(dst, dstStart + i, tmp[i]);
+                    push(cnt);
                 }
                 case OP_ACT -> execAct(strs[x], strs[y], false, 0.0);
                 case OP_ACT_VAL -> execAct(strs[x], strs[y], true, pop());
@@ -838,12 +949,15 @@ public final class PlcVm {
                 }
                 case OP_CALL_SUB -> {
                     SubDesc sub = subs[x];
-                    int callCost = 2 + sub.paramCount() + sub.bodyCost();
-                    if (background && didWork && used + callCost > instructionLimit) {
+                    double callCost = isa == PlcHardware.Isa.GENERIC
+                            ? (2 + sub.paramCount() + sub.bodyCost())
+                            : (cpuProfile.cycSubBase() + sub.paramCount() * cpuProfile.cycSubPerArg());
+                    if (background && didWork && usedCycles + callCost > instructionLimit) {
                         pc--; // 回到 OP_CALL_SUB，保留值栈上的参数，下一次扫描续跑
                         return RunOutcome.SUSPENDED;
                     }
-                    used += callCost;
+                    usedCycles += callCost;
+                    used = (int) Math.ceil(usedCycles);
                     didWork = true;
                     if (!background && used > instructionLimit) throw WATCHDOG_FAULT;
                     if (fp >= maxCallDepth || fp >= activeFrames.length) throw STACK_FAULT;

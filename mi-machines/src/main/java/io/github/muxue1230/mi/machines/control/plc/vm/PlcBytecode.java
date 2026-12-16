@@ -1,5 +1,7 @@
 package io.github.muxue1230.mi.machines.control.plc.vm;
 
+import io.github.muxue1230.mi.machines.control.plc.PlcHardware;
+
 import java.util.List;
 import java.util.Map;
 
@@ -75,8 +77,12 @@ public final class PlcBytecode {
     public static final byte OP_LOAD_FB_FIELD = 51;  // a = fieldUpper strIdx (M5c 读当前 FB 实例字段)
     public static final byte OP_STORE_FB_FIELD = 52; // a = fieldUpper strIdx (M5c 写当前 FB 实例字段)
     public static final byte OP_TASK_CTRL = 53;      // a = 0(START)/1(STOP), b = taskIdx (M5d 启停后台任务)
+    public static final byte OP_ARR_SUM = 54;        // a = arrName strIdx (M5e 数组块求和，最多 256 格)
+    public static final byte OP_ARR_FIND = 55;       // a = arrName strIdx (M5e 数组块查找)
+    public static final byte OP_ARR_COPY = 56;       // a = dstArr strIdx, b = srcArr strIdx (M5e 数组块复制)
+    public static final byte OP_ISA_CHARGE = 57;     // a = 0.1 周期单位的 ISA 计费（仅 RISC/CISC 发射）
 
-    public static final byte OP_HALT = 54;
+    public static final byte OP_HALT = 58;
 
     /** 编译后的内置功能块 / CALL 描述符。 */
     public record FbDesc(
@@ -118,10 +124,13 @@ public final class PlcBytecode {
     ) {}
 
     public static final PlcBytecode EMPTY = new PlcBytecode(
+            PlcHardware.Isa.GENERIC, 0,
             new byte[]{OP_HALT}, new int[]{0}, new int[]{0},
             new double[0], new String[0], new FbDesc[0], new SubDesc[0], new TaskDesc[0],
             0, 0, List.of(), List.of());
 
+    private final PlcHardware.Isa isa;
+    private final int romInstructions;
     private final byte[] ops;
     private final int[] arg1;
     private final int[] arg2;
@@ -135,8 +144,10 @@ public final class PlcBytecode {
     private final List<SfcStep> sfcSteps;
     private final List<SfcTrans> sfcTransitions;
 
-    public PlcBytecode(byte[] ops, int[] arg1, int[] arg2, double[] numPool, String[] strPool, FbDesc[] fbPool,
+    public PlcBytecode(PlcHardware.Isa isa, int romInstructions, byte[] ops, int[] arg1, int[] arg2, double[] numPool, String[] strPool, FbDesc[] fbPool,
                        SubDesc[] subPool, TaskDesc[] taskPool, int mainStartPc, int localCount, List<SfcStep> sfcSteps, List<SfcTrans> sfcTransitions) {
+        this.isa = isa == null ? PlcHardware.Isa.GENERIC : isa;
+        this.romInstructions = romInstructions;
         this.ops = ops;
         this.arg1 = arg1;
         this.arg2 = arg2;
@@ -151,6 +162,9 @@ public final class PlcBytecode {
         this.sfcTransitions = List.copyOf(sfcTransitions);
     }
 
+    public PlcHardware.Isa isa() { return isa; }
+    /** 针对当前架构落地后的 ROM 指令条数（通用 I 等于 program.cost()）。 */
+    public int romInstructions() { return romInstructions; }
     public byte[] ops() { return ops; }
     public int[] arg1() { return arg1; }
     public int[] arg2() { return arg2; }
