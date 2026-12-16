@@ -1,18 +1,33 @@
 package io.github.muxue1230.mi.machines.control.plc;
 
-import io.github.muxue1230.mi.machines.control.plc.PlcProgram.*;
+import io.github.muxue1230.mi.machines.control.plc.PlcProgram.Step;
+import io.github.muxue1230.mi.machines.control.plc.vm.PlcBytecode;
+import io.github.muxue1230.mi.machines.control.plc.vm.PlcBytecode.FbDesc;
+import io.github.muxue1230.mi.machines.control.plc.vm.PlcBytecode.SfcStep;
+import io.github.muxue1230.mi.machines.control.plc.vm.PlcBytecode.SfcTrans;
+import io.github.muxue1230.mi.machines.control.plc.vm.PlcCompiler;
+import net.minecraft.nbt.CompoundTag;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
-import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
+import static io.github.muxue1230.mi.machines.control.plc.vm.PlcBytecode.*;
+
 /**
- * PLC 的执行：一次 {@link #scan} 按顺序执行所有网络，再推进顺序功能图。变量都是数（布尔 = 0 / 1，非 0 为真）。
- * 功能块实例的输出和内部状态存在同一张变量表里（「实例.Q」「实例.$I」），整张表随 PLC 存盘。
+ * PLC 栈式字节码虚拟机（M5a 重写）：
+ * <ul>
+ *   <li>把 AST 编译为扁平 {@link PlcBytecode}，由显式 {@code pc}、值栈 {@code double[]} 与显式调用帧栈 {@link Frame} 驱动；</li>
+ *   <li>在通用 I 模式下，扫描入口预扣 {@code program.cost()}，循环首轮后在 {@code LOOP_CHARGE} 扣 {@code max(1, bodyCost)}，
+ *       与原 AST 解释器保持 100% 费用与语义一致；</li>
+ *   <li>支持 {@code callStates} NBT 持久化，为 M5b–M5e 硬件资源、自定义子程序、后台任务挂起与 ISA 分叉奠定基础。</li>
+ * </ul>
  */
 public final class PlcVm {
     /** 与外界的接口：设备读写、扩展指令。 */
@@ -36,6 +51,17 @@ public final class PlcVm {
 
     public enum CallStatus { DONE, PENDING, FAILED }
 
+    /** 显式调用帧（为 M5c 自定义函数 / M5d 挂起态预留）。 */
+    public static final class Frame {
+        public int returnPc;
+        public int baseLocal;
+        public int baseSp;
+    }
+
+    private static final int INITIAL_STACK = 256;
+    private static final int MAX_STACK = 4096;
+    private static final int INITIAL_FRAMES = 64;
+
     private final Map<String, Double> mem = new LinkedHashMap<>();
     /**
      * 强制变量（主规格 8.2）：键是变量名、数组元素（名字[下标]）或设备点（设备.字段，字段大写）。
@@ -46,29 +72,50 @@ public final class PlcVm {
     private final Map<String, Double> constants = new LinkedHashMap<>();
     private final Map<String, Map<String, Object>> callStates = new HashMap<>();
     private final Set<String> missing = new LinkedHashSet<>();
+
     private PlcProgram program = PlcProgram.EMPTY;
+    private PlcBytecode bytecode = PlcBytecode.EMPTY;
+
+    // 显式字节码执行状态（可暂停/序列化骨架）
+    private double[] stack = new double[INITIAL_STACK];
+    private int sp;
+    private double[] locals = new double[32];
+    private final Frame[] frames = new Frame[INITIAL_FRAMES];
+    private int fp;
+    private int pc;
+
     private Io io;
     private double dt;
-    /** 每次扫描的指令上限；ST 循环每多转一轮按循环体的指令数计入。 */
     private int instructionLimit = PlcProgram.MAX_INSTRUCTIONS;
     private int used;
     private boolean watchdog;
     private boolean indexFault;
+    private boolean stackFault;
 
-    /** 跳出循环 / 中止扫描用的轻量异常（不带调用栈）。 */
-    private static final class Jump extends RuntimeException {
-        Jump() {
-            super(null, null, false, false);
-        }
+    /** 跳出执行循环的轻量内部故障信号（不带调用栈）。 */
+    private static final class Fault extends RuntimeException {
+        Fault() { super(null, null, false, false); }
     }
 
-    private static final Jump EXIT = new Jump();
-    private static final Jump WATCHDOG = new Jump();
-    /** 数组下标越界：中止本次扫描，PLC 停机报故障。 */
-    private static final Jump INDEX = new Jump();
+    private static final Fault WATCHDOG_FAULT = new Fault();
+    private static final Fault INDEX_FAULT = new Fault();
+    private static final Fault STACK_FAULT = new Fault();
+
+    public PlcVm() {
+        for (int i = 0; i < frames.length; i++) frames[i] = new Frame();
+    }
 
     public void setInstructionLimit(int limit) {
         instructionLimit = limit;
+    }
+
+    public int instructionLimit() {
+        return instructionLimit;
+    }
+
+    /** 最近一次扫描实际消耗的指令预算（供 M5b .scan_used 与双跑回归验证）。 */
+    public int lastUsed() {
+        return used;
     }
 
     /** 上次扫描是否因为 ST 循环超出指令上限被看门狗中止。 */
@@ -81,13 +128,21 @@ public final class PlcVm {
         return indexFault;
     }
 
+    /** 显式帧栈 / 值栈溢出故障（供 M5c 子程序递归使用）。 */
+    public boolean stackFault() {
+        return stackFault;
+    }
+
+    public PlcBytecode bytecode() {
+        return bytecode;
+    }
+
     public Map<String, Double> memory() {
         return mem;
     }
 
-    /** 正在强制的变量（只读视图）。 */
     public Map<String, Double> forced() {
-        return java.util.Collections.unmodifiableMap(forced);
+        return Collections.unmodifiableMap(forced);
     }
 
     public void setConstants(Map<String, Double> values) {
@@ -96,18 +151,19 @@ public final class PlcVm {
     }
 
     public Map<String, Double> constants() {
-        return java.util.Collections.unmodifiableMap(constants);
+        return Collections.unmodifiableMap(constants);
     }
 
     /** 把名字规整成内存键：设备点的字段转大写，去掉空白。 */
     public static String forceKey(String name) {
         String n = name.strip();
         int dot = n.indexOf('.');
-        if (dot > 0 && n.indexOf('[') < 0) n = n.substring(0, dot) + "." + n.substring(dot + 1).strip().toUpperCase(java.util.Locale.ROOT);
+        if (dot > 0 && n.indexOf('[') < 0) {
+            n = n.substring(0, dot) + "." + n.substring(dot + 1).strip().toUpperCase(Locale.ROOT);
+        }
         return n;
     }
 
-    /** 强制一个变量；内存里已有的同名变量立即改成强制值。 */
     public void force(String name, double value) {
         String k = forceKey(name);
         if (k.isEmpty() || Double.isNaN(value)) return;
@@ -115,7 +171,6 @@ public final class PlcVm {
         if (mem.containsKey(k)) mem.put(k, value);
     }
 
-    /** 解除强制；没有强制过返回 false。 */
     public boolean release(String name) {
         return forced.remove(forceKey(name)) != null;
     }
@@ -124,17 +179,44 @@ public final class PlcVm {
         forced.clear();
     }
 
-    /** 上次扫描里找不到的设备名。 */
     public Set<String> missing() {
         return missing;
     }
 
-    /** 换程序：保留同名变量的值，补上初值，顺序功能图没有活动步时激活初始步。 */
+    /** 持久化挂起中 CALL 的内部状态（$tag），避免重载存档丢失异步 CALL 上下文。 */
+    public CompoundTag saveCallStates() {
+        CompoundTag root = new CompoundTag();
+        for (var e : callStates.entrySet()) {
+            Object tag = e.getValue().get("$tag");
+            if (tag instanceof CompoundTag ct && !ct.isEmpty()) {
+                root.put(e.getKey(), ct.copy());
+            }
+        }
+        return root;
+    }
+
+    public void loadCallStates(CompoundTag root) {
+        callStates.clear();
+        if (root == null) return;
+        for (String k : root.getAllKeys()) {
+            if (root.contains(k, net.minecraft.nbt.Tag.TAG_COMPOUND)) {
+                Map<String, Object> st = new HashMap<>();
+                st.put("$tag", root.getCompound(k).copy());
+                callStates.put(k, st);
+            }
+        }
+    }
+
+    /** 换程序：编译字节码，保留同名变量的值，补上初值，顺序功能图没有活动步时激活初始步。 */
     public void load(PlcProgram p) {
-        program = p;
-        p.initialValues().forEach(mem::putIfAbsent);
-        if (!p.steps().isEmpty() && p.steps().stream().noneMatch(s -> truth(mem.getOrDefault(s.name() + ".X", 0.0)))) {
-            for (Step s : p.steps()) {
+        program = p == null ? PlcProgram.EMPTY : p;
+        bytecode = PlcCompiler.compile(program);
+        if (locals.length < bytecode.localCount() + 16) {
+            locals = new double[Math.max(32, bytecode.localCount() + 16)];
+        }
+        program.initialValues().forEach(mem::putIfAbsent);
+        if (!program.steps().isEmpty() && program.steps().stream().noneMatch(s -> truth(mem.getOrDefault(s.name() + ".X", 0.0)))) {
+            for (Step s : program.steps()) {
                 if (s.initial()) {
                     mem.put(s.name() + ".X", 1.0);
                     mem.put(s.name() + ".T", 0.0);
@@ -160,73 +242,51 @@ public final class PlcVm {
         used = program.cost();
         watchdog = false;
         indexFault = false;
+        stackFault = false;
         try {
-            for (Network n : program.networks()) exec(n.stmt());
+            runFrom(bytecode.mainStartPc());
             sfc();
-        } catch (Jump j) {
-            // 只有看门狗和下标越界能逃出顶层：EXIT 在解析时就保证写在循环里
-            if (j == INDEX) indexFault = true;
+        } catch (Fault f) {
+            if (f == INDEX_FAULT) indexFault = true;
+            else if (f == STACK_FAULT) stackFault = true;
             else watchdog = true;
         }
-        // 功能块输出、步标志这类不走 write() 的内存也守住强制值
         forced.forEach((k, v) -> {
             if (mem.containsKey(k)) mem.put(k, v);
         });
     }
 
-    /** 循环多转一轮：按循环体的指令数计入本次扫描的预算，超了就中止扫描。 */
-    private void charge(int bodyCost) {
-        used += Math.max(1, bodyCost);
-        if (used > instructionLimit) throw WATCHDOG;
-    }
-
-    private void block(List<Stmt> body) {
-        for (Stmt s : body) exec(s);
-    }
-
-    /** 执行一轮循环体；EXIT 返回 false。 */
-    private boolean loopBody(List<Stmt> body) {
-        try {
-            block(body);
-            return true;
-        } catch (Jump j) {
-            if (j == EXIT) return false;
-            throw j;
-        }
-    }
-
-    // ---------------- 顺序功能图 ----------------
+    // ---------------- SFC 三阶段 ----------------
 
     private void sfc() {
-        if (program.steps().isEmpty()) return;
+        var steps = bytecode.sfcSteps();
+        if (steps.isEmpty()) return;
         // 1. 用本周期开始时的状态判转移
         Set<String> leave = new LinkedHashSet<>(), enter = new LinkedHashSet<>();
-        for (Transition t : program.transitions()) {
+        for (SfcTrans t : bytecode.sfcTransitions()) {
             if (!active(t.from()) || leave.contains(t.from())) continue;
-            if (truth(eval(t.condition()))) {
+            runFrom(t.condStartPc());
+            double cond = sp > 0 ? pop() : 0.0;
+            if (truth(cond)) {
                 leave.add(t.from());
                 enter.add(t.to());
             }
         }
         // 2. 离开的步：非保持动作（普通赋值、设备写入）复位
-        for (Step s : program.steps()) {
+        for (SfcStep s : steps) {
             if (!leave.contains(s.name())) continue;
             mem.put(s.name() + ".X", 0.0);
-            for (Stmt a : s.actions()) {
-                if (a instanceof Assign as && as.kind() == AssignKind.NORMAL) write(as.target(), 0);
-                else if (a instanceof Act act && act.verb().equals("START")) io.write(act.target(), "RUN", 0);
-                else if (a instanceof Act act && act.verb().equals("VALVE")) io.write(act.target(), "OPEN", 0);
-            }
+            runFrom(s.resetStartPc());
         }
         for (String s : enter) {
             mem.put(s + ".X", 1.0);
             mem.put(s + ".T", 0.0);
         }
         // 3. 活动步计时、执行动作
-        for (Step s : program.steps()) {
+        for (SfcStep s : steps) {
             if (!active(s.name())) continue;
             if (!enter.contains(s.name())) mem.merge(s.name() + ".T", dt, Double::sum);
-            for (Stmt a : s.actions()) exec(a);
+            runFrom(s.actionStartPc());
         }
     }
 
@@ -234,278 +294,216 @@ public final class PlcVm {
         return truth(mem.getOrDefault(step + ".X", 0.0));
     }
 
-    // ---------------- 语句 ----------------
+    // ---------------- 栈式字节码执行引擎 ----------------
 
-    private void exec(Stmt s) {
-        switch (s) {
-            case Assign a -> {
-                switch (a.kind()) {
-                    case NORMAL -> write(a.target(), eval(a.value()));
-                    case SET -> {
-                        if (truth(eval(a.value()))) write(a.target(), 1);
+    private void push(double v) {
+        if (sp >= stack.length) {
+            if (stack.length >= MAX_STACK) throw STACK_FAULT;
+            stack = Arrays.copyOf(stack, Math.min(MAX_STACK, stack.length * 2));
+        }
+        stack[sp++] = v;
+    }
+
+    private double pop() {
+        return sp > 0 ? stack[--sp] : 0.0;
+    }
+
+    private void runFrom(int startPc) {
+        sp = 0;
+        fp = 0;
+        pc = startPc;
+        byte[] ops = bytecode.ops();
+        int[] a1 = bytecode.arg1();
+        int[] a2 = bytecode.arg2();
+        double[] nums = bytecode.numPool();
+        String[] strs = bytecode.strPool();
+        FbDesc[] fbs = bytecode.fbPool();
+
+        while (pc < ops.length) {
+            byte op = ops[pc];
+            int x = a1[pc];
+            int y = a2[pc];
+            pc++;
+            switch (op) {
+                case OP_NOP, OP_YIELD -> {}
+                case OP_HALT -> { return; }
+                case OP_PUSH_NUM -> push(nums[x]);
+                case OP_POP -> pop();
+                case OP_DUP -> push(sp > 0 ? stack[sp - 1] : 0.0);
+                case OP_LOAD_LOCAL -> push(locals[x]);
+                case OP_STORE_LOCAL -> locals[x] = pop();
+                case OP_LOAD_REF -> push(readRef(strs[x], y < 0 ? null : strs[y]));
+                case OP_STORE_REF -> writeRef(strs[x], y < 0 ? null : strs[y], pop());
+                case OP_LOAD_ARR -> push(readArr(strs[x], pop()));
+                case OP_STORE_ARR -> {
+                    double idx = pop();
+                    double val = pop();
+                    writeArr(strs[x], idx, val);
+                }
+                case OP_EDGE -> {
+                    boolean v = truth(pop());
+                    String ek = strs[y];
+                    boolean prev = truth(mem.getOrDefault(ek, 0.0));
+                    mem.put(ek, v ? 1.0 : 0.0);
+                    push((x == 0 ? (v && !prev) : (!v && prev)) ? 1.0 : 0.0);
+                }
+                case OP_NOT -> push(truth(pop()) ? 0.0 : 1.0);
+                case OP_NEG -> push(-pop());
+                case OP_ADD -> { double b = pop(), a = pop(); push(a + b); }
+                case OP_SUB -> { double b = pop(), a = pop(); push(a - b); }
+                case OP_MUL -> { double b = pop(), a = pop(); push(a * b); }
+                case OP_DIV -> { double b = pop(), a = pop(); push(b == 0 ? 0.0 : a / b); }
+                case OP_MOD -> { double b = pop(), a = pop(); push(b == 0 ? 0.0 : a % b); }
+                case OP_EQ -> { double b = pop(), a = pop(); push(Math.abs(a - b) < 1e-9 ? 1.0 : 0.0); }
+                case OP_NEQ -> { double b = pop(), a = pop(); push(Math.abs(a - b) >= 1e-9 ? 1.0 : 0.0); }
+                case OP_LT -> { double b = pop(), a = pop(); push(a < b ? 1.0 : 0.0); }
+                case OP_GT -> { double b = pop(), a = pop(); push(a > b ? 1.0 : 0.0); }
+                case OP_LE -> { double b = pop(), a = pop(); push(a <= b ? 1.0 : 0.0); }
+                case OP_GE -> { double b = pop(), a = pop(); push(a >= b ? 1.0 : 0.0); }
+                case OP_AND -> { double b = pop(), a = pop(); push(truth(a) && truth(b) ? 1.0 : 0.0); }
+                case OP_OR -> { double b = pop(), a = pop(); push(truth(a) || truth(b) ? 1.0 : 0.0); }
+                case OP_XOR -> { double b = pop(), a = pop(); push(truth(a) ^ truth(b) ? 1.0 : 0.0); }
+                case OP_FN_MIN -> {
+                    double m = Double.POSITIVE_INFINITY;
+                    for (int i = 0; i < x; i++) m = Math.min(m, pop());
+                    push(m);
+                }
+                case OP_FN_MAX -> {
+                    double m = Double.NEGATIVE_INFINITY;
+                    for (int i = 0; i < x; i++) m = Math.max(m, pop());
+                    push(m);
+                }
+                case OP_FN_LIMIT -> {
+                    // 压栈顺序: mn, mx, in -> 弹栈顺序: in, mx, mn
+                    double in = pop(), mx = pop(), mn = pop();
+                    push(Math.max(mn, Math.min(mx, in)));
+                }
+                case OP_FN_ABS -> push(Math.abs(pop()));
+                case OP_FN_SQRT -> push(Math.sqrt(Math.max(0.0, pop())));
+                case OP_FN_ROUND -> push(Math.round(pop()));
+                case OP_FN_FLOOR -> push(Math.floor(pop()));
+                case OP_FN_CEIL -> push(Math.ceil(pop()));
+                case OP_TRUNC -> push((int) pop());
+                case OP_FN_SCALE -> {
+                    double outHi = pop(), outLo = pop(), hi = pop(), lo = pop(), in = pop();
+                    double t = hi == lo ? 0.0 : (in - lo) / (hi - lo);
+                    push(outLo + t * (outHi - outLo));
+                }
+                case OP_JMP -> pc = x;
+                case OP_JZ -> { if (!truth(pop())) pc = x; }
+                case OP_JNZ -> { if (truth(pop())) pc = x; }
+                case OP_FIX_BY -> {
+                    double v = pop();
+                    push(v == 0 || Double.isNaN(v) ? 1.0 : v);
+                }
+                case OP_FOR_COND -> {
+                    double by = pop(), to = pop(), i = pop();
+                    push((by > 0 ? i <= to : i >= to) ? 1.0 : 0.0);
+                }
+                case OP_LOOP_CHARGE -> {
+                    used += Math.max(1, x);
+                    if (used > instructionLimit) throw WATCHDOG_FAULT;
+                }
+                case OP_ACT -> execAct(strs[x], strs[y], false, 0.0);
+                case OP_ACT_VAL -> execAct(strs[x], strs[y], true, pop());
+                case OP_DIRECT_IO_WRITE -> io.write(strs[x], strs[y], pop());
+                case OP_CALL_ACTIVE -> {
+                    boolean en = truth(pop());
+                    String inst = strs[x];
+                    boolean busy = truth(st(inst, "BUSY"));
+                    if (!en && !busy) {
+                        set(inst, "BUSY", false);
+                        push(0.0);
+                    } else {
+                        push(1.0);
                     }
-                    case RESET -> write(a.target(), 0);
                 }
+                case OP_FB_EXEC -> execFb(fbs[x]);
+                default -> {}
             }
-            case Act a -> act(a);
-            case FbCall f -> fb(f, null);
-            case Rung r -> {
-                boolean power = contact(r.condition());
-                for (Out o : r.outputs()) output(o, power);
-            }
-            case If f -> {
-                for (int k = 0; k < f.conditions().size(); k++) {
-                    if (truth(eval(f.conditions().get(k)))) {
-                        block(f.bodies().get(k));
-                        return;
-                    }
-                }
-                block(f.otherwise());
-            }
-            case Case c -> {
-                double v = Math.round(eval(c.selector()));
-                for (CaseArm arm : c.arms()) {
-                    for (Range r : arm.labels()) {
-                        if (v >= r.lo() && v <= r.hi()) {
-                            block(arm.body());
-                            return;
-                        }
-                    }
-                }
-                block(c.otherwise());
-            }
-            case For f -> {
-                double i = eval(f.from()), to = eval(f.to());
-                double by = f.by() == null ? 1 : eval(f.by());
-                if (by == 0 || Double.isNaN(by)) by = 1;
-                boolean first = true;
-                while (by > 0 ? i <= to : i >= to) {
-                    if (!first) charge(f.bodyCost());
-                    first = false;
-                    write(f.variable(), i);
-                    if (!loopBody(f.body())) return;
-                    i = read(f.variable()) + by; // 循环体里改了循环变量也照 IEC 的写法继续
-                }
-            }
-            case While w -> {
-                boolean first = true;
-                while (truth(eval(w.condition()))) {
-                    if (!first) charge(w.bodyCost());
-                    first = false;
-                    if (!loopBody(w.body())) return;
-                }
-            }
-            case Repeat r -> {
-                boolean first = true;
-                do {
-                    if (!first) charge(r.bodyCost());
-                    first = false;
-                    if (!loopBody(r.body())) return;
-                } while (!truth(eval(r.until())));
-            }
-            case Exit e -> throw EXIT;
         }
     }
 
-    private void act(Act a) {
-        boolean ok = switch (a.verb()) {
-            case "START" -> io.write(a.target(), "RUN", 1);
-            case "STOP" -> io.write(a.target(), "RUN", 0);
-            case "VALVE" -> io.write(a.target(), "OPEN", a.value() == null ? 0 : eval(a.value()));
-            case "RECIPE" -> io.write(a.target(), "RECIPE", a.value() == null ? 0 : eval(a.value()));
-            case "SIGNAL" -> io.write("", "SIGNAL", a.value() == null ? 0 : eval(a.value()));
-            default -> true;
-        };
-        if (!ok && !a.target().isEmpty()) missing.add(a.target());
+    // ---------------- 读写变量与数组 ----------------
+
+    private String arrSlot(String name, double rawIdx) {
+        double d = Math.rint(rawIdx);
+        if (Double.isNaN(d) || d < 0 || d >= PlcProgram.ARRAY_SIZE) throw INDEX_FAULT;
+        return name + "[" + (int) d + "]";
     }
 
-    private void output(Out o, boolean power) {
-        switch (o.kind()) {
-            case "COIL" -> write(o.target(), power ? 1 : 0);
-            case "NCOIL" -> write(o.target(), power ? 0 : 1);
-            case "SET" -> {
-                if (power) write(o.target(), 1);
-            }
-            case "RESET" -> {
-                if (power) write(o.target(), 0);
-            }
-            case "MOVE" -> {
-                if (power) write(o.target(), eval(o.value()));
-            }
-            case "ACT" -> {
-                if (power) act(o.act());
-            }
-            case "FB" -> fb(o.fb(), power);
-            default -> {}
-        }
+    private double readArr(String name, double rawIdx) {
+        String k = arrSlot(name, rawIdx);
+        Double f = forced.get(k);
+        return f != null ? f : mem.getOrDefault(k, 0.0);
     }
 
-    private boolean contact(Contact c) {
-        return switch (c) {
-            case Series s -> {
-                boolean all = true;
-                for (Contact x : s.items()) all &= contact(x); // 不短路：沿触点每个周期都要更新
-                yield all;
-            }
-            case Parallel p -> {
-                boolean any = false;
-                for (Contact x : p.branches()) any |= contact(x);
-                yield any;
-            }
-            case Element e -> {
-                boolean v = truth(eval(e.expr()));
-                yield switch (e.kind()) {
-                    case "NC" -> !v;
-                    case "P", "N" -> {
-                        boolean prev = truth(mem.getOrDefault(e.edgeKey(), 0.0));
-                        mem.put(e.edgeKey(), v ? 1.0 : 0.0);
-                        yield e.kind().equals("P") ? v && !prev : !v && prev;
-                    }
-                    default -> v;
-                };
-            }
-        };
+    private void writeArr(String name, double rawIdx, double v) {
+        String k = arrSlot(name, rawIdx);
+        mem.put(k, forced.getOrDefault(k, v));
     }
 
-    // ---------------- 读写变量 ----------------
-
-    /** 数组元素的内存键 名字[n]；下标取整后越界（或不是数）就中止扫描。 */
-    private String slot(Ref r) {
-        double d = Math.rint(eval(r.index()));
-        if (Double.isNaN(d) || d < 0 || d >= PlcProgram.ARRAY_SIZE) throw INDEX;
-        return r.name() + "[" + (int) d + "]";
-    }
-
-    private void write(Ref r, double v) {
-        if (r.index() != null) {
-            String k = slot(r);
-            mem.put(k, forced.getOrDefault(k, v));
-            return;
-        }
-        Double f = forced.get(r.key());
-        if (f != null) v = f;
-        if (r.field() == null && constants.containsKey(r.name())) return;
-        if (r.field() == null || program.written().contains(r.name()) && !isDeviceField(r.field())) {
-            mem.put(r.key(), v);
-            return;
-        }
-        if (!io.write(r.name(), r.field(), v)) missing.add(r.name());
+    private static String refKey(String name, @Nullable String field) {
+        return field == null ? name : name + "." + field;
     }
 
     private static boolean isDeviceField(String f) {
         return f.equals("RUN") || f.equals("OPEN") || f.equals("RECIPE");
     }
 
-    private double read(Ref r) {
-        if (r.index() != null) {
-            String k = slot(r);
-            Double f = forced.get(k);
-            return f != null ? f : mem.getOrDefault(k, 0.0);
-        }
-        Double pinned = forced.get(r.key());
+    private double readRef(String name, @Nullable String field) {
+        String key = refKey(name, field);
+        Double pinned = forced.get(key);
         if (pinned != null) return pinned;
-        if (r.field() == null && constants.containsKey(r.name())) return constants.get(r.name());
-        Double m = mem.get(r.key());
+        if (field == null && constants.containsKey(name)) return constants.get(name);
+        Double m = mem.get(key);
         if (m != null) return m;
-        if (program.written().contains(r.name())) {
-            // 功能块实例名本身读主输出
-            if (r.field() == null) {
+        if (program.written().contains(name)) {
+            if (field == null) {
                 for (String f : new String[]{"Q", "OUT", "Q1", "CV"}) {
-                    Double v = mem.get(r.name() + "." + f);
+                    Double v = mem.get(name + "." + f);
                     if (v != null) return v;
                 }
             }
-            return 0;
+            return 0.0;
         }
-        double v = io.read(r.name(), r.field());
+        double v = io.read(name, field);
         if (Double.isNaN(v)) {
-            missing.add(r.name());
-            return 0;
+            missing.add(name);
+            return 0.0;
         }
         return v;
+    }
+
+    private void writeRef(String name, @Nullable String field, double v) {
+        String key = refKey(name, field);
+        Double f = forced.get(key);
+        if (f != null) v = f;
+        if (field == null && constants.containsKey(name)) return;
+        if (field == null || program.written().contains(name) && !isDeviceField(field)) {
+            mem.put(key, v);
+            return;
+        }
+        if (!io.write(name, field, v)) missing.add(name);
+    }
+
+    private void execAct(String verb, String target, boolean hasVal, double val) {
+        boolean ok = switch (verb) {
+            case "START" -> io.write(target, "RUN", 1);
+            case "STOP" -> io.write(target, "RUN", 0);
+            case "VALVE" -> io.write(target, "OPEN", hasVal ? val : 0);
+            case "RECIPE" -> io.write(target, "RECIPE", hasVal ? val : 0);
+            case "SIGNAL" -> io.write("", "SIGNAL", hasVal ? val : 0);
+            default -> true;
+        };
+        if (!ok && !target.isEmpty()) missing.add(target);
     }
 
     static boolean truth(double v) {
         return v != 0 && !Double.isNaN(v);
     }
 
-    double eval(Expr e) {
-        return switch (e) {
-            case Num n -> n.value();
-            case Str s -> 0;
-            case Ref r -> read(r);
-            case Unary u -> u.op().equals("NOT") ? (truth(eval(u.e())) ? 0 : 1) : -eval(u.e());
-            case Binary b -> binary(b.op(), eval(b.a()), b.b());
-            case Fn f -> fn(f);
-        };
-    }
-
-    private double binary(String op, double a, Expr bx) {
-        double b = eval(bx);
-        return switch (op) {
-            case "OR" -> truth(a) || truth(b) ? 1 : 0;
-            case "XOR" -> truth(a) ^ truth(b) ? 1 : 0;
-            case "AND" -> truth(a) && truth(b) ? 1 : 0;
-            case "=" -> Math.abs(a - b) < 1e-9 ? 1 : 0;
-            case "<>" -> Math.abs(a - b) >= 1e-9 ? 1 : 0;
-            case "<" -> a < b ? 1 : 0;
-            case ">" -> a > b ? 1 : 0;
-            case "<=" -> a <= b ? 1 : 0;
-            case ">=" -> a >= b ? 1 : 0;
-            case "+" -> a + b;
-            case "-" -> a - b;
-            case "*" -> a * b;
-            case "/" -> b == 0 ? 0 : a / b;
-            case "%" -> b == 0 ? 0 : a % b;
-            default -> 0;
-        };
-    }
-
-    private double fn(Fn f) {
-        List<Expr> a = f.args();
-        return switch (f.name()) {
-            case "MIN" -> {
-                double m = Double.POSITIVE_INFINITY;
-                for (Expr x : a) m = Math.min(m, eval(x));
-                yield m;
-            }
-            case "MAX" -> {
-                double m = Double.NEGATIVE_INFINITY;
-                for (Expr x : a) m = Math.max(m, eval(x));
-                yield m;
-            }
-            case "LIMIT" -> Math.max(eval(a.get(0)), Math.min(eval(a.get(2)), eval(a.get(1))));
-            case "ABS" -> Math.abs(eval(a.get(0)));
-            case "SQRT" -> Math.sqrt(Math.max(0, eval(a.get(0))));
-            case "ROUND" -> Math.round(eval(a.get(0)));
-            case "FLOOR" -> Math.floor(eval(a.get(0)));
-            case "CEIL" -> Math.ceil(eval(a.get(0)));
-            case "SEL" -> truth(eval(a.get(0))) ? eval(a.get(2)) : eval(a.get(1));
-            case "IF" -> truth(eval(a.get(0))) ? eval(a.get(1)) : eval(a.get(2));
-            case "MUX" -> {
-                int k = (int) eval(a.get(0));
-                yield k >= 0 && k + 1 < a.size() ? eval(a.get(k + 1)) : 0;
-            }
-            case "SCALE" -> { // SCALE(IN, IN_LO, IN_HI, OUT_LO, OUT_HI)：线性换算
-                double in = eval(a.get(0)), lo = eval(a.get(1)), hi = eval(a.get(2));
-                double t = hi == lo ? 0 : (in - lo) / (hi - lo);
-                yield eval(a.get(3)) + t * (eval(a.get(4)) - eval(a.get(3)));
-            }
-            default -> 0;
-        };
-    }
-
-    // ---------------- 功能块 ----------------
-
-    private double arg(FbCall f, String name, double def) {
-        Expr e = f.args().get(name);
-        return e == null ? def : eval(e);
-    }
-
-    private boolean in(FbCall f, String name, @Nullable Boolean power, String primary) {
-        if (name.equals(primary) && power != null) return power;
-        return truth(arg(f, name, 0));
-    }
+    // ---------------- 内置功能块与 CALL ----------------
 
     private double st(String inst, String k) {
         return mem.getOrDefault(inst + "." + k, 0.0);
@@ -519,21 +517,27 @@ public final class PlcVm {
         mem.put(inst + "." + k, v ? 1.0 : 0.0);
     }
 
-    /** @param power 梯形图里的能流（接主输入）；功能块图里为 null */
-    private void fb(FbCall f, @Nullable Boolean power) {
-        String p = PlcProgram.FB_TYPES.get(f.type());
+    private void execFb(FbDesc f) {
+        int n = f.argNames().length;
+        Map<String, Double> dyn = n == 0 ? Map.of() : new LinkedHashMap<>(n * 2);
+        double[] popped = new double[n];
+        for (int idx = n - 1; idx >= 0; idx--) popped[idx] = pop();
+        for (int idx = 0; idx < n; idx++) dyn.put(f.argNames()[idx], popped[idx]);
+        Boolean power = f.hasPowerFlow() ? truth(pop()) : null;
+
         String i = f.instance();
+        String p = f.primaryArg();
         switch (f.type()) {
             case "TON" -> {
-                boolean x = in(f, "IN", power, p);
-                double pt = arg(f, "PT", 0);
+                boolean x = fbIn(dyn, "IN", power, p);
+                double pt = dyn.getOrDefault("PT", 0.0);
                 double et = x ? Math.min(pt, st(i, "ET") + dt) : 0;
                 set(i, "ET", et);
                 set(i, "Q", x && et >= pt);
             }
             case "TOF" -> {
-                boolean x = in(f, "IN", power, p);
-                double pt = arg(f, "PT", 0);
+                boolean x = fbIn(dyn, "IN", power, p);
+                double pt = dyn.getOrDefault("PT", 0.0);
                 if (x) {
                     set(i, "ET", 0);
                     set(i, "Q", true);
@@ -544,8 +548,8 @@ public final class PlcVm {
                 }
             }
             case "TP" -> {
-                boolean x = in(f, "IN", power, p);
-                double pt = arg(f, "PT", 0);
+                boolean x = fbIn(dyn, "IN", power, p);
+                double pt = dyn.getOrDefault("PT", 0.0);
                 boolean prev = truth(st(i, "$IN"));
                 set(i, "$IN", x);
                 if (truth(st(i, "Q"))) {
@@ -560,90 +564,120 @@ public final class PlcVm {
                 }
             }
             case "CTU" -> {
-                boolean cu = in(f, "CU", power, p);
+                boolean cu = fbIn(dyn, "CU", power, p);
                 boolean edge = cu && !truth(st(i, "$CU"));
                 set(i, "$CU", cu);
                 double cv = st(i, "CV");
-                if (truth(arg(f, "R", 0))) cv = 0;
+                if (truth(dyn.getOrDefault("R", 0.0))) cv = 0;
                 else if (edge) cv++;
                 set(i, "CV", cv);
-                set(i, "Q", cv >= arg(f, "PV", 0));
+                set(i, "Q", cv >= dyn.getOrDefault("PV", 0.0));
             }
             case "CTD" -> {
-                boolean cd = in(f, "CD", power, p);
+                boolean cd = fbIn(dyn, "CD", power, p);
                 boolean edge = cd && !truth(st(i, "$CD"));
                 set(i, "$CD", cd);
                 double cv = st(i, "CV");
-                if (truth(arg(f, "LD", 0))) cv = arg(f, "PV", 0);
+                if (truth(dyn.getOrDefault("LD", 0.0))) cv = dyn.getOrDefault("PV", 0.0);
                 else if (edge) cv--;
                 set(i, "CV", cv);
                 set(i, "Q", cv <= 0);
             }
             case "CTUD" -> {
-                boolean cu = in(f, "CU", power, p), cd = truth(arg(f, "CD", 0));
-                boolean up = cu && !truth(st(i, "$CU")), down = cd && !truth(st(i, "$CD"));
+                boolean cu = fbIn(dyn, "CU", power, p);
+                boolean cd = truth(dyn.getOrDefault("CD", 0.0));
+                boolean up = cu && !truth(st(i, "$CU"));
+                boolean down = cd && !truth(st(i, "$CD"));
                 set(i, "$CU", cu);
                 set(i, "$CD", cd);
                 double cv = st(i, "CV");
-                if (truth(arg(f, "R", 0))) cv = 0;
-                else if (truth(arg(f, "LD", 0))) cv = arg(f, "PV", 0);
+                if (truth(dyn.getOrDefault("R", 0.0))) cv = 0;
+                else if (truth(dyn.getOrDefault("LD", 0.0))) cv = dyn.getOrDefault("PV", 0.0);
                 else cv += (up ? 1 : 0) - (down ? 1 : 0);
                 set(i, "CV", cv);
-                set(i, "QU", cv >= arg(f, "PV", 0));
+                set(i, "QU", cv >= dyn.getOrDefault("PV", 0.0));
                 set(i, "QD", cv <= 0);
             }
             case "R_TRIG", "F_TRIG" -> {
-                boolean clk = in(f, "CLK", power, p);
+                boolean clk = fbIn(dyn, "CLK", power, p);
                 boolean prev = truth(st(i, "$CLK"));
                 set(i, "$CLK", clk);
                 set(i, "Q", f.type().equals("R_TRIG") ? clk && !prev : !clk && prev);
             }
             case "SR" -> {
-                boolean q = in(f, "S1", power, p) || (truth(st(i, "Q1")) && !truth(arg(f, "R", 0)));
+                boolean q = fbIn(dyn, "S1", power, p) || (truth(st(i, "Q1")) && !truth(dyn.getOrDefault("R", 0.0)));
                 set(i, "Q1", q);
                 set(i, "Q", q);
             }
             case "RS" -> {
-                boolean q = !truth(arg(f, "R1", 0)) && (in(f, "S", power, p) || truth(st(i, "Q1")));
+                boolean q = !truth(dyn.getOrDefault("R1", 0.0)) && (fbIn(dyn, "S", power, p) || truth(st(i, "Q1")));
                 set(i, "Q1", q);
                 set(i, "Q", q);
             }
-            case "PID" -> pid(f, i, power == null ? truth(arg(f, "EN", 1)) : power);
+            case "PID" -> pid(dyn, i, power == null ? truth(dyn.getOrDefault("EN", 1.0)) : power);
             case "ALARM" -> {
-                boolean x = in(f, "IN", power, p);
+                boolean x = fbIn(dyn, "IN", power, p);
                 boolean rising = x && !truth(st(i, "ACT"));
                 set(i, "ACT", x);
                 if (rising) {
                     set(i, "Q", true);
                     set(i, "$ACK", false);
                 }
-                if (truth(arg(f, "ACK", 0)) && truth(st(i, "Q"))) set(i, "$ACK", true);
+                if (truth(dyn.getOrDefault("ACK", 0.0)) && truth(st(i, "Q"))) set(i, "$ACK", true);
                 if (!x && truth(st(i, "$ACK"))) set(i, "Q", false);
                 set(i, "UNACK", truth(st(i, "Q")) && !truth(st(i, "$ACK")));
             }
-            case "RAMP" -> { // 斜坡：OUT 以每秒 RATE 的速度追 IN
-                boolean en = power == null ? truth(arg(f, "EN", 1)) : power;
-                double target = arg(f, "IN", 0), rate = Math.abs(arg(f, "RATE", 1)), out = st(i, "OUT");
+            case "RAMP" -> {
+                boolean en = power == null ? truth(dyn.getOrDefault("EN", 1.0)) : power;
+                double target = dyn.getOrDefault("IN", 0.0);
+                double rate = Math.abs(dyn.getOrDefault("RATE", 1.0));
+                double out = st(i, "OUT");
                 if (en) out = out < target ? Math.min(target, out + rate * dt) : Math.max(target, out - rate * dt);
                 set(i, "OUT", out);
                 set(i, "Q", Math.abs(out - target) < 1e-9);
             }
-            case "AVG" -> { // 一阶滤波：时间常数 T 秒
-                boolean en = power == null ? truth(arg(f, "EN", 1)) : power;
-                double x = arg(f, "IN", 0), t = Math.max(dt, arg(f, "T", 1));
+            case "AVG" -> {
+                boolean en = power == null ? truth(dyn.getOrDefault("EN", 1.0)) : power;
+                double x = dyn.getOrDefault("IN", 0.0);
+                double t = Math.max(dt, dyn.getOrDefault("T", 1.0));
                 double out = mem.containsKey(i + ".OUT") ? st(i, "OUT") : x;
                 if (en) out += (x - out) * Math.min(1, dt / t);
                 set(i, "OUT", out);
             }
-            case "CALL" -> call(f, i, power == null ? truth(arg(f, "EN", 1)) : power);
+            case "CALL" -> {
+                Map<String, Object> state = callStates.computeIfAbsent(i, k -> new HashMap<>());
+                Map<String, Object> args = new LinkedHashMap<>();
+                for (var e : f.strArgs().entrySet()) {
+                    if (!e.getKey().equals("CMD")) args.put(e.getKey(), e.getValue());
+                }
+                args.putAll(dyn);
+                Map<String, Double> out = new LinkedHashMap<>();
+                String cmd = f.strArgs().getOrDefault("CMD", "");
+                CallStatus status = io.call(cmd, args, state, out);
+                set(i, "BUSY", status == CallStatus.PENDING);
+                if (status == CallStatus.PENDING) {
+                    set(i, "DONE", false);
+                    return;
+                }
+                state.clear();
+                out.forEach((k, v) -> set(i, k, v));
+                set(i, "DONE", status == CallStatus.DONE);
+                set(i, "ERR", status == CallStatus.FAILED);
+                set(i, "Q", status == CallStatus.DONE);
+            }
             default -> {}
         }
     }
 
-    private void pid(FbCall f, String i, boolean en) {
-        double pv = arg(f, "PV", 0), sp = arg(f, "SP", 0);
-        double lo = arg(f, "MIN", 0), hi = arg(f, "MAX", 100);
-        double e = truth(arg(f, "REVERSE", 0)) ? pv - sp : sp - pv;
+    private static boolean fbIn(Map<String, Double> dyn, String name, @Nullable Boolean power, String primary) {
+        if (name.equals(primary) && power != null) return power;
+        return truth(dyn.getOrDefault(name, 0.0));
+    }
+
+    private void pid(Map<String, Double> dyn, String i, boolean en) {
+        double pv = dyn.getOrDefault("PV", 0.0), sp = dyn.getOrDefault("SP", 0.0);
+        double lo = dyn.getOrDefault("MIN", 0.0), hi = dyn.getOrDefault("MAX", 100.0);
+        double e = truth(dyn.getOrDefault("REVERSE", 0.0)) ? pv - sp : sp - pv;
         set(i, "E", e);
         if (!en) {
             set(i, "$I", 0);
@@ -651,37 +685,11 @@ public final class PlcVm {
             set(i, "OUT", lo);
             return;
         }
-        double kp = arg(f, "KP", 1), ki = arg(f, "KI", 0), kd = arg(f, "KD", 0);
-        double integ = Math.max(lo, Math.min(hi, st(i, "$I") + ki * e * dt)); // 积分限幅（防饱和）
+        double kp = dyn.getOrDefault("KP", 1.0), ki = dyn.getOrDefault("KI", 0.0), kd = dyn.getOrDefault("KD", 0.0);
+        double integ = Math.max(lo, Math.min(hi, st(i, "$I") + ki * e * dt));
         double deriv = dt > 0 && mem.containsKey(i + ".$E") ? (e - st(i, "$E")) / dt : 0;
         set(i, "$I", integ);
         set(i, "$E", e);
         set(i, "OUT", Math.max(lo, Math.min(hi, kp * e + integ + kd * deriv)));
-    }
-
-    private void call(FbCall f, String i, boolean en) {
-        Map<String, Object> state = callStates.computeIfAbsent(i, k -> new HashMap<>());
-        boolean busy = truth(st(i, "BUSY"));
-        if (!en && !busy) {
-            set(i, "BUSY", false);
-            return;
-        }
-        Map<String, Object> args = new LinkedHashMap<>();
-        for (var a : f.args().entrySet()) {
-            if (a.getKey().equals("CMD") || a.getKey().equals("EN")) continue;
-            args.put(a.getKey(), a.getValue() instanceof Str s ? s.value() : (Object) eval(a.getValue()));
-        }
-        Map<String, Double> out = new LinkedHashMap<>();
-        CallStatus status = io.call(((Str) f.args().get("CMD")).value(), args, state, out);
-        set(i, "BUSY", status == CallStatus.PENDING);
-        if (status == CallStatus.PENDING) {
-            set(i, "DONE", false);
-            return;
-        }
-        state.clear();
-        out.forEach((k, v) -> set(i, k, v));
-        set(i, "DONE", status == CallStatus.DONE);
-        set(i, "ERR", status == CallStatus.FAILED);
-        set(i, "Q", status == CallStatus.DONE);
     }
 }

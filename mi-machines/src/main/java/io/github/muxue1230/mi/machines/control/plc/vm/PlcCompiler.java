@@ -1,0 +1,604 @@
+package io.github.muxue1230.mi.machines.control.plc.vm;
+
+import io.github.muxue1230.mi.machines.control.plc.PlcProgram;
+import io.github.muxue1230.mi.machines.control.plc.PlcProgram.*;
+
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Deque;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+import static io.github.muxue1230.mi.machines.control.plc.vm.PlcBytecode.*;
+
+/**
+ * 将 {@link PlcProgram}（LD / FBD / ST / SFC 混合 AST）编译为 {@link PlcBytecode}。
+ * <p>严格遵守 M5a 语义与费用保真红线：
+ * <ul>
+ *   <li>二元 {@code AND}/{@code OR} 及梯形图 {@code Series}/{@code Parallel} 禁止短路；</li>
+ *   <li>{@code SEL}/{@code IF}/{@code MUX} 编成条件跳转懒求值；</li>
+ *   <li>{@code FOR}/{@code WHILE}/{@code REPEAT} 仅首轮之后发射 {@code LOOP_CHARGE(bodyCost)}；</li>
+ *   <li>循环临时槽走帧内 {@code locals}，绝不污染 {@code mem}。</li>
+ * </ul>
+ */
+public final class PlcCompiler {
+    private final List<Byte> ops = new ArrayList<>();
+    private final List<Integer> a1 = new ArrayList<>();
+    private final List<Integer> a2 = new ArrayList<>();
+    private final List<Double> nums = new ArrayList<>();
+    private final Map<Double, Integer> numIdx = new LinkedHashMap<>();
+    private final List<String> strs = new ArrayList<>();
+    private final Map<String, Integer> strIdx = new LinkedHashMap<>();
+    private final List<FbDesc> fbs = new ArrayList<>();
+    private final Deque<List<Integer>> exitPatches = new ArrayDeque<>();
+    private int nextLocal;
+    private int maxLocals;
+
+    private PlcCompiler() {}
+
+    public static PlcBytecode compile(PlcProgram program) {
+        if (program == null || program.isEmpty()) return PlcBytecode.EMPTY;
+        return new PlcCompiler().doCompile(program);
+    }
+
+    private PlcBytecode doCompile(PlcProgram p) {
+        int mainStart = pc();
+        for (Network n : p.networks()) {
+            compileStmt(n.stmt());
+        }
+        emit(OP_HALT, 0, 0);
+
+        List<SfcTrans> trans = new ArrayList<>();
+        for (Transition t : p.transitions()) {
+            int start = pc();
+            compileExpr(t.condition());
+            emit(OP_HALT, 0, 0);
+            trans.add(new SfcTrans(t.from(), t.to(), start));
+        }
+
+        List<SfcStep> steps = new ArrayList<>();
+        for (Step s : p.steps()) {
+            int resetStart = pc();
+            for (Stmt a : s.actions()) {
+                if (a instanceof Assign as && as.kind() == AssignKind.NORMAL) {
+                    emitStoreRefWithValue(as.target(), () -> emitNum(0.0));
+                } else if (a instanceof Act act && act.verb().equals("START")) {
+                    emitNum(0.0);
+                    emit(OP_DIRECT_IO_WRITE, str(act.target()), str("RUN"));
+                } else if (a instanceof Act act && act.verb().equals("VALVE")) {
+                    emitNum(0.0);
+                    emit(OP_DIRECT_IO_WRITE, str(act.target()), str("OPEN"));
+                }
+            }
+            emit(OP_HALT, 0, 0);
+
+            int actStart = pc();
+            for (Stmt a : s.actions()) {
+                compileStmt(a);
+            }
+            emit(OP_HALT, 0, 0);
+            steps.add(new SfcStep(s.name(), s.initial(), resetStart, actStart));
+        }
+
+        byte[] opArr = new byte[ops.size()];
+        int[] arg1Arr = new int[a1.size()];
+        int[] arg2Arr = new int[a2.size()];
+        for (int i = 0; i < ops.size(); i++) {
+            opArr[i] = ops.get(i);
+            arg1Arr[i] = a1.get(i);
+            arg2Arr[i] = a2.get(i);
+        }
+        double[] numArr = new double[nums.size()];
+        for (int i = 0; i < nums.size(); i++) numArr[i] = nums.get(i);
+        return new PlcBytecode(opArr, arg1Arr, arg2Arr, numArr, strs.toArray(String[]::new), fbs.toArray(FbDesc[]::new),
+                mainStart, maxLocals, steps, trans);
+    }
+
+    // ---------------- 辅助发射 ----------------
+
+    private int pc() { return ops.size(); }
+
+    private int emit(byte op, int x, int y) {
+        int idx = ops.size();
+        ops.add(op);
+        a1.add(x);
+        a2.add(y);
+        return idx;
+    }
+
+    private void patchJump(int instrPc, int targetPc) {
+        a1.set(instrPc, targetPc);
+    }
+
+    private int num(double v) {
+        return numIdx.computeIfAbsent(v, k -> {
+            nums.add(k);
+            return nums.size() - 1;
+        });
+    }
+
+    private void emitNum(double v) {
+        emit(OP_PUSH_NUM, num(v), 0);
+    }
+
+    private int str(String s) {
+        return strIdx.computeIfAbsent(s, k -> {
+            strs.add(k);
+            return strs.size() - 1;
+        });
+    }
+
+    private int allocLocal() {
+        int slot = nextLocal++;
+        if (nextLocal > maxLocals) maxLocals = nextLocal;
+        return slot;
+    }
+
+    private void freeLocals(int prev) {
+        nextLocal = prev;
+    }
+
+    // ---------------- 语句编译 ----------------
+
+    private void compileStmt(Stmt s) {
+        switch (s) {
+            case Assign a -> {
+                switch (a.kind()) {
+                    case NORMAL -> emitStoreRefWithValue(a.target(), () -> compileExpr(a.value()));
+                    case SET -> {
+                        compileExpr(a.value());
+                        int skip = emit(OP_JZ, 0, 0);
+                        emitStoreRefWithValue(a.target(), () -> emitNum(1.0));
+                        patchJump(skip, pc());
+                    }
+                    case RESET -> {
+                        compileExpr(a.value());
+                        int skip = emit(OP_JZ, 0, 0);
+                        emitStoreRefWithValue(a.target(), () -> emitNum(0.0));
+                        patchJump(skip, pc());
+                    }
+                }
+            }
+            case Act act -> compileAct(act);
+            case FbCall fb -> compileFb(fb, -1);
+            case Rung r -> compileRung(r);
+            case If f -> compileIf(f);
+            case Case c -> compileCase(c);
+            case For f -> compileFor(f);
+            case While w -> compileWhile(w);
+            case Repeat r -> compileRepeat(r);
+            case Exit ignored -> {
+                if (!exitPatches.isEmpty()) {
+                    exitPatches.peek().add(emit(OP_JMP, 0, 0));
+                }
+            }
+        }
+    }
+
+    private void compileAct(Act a) {
+        if (a.value() != null) {
+            compileExpr(a.value());
+            emit(OP_ACT_VAL, str(a.verb()), str(a.target()));
+        } else {
+            emit(OP_ACT, str(a.verb()), str(a.target()));
+        }
+    }
+
+    private void compileRung(Rung r) {
+        int mark = nextLocal;
+        int powerSlot = allocLocal();
+        compileContact(r.condition());
+        emit(OP_STORE_LOCAL, powerSlot, 0);
+        for (Out o : r.outputs()) {
+            switch (o.kind()) {
+                case "COIL" -> emitStoreRefWithValue(o.target(), () -> emit(OP_LOAD_LOCAL, powerSlot, 0));
+                case "NCOIL" -> emitStoreRefWithValue(o.target(), () -> {
+                    emit(OP_LOAD_LOCAL, powerSlot, 0);
+                    emit(OP_NOT, 0, 0);
+                });
+                case "SET" -> {
+                    emit(OP_LOAD_LOCAL, powerSlot, 0);
+                    int skip = emit(OP_JZ, 0, 0);
+                    emitStoreRefWithValue(o.target(), () -> emitNum(1.0));
+                    patchJump(skip, pc());
+                }
+                case "RESET" -> {
+                    emit(OP_LOAD_LOCAL, powerSlot, 0);
+                    int skip = emit(OP_JZ, 0, 0);
+                    emitStoreRefWithValue(o.target(), () -> emitNum(0.0));
+                    patchJump(skip, pc());
+                }
+                case "MOVE" -> {
+                    emit(OP_LOAD_LOCAL, powerSlot, 0);
+                    int skip = emit(OP_JZ, 0, 0);
+                    emitStoreRefWithValue(o.target(), () -> compileExpr(o.value()));
+                    patchJump(skip, pc());
+                }
+                case "ACT" -> {
+                    emit(OP_LOAD_LOCAL, powerSlot, 0);
+                    int skip = emit(OP_JZ, 0, 0);
+                    compileAct(o.act());
+                    patchJump(skip, pc());
+                }
+                case "FB" -> compileFb(o.fb(), powerSlot);
+                default -> {}
+            }
+        }
+        freeLocals(mark);
+    }
+
+    private void compileContact(Contact c) {
+        switch (c) {
+            case Series s -> {
+                if (s.items().isEmpty()) {
+                    emitNum(1.0);
+                } else {
+                    compileContact(s.items().getFirst());
+                    for (int i = 1; i < s.items().size(); i++) {
+                        compileContact(s.items().get(i));
+                        emit(OP_AND, 0, 0); // 禁止短路：所有触点都必须执行
+                    }
+                }
+            }
+            case Parallel p -> {
+                if (p.branches().isEmpty()) {
+                    emitNum(0.0);
+                } else {
+                    compileContact(p.branches().getFirst());
+                    for (int i = 1; i < p.branches().size(); i++) {
+                        compileContact(p.branches().get(i));
+                        emit(OP_OR, 0, 0); // 禁止短路：所有并联支路都必须执行
+                    }
+                }
+            }
+            case Element e -> {
+                compileExpr(e.expr());
+                switch (e.kind()) {
+                    case "NC" -> emit(OP_NOT, 0, 0);
+                    case "P" -> emit(OP_EDGE, 0, str(e.edgeKey()));
+                    case "N" -> emit(OP_EDGE, 1, str(e.edgeKey()));
+                    default -> {
+                        // NO: 归一化布尔值（非 0 且非 NaN -> 1 else 0）通过 NOT NOT
+                        emit(OP_NOT, 0, 0);
+                        emit(OP_NOT, 0, 0);
+                    }
+                }
+            }
+        }
+    }
+
+    private void compileIf(If f) {
+        List<Integer> endJumps = new ArrayList<>();
+        for (int i = 0; i < f.conditions().size(); i++) {
+            compileExpr(f.conditions().get(i));
+            int nextArm = emit(OP_JZ, 0, 0);
+            for (Stmt st : f.bodies().get(i)) compileStmt(st);
+            endJumps.add(emit(OP_JMP, 0, 0));
+            patchJump(nextArm, pc());
+        }
+        for (Stmt st : f.otherwise()) compileStmt(st);
+        int endPc = pc();
+        for (int j : endJumps) patchJump(j, endPc);
+    }
+
+    private void compileCase(Case c) {
+        int mark = nextLocal;
+        int selSlot = allocLocal();
+        compileExpr(c.selector());
+        emit(OP_FN_ROUND, 0, 0);
+        emit(OP_STORE_LOCAL, selSlot, 0);
+        List<Integer> endJumps = new ArrayList<>();
+        for (CaseArm arm : c.arms()) {
+            List<Integer> hitJumps = new ArrayList<>();
+            for (Range r : arm.labels()) {
+                // v >= lo && v <= hi
+                emit(OP_LOAD_LOCAL, selSlot, 0);
+                emitNum(r.lo());
+                emit(OP_GE, 0, 0);
+                emit(OP_LOAD_LOCAL, selSlot, 0);
+                emitNum(r.hi());
+                emit(OP_LE, 0, 0);
+                emit(OP_AND, 0, 0);
+                hitJumps.add(emit(OP_JNZ, 0, 0));
+            }
+            int skipArm = emit(OP_JMP, 0, 0);
+            int armPc = pc();
+            for (int hj : hitJumps) patchJump(hj, armPc);
+            for (Stmt st : arm.body()) compileStmt(st);
+            endJumps.add(emit(OP_JMP, 0, 0));
+            patchJump(skipArm, pc());
+        }
+        for (Stmt st : c.otherwise()) compileStmt(st);
+        int endPc = pc();
+        for (int j : endJumps) patchJump(j, endPc);
+        freeLocals(mark);
+    }
+
+    private void compileFor(For f) {
+        int mark = nextLocal;
+        int locI = allocLocal();
+        int locTo = allocLocal();
+        int locBy = allocLocal();
+        int locFirst = allocLocal();
+
+        compileExpr(f.from());
+        emit(OP_STORE_LOCAL, locI, 0);
+        compileExpr(f.to());
+        emit(OP_STORE_LOCAL, locTo, 0);
+        if (f.by() == null) emitNum(1.0);
+        else compileExpr(f.by());
+        emit(OP_FIX_BY, 0, 0);
+        emit(OP_STORE_LOCAL, locBy, 0);
+        emitNum(1.0);
+        emit(OP_STORE_LOCAL, locFirst, 0);
+
+        List<Integer> exits = new ArrayList<>();
+        exitPatches.push(exits);
+
+        int headPc = pc();
+        emit(OP_LOAD_LOCAL, locI, 0);
+        emit(OP_LOAD_LOCAL, locTo, 0);
+        emit(OP_LOAD_LOCAL, locBy, 0);
+        emit(OP_FOR_COND, 0, 0);
+        int exitJump = emit(OP_JZ, 0, 0);
+
+        emit(OP_LOAD_LOCAL, locFirst, 0);
+        int skipCharge = emit(OP_JNZ, 0, 0);
+        emit(OP_LOOP_CHARGE, f.bodyCost(), 0);
+        patchJump(skipCharge, pc());
+        emitNum(0.0);
+        emit(OP_STORE_LOCAL, locFirst, 0);
+
+        emitStoreRefWithValue(f.variable(), () -> emit(OP_LOAD_LOCAL, locI, 0));
+        for (Stmt st : f.body()) compileStmt(st);
+
+        emitLoadRef(f.variable());
+        emit(OP_LOAD_LOCAL, locBy, 0);
+        emit(OP_ADD, 0, 0);
+        emit(OP_STORE_LOCAL, locI, 0);
+        emit(OP_JMP, headPc, 0);
+
+        int endPc = pc();
+        patchJump(exitJump, endPc);
+        for (int ej : exits) patchJump(ej, endPc);
+        exitPatches.pop();
+        freeLocals(mark);
+    }
+
+    private void compileWhile(While w) {
+        int mark = nextLocal;
+        int locFirst = allocLocal();
+        emitNum(1.0);
+        emit(OP_STORE_LOCAL, locFirst, 0);
+
+        List<Integer> exits = new ArrayList<>();
+        exitPatches.push(exits);
+
+        int headPc = pc();
+        compileExpr(w.condition());
+        int exitJump = emit(OP_JZ, 0, 0);
+
+        emit(OP_LOAD_LOCAL, locFirst, 0);
+        int skipCharge = emit(OP_JNZ, 0, 0);
+        emit(OP_LOOP_CHARGE, w.bodyCost(), 0);
+        patchJump(skipCharge, pc());
+        emitNum(0.0);
+        emit(OP_STORE_LOCAL, locFirst, 0);
+
+        for (Stmt st : w.body()) compileStmt(st);
+        emit(OP_JMP, headPc, 0);
+
+        int endPc = pc();
+        patchJump(exitJump, endPc);
+        for (int ej : exits) patchJump(ej, endPc);
+        exitPatches.pop();
+        freeLocals(mark);
+    }
+
+    private void compileRepeat(Repeat r) {
+        int mark = nextLocal;
+        int locFirst = allocLocal();
+        emitNum(1.0);
+        emit(OP_STORE_LOCAL, locFirst, 0);
+
+        List<Integer> exits = new ArrayList<>();
+        exitPatches.push(exits);
+
+        int headPc = pc();
+        emit(OP_LOAD_LOCAL, locFirst, 0);
+        int skipCharge = emit(OP_JNZ, 0, 0);
+        emit(OP_LOOP_CHARGE, r.bodyCost(), 0);
+        patchJump(skipCharge, pc());
+        emitNum(0.0);
+        emit(OP_STORE_LOCAL, locFirst, 0);
+
+        for (Stmt st : r.body()) compileStmt(st);
+        compileExpr(r.until());
+        emit(OP_JZ, headPc, 0);
+
+        int endPc = pc();
+        for (int ej : exits) patchJump(ej, endPc);
+        exitPatches.pop();
+        freeLocals(mark);
+    }
+
+    private void compileFb(FbCall f, int powerSlot) {
+        String primary = PlcProgram.FB_TYPES.getOrDefault(f.type(), "");
+        boolean hasPower = powerSlot >= 0;
+        if (f.type().equals("CALL")) {
+            // 保持与旧 VM 相同：!en && !busy 时不求值参数，直接清 BUSY=0 并跳过
+            if (hasPower) emit(OP_LOAD_LOCAL, powerSlot, 0);
+            else if (f.args().containsKey("EN")) compileExpr(f.args().get("EN"));
+            else emitNum(1.0);
+            emit(OP_CALL_ACTIVE, str(f.instance()), 0);
+            int skipCall = emit(OP_JZ, 0, 0);
+
+            List<String> dynNames = new ArrayList<>();
+            Map<String, String> strArgs = new LinkedHashMap<>();
+            for (var e : f.args().entrySet()) {
+                if (e.getKey().equals("EN")) continue;
+                if (e.getValue() instanceof Str s) strArgs.put(e.getKey(), s.value());
+                else {
+                    dynNames.add(e.getKey());
+                    compileExpr(e.getValue());
+                }
+            }
+            int fbIdx = fbs.size();
+            fbs.add(new FbDesc(f.instance(), f.type(), primary, false, dynNames.toArray(String[]::new), strArgs));
+            emit(OP_FB_EXEC, fbIdx, 0);
+            patchJump(skipCall, pc());
+            return;
+        }
+
+        if (hasPower) emit(OP_LOAD_LOCAL, powerSlot, 0);
+        List<String> dynNames = new ArrayList<>();
+        Map<String, String> strArgs = new LinkedHashMap<>();
+        for (var e : f.args().entrySet()) {
+            if (hasPower && e.getKey().equals(primary)) continue;
+            if (e.getValue() instanceof Str s) strArgs.put(e.getKey(), s.value());
+            else {
+                dynNames.add(e.getKey());
+                compileExpr(e.getValue());
+            }
+        }
+        int fbIdx = fbs.size();
+        fbs.add(new FbDesc(f.instance(), f.type(), primary, hasPower, dynNames.toArray(String[]::new), strArgs));
+        emit(OP_FB_EXEC, fbIdx, 0);
+    }
+
+    // ---------------- 表达式编译 ----------------
+
+    private void emitLoadRef(Ref r) {
+        if (r.index() != null) {
+            compileExpr(r.index());
+            emit(OP_LOAD_ARR, str(r.name()), 0);
+        } else {
+            emit(OP_LOAD_REF, str(r.name()), r.field() == null ? -1 : str(r.field()));
+        }
+    }
+
+    /** 与旧 VM 保持完全一致的求值顺序：数组赋值先求值右值，再求值下标（见 LegacyPlcVm.exec(Assign) -> write(target, eval(val))）。 */
+    private void emitStoreRefWithValue(Ref target, Runnable emitValue) {
+        if (target.index() != null) {
+            // LegacyPlcVm: write(a.target(), eval(a.value())) -> 先算 value，再算 slot(r) 即 index
+            emitValue.run();
+            compileExpr(target.index());
+            emit(OP_STORE_ARR, str(target.name()), 0);
+        } else {
+            emitValue.run();
+            emit(OP_STORE_REF, str(target.name()), target.field() == null ? -1 : str(target.field()));
+        }
+    }
+
+    private void compileExpr(Expr e) {
+        switch (e) {
+            case Num n -> emitNum(n.value());
+            case Str ignored -> emitNum(0.0);
+            case Ref r -> emitLoadRef(r);
+            case Unary u -> {
+                compileExpr(u.e());
+                emit(u.op().equals("NOT") ? OP_NOT : OP_NEG, 0, 0);
+            }
+            case Binary b -> {
+                compileExpr(b.a());
+                compileExpr(b.b());
+                emit(binaryOp(b.op()), 0, 0);
+            }
+            case Fn f -> compileFn(f);
+        }
+    }
+
+    private static byte binaryOp(String op) {
+        return switch (op) {
+            case "OR" -> OP_OR;
+            case "XOR" -> OP_XOR;
+            case "AND" -> OP_AND;
+            case "=" -> OP_EQ;
+            case "<>" -> OP_NEQ;
+            case "<" -> OP_LT;
+            case ">" -> OP_GT;
+            case "<=" -> OP_LE;
+            case ">=" -> OP_GE;
+            case "+" -> OP_ADD;
+            case "-" -> OP_SUB;
+            case "*" -> OP_MUL;
+            case "/" -> OP_DIV;
+            case "%" -> OP_MOD;
+            default -> OP_NOP;
+        };
+    }
+
+    private void compileFn(Fn f) {
+        List<Expr> a = f.args();
+        switch (f.name()) {
+            case "SEL" -> {
+                // SEL(G, IN0, IN1) -> G ? IN1 : IN0（懒求值）
+                compileExpr(a.get(0));
+                int fBranch = emit(OP_JZ, 0, 0);
+                compileExpr(a.get(2));
+                int end = emit(OP_JMP, 0, 0);
+                patchJump(fBranch, pc());
+                compileExpr(a.get(1));
+                patchJump(end, pc());
+            }
+            case "IF" -> {
+                // IF(COND, T, F)（懒求值）
+                compileExpr(a.get(0));
+                int fBranch = emit(OP_JZ, 0, 0);
+                compileExpr(a.get(1));
+                int end = emit(OP_JMP, 0, 0);
+                patchJump(fBranch, pc());
+                compileExpr(a.get(2));
+                patchJump(end, pc());
+            }
+            case "MUX" -> {
+                // MUX(K, V0, V1, ...)（懒求值）
+                int mark = nextLocal;
+                int kSlot = allocLocal();
+                compileExpr(a.get(0));
+                emit(OP_TRUNC, 0, 0);
+                emit(OP_STORE_LOCAL, kSlot, 0);
+                List<Integer> endJumps = new ArrayList<>();
+                for (int idx = 0; idx < a.size() - 1; idx++) {
+                    emit(OP_LOAD_LOCAL, kSlot, 0);
+                    emitNum(idx);
+                    emit(OP_EQ, 0, 0);
+                    int nextCase = emit(OP_JZ, 0, 0);
+                    compileExpr(a.get(idx + 1));
+                    endJumps.add(emit(OP_JMP, 0, 0));
+                    patchJump(nextCase, pc());
+                }
+                emitNum(0.0);
+                int endPc = pc();
+                for (int ej : endJumps) patchJump(ej, endPc);
+                freeLocals(mark);
+            }
+            case "MIN" -> {
+                for (Expr x : a) compileExpr(x);
+                emit(OP_FN_MIN, a.size(), 0);
+            }
+            case "MAX" -> {
+                for (Expr x : a) compileExpr(x);
+                emit(OP_FN_MAX, a.size(), 0);
+            }
+            case "LIMIT" -> {
+                // 与旧 VM 一致：eval(0), eval(2), eval(1)
+                compileExpr(a.get(0));
+                compileExpr(a.get(2));
+                compileExpr(a.get(1));
+                emit(OP_FN_LIMIT, 0, 0);
+            }
+            case "ABS" -> { compileExpr(a.get(0)); emit(OP_FN_ABS, 0, 0); }
+            case "SQRT" -> { compileExpr(a.get(0)); emit(OP_FN_SQRT, 0, 0); }
+            case "ROUND" -> { compileExpr(a.get(0)); emit(OP_FN_ROUND, 0, 0); }
+            case "FLOOR" -> { compileExpr(a.get(0)); emit(OP_FN_FLOOR, 0, 0); }
+            case "CEIL" -> { compileExpr(a.get(0)); emit(OP_FN_CEIL, 0, 0); }
+            case "SCALE" -> {
+                for (int i = 0; i < 5; i++) compileExpr(a.get(i));
+                emit(OP_FN_SCALE, 0, 0);
+            }
+            default -> emitNum(0.0);
+        }
+    }
+}

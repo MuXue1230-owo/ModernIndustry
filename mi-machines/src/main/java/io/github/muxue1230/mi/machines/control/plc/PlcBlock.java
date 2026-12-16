@@ -813,6 +813,8 @@ public class PlcBlock extends Block implements EntityBlock {
                 vm.forced().forEach(f::putDouble);
                 tag.put("forced", f);
             }
+            CompoundTag cs = vm.saveCallStates();
+            if (!cs.isEmpty()) tag.put("call_states", cs);
             if (!orders.all().isEmpty()) tag.put("orders", orders.save());
         }
 
@@ -846,6 +848,7 @@ public class PlcBlock extends Block implements EntityBlock {
             for (String k : f.getAllKeys()) {
                 if (f.get(k) instanceof NumericTag n) vm.force(k, n.getAsDouble());
             }
+            vm.loadCallStates(tag.getCompound("call_states"));
             orders.load(tag.getCompound("orders"));
         }
     }
