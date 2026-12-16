@@ -335,9 +335,11 @@ S0 提供端口契约与限速、带压力和纯度的流体状态、统一库�
 
 ![手册](docs/img/manual.png)
 
-## 模组兼容（进行中）
+## 模组兼容
 
-首批：机械动力（Create）、通用机械（Mekanism）、沉浸工程按 C0 深度兼容，应用能源 2（AE2）按 C1。代码在 `mi-neoforge/.../compat/`，每个模组一个独立适配器，对方没装就不加载，`config/mi-common.toml` 可以单独关掉。
+完整兼容矩阵、配置开关、产物统一表（`unification.json`）、Almost Unified 协作、流体状态规则与 KubeJS `mi:process` 写法见 **[docs/compat.md](docs/compat.md)**。
+
+首批：机械动力（Create）、通用机械（Mekanism）、沉浸工程按 C0 深度兼容，应用能源 2（AE2）、Refined Storage 2、JEI、原生 EMI、KubeJS 按 C1 兼容，主流 FE 模组按 C3 经并网变流器互通。代码在 `mi-neoforge/.../compat/`，每个模组一个独立适配器，对方没装就不加载，`config/mi-common.toml` 可以单独关掉，且初始化自带异常隔离。
 
 - **平衡方式**：创建世界的「更多」页有「现代工业兼容…」按钮，每个模组选「原始数值 / MI 平衡（默认）/ 自定义」。实现上是内置数据包 `mi-neoforge/src/main/resources/compat/<模组>_balanced`（MI 平衡）和 `<模组>_custom`（标记包；世界启动时把平衡包复制到存档 `datapacks/mi_custom_<模组>` 供编辑，删掉就恢复）。开世界后也能 `/datapack` 切换。平衡数值只放数据包，不改对方文件。
 - **并网变流器**：现代工业电网 ↔ FE 的唯一通道，双向、有损（默认 1 FE = 2.5 J、损耗 5%，服务端配置 `compat.joulesPerFe` / `compat.converterLoss`）。外部能量不直接进入现代工业的电压体系。

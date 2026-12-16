@@ -48,6 +48,8 @@ neoForge {
             if (allCompat || project.hasProperty('with_mekanism')) expected << 'mekanism'
             if (allCompat || project.hasProperty('with_ie')) expected << 'immersiveengineering'
             if (allCompat || project.hasProperty('with_ae2')) expected << 'ae2'
+            if (project.hasProperty('with_kubejs')) expected << 'kubejs'
+            if (project.hasProperty('with_emi')) expected << 'emi'
             if (!expected.isEmpty()) systemProperty 'mi.expectedCompat', expected.join(',')
         }
         configureEach {
@@ -108,7 +110,19 @@ dependencies {
     commonProjects.each { p -> implementation project(p) }
     // 可选兼容：编译时用 API，开发环境运行时带上完整模组；发布的 jar 不打包它们
     compileOnly "mezz.jei:jei-${minecraft_version}-neoforge-api:${jei_version}"
-    runtimeOnly "mezz.jei:jei-${minecraft_version}-neoforge:${jei_version}"
+    if (!project.hasProperty('with_emi') || project.hasProperty('with_jei')) {
+        runtimeOnly "mezz.jei:jei-${minecraft_version}-neoforge:${jei_version}"
+    }
+    compileOnly("maven.modrinth:emi:${emi_version}") { transitive = false }
+    if (project.hasProperty('with_emi')) {
+        runtimeOnly("maven.modrinth:emi:${emi_version}") { transitive = false }
+    }
+    compileOnly("maven.modrinth:kubejs:${kubejs_version}") { transitive = false }
+    compileOnly("maven.modrinth:rhino:${rhino_version}") { transitive = false }
+    if (project.hasProperty('with_kubejs')) {
+        runtimeOnly("maven.modrinth:kubejs:${kubejs_version}") { transitive = false }
+        runtimeOnly("maven.modrinth:rhino:${rhino_version}") { transitive = false }
+    }
     implementation "maven.modrinth:jade:${jade_version}"
     compileOnly "net.createmod.ponder:ponder-neoforge:${ponder_version}"
     // 首批兼容模组：编译期用它们的 jar（Adapter 只在对方装了时加载），开发环境用 -Pwith_xxx 带上运行（-Pwith_compat 全带）

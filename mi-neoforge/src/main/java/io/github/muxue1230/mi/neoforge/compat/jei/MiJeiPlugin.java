@@ -86,21 +86,11 @@ public class MiJeiPlugin implements IModPlugin {
 
     private RecipeType<RecipeHolder<ProcessRecipe>> type(ResourceLocation process) {
         return types.computeIfAbsent(process, p -> RecipeType.createRecipeHolderType(
-                ResourceLocation.fromNamespaceAndPath(p.getNamespace(), "process/" + p.getPath())));
+                io.github.muxue1230.mi.neoforge.compat.viewer.ViewerData.processCategoryId(p)));
     }
 
     static List<ItemLike> catalysts(ResourceLocation process) {
-        Set<ItemLike> out = new LinkedHashSet<>();
-        for (StructureDefinition def : Structures.all()) {
-            if (def.parameters().getString("process").equals(process.toString())) out.add(def.controller());
-        }
-        if (process.getNamespace().equals(MiConstants.MOD_ID)) {
-            for (String id : EXTRA_CATALYSTS.getOrDefault(process.getPath(), List.of())) {
-                Block b = BuiltInRegistries.BLOCK.get(MiConstants.id(id));
-                if (b != Blocks.AIR) out.add(b);
-            }
-        }
-        return List.copyOf(out);
+        return io.github.muxue1230.mi.neoforge.compat.viewer.ViewerData.catalysts(process);
     }
 
     @Override
@@ -119,9 +109,7 @@ public class MiJeiPlugin implements IModPlugin {
         byProcess.forEach((p, list) -> {
             if (types.containsKey(p)) reg.addRecipes(types.get(p), list);
         });
-        reg.addRecipes(STRUCTURE, Structures.all().stream()
-                .filter(d -> !d.id().getPath().startsWith("prototype"))
-                .sorted(Comparator.comparing(d -> d.id().toString())).toList());
+        reg.addRecipes(STRUCTURE, io.github.muxue1230.mi.neoforge.compat.viewer.ViewerData.displayStructures());
     }
 
     @Override
