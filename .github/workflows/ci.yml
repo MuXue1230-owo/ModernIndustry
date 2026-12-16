@@ -110,10 +110,10 @@ jobs:
             min_runs: 0
           - combo: create
             args: "-Pwith_create"
-            min_runs: 4
+            min_runs: 6
           - combo: mekanism
             args: "-Pwith_mekanism"
-            min_runs: 2
+            min_runs: 4
           - combo: ie
             args: "-Pwith_ie"
             min_runs: 2
@@ -122,7 +122,7 @@ jobs:
             min_runs: 1
           - combo: all-compat
             args: "-Pwith_compat"
-            min_runs: 9
+            min_runs: 13
     steps:
       # 本仓库是 SHA-256 对象格式，actions/checkout 只建 SHA-1 仓库、取不到提交，所以手动浅取。
       - name: Checkout (SHA-256)
@@ -200,6 +200,10 @@ jobs:
           for m in create mekanism immersiveengineering ae2; do
             python3 tools/arbitrage_check.py --mods "$m" --tier native
           done
+      - name: Balance pack override ID check
+        env:
+          PYTHONIOENCODING: utf-8
+        run: python3 tools/compat_balance_check.py
       - uses: actions/upload-artifact@v5
         with:
           name: mi-neoforge-jar

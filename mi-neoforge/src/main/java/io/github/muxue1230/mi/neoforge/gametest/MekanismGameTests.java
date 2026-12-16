@@ -5,7 +5,6 @@ import io.github.muxue1230.mi.api.fluid.TemperedFluid;
 import io.github.muxue1230.mi.api.unit.Temperature;
 import io.github.muxue1230.mi.logistics.MiLogistics;
 import io.github.muxue1230.mi.logistics.port.FluidPortBlockEntity;
-import io.github.muxue1230.mi.neoforge.compat.MiCompat;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTest;
@@ -14,17 +13,19 @@ import net.minecraft.resources.ResourceLocation;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
+import java.util.LinkedHashMap;
+
 import static io.github.muxue1230.mi.neoforge.gametest.MultiblockGameTests.check;
 import static io.github.muxue1230.mi.neoforge.gametest.MvpGameTests.TEMPLATE;
 import static io.github.muxue1230.mi.neoforge.gametest.ProcessGameTests.place;
 
-/** 通用机械兼容（需要 -Pwith_mekanism 运行；没装时直接通过）。 */
+/** 通用机械兼容（需要 -Pwith_mekanism 运行；没装时跳过并记录日志）。 */
 @GameTestHolder(MiConstants.MOD_ID)
 @PrefixGameTestTemplate(false)
 public final class MekanismGameTests {
     private MekanismGameTests() {}
 
-    /** 对照表里每种化学品都对得上现代工业的流体；流体口里的氢气对 Mekanism 显示为 mekanism:hydrogen。 */
+    /** 对照表里每种化学品都对得上现代工业的流体；流体口里的氢气通过公开 CHEMICAL_CAP 显示为 mekanism:hydrogen。 */
     @GameTest(template = TEMPLATE)
     public static void fluidPortExposesChemicals(GameTestHelper h) {
         if (!CompatTestGuard.requireAdapter(h, "mekanism", "MekanismGameTests.fluidPortExposesChemicals")) return;
@@ -56,21 +57,34 @@ public final class MekanismGameTests {
         Probe.runFluidStateRule(h);
     }
 
+    /** 阶段 3 验收：化学品对照表支持数据驱动热重载，整合包新增映射立即可通过公开 CHEMICAL_CAP 生效。 */
+    @GameTest(template = TEMPLATE)
+    public static void dataDrivenChemicalMappingReload(GameTestHelper h) {
+        if (!CompatTestGuard.requireAdapter(h, "mekanism", "MekanismGameTests.dataDrivenChemicalMappingReload")) return;
+        Probe.runDataDrivenReload(h);
+    }
+
     static final class Probe {
         static void run(GameTestHelper h) {
-            for (var e : io.github.muxue1230.mi.neoforge.compat.mekanism.MekanismCompat.CHEMICALS.entrySet()) {
-                var chem = mekanism.api.MekanismAPI.CHEMICAL_REGISTRY.get(ResourceLocation.parse(e.getKey()));
-                check(h, chem != mekanism.api.MekanismAPI.EMPTY_CHEMICAL, "Mekanism 没有化学品 " + e.getKey());
+            var map = io.github.muxue1230.mi.neoforge.compat.mekanism.MekanismCompat.chemicals();
+            check(h, map.size() >= 7, "默认化学品对照表应至少包含 7 项，实际 " + map.size());
+            for (var e : map.entrySet()) {
+                var holder = mekanism.api.MekanismAPI.CHEMICAL_REGISTRY.getHolder(ResourceLocation.parse(e.getKey())).orElse(null);
+                check(h, holder != null && !holder.is(mekanism.api.MekanismAPI.EMPTY_CHEMICAL_KEY),
+                        "Mekanism 没有化学品 " + e.getKey());
+                var chem = holder.value();
                 var fluid = io.github.muxue1230.mi.neoforge.compat.mekanism.MekanismCompat.fluidFor(chem);
-                check(h, fluid != null && BuiltInRegistries.FLUID.getKey(fluid).toString().equals(e.getValue()), e.getKey() + " 应对应 " + e.getValue());
-                check(h, io.github.muxue1230.mi.neoforge.compat.mekanism.MekanismCompat.chemicalFor(fluid) == chem, e.getValue() + " 应对回 " + e.getKey());
+                check(h, fluid != null && BuiltInRegistries.FLUID.getKey(fluid).toString().equals(e.getValue()),
+                        e.getKey() + " 应对应 " + e.getValue());
+                check(h, io.github.muxue1230.mi.neoforge.compat.mekanism.MekanismCompat.chemicalFor(fluid) == chem,
+                        e.getValue() + " 应对回 " + e.getKey());
             }
             BlockPos pos = h.absolutePos(new BlockPos(2, 1, 2));
             FluidPortBlockEntity port = place(h, pos, MiLogistics.FLUID_OUTPUT_PORT.get(), FluidPortBlockEntity.class);
             var hydrogen = BuiltInRegistries.FLUID.get(ResourceLocation.parse("mi:hydrogen"));
             port.tank().fill(new TemperedFluid(hydrogen, 500, Temperature.AMBIENT), false);
-            var cap = h.getLevel().getCapability(mekanism.common.capabilities.Capabilities.CHEMICAL.block(), pos, null);
-            check(h, cap != null, "流体口应提供化学品能力");
+            var cap = h.getLevel().getCapability(io.github.muxue1230.mi.neoforge.compat.mekanism.MekanismCompat.CHEMICAL_CAP, pos, null);
+            check(h, cap != null, "流体口应通过公开 CHEMICAL_CAP 提供化学品能力");
             var stack = cap.getChemicalInTank(0);
             check(h, !stack.isEmpty() && stack.getAmount() == 500
                     && mekanism.api.MekanismAPI.CHEMICAL_REGISTRY.getKey(stack.getChemical()).toString().equals("mekanism:hydrogen"),
@@ -82,8 +96,9 @@ public final class MekanismGameTests {
             BlockPos pos = h.absolutePos(new BlockPos(2, 1, 2));
             FluidPortBlockEntity port = place(h, pos, MiLogistics.FLUID_OUTPUT_PORT.get(), FluidPortBlockEntity.class);
             var hydrogen = BuiltInRegistries.FLUID.get(ResourceLocation.parse("mi:hydrogen"));
-            var mekHydrogen = mekanism.api.MekanismAPI.CHEMICAL_REGISTRY.get(ResourceLocation.parse("mekanism:hydrogen"));
-            var cap = h.getLevel().getCapability(mekanism.common.capabilities.Capabilities.CHEMICAL.block(), pos, null);
+            var mekHydrogen = mekanism.api.MekanismAPI.CHEMICAL_REGISTRY
+                    .getHolder(ResourceLocation.parse("mekanism:hydrogen")).orElseThrow();
+            var cap = h.getLevel().getCapability(io.github.muxue1230.mi.neoforge.compat.mekanism.MekanismCompat.CHEMICAL_CAP, pos, null);
             check(h, cap != null, "流体口应提供化学品能力");
 
             // 1. 高温流体（600 K > 常温 293 K + 10 K 容差）对 Mekanism 不可见
@@ -113,6 +128,32 @@ public final class MekanismGameTests {
             var visible = cap.getChemicalInTank(0);
             check(h, !visible.isEmpty() && visible.getAmount() == 500, "默认状态氢气应对 Mekanism 可见，实际 " + visible);
             h.succeed();
+        }
+
+        static void runDataDrivenReload(GameTestHelper h) {
+            var before = new LinkedHashMap<>(io.github.muxue1230.mi.neoforge.compat.mekanism.MekanismCompat.chemicals());
+            try {
+                BlockPos pos = h.absolutePos(new BlockPos(2, 1, 2));
+                FluidPortBlockEntity port = place(h, pos, MiLogistics.FLUID_OUTPUT_PORT.get(), FluidPortBlockEntity.class);
+                var ammonia = BuiltInRegistries.FLUID.get(ResourceLocation.parse("mi:ammonia"));
+                check(h, ammonia != net.minecraft.world.level.material.Fluids.EMPTY, "mi:ammonia 流体应存在");
+                port.tank().fill(new TemperedFluid(ammonia, 250, Temperature.ofCelsius(40)), false);
+                var cap = h.getLevel().getCapability(io.github.muxue1230.mi.neoforge.compat.mekanism.MekanismCompat.CHEMICAL_CAP, pos, null);
+                check(h, cap != null, "流体口应提供化学品能力");
+                check(h, cap.getChemicalInTank(0).isEmpty(), "默认配置下氨气不在对照表中，应对 Mekanism 不可见");
+
+                // 模拟整合包在 data/<ns>/compat/mekanism_chemicals.json 追加自定义映射
+                var extended = new LinkedHashMap<>(before);
+                extended.put("mekanism:oxygen", "mi:ammonia");
+                io.github.muxue1230.mi.neoforge.compat.mekanism.MekanismCompat.reload(extended);
+                var stack = cap.getChemicalInTank(0);
+                check(h, !stack.isEmpty() && stack.getAmount() == 250
+                        && mekanism.api.MekanismAPI.CHEMICAL_REGISTRY.getKey(stack.getChemical()).toString().equals("mekanism:oxygen"),
+                        "追加数据映射后流体应通过 CHEMICAL_CAP 可见（250 mB），实际 " + stack);
+                h.succeed();
+            } finally {
+                io.github.muxue1230.mi.neoforge.compat.mekanism.MekanismCompat.reload(before);
+            }
         }
     }
 }

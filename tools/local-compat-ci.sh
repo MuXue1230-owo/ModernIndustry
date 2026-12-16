@@ -117,10 +117,10 @@ run_matrix() {
     case "$COMBO" in
       mi-only) run_gametest_combo "mi-only" 0 ;;
       create) run_gametest_combo "create" 6 -Pwith_create ;;
-      mekanism) run_gametest_combo "mekanism" 3 -Pwith_mekanism ;;
+      mekanism) run_gametest_combo "mekanism" 4 -Pwith_mekanism ;;
       ie) run_gametest_combo "ie" 2 -Pwith_ie ;;
       ae2) run_gametest_combo "ae2" 1 -Pwith_ae2 ;;
-      all-compat) run_gametest_combo "all-compat" 12 -Pwith_compat ;;
+      all-compat) run_gametest_combo "all-compat" 13 -Pwith_compat ;;
       rs) run_gametest_combo "rs" 1 -Pwith_rs ;;
       fe-compat) run_gametest_combo "fe-compat" 1 -Pwith_fe_compat ;;
       *) echo "未知组合: $COMBO" >&2; return 2 ;;
@@ -129,10 +129,10 @@ run_matrix() {
   fi
   run_gametest_combo "mi-only" 0
   run_gametest_combo "create" 6 -Pwith_create
-  run_gametest_combo "mekanism" 3 -Pwith_mekanism
+  run_gametest_combo "mekanism" 4 -Pwith_mekanism
   run_gametest_combo "ie" 2 -Pwith_ie
   run_gametest_combo "ae2" 1 -Pwith_ae2
-  run_gametest_combo "all-compat" 12 -Pwith_compat
+  run_gametest_combo "all-compat" 13 -Pwith_compat
   if [[ "$WITH_RS" -eq 1 ]]; then
     run_gametest_combo "rs" 1 -Pwith_rs
   fi

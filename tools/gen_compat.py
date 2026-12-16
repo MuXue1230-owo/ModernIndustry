@@ -46,14 +46,21 @@ class Out:
                 shutil.rmtree(d)
         self.counts = [0, 0]
 
+    def _with_loaded(self, data):
+        conds = list(loaded(self.mod))
+        for c in data.get("neoforge:conditions", []):
+            if c not in conds:
+                conds.append(c)
+        return {"neoforge:conditions": conds, **{k: v for k, v in data.items() if k != "neoforge:conditions"}}
+
     def recipe(self, name, data):
-        unify.write_json(os.path.join(self.interop, name + ".json"), {"neoforge:conditions": loaded(self.mod), **data})
+        unify.write_json(os.path.join(self.interop, name + ".json"), self._with_loaded(data))
         self.counts[0] += 1
 
     def override(self, rid, data):
         ns, path = rid.split(":")
         # 带 mod_loaded 条件：自定义档会把包复制进存档，之后卸掉对方模组时也不会报解析错误
-        unify.write_json(os.path.join(self.balanced, ns, "recipe", path + ".json"), {"neoforge:conditions": loaded(self.mod), **data})
+        unify.write_json(os.path.join(self.balanced, ns, "recipe", path + ".json"), self._with_loaded(data))
         self.counts[1] += 1
 
     def report(self):

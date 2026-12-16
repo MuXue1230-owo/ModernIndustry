@@ -1,0 +1,10 @@
+{
+  "_comment": "Mekanism 化学品 ↔ 现代工业流体 1:1 对照表（整合包可在 data/<ns>/compat/mekanism_chemicals.json 中追加、覆盖，或将值设为 null / 空字符串来移除条目）",
+  "mekanism:hydrogen": "mi:hydrogen",
+  "mekanism:chlorine": "mi:chlorine",
+  "mekanism:sulfur_dioxide": "mi:sulfur_dioxide",
+  "mekanism:sulfuric_acid": "mi:sulfuric_acid",
+  "mekanism:ethene": "mi:ethylene",
+  "mekanism:brine": "mi:brine",
+  "mekanism:steam": "mi:low_pressure_steam"
+}

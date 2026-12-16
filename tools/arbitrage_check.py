@@ -238,10 +238,19 @@ def expand_tags(tags):
     return {t: members(t) for t in tags}
 
 
-# 适配器里的等价互换（双向 1:1）：Mekanism 化学品 ↔ 现代工业流体（同 MekanismCompat.CHEMICALS）
-EQUIV = {"mekanism": [("mekanism:hydrogen", "mi:hydrogen"), ("mekanism:chlorine", "mi:chlorine"),
-                      ("mekanism:sulfur_dioxide", "mi:sulfur_dioxide"), ("mekanism:sulfuric_acid", "mi:sulfuric_acid"),
-                      ("mekanism:ethene", "mi:ethylene"), ("mekanism:brine", "mi:brine"), ("mekanism:steam", "mi:low_pressure_steam")]}
+def load_mekanism_equiv():
+    path = os.path.join(ROOT, "mi-neoforge/src/main/resources/data/mi/compat/mekanism_chemicals.json")
+    if os.path.isfile(path):
+        with open(path, encoding="utf-8") as f:
+            raw = json.load(f)
+        return [(k, v) for k, v in raw.items() if not k.startswith("_") and isinstance(v, str) and v]
+    return [("mekanism:hydrogen", "mi:hydrogen"), ("mekanism:chlorine", "mi:chlorine"),
+            ("mekanism:sulfur_dioxide", "mi:sulfur_dioxide"), ("mekanism:sulfuric_acid", "mi:sulfuric_acid"),
+            ("mekanism:ethene", "mi:ethylene"), ("mekanism:brine", "mi:brine"), ("mekanism:steam", "mi:low_pressure_steam")]
+
+
+# 适配器里的等价互换（双向 1:1）：Mekanism 化学品 ↔ 现代工业流体（直接读取 data/mi/compat/mekanism_chemicals.json）
+EQUIV = {"mekanism": load_mekanism_equiv()}
 
 
 def check(recipes, tags, mods=()):
