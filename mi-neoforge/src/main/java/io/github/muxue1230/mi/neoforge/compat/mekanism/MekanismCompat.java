@@ -93,7 +93,8 @@ public final class MekanismCompat {
             IFluidHandler f = fluids();
             if (f == null) return ChemicalStack.EMPTY;
             FluidStack s = f.getFluidInTank(tank);
-            Chemical c = s.isEmpty() ? null : chemicalFor(s.getFluid());
+            if (s.isEmpty() || !io.github.muxue1230.mi.neoforge.FluidItemState.isDefaultState(s)) return ChemicalStack.EMPTY;
+            Chemical c = chemicalFor(s.getFluid());
             return c == null ? ChemicalStack.EMPTY : new ChemicalStack(c, s.getAmount());
         }
 
@@ -112,7 +113,10 @@ public final class MekanismCompat {
         public boolean isValid(int tank, ChemicalStack stack) {
             IFluidHandler f = fluids();
             Fluid fluid = stack.isEmpty() ? null : fluidFor(stack.getChemical());
-            return f != null && fluid != null && f.isFluidValid(tank, new FluidStack(fluid, 1));
+            if (f == null || fluid == null) return false;
+            FluidStack cur = f.getFluidInTank(tank);
+            if (!cur.isEmpty() && !io.github.muxue1230.mi.neoforge.FluidItemState.isDefaultState(cur)) return false;
+            return f.isFluidValid(tank, new FluidStack(fluid, 1));
         }
 
         @Override
@@ -120,6 +124,8 @@ public final class MekanismCompat {
             IFluidHandler f = fluids();
             Fluid fluid = stack.isEmpty() ? null : fluidFor(stack.getChemical());
             if (f == null || fluid == null) return stack;
+            FluidStack cur = f.getFluidInTank(tank);
+            if (!cur.isEmpty() && !io.github.muxue1230.mi.neoforge.FluidItemState.isDefaultState(cur)) return stack;
             int amount = (int) Math.min(Integer.MAX_VALUE, stack.getAmount());
             int filled = f.fill(new FluidStack(fluid, amount), action.execute() ? IFluidHandler.FluidAction.EXECUTE : IFluidHandler.FluidAction.SIMULATE);
             return filled >= stack.getAmount() ? ChemicalStack.EMPTY : stack.copyWithAmount(stack.getAmount() - filled);
@@ -130,7 +136,8 @@ public final class MekanismCompat {
             IFluidHandler f = fluids();
             if (f == null || amount <= 0) return ChemicalStack.EMPTY;
             FluidStack in = f.getFluidInTank(tank);
-            Chemical c = in.isEmpty() ? null : chemicalFor(in.getFluid());
+            if (in.isEmpty() || !io.github.muxue1230.mi.neoforge.FluidItemState.isDefaultState(in)) return ChemicalStack.EMPTY;
+            Chemical c = chemicalFor(in.getFluid());
             if (c == null) return ChemicalStack.EMPTY;
             FluidStack drained = f.drain(in.copyWithAmount((int) Math.min(Integer.MAX_VALUE, amount)),
                     action.execute() ? IFluidHandler.FluidAction.EXECUTE : IFluidHandler.FluidAction.SIMULATE);

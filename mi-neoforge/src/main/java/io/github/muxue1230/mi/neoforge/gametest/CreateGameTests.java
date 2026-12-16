@@ -52,6 +52,20 @@ public final class CreateGameTests {
         Probe.disabledConfig(h);
     }
 
+    /** 阶段 1 / V1 / D4 验收：Create 机械活塞推不动 MI 多方块成员方块（#create:non_movable + PushReaction.BLOCK）。 */
+    @GameTest(template = TEMPLATE, timeoutTicks = 80)
+    public static void mechanicalPistonCannotMoveMember(GameTestHelper h) {
+        if (!CompatTestGuard.requireAdapter(h, "create", "CreateGameTests.mechanicalPistonCannotMoveMember")) return;
+        Probe.mechanicalPiston(h);
+    }
+
+    /** 阶段 1 / V6 核实：非默认温度蒸汽进入 Create 流体储罐后，再灌常温蒸汽不会错误合并（DataComponent 隔离）。 */
+    @GameTest(template = TEMPLATE, timeoutTicks = 60)
+    public static void fluidTankComponentSeparation(GameTestHelper h) {
+        if (!CompatTestGuard.requireAdapter(h, "create", "CreateGameTests.fluidTankComponentSeparation")) return;
+        Probe.fluidTankComponents(h);
+    }
+
     /** 引用 Create 类的部分单独放，没装 Create 时不加载。 */
     static final class Probe {
         static void export(GameTestHelper h) {
@@ -120,6 +134,60 @@ public final class CreateGameTests {
             } finally {
                 MiCompat.setEnabledOverrideForTest("create", null);
             }
+            h.succeed();
+        }
+
+        static void mechanicalPiston(GameTestHelper h) {
+            var level = h.getLevel();
+            var casing = io.github.muxue1230.mi.machines.MiBlocks.MACHINE_CASING.get();
+            var port = io.github.muxue1230.mi.logistics.MiLogistics.FLUID_OUTPUT_PORT.get();
+            var ctrl = io.github.muxue1230.mi.machines.MiBlocks.BLAST_FURNACE_CONTROLLER.get();
+
+            // 1. 直接验证 Create 自身的运动结构可移动判定
+            BlockPos checkPos = h.absolutePos(new BlockPos(2, 2, 2));
+            for (var b : java.util.List.of(casing, port, ctrl)) {
+                put(h, checkPos, b.defaultBlockState());
+                check(h, !com.simibubi.create.api.contraption.BlockMovementChecks.isMovementAllowed(b.defaultBlockState(), level, checkPos),
+                        "Create BlockMovementChecks 应禁止移动 " + b);
+            }
+
+            // 2. 放置 Create 机械活塞 + 活塞杆 + 创造马达，实际尝试推动外壳方块
+            BlockPos polePos = h.absolutePos(new BlockPos(1, 1, 2));
+            BlockPos pistonPos = polePos.east();
+            BlockPos targetPos = pistonPos.east();
+            put(h, polePos, BuiltInRegistries.BLOCK.get(ResourceLocation.parse("create:piston_extension_pole")).defaultBlockState()
+                    .setValue(BlockStateProperties.FACING, Direction.EAST));
+            put(h, pistonPos, BuiltInRegistries.BLOCK.get(ResourceLocation.parse("create:mechanical_piston")).defaultBlockState()
+                    .setValue(BlockStateProperties.FACING, Direction.EAST));
+            put(h, targetPos, casing.defaultBlockState());
+            // 从北面驱动机械活塞的横向轴
+            put(h, pistonPos.north(), BuiltInRegistries.BLOCK.get(ResourceLocation.parse("create:creative_motor")).defaultBlockState()
+                    .setValue(BlockStateProperties.FACING, Direction.SOUTH));
+            h.runAfterDelay(40, () -> {
+                check(h, level.getBlockState(targetPos).is(casing), "Create 机械活塞不应推走 MI 外壳方块");
+                check(h, level.getBlockState(targetPos.east()).isAir(), "MI 外壳后方应保持空气");
+                h.succeed();
+            });
+        }
+
+        static void fluidTankComponents(GameTestHelper h) {
+            var level = h.getLevel();
+            BlockPos tankPos = h.absolutePos(new BlockPos(2, 1, 2));
+            put(h, tankPos, BuiltInRegistries.BLOCK.get(ResourceLocation.parse("create:fluid_tank")).defaultBlockState());
+            var cap = level.getCapability(net.neoforged.neoforge.capabilities.Capabilities.FluidHandler.BLOCK, tankPos, Direction.UP);
+            check(h, cap != null, "Create 流体储罐应有 IFluidHandler 能力");
+
+            var steam = BuiltInRegistries.FLUID.get(MiConstants.id("low_pressure_steam"));
+            var hotSteam = io.github.muxue1230.mi.neoforge.FluidItemState.toStack(
+                    new io.github.muxue1230.mi.api.fluid.TemperedFluid(steam, 1000, io.github.muxue1230.mi.api.unit.Temperature.ofCelsius(300)), 1000);
+            var ambientSteam = new net.neoforged.neoforge.fluids.FluidStack(steam, 1000);
+
+            int filledHot = cap.fill(hotSteam, net.neoforged.neoforge.fluids.capability.IFluidHandler.FluidAction.EXECUTE);
+            check(h, filledHot == 1000, "Create 流体储罐应接收 1000 mB 高温蒸汽，实际 " + filledHot);
+            int filledAmbient = cap.fill(ambientSteam, net.neoforged.neoforge.fluids.capability.IFluidHandler.FluidAction.EXECUTE);
+            check(h, filledAmbient == 0, "Create 流体储罐含高温蒸汽时不应与常温蒸汽错误合并，实际接收 " + filledAmbient);
+            var stored = cap.getFluidInTank(0);
+            check(h, !io.github.muxue1230.mi.neoforge.FluidItemState.isDefaultState(stored), "储罐内高温蒸汽应完整保留温度组件");
             h.succeed();
         }
     }

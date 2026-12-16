@@ -1,0 +1,63 @@
+{
+  "modPriorities": [
+    "minecraft",
+    "create",
+    "mekanism",
+    "immersiveengineering",
+    "mi"
+  ],
+  "priorityOverrides": {
+    "c:ingots/steel": "immersiveengineering",
+    "c:ingots/aluminum": "immersiveengineering",
+    "c:ingots/nickel": "immersiveengineering",
+    "c:ingots/lead": "mekanism",
+    "c:ingots/tin": "mekanism",
+    "c:ingots/bronze": "mekanism",
+    "c:ingots/zinc": "create",
+    "c:ingots/brass": "create"
+  },
+  "stoneStrata": [
+    "stone",
+    "deepslate",
+    "netherrack",
+    "end_stone"
+  ],
+  "tags": [
+    "c:ingots/{material}",
+    "c:nuggets/{material}",
+    "c:dusts/{material}",
+    "c:plates/{material}",
+    "c:rods/{material}",
+    "c:wires/{material}",
+    "c:gears/{material}"
+  ],
+  "materials": [
+    "aluminum",
+    "brass",
+    "bronze",
+    "lead",
+    "nickel",
+    "steel",
+    "tin",
+    "zinc"
+  ],
+  "ignoredTags": [
+    "c:ores/sphalerite",
+    "c:ores/bauxite",
+    "c:ores/pentlandite",
+    "c:ores/chromite",
+    "c:ores/cassiterite",
+    "c:ores/chalcopyrite",
+    "c:ores/hematite",
+    "c:ores/magnetite",
+    "c:ores/cryolite",
+    "c:ores/fluorite",
+    "c:ores/salt",
+    "c:ores/bituminous_coal",
+    "c:ores/sulfur",
+    "c:ores/sperrylite"
+  ],
+  "ignoredRecipeTypes": [
+    "mi:process"
+  ]
+}

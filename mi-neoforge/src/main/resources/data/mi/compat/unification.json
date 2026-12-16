@@ -1,0 +1,28 @@
+{
+  "mi:zinc_ingot": [
+    "create:zinc_ingot"
+  ],
+  "mi:brass_ingot": [
+    "create:brass_ingot"
+  ],
+  "mi:steel_ingot": [
+    "immersiveengineering:ingot_steel",
+    "mekanism:ingot_steel"
+  ],
+  "mi:lead_ingot": [
+    "mekanism:ingot_lead",
+    "immersiveengineering:ingot_lead"
+  ],
+  "mi:tin_ingot": [
+    "mekanism:ingot_tin"
+  ],
+  "mi:bronze_ingot": [
+    "mekanism:ingot_bronze"
+  ],
+  "mi:aluminum_ingot": [
+    "immersiveengineering:ingot_aluminum"
+  ],
+  "mi:nickel_ingot": [
+    "immersiveengineering:ingot_nickel"
+  ]
+}

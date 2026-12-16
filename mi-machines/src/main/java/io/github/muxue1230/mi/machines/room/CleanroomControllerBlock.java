@@ -55,7 +55,7 @@ public class CleanroomControllerBlock extends HorizontalDirectionalBlock impleme
             io.github.muxue1230.mi.api.room.RoomType.of(MiConstants.id("cleanroom"), s -> s.is(WALLS));
 
     public CleanroomControllerBlock(Properties properties) {
-        super(properties);
+        super(properties.pushReaction(net.minecraft.world.level.material.PushReaction.BLOCK));
         registerDefaultState(stateDefinition.any().setValue(FACING, Direction.NORTH).setValue(BlockStateProperties.POWERED, false));
     }
 

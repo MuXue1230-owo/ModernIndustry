@@ -129,13 +129,17 @@ public record ProcessRecipe(ResourceLocation process, List<ItemInput> itemInputs
         }
     }
 
-    /** 物品产出；chance < 1 为概率副产（例如 10% 碎石）。 */
-    public record ItemOutput(ItemStack stack, float chance, boolean byproduct) {
+    /** 物品产出；chance < 1 为概率副产（例如 10% 碎石）。访问 {@link #stack()} 时实时套用产物统一。 */
+    public record ItemOutput(ItemStack rawStack, float chance, boolean byproduct) {
         public static final Codec<ItemOutput> CODEC = RecordCodecBuilder.create(i -> i.group(
-                ItemStack.STRICT_CODEC.xmap(OutputUnification::apply, st -> st).fieldOf("result").forGetter(ItemOutput::stack),
+                ItemStack.STRICT_CODEC.fieldOf("result").forGetter(ItemOutput::rawStack),
                 Codec.floatRange(0, 1).optionalFieldOf("chance", 1f).forGetter(ItemOutput::chance),
                 Codec.BOOL.optionalFieldOf("byproduct", false).forGetter(ItemOutput::byproduct)
         ).apply(i, ItemOutput::new));
+
+        public ItemStack stack() {
+            return OutputUnification.apply(rawStack);
+        }
     }
 
     /** 流体产出，带出料温度。 */

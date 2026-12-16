@@ -32,7 +32,7 @@ public class ControllerBlock extends Block implements EntityBlock {
     private static final List<Supplier<? extends ControllerBlock>> ALL = new ArrayList<>();
 
     public ControllerBlock(Properties properties) {
-        super(properties);
+        super(properties.pushReaction(net.minecraft.world.level.material.PushReaction.BLOCK));
         registerDefaultState(stateDefinition.any()
                 .setValue(HorizontalDirectionalBlock.FACING, net.minecraft.core.Direction.NORTH)
                 .setValue(MiBlockStateProperties.FORMED, false)
