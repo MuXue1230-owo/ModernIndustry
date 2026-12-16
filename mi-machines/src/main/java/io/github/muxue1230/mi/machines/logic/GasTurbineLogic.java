@@ -37,7 +37,10 @@ import java.util.Map;
  * </ul>
  */
 public final class GasTurbineLogic implements StructureLogic, io.github.muxue1230.mi.api.machine.WearView.Provider,
-        io.github.muxue1230.mi.machines.power.PhaseSource, io.github.muxue1230.mi.machines.control.ControlWritable {
+        io.github.muxue1230.mi.machines.power.PhaseSource, io.github.muxue1230.mi.machines.control.ControlWritable,
+        io.github.muxue1230.mi.api.machine.MaintenanceTarget {
+    private static final int SWAP_SECONDS = 120;
+    private final MaintenanceSession maint = new MaintenanceSession();
     public static final ResourceLocation TYPE = MiConstants.id("gas_turbine");
     /** 燃料每 mB 的热值 J。 */
     public static final Map<ResourceLocation, Long> FUELS = new LinkedHashMap<>();
@@ -75,7 +78,8 @@ public final class GasTurbineLogic implements StructureLogic, io.github.muxue123
         exhaustCelsius = p.contains("exhaust_celsius") ? p.getInt("exhaust_celsius") : 550;
         tickInterval = p.contains("tick_interval") ? p.getInt("tick_interval") : 4;
         double hours = p.contains("blade_life_hours") ? p.getDouble("blade_life_hours") : 400;
-        blades = new WearState("blades", Math.max(1, Math.round(hours * 3600 * 20)));
+        blades = new WearState("blades", Math.max(1, Math.round(hours * 3600 * 20))).withSwap(false, SWAP_SECONDS);
+        sync.generator().withSwap(false, SWAP_SECONDS);
         manualFuel = io.github.muxue1230.mi.core.config.MiServerConfig.defaultControllerOff() ? 0 : -1;
     }
 
@@ -131,6 +135,8 @@ public final class GasTurbineLogic implements StructureLogic, io.github.muxue123
 
     @Override
     public void tick(StructureContext ctx, int dt) {
+        maint.updateSpares(ctx, this);
+        if (maint.tick(ctx, dt, this::completeMaintenance)) return;
         List<FluidPortBlockEntity> in = new ArrayList<>(), out = new ArrayList<>();
         List<EnergyPortBlockEntity> electric = new ArrayList<>();
         for (PortInfo p : ctx.ports()) {
@@ -249,15 +255,105 @@ public final class GasTurbineLogic implements StructureLogic, io.github.muxue123
         ctx.markDirty();
     }
 
-    /** 手持高温合金透平叶片（每级 4 片）右键控制器：更换全部叶片。 */
+    @Override
+    public void tickWhenStopped(StructureContext ctx, int dt) {
+        running = false;
+        power = 0;
+        heatRate = 0;
+        maint.updateSpares(ctx, this);
+        maint.tick(ctx, dt, this::completeMaintenance);
+    }
+
+    private void completeMaintenance(MaintenanceSession.Completed done) {
+        if ("blades".equals(done.part())) blades.repair(done.lifeFactor());
+        else if ("generator".equals(done.part())) sync.generator().repair(done.lifeFactor());
+    }
+
+    @Override
+    public List<String> maintenanceParts() {
+        return List.of("blades", "generator");
+    }
+
+    @Override
+    public boolean acceptsSpare(String part, ItemStack stack) {
+        if ("blades".equalsIgnoreCase(part)) return stack.is(MiItems.SUPERALLOY_TURBINE_BLADE.get());
+        if ("generator".equalsIgnoreCase(part)) return stack.is(io.github.muxue1230.mi.machines.MiBlocks.COPPER_COIL.get().asItem());
+        return false;
+    }
+
+    @Override
+    public int spareCount(StructureContext ctx, String part) {
+        if ("blades".equalsIgnoreCase(part)) return 4 * Math.max(1, ctx.segmentCount());
+        if ("generator".equalsIgnoreCase(part)) return GeneratorSync.COILS_TO_REPAIR;
+        return 0;
+    }
+
+    @Override
+    public @org.jetbrains.annotations.Nullable String canStartMaintenance(StructureContext ctx, String part) {
+        if (!"blades".equalsIgnoreCase(part) && !"generator".equalsIgnoreCase(part)) return "unknown_part";
+        if (maint.isSwapping()) return "swapping";
+        if (running || ctx.status() == io.github.muxue1230.mi.api.machine.MachineStatus.RUNNING) return "running";
+        return null;
+    }
+
+    @Override
+    public int requestMaintenance(StructureContext ctx, String part, @org.jetbrains.annotations.Nullable ResourceLocation preferredItem) {
+        String p = part.toLowerCase(java.util.Locale.ROOT);
+        if (canStartMaintenance(ctx, p) != null) {
+            maint.markStatus(STATUS_REJECTED);
+            return STATUS_REJECTED;
+        }
+        var port = MaintenanceSession.findPort(ctx);
+        if (port == null) {
+            maint.markStatus(STATUS_MISSING_SPARES);
+            return STATUS_MISSING_SPARES;
+        }
+        int need = spareCount(ctx, p);
+        net.minecraft.world.item.Item pref = preferredItem == null ? null
+                : BuiltInRegistries.ITEM.getOptional(preferredItem)
+                .filter(i -> i != net.minecraft.world.item.Items.AIR).orElse(null);
+        ItemStack taken = port.consumeSpares(s -> acceptsSpare(p, s), need, pref);
+        if (taken.isEmpty()) {
+            maint.markStatus(STATUS_MISSING_SPARES);
+            return STATUS_MISSING_SPARES;
+        }
+        ItemStack scrap = "blades".equals(p) ? new ItemStack(MiItems.WORN_TURBINE_BLADE.get(), need) : ItemStack.EMPTY;
+        maint.start(ctx, p, SWAP_SECONDS, false, io.github.muxue1230.mi.core.registry.MiDataComponents.lifeFactor(taken),
+                ItemStack.EMPTY, scrap);
+        maint.updateSpares(ctx, this);
+        return STATUS_SWAPPING;
+    }
+
+    @Override
+    public int maintenanceStatus() {
+        return maint.status();
+    }
+
+    /** 手持高温合金透平叶片（每级 4 片）或 8 个铜线圈右键控制器：遵守停机与 120 s 检修规则（D01）。 */
     @Override
     public boolean useItem(StructureContext ctx, ItemStack stack, Player player) {
-        if (sync.repair(stack, player)) {
-            ctx.clearFault();
-            ctx.markDirty();
+        if (stack.is(io.github.muxue1230.mi.machines.MiBlocks.COPPER_COIL.get().asItem()) && sync.generator().damage() > 0) {
+            String deny = canStartMaintenance(ctx, "generator");
+            if (deny != null) {
+                player.displayClientMessage(Component.translatable("mi.maint.denied." + deny), true);
+                return true;
+            }
+            if (!player.getAbilities().instabuild) {
+                if (stack.getCount() < GeneratorSync.COILS_TO_REPAIR) {
+                    player.displayClientMessage(Component.translatable("mi.generator.coils_needed", GeneratorSync.COILS_TO_REPAIR), true);
+                    return false;
+                }
+                stack.shrink(GeneratorSync.COILS_TO_REPAIR);
+            }
+            maint.start(ctx, "generator", SWAP_SECONDS, false, 1.0, ItemStack.EMPTY, ItemStack.EMPTY);
             return true;
         }
         if (!stack.is(MiItems.SUPERALLOY_TURBINE_BLADE.get()) || blades.damage() == 0) return false;
+        String deny = canStartMaintenance(ctx, "blades");
+        if (deny != null) {
+            player.displayClientMessage(Component.translatable("mi.maint.denied." + deny), true);
+            return true;
+        }
         int need = 4 * Math.max(1, ctx.segmentCount());
         if (!player.getAbilities().instabuild) {
             if (stack.getCount() < need) {
@@ -266,8 +362,8 @@ public final class GasTurbineLogic implements StructureLogic, io.github.muxue123
             }
             stack.shrink(need);
         }
-        blades.repair();
-        ctx.markDirty();
+        maint.start(ctx, "blades", SWAP_SECONDS, false, io.github.muxue1230.mi.core.registry.MiDataComponents.lifeFactor(stack),
+                ItemStack.EMPTY, new ItemStack(MiItems.WORN_TURBINE_BLADE.get(), need));
         return true;
     }
 
@@ -280,6 +376,7 @@ public final class GasTurbineLogic implements StructureLogic, io.github.muxue123
         sink.put("auto", manualFuel < 0 ? 1 : 0);
         blades.writeDataPoints(sink);
         sync.writeDataPoints(sink);
+        maint.writeDataPoints(sink, maintenanceParts());
     }
 
     @Override
@@ -292,6 +389,7 @@ public final class GasTurbineLogic implements StructureLogic, io.github.muxue123
         CompoundTag w = new CompoundTag();
         blades.save(w);
         tag.put("blades", w);
+        maint.save(tag, registries);
     }
 
     @Override
@@ -302,5 +400,6 @@ public final class GasTurbineLogic implements StructureLogic, io.github.muxue123
         exhaustCarry = tag.getDouble("exhaust_carry");
         manualFuel = tag.contains("manual_fuel") ? tag.getDouble("manual_fuel") : -1;
         blades.load(tag.getCompound("blades"));
+        maint.load(tag, registries);
     }
 }

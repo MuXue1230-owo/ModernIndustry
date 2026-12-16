@@ -30,7 +30,12 @@ import java.util.List;
  * </ul>
  */
 public final class SubstationLogic implements StructureLogic, io.github.muxue1230.mi.machines.control.ControlReadable,
-        io.github.muxue1230.mi.machines.control.ControlWritable, io.github.muxue1230.mi.machines.power.PhaseSource, io.github.muxue1230.mi.machines.power.GridSync.TransformerDamageable {
+        io.github.muxue1230.mi.machines.control.ControlWritable, io.github.muxue1230.mi.machines.power.PhaseSource,
+        io.github.muxue1230.mi.machines.power.GridSync.TransformerDamageable,
+        io.github.muxue1230.mi.api.machine.WearView.Provider, io.github.muxue1230.mi.api.machine.MaintenanceTarget {
+    private static final int COIL_COUNT = 4;
+    private static final int COIL_SWAP_SECONDS = 120;
+    private final MaintenanceSession maint = new MaintenanceSession();
     public static final ResourceLocation TYPE = MiConstants.id("substation");
     public static final StructureCapability BREAKER = StructureCapability.register(MiConstants.id("protection/breaker"), MergeRule.SUM);
     public static final StructureCapability METER = StructureCapability.register(MiConstants.id("metering"), MergeRule.SUM);
@@ -156,12 +161,17 @@ public final class SubstationLogic implements StructureLogic, io.github.muxue123
     public void tick(StructureContext ctx, int dt) {
         metered = ctx.capabilities().getOrZero(METER) > 0;
         if (burnt) {
+            maint.updateSpares(ctx, this);
+            maint.tick(ctx, dt, done -> { burnt = false; });
+            if (!burnt) return;
             power = 0;
             demand = 0;
             ctx.fault(COIL_BURNT);
             ctx.setActive(false);
             return;
         }
+        maint.updateSpares(ctx, this);
+        if (maint.tick(ctx, dt, done -> { burnt = false; })) return;
         // 跳闸是阻塞不是故障：等扳手或 PLC（RECLOSE）合闸，现实里的远方合闸 / 重合闸
         if (tripped) {
             power = 0;
@@ -274,7 +284,75 @@ public final class SubstationLogic implements StructureLogic, io.github.muxue123
         return true;
     }
 
-    /** 扳手右键合闸（断路器跳闸后）；手持 4 个铜线圈右键更换烧毁的线圈。 */
+    @Override
+    public void tickWhenStopped(StructureContext ctx, int dt) {
+        maint.updateSpares(ctx, this);
+        maint.tick(ctx, dt, done -> { burnt = false; });
+    }
+
+    @Override
+    public List<? extends io.github.muxue1230.mi.api.machine.WearView> wearParts() {
+        return List.of(new io.github.muxue1230.mi.api.machine.WearView() {
+            @Override public String name() { return "coils"; }
+            @Override public long capacity() { return 1; }
+            @Override public long damage() { return burnt ? 1 : 0; }
+            @Override public int swapSeconds() { return COIL_SWAP_SECONDS; }
+        });
+    }
+
+    @Override
+    public List<String> maintenanceParts() {
+        return List.of("coils");
+    }
+
+    @Override
+    public boolean acceptsSpare(String part, ItemStack stack) {
+        return "coils".equalsIgnoreCase(part) && stack.is(io.github.muxue1230.mi.machines.MiBlocks.COPPER_COIL.get().asItem());
+    }
+
+    @Override
+    public int spareCount(StructureContext ctx, String part) {
+        return "coils".equalsIgnoreCase(part) ? COIL_COUNT : 0;
+    }
+
+    @Override
+    public @org.jetbrains.annotations.Nullable String canStartMaintenance(StructureContext ctx, String part) {
+        if (!"coils".equalsIgnoreCase(part)) return "unknown_part";
+        if (maint.isSwapping()) return "swapping";
+        if (!burnt && !tripped && ctx.status() == io.github.muxue1230.mi.api.machine.MachineStatus.RUNNING) return "running";
+        return null;
+    }
+
+    @Override
+    public int requestMaintenance(StructureContext ctx, String part, @org.jetbrains.annotations.Nullable ResourceLocation preferredItem) {
+        if (canStartMaintenance(ctx, part) != null) {
+            maint.markStatus(STATUS_REJECTED);
+            return STATUS_REJECTED;
+        }
+        var port = MaintenanceSession.findPort(ctx);
+        if (port == null) {
+            maint.markStatus(STATUS_MISSING_SPARES);
+            return STATUS_MISSING_SPARES;
+        }
+        net.minecraft.world.item.Item pref = preferredItem == null ? null
+                : net.minecraft.core.registries.BuiltInRegistries.ITEM.getOptional(preferredItem)
+                .filter(i -> i != net.minecraft.world.item.Items.AIR).orElse(null);
+        ItemStack taken = port.consumeSpares(s -> acceptsSpare("coils", s), COIL_COUNT, pref);
+        if (taken.isEmpty()) {
+            maint.markStatus(STATUS_MISSING_SPARES);
+            return STATUS_MISSING_SPARES;
+        }
+        maint.start(ctx, "coils", COIL_SWAP_SECONDS, false, 1.0, ItemStack.EMPTY, ItemStack.EMPTY);
+        maint.updateSpares(ctx, this);
+        return STATUS_SWAPPING;
+    }
+
+    @Override
+    public int maintenanceStatus() {
+        return maint.status();
+    }
+
+    /** 扳手右键合闸（断路器跳闸后）；手持 4 个铜线圈右键更换烧毁的线圈（遵守 120 s 停机检修规则）。 */
     @Override
     public boolean useItem(StructureContext ctx, ItemStack stack, Player player) {
         if (tripped && stack.is(io.github.muxue1230.mi.multiblock.MiMultiblock.WRENCH.get())) {
@@ -285,16 +363,19 @@ public final class SubstationLogic implements StructureLogic, io.github.muxue123
             return true;
         }
         if (burnt && stack.is(io.github.muxue1230.mi.machines.MiBlocks.COPPER_COIL.get().asItem())) {
+            String deny = canStartMaintenance(ctx, "coils");
+            if (deny != null) {
+                player.displayClientMessage(Component.translatable("mi.maint.denied." + deny), true);
+                return true;
+            }
             if (!player.getAbilities().instabuild) {
-                if (stack.getCount() < 4) {
-                    player.displayClientMessage(Component.translatable("mi.substation.coils_needed", 4), true);
+                if (stack.getCount() < COIL_COUNT) {
+                    player.displayClientMessage(Component.translatable("mi.substation.coils_needed", COIL_COUNT), true);
                     return false;
                 }
-                stack.shrink(4);
+                stack.shrink(COIL_COUNT);
             }
-            burnt = false;
-            ctx.clearFault();
-            ctx.markDirty();
+            maint.start(ctx, "coils", COIL_SWAP_SECONDS, false, 1.0, ItemStack.EMPTY, ItemStack.EMPTY);
             return true;
         }
         return false;
@@ -315,6 +396,9 @@ public final class SubstationLogic implements StructureLogic, io.github.muxue123
         }
         if (overloadTicks > 0) sink.put("overload_seconds", overloadTicks / 20);
         sink.put("breaker_open", tripped ? 1 : 0);
+        sink.put("coils.remaining", burnt ? 0.0 : 1.0);
+        sink.put("coils.worn_out", burnt);
+        maint.writeDataPoints(sink, maintenanceParts());
     }
 
     @Override
@@ -323,6 +407,7 @@ public final class SubstationLogic implements StructureLogic, io.github.muxue123
         tag.putBoolean("burnt", burnt);
         tag.putInt("overload_ticks", overloadTicks);
         tag.putLong("energy_total", energyTotal);
+        maint.save(tag, registries);
     }
 
     @Override
@@ -331,5 +416,6 @@ public final class SubstationLogic implements StructureLogic, io.github.muxue123
         burnt = tag.getBoolean("burnt");
         overloadTicks = tag.getInt("overload_ticks");
         energyTotal = tag.getLong("energy_total");
+        maint.load(tag, registries);
     }
 }

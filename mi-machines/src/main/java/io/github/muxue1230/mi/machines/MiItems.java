@@ -220,6 +220,13 @@ public final class MiItems {
     public static final RegistryRef<Item> OFF_SPEC_ALLOY = register("off_spec_alloy",
             () -> new io.github.muxue1230.mi.machines.item.OffSpecAlloyItem(new Item.Properties()));
 
+    /** 易损钢件换下的废件（D03）：进电弧炉 / 转炉当废钢回炉。 */
+    public static final RegistryRef<Item> WORN_JAW_PLATE = simple("worn_jaw_plate");
+    public static final RegistryRef<Item> WORN_MACHINING_TOOL = simple("worn_machining_tool");
+    public static final RegistryRef<Item> WORN_DRAWING_DIE = simple("worn_drawing_die");
+    public static final RegistryRef<Item> WORN_ROLL = simple("worn_roll");
+    public static final RegistryRef<Item> WORN_TURBINE_BLADE = simple("worn_turbine_blade");
+
     private MiItems() {}
 
     private static RegistryRef<Item> register(String name, java.util.function.Supplier<Item> factory) {

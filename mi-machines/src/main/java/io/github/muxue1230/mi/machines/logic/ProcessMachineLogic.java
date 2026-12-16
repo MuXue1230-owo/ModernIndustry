@@ -60,7 +60,8 @@ import java.util.List;
  * 投料在一批开始时扣除；产物在完成时放入输出口，放不下则停在「出料满」等待（不丢产物、不再进料）。
  */
 public final class ProcessMachineLogic implements StructureLogic, io.github.muxue1230.mi.api.machine.WearView.Provider, io.github.muxue1230.mi.machines.gui.GuiProgress,
-        io.github.muxue1230.mi.machines.control.RecipeSelectable, io.github.muxue1230.mi.machines.control.ControlWritable {
+        io.github.muxue1230.mi.machines.control.RecipeSelectable, io.github.muxue1230.mi.machines.control.ControlWritable,
+        io.github.muxue1230.mi.api.machine.MaintenanceTarget {
     /** 结构的段数（模块化结构），供配方条件使用。 */
     public static final io.github.muxue1230.mi.api.capability.StructureCapability SEGMENTS =
             io.github.muxue1230.mi.api.capability.StructureCapability.register(MiConstants.id("segments"),
@@ -86,6 +87,7 @@ public final class ProcessMachineLogic implements StructureLogic, io.github.muxu
     private final int tickInterval;
     private final @Nullable ThermalModel thermal;
     private final List<WearPart> wear = new ArrayList<>();
+    private final MaintenanceSession maint = new MaintenanceSession();
     private final double ratedRpm;
     private final double maxRpm;
 
@@ -186,6 +188,10 @@ public final class ProcessMachineLogic implements StructureLogic, io.github.muxu
 
     @Override
     public void tick(StructureContext ctx, int dt) {
+        if (!wear.isEmpty()) {
+            maint.updateSpares(ctx, this);
+            if (maint.tick(ctx, dt, this::completeMaintenance)) return;
+        }
         if (wornOut() != null) {
             ctx.fault(ReasonCode.WORN_OUT);
             ctx.setActive(false);
@@ -394,7 +400,97 @@ public final class ProcessMachineLogic implements StructureLogic, io.github.muxu
         return null;
     }
 
-    /** 手持替换件右键控制器：更换最磨损的、能用这个物品更换的部件。运行中也可以换（热替换）。 */
+    @Override
+    public void tickWhenStopped(StructureContext ctx, int dt) {
+        if (thermal != null) {
+            double scale = thermal.scaleWithSegments() ? maxBatches(ctx) : 1;
+            kelvin = thermal.cool(kelvin, dt / 20.0, scale);
+            overheat = WearState.acceleration(Math.round(kelvin * 10), Math.round(thermal.overheat() * 10));
+        }
+        if (!wear.isEmpty()) {
+            maint.updateSpares(ctx, this);
+            maint.tick(ctx, dt, this::completeMaintenance);
+        }
+    }
+
+    private void completeMaintenance(MaintenanceSession.Completed done) {
+        WearPart w = findWear(done.part());
+        if (w != null) w.state().repair(done.lifeFactor());
+    }
+
+    private @Nullable WearPart findWear(String part) {
+        for (WearPart w : wear) if (w.name().equalsIgnoreCase(part)) return w;
+        return null;
+    }
+
+    @Override
+    public List<String> maintenanceParts() {
+        List<String> out = new ArrayList<>(wear.size());
+        for (WearPart w : wear) out.add(w.name());
+        return out;
+    }
+
+    @Override
+    public boolean acceptsSpare(String part, ItemStack stack) {
+        WearPart w = findWear(part);
+        return w != null && w.accepts(stack);
+    }
+
+    @Override
+    public int spareCount(StructureContext ctx, String part) {
+        WearPart w = findWear(part);
+        return w == null ? 0 : w.replaceCount();
+    }
+
+    @Override
+    public @Nullable String canStartMaintenance(StructureContext ctx, String part) {
+        WearPart w = findWear(part);
+        if (w == null) return "unknown_part";
+        if (maint.isSwapping()) return "swapping";
+        if (!w.swap().hot()) {
+            var st = ctx.status();
+            if (st == io.github.muxue1230.mi.api.machine.MachineStatus.RUNNING
+                    || (st != io.github.muxue1230.mi.api.machine.MachineStatus.OFF
+                    && st != io.github.muxue1230.mi.api.machine.MachineStatus.FAULT && batches > 0)) {
+                return "running";
+            }
+            if (w.swap().maxTempC() > 0 && thermal != null && Temperature.toCelsius(temperature()) > w.swap().maxTempC()) return "too_hot";
+        }
+        return null;
+    }
+
+    @Override
+    public int requestMaintenance(StructureContext ctx, String part, @Nullable ResourceLocation preferredItem) {
+        WearPart w = findWear(part);
+        if (w == null || canStartMaintenance(ctx, part) != null) {
+            maint.markStatus(STATUS_REJECTED);
+            return STATUS_REJECTED;
+        }
+        var port = MaintenanceSession.findPort(ctx);
+        if (port == null) {
+            maint.markStatus(STATUS_MISSING_SPARES);
+            return STATUS_MISSING_SPARES;
+        }
+        net.minecraft.world.item.Item pref = preferredItem == null ? null
+                : net.minecraft.core.registries.BuiltInRegistries.ITEM.getOptional(preferredItem)
+                .filter(i -> i != net.minecraft.world.item.Items.AIR).orElse(null);
+        ItemStack taken = port.consumeSpares(w::accepts, w.replaceCount(), pref);
+        if (taken.isEmpty()) {
+            maint.markStatus(STATUS_MISSING_SPARES);
+            return STATUS_MISSING_SPARES;
+        }
+        double life = w.lifeFor(taken);
+        maint.start(ctx, w.name(), w.swap().seconds(), w.swap().hot(), life, ItemStack.EMPTY, w.swap().scrapStack());
+        maint.updateSpares(ctx, this);
+        return STATUS_SWAPPING;
+    }
+
+    @Override
+    public int maintenanceStatus() {
+        return maint.status();
+    }
+
+    /** 手持替换件右键控制器：更换最磨损的、能用这个物品更换的部件（遵守与自动换件相同的停机与时长规则，D01）。 */
     @Override
     public boolean useItem(StructureContext ctx, ItemStack stack, net.minecraft.world.entity.player.Player player) {
         WearPart target = null;
@@ -403,6 +499,11 @@ public final class ProcessMachineLogic implements StructureLogic, io.github.muxu
             if (target == null || w.state().remaining() < target.state().remaining()) target = w;
         }
         if (target == null) return false;
+        String deny = canStartMaintenance(ctx, target.name());
+        if (deny != null) {
+            player.displayClientMessage(net.minecraft.network.chat.Component.translatable("mi.maint.denied." + deny), true);
+            return true;
+        }
         double life = target.lifeFor(stack);
         if (!player.getAbilities().instabuild) {
             if (stack.getCount() < target.replaceCount()) {
@@ -412,12 +513,9 @@ public final class ProcessMachineLogic implements StructureLogic, io.github.muxu
             }
             stack.shrink(target.replaceCount());
         }
-        boolean wasWorn = target.state().isWornOut();
-        target.state().repair(life);
-        if (wasWorn && wornOut() == null) ctx.clearFault();
+        maint.start(ctx, target.name(), target.swap().seconds(), target.swap().hot(), life, ItemStack.EMPTY, target.swap().scrapStack());
         player.displayClientMessage(net.minecraft.network.chat.Component.translatable("mi.wear.replaced",
                 net.minecraft.network.chat.Component.translatable("mi.datapoint." + target.name())), true);
-        ctx.markDirty();
         return true;
     }
 
@@ -728,6 +826,7 @@ public final class ProcessMachineLogic implements StructureLogic, io.github.muxu
             sink.put("fill", Math.round(stored * 100.0 / storageCapacity));
         }
         for (WearPart w : wear) w.state().writeDataPoints(sink);
+        if (!wear.isEmpty()) maint.writeDataPoints(sink, maintenanceParts());
     }
 
     /** 进度 0..1（无批次时为 0）。 */
@@ -760,6 +859,7 @@ public final class ProcessMachineLogic implements StructureLogic, io.github.muxu
         CompoundTag w = new CompoundTag();
         for (WearPart part : wear) part.state().save(w);
         tag.put("wear", w);
+        maint.save(tag, registries);
     }
 
     @Override
@@ -782,6 +882,7 @@ public final class ProcessMachineLogic implements StructureLogic, io.github.muxu
                 : null;
         CompoundTag w = tag.contains("wear") ? tag.getCompound("wear") : tag.getCompound("lining");
         for (WearPart part : wear) part.state().load(w);
+        maint.load(tag, registries);
     }
 
     @Override

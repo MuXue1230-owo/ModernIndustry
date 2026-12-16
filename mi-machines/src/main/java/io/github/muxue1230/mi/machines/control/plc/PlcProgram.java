@@ -592,7 +592,11 @@ public final class PlcProgram {
                 return new Ref(name, null, index);
             }
             String field = null;
-            if (accept(".")) field = ident().toUpperCase(Locale.ROOT);
+            if (accept(".")) {
+                StringBuilder fb = new StringBuilder(ident().toUpperCase(Locale.ROOT));
+                while (accept(".")) fb.append('.').append(ident().toUpperCase(Locale.ROOT));
+                field = fb.toString();
+            }
             return new Ref(name, field);
         }
 

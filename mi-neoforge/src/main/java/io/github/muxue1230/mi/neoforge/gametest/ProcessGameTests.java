@@ -301,7 +301,7 @@ public final class ProcessGameTests {
         });
     }
 
-    @GameTest(template = TEMPLATE, timeoutTicks = 600)
+    @GameTest(template = TEMPLATE, timeoutTicks = 2000)
     public static void wornJawPlatesStopCrusherUntilReplaced(GameTestHelper helper) {
         BlockPos ctrl = new BlockPos(4, 2, 2);
         Direction f = Direction.NORTH;
@@ -322,12 +322,13 @@ public final class ProcessGameTests {
                     && be.machine().reason().id().getPath().equals("worn_out"), "颚板磨尽应停机，实际 " + be.machine().status());
             var player = helper.makeMockPlayer(net.minecraft.world.level.GameType.SURVIVAL);
             ItemStack plates = new ItemStack(MiBlocks.JAW_PLATE.get(), 2);
-            check(helper, be.useItem(player, plates), "手持颚板右键控制器应更换");
+            check(helper, be.useItem(player, plates), "手持颚板右键控制器应开始更换");
             check(helper, plates.isEmpty(), "更换应用掉 2 块颚板");
-            check(helper, plate.damage() == 0, "更换后颚板应全新");
+            check(helper, be.machine().reason().equals(io.github.muxue1230.mi.api.machine.ReasonCode.MAINTENANCE), "换件期间应进入检修停机");
             helper.succeedWhen(() -> {
                 int crushed = out.count(s -> s.is(MiItems.CRUSHED_IRON_ORE.get()));
-                check(helper, crushed == 6, "换上颚板后应继续破碎，实际 " + crushed + "，状态 " + be.machine().status());
+                check(helper, plate.damage() < 10 && crushed == 6,
+                        "换上颚板后应继续破碎，实际 " + crushed + "，磨损 " + plate.damage() + "，状态 " + be.machine().status());
             });
         });
     }
@@ -536,8 +537,8 @@ public final class ProcessGameTests {
         });
     }
 
-    /** 蒸汽带水（低压蒸汽 120 °C）叶片磨损 ×5；磨尽停机，手持涡轮叶片右键更换。 */
-    @GameTest(template = TEMPLATE, timeoutTicks = 600)
+    /** 蒸汽带水（低压蒸汽 120 °C）叶片磨损 ×5；磨尽停机并惰转到 300 rpm 以下后，手持涡轮叶片右键进入 120 s 更换并恢复。 */
+    @GameTest(template = TEMPLATE, timeoutTicks = 9000)
     public static void wetSteamWearsTurbineBlades(GameTestHelper helper) {
         BlockPos ctrl = new BlockPos(4, 1, 1);
         Direction f = Direction.NORTH;
@@ -553,13 +554,19 @@ public final class ProcessGameTests {
             long dmg = logic.blades().damage();
             check(helper, dmg >= 5 * 80 && dmg <= 5 * 100, "带水蒸汽 100 tick 叶片应磨损约 500，实际 " + dmg);
             logic.blades().applyNormal(logic.blades().capacity());
-            helper.runAfterDelay(20, () -> {
-                check(helper, be.machine().reason().id().getPath().equals("worn_out"), "叶片磨尽应停机，实际 " + be.machine().reason().id());
-                var player = helper.makeMockPlayer(net.minecraft.world.level.GameType.SURVIVAL);
-                ItemStack blades = new ItemStack(MiItems.TURBINE_BLADE.get(), 8);
-                check(helper, be.useItem(player, blades), "手持涡轮叶片右键应更换");
-                check(helper, blades.getCount() == 4 && logic.blades().damage() == 0, "1 级应用掉 4 片叶片并修好");
-                helper.succeed();
+            boolean[] started = {false};
+            helper.succeedWhen(() -> {
+                if (!started[0]) {
+                    check(helper, be.machine().reason().id().getPath().equals("worn_out"), "叶片磨尽应停机，实际 " + be.machine().reason().id());
+                    check(helper, logic.rpm() <= 300, "等待转子惰转降速到 300 rpm 以下，当前 " + logic.rpm());
+                    var player = helper.makeMockPlayer(net.minecraft.world.level.GameType.SURVIVAL);
+                    ItemStack blades = new ItemStack(MiItems.TURBINE_BLADE.get(), 8);
+                    check(helper, be.useItem(player, blades), "手持涡轮叶片右键应开始更换");
+                    check(helper, blades.getCount() == 4, "1 级应用掉 4 片叶片");
+                    started[0] = true;
+                }
+                check(helper, logic.blades().damage() == 0 && be.machine().status() != io.github.muxue1230.mi.api.machine.MachineStatus.FAULT,
+                        "120 s 检修完成后叶片应全新并清故障");
             });
         });
     }
@@ -664,7 +671,7 @@ public final class ProcessGameTests {
         });
     }
 
-    @GameTest(template = TEMPLATE, timeoutTicks = 600)
+    @GameTest(template = TEMPLATE, timeoutTicks = 3400)
     public static void substationOverloadBurnsCoilsWithoutBreaker(GameTestHelper helper) {
         Object[] s = substation(helper, MiPower.MV_ENERGY_PORT.get(), MiPower.LV_ENERGY_OUTPUT_PORT.get(), null);
         ControllerBlockEntity be = (ControllerBlockEntity) s[0];
@@ -674,16 +681,23 @@ public final class ProcessGameTests {
         EnergyPortBlockEntity out2 = place(helper, at(helper, new BlockPos(4, 1, 2), Direction.NORTH, 1, 0, 1), MiPower.LV_ENERGY_OUTPUT_PORT.get(), EnergyPortBlockEntity.class);
         EnergyPortBlockEntity out3 = place(helper, at(helper, new BlockPos(4, 1, 2), Direction.NORTH, 1, 1, 0), MiPower.LV_ENERGY_OUTPUT_PORT.get(), EnergyPortBlockEntity.class);
         check(helper, be.tryForm(null, true), "加出线后应重新成型：" + be.lastErrors());
+        boolean[] repaired = {false};
         helper.onEachTick(() -> {
-            out.draw(Long.MAX_VALUE);
-            out2.draw(Long.MAX_VALUE);
-            out3.draw(Long.MAX_VALUE);
+            if (!repaired[0]) {
+                out.draw(Long.MAX_VALUE);
+                out2.draw(Long.MAX_VALUE);
+                out3.draw(Long.MAX_VALUE);
+            }
         });
         helper.succeedWhen(() -> {
-            check(helper, logic.burnt(), "没有断路器时持续过载应烧毁线圈，状态 " + be.machine().reason().id());
-            var player = helper.makeMockPlayer(net.minecraft.world.level.GameType.SURVIVAL);
-            ItemStack coils = new ItemStack(MiBlocks.COPPER_COIL.get(), 4);
-            check(helper, be.useItem(player, coils) && coils.isEmpty() && !logic.burnt(), "4 个铜线圈应修好变电站");
+            if (!repaired[0]) {
+                check(helper, logic.burnt(), "没有断路器时持续过载应烧毁线圈，状态 " + be.machine().reason().id());
+                var player = helper.makeMockPlayer(net.minecraft.world.level.GameType.SURVIVAL);
+                ItemStack coils = new ItemStack(MiBlocks.COPPER_COIL.get(), 4);
+                check(helper, be.useItem(player, coils) && coils.isEmpty(), "4 个铜线圈应开始检修变电站");
+                repaired[0] = true;
+            }
+            check(helper, !logic.burnt(), "120 s 检修完成后变电站线圈应修好");
         });
     }
 

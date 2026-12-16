@@ -425,7 +425,10 @@ public class ControllerBlockEntity extends BlockEntity implements io.github.muxu
 
     public void tickLogic(StructureInstance inst, int dt) {
         if (logic == null || instance != inst) return;
-        if (machine.status() == MachineStatus.OFF || machine.status() == MachineStatus.FAULT) return;
+        if (machine.status() == MachineStatus.OFF || machine.status() == MachineStatus.FAULT) {
+            logic.tickWhenStopped(context, dt);
+            return;
+        }
         logic.tick(context, dt);
     }
 
@@ -608,6 +611,21 @@ public class ControllerBlockEntity extends BlockEntity implements io.github.muxu
         public void clearFault() {
             machine.clearFault(gameTime());
             if (instance != null) instance.setIdle(false);
+        }
+
+        @Override
+        public void turnOff(ReasonCode reason) {
+            machine.turnOff(reason, gameTime());
+            setActive(false);
+            if (instance != null) instance.setIdle(false);
+        }
+
+        @Override
+        public void turnOn() {
+            if (machine.status() == MachineStatus.OFF) {
+                machine.turnOn(gameTime());
+                if (instance != null) instance.setIdle(false);
+            }
         }
 
         @Override

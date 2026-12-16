@@ -91,7 +91,7 @@ public final class PlcVm {
     /** 把名字规整成内存键：设备点的字段转大写，去掉空白。 */
     public static String forceKey(String name) {
         String n = name.strip();
-        int dot = n.lastIndexOf('.');
+        int dot = n.indexOf('.');
         if (dot > 0 && n.indexOf('[') < 0) n = n.substring(0, dot) + "." + n.substring(dot + 1).strip().toUpperCase(java.util.Locale.ROOT);
         return n;
     }

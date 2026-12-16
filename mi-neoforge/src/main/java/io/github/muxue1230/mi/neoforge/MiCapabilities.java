@@ -41,6 +41,8 @@ final class MiCapabilities {
         event.registerBlockEntity(Capabilities.ItemHandler.BLOCK, io.github.muxue1230.mi.machines.MiTransport.BENCH_BLOCK_ENTITY.get(),
                 (be, side) -> side == null ? new net.neoforged.neoforge.items.wrapper.InvWrapper(be)
                         : new net.neoforged.neoforge.items.wrapper.SidedInvWrapper(be, side));
+        event.registerBlockEntity(Capabilities.ItemHandler.BLOCK, io.github.muxue1230.mi.machines.MiControl.MAINTENANCE_PORT_BLOCK_ENTITY.get(),
+                (be, side) -> new MaintenanceItemHandler(be));
     }
 
     /** 并网变流器的 FE 一面：并入模式只收、送出模式只放（不收）。 */
@@ -114,6 +116,23 @@ final class MiCapabilities {
         @Override
         public boolean isItemValid(int slot, ItemStack stack) {
             return port.isInput() && port.isFormed();
+        }
+    }
+
+    /** 维护口的 IItemHandler：0..3 备件槽只进（按设施耗损件过滤），4..5 旧件槽只出。 */
+    record MaintenanceItemHandler(io.github.muxue1230.mi.machines.port.MaintenancePortBlockEntity port) implements IItemHandler {
+        @Override public int getSlots() { return io.github.muxue1230.mi.machines.port.MaintenancePortBlockEntity.SIZE; }
+        @Override public ItemStack getStackInSlot(int slot) { return port.getItem(slot); }
+        @Override public ItemStack insertItem(int slot, ItemStack stack, boolean simulate) {
+            if (slot < 0 || slot >= io.github.muxue1230.mi.machines.port.MaintenancePortBlockEntity.SPARE_SLOTS) return stack;
+            return port.insertExternal(stack, simulate);
+        }
+        @Override public ItemStack extractItem(int slot, int amount, boolean simulate) {
+            return port.extractExternal(slot, amount, simulate);
+        }
+        @Override public int getSlotLimit(int slot) { return 64; }
+        @Override public boolean isItemValid(int slot, ItemStack stack) {
+            return slot >= 0 && slot < io.github.muxue1230.mi.machines.port.MaintenancePortBlockEntity.SPARE_SLOTS && port.acceptsSpare(stack);
         }
     }
 

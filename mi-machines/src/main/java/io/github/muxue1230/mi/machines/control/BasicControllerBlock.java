@@ -199,8 +199,12 @@ public class BasicControllerBlock extends Block implements EntityBlock {
                 @Override
                 public double read(String name) {
                     if (name.equalsIgnoreCase("redstone")) return level.getBestNeighborSignal(worldPosition);
+                    int dot = name.indexOf('.');
+                    String dev = dot > 0 ? name.substring(0, dot) : name;
+                    String field = dot > 0 ? name.substring(dot + 1) : null;
                     for (DataLabeled d : devices) {
-                        if (!d.label().equals(name)) continue;
+                        if (!d.label().equals(dev)) continue;
+                        if (field != null) return io.github.muxue1230.mi.machines.control.plc.PlcBlock.PlcBlockEntity.readDevice(d, field);
                         if (d instanceof SensorBlock.SensorBlockEntity s) return s.read();
                         if (d instanceof ControllerBlockEntity c) {
                             if (c.logic() instanceof ControlReadable cr && !Double.isNaN(cr.controlValue())) return cr.controlValue();
@@ -240,6 +244,13 @@ public class BasicControllerBlock extends Block implements EntityBlock {
                                 } else if (d instanceof ControllerBlockEntity c && c.logic() instanceof ValveControlled vc) {
                                     hit = true;
                                     vc.setValveOpening(a.value());
+                                }
+                            }
+                            case REPLACE -> {
+                                if (d instanceof ControllerBlockEntity c && c.logic() instanceof io.github.muxue1230.mi.api.machine.MaintenanceTarget mt) {
+                                    hit = true;
+                                    mt.requestMaintenance(c.context(), a.arg(), null);
+                                    c.setChanged();
                                 }
                             }
                             default -> {}

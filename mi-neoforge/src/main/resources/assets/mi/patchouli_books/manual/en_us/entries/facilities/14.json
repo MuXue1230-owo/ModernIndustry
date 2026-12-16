@@ -13,7 +13,7 @@
     },
     {
       "type": "patchouli:text",
-      "text": "$(li)Structure: 3×3×4 (W×D×H); controller: Rolling Stand Controller$(li)Ports: Line link 2–2, Energy 0–1, Shaft 0–1"
+      "text": "$(li)Structure: 3×3×4 (W×D×H); controller: Rolling Stand Controller$(li)Ports: Line link 2–2, Energy 0–1, Shaft 0–1, Maintenance 0–1"
     },
     {
       "type": "patchouli:multiblock",

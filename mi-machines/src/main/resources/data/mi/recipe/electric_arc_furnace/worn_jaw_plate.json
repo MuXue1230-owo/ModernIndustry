@@ -1,0 +1,34 @@
+{
+  "type": "mi:process",
+  "process": "mi:electric_arc_furnace",
+  "item_inputs": [
+    {
+      "ingredient": {
+        "item": "mi:worn_jaw_plate"
+      },
+      "count": 2
+    }
+  ],
+  "item_outputs": [
+    {
+      "result": {
+        "id": "mi:slag",
+        "count": 1
+      },
+      "byproduct": true
+    }
+  ],
+  "fluid_outputs": [
+    {
+      "fluid": "mi:molten_steel",
+      "amount": 576,
+      "temperature": 1600,
+      "byproduct": false
+    }
+  ],
+  "duration": 400,
+  "energy": {
+    "medium": "mi:electric",
+    "power": 600000
+  }
+}

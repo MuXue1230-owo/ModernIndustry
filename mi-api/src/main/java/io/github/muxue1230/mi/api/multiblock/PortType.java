@@ -18,6 +18,8 @@ public record PortType(ResourceLocation id) {
     public static final PortType HEAT = of("heat");
     public static final PortType DATA = of("data");
     public static final PortType LINK = of("link");
+    /** 维护口：备件仓与旧件槽，供自动换件使用（0.7.0 新增）。 */
+    public static final PortType MAINTENANCE = of("maintenance");
 
     public static PortType of(String path) {
         return new PortType(MiConstants.id(path));

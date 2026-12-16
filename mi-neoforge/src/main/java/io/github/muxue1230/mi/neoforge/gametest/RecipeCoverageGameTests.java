@@ -57,6 +57,8 @@ public final class RecipeCoverageGameTests {
             if (path.equals("deposit_survey_note")) continue;
             // 不合格合金由电弧炉按实际投料成分判定产出（配比投料模式，见 AlloyGameTests）
             if (path.equals("off_spec_alloy")) continue;
+            // 废旧易损钢件由换件产出（见 MaintenanceGameTests，可进电弧炉回炉）
+            if (path.startsWith("worn_")) continue;
             missing.add(path);
         }
         return missing;

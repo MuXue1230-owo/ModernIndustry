@@ -77,7 +77,8 @@ LINE_OPS = {"mi:casting": "caster", "mi:groove_rolling": "rolling_stand", "mi:fl
 ASSEMBLY_TOOLS = {"mi:fastening": "mi:assembly_robot", "mi:soldering": "mi:soldering_unit", "mi:testing": "mi:test_bench"}
 PORT_ITEMS = {"item": ["mi:item_input_port", "mi:item_output_port"], "fluid": ["mi:fluid_input_port", "mi:fluid_output_port"],
               "energy": ["mi:lv_energy_port", "mi:mv_energy_port", "mi:hv_energy_port"], "shaft": ["mi:shaft_port", "mi:shaft_output_port"],
-              "heat": ["mi:heat_port"], "link": ["mi:link_input_port", "mi:link_output_port"]}
+              "heat": ["mi:heat_port"], "link": ["mi:link_input_port", "mi:link_output_port"],
+              "maintenance": ["mi:maintenance_port"]}
 # 不走配方的流体来源：方块 / 设施直接产
 FLUID_SOURCES = {"mi:compressed_air": ("item", "mi:air_blower", "ELECTRIC"), "mi:seawater": ("item", "mi:seawater_pump", "ELECTRIC"),
                  "mi:hot_exhaust": ("structure", "gas_turbine", None)}

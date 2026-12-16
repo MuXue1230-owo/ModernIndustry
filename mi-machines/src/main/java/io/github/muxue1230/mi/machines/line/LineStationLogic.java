@@ -50,7 +50,12 @@ import java.util.Set;
  * 产品规则：不过轧机 → 1 锭；1 架平辊 → 1 板；2 架平辊 → 2 板；3 架孔型辊 → 2 棒；
  * 4 架孔型辊 + 卷取机 → 4 线；2 架穿孔辊 → 1 管；其他组合 → 1 废料（可回电弧炉）。
  */
-public final class LineStationLogic implements StructureLogic {
+public final class LineStationLogic implements StructureLogic, io.github.muxue1230.mi.api.machine.WearView.Provider,
+        io.github.muxue1230.mi.api.machine.MaintenanceTarget, io.github.muxue1230.mi.machines.control.ControlWritable {
+    private static final int ROLL_SWAP_SECONDS = 30;
+    private final io.github.muxue1230.mi.machines.logic.MaintenanceSession maint = new io.github.muxue1230.mi.machines.logic.MaintenanceSession();
+    /** PLC 写 .roll := 1/2/3（平/孔/穿）触发的待执行换型请求，0 表示无。 */
+    private int pendingRollSwitch;
     public static final ResourceLocation TYPE = MiConstants.id("line_station");
     public static final ReasonCode NO_ROLL = ReasonCode.of("no_roll");
     public static final ReasonCode LINE_BLOCKED = ReasonCode.of("line_blocked");
@@ -130,6 +135,16 @@ public final class LineStationLogic implements StructureLogic {
 
     @Override
     public void tick(StructureContext ctx, int dt) {
+        if (kind == Kind.STAND) {
+            maint.updateSpares(ctx, this);
+            if (pendingRollSwitch > 0) {
+                int sw = pendingRollSwitch;
+                pendingRollSwitch = 0;
+                ResourceLocation pref = rollTypeId(sw);
+                if (pref != null) requestMaintenance(ctx, "roll", pref);
+            }
+            if (maint.tick(ctx, dt, this::completeRollSwap)) return;
+        }
         ServerLevel level = ctx.level();
         switch (kind) {
             case CASTER -> cast(ctx, level);
@@ -216,6 +231,8 @@ public final class LineStationLogic implements StructureLogic {
             if (rollStack.getDamageValue() >= rollStack.getMaxDamage()) {
                 rollStack = ItemStack.EMPTY;
                 roll = "";
+                var port = io.github.muxue1230.mi.machines.logic.MaintenanceSession.findPort(ctx);
+                if (port != null) port.putScrap(new ItemStack(io.github.muxue1230.mi.machines.MiItems.WORN_ROLL.get()));
                 level.playSound(null, ctx.controllerPos(), net.minecraft.sounds.SoundEvents.ITEM_BREAK, net.minecraft.sounds.SoundSource.BLOCKS, 1f, 0.8f);
             }
             ctx.markDirty();
@@ -357,23 +374,155 @@ public final class LineStationLogic implements StructureLogic {
         roll = "";
     }
 
-    /** 手持轧辊右键机架控制器：装上（换下的旧辊还给玩家）。 */
+    @Override
+    public void tickWhenStopped(StructureContext ctx, int dt) {
+        if (kind != Kind.STAND) return;
+        maint.updateSpares(ctx, this);
+        if (pendingRollSwitch > 0) {
+            int sw = pendingRollSwitch;
+            pendingRollSwitch = 0;
+            ResourceLocation pref = rollTypeId(sw);
+            if (pref != null) requestMaintenance(ctx, "roll", pref);
+        }
+        maint.tick(ctx, dt, this::completeRollSwap);
+    }
+
+    private void completeRollSwap(io.github.muxue1230.mi.machines.logic.MaintenanceSession.Completed done) {
+        if (!done.newStack().isEmpty()) {
+            String type = rollTypeOf(done.newStack());
+            if (type != null) {
+                roll = type;
+                rollStack = done.newStack().copyWithCount(1);
+            }
+        }
+    }
+
+    private static @Nullable String rollTypeOf(ItemStack stack) {
+        if (stack.is(MiLine.FLAT_ROLL.get())) return "flat";
+        if (stack.is(MiLine.GROOVE_ROLL.get())) return "groove";
+        if (stack.is(MiLine.PIERCING_ROLL.get())) return "piercing";
+        return null;
+    }
+
+    private static @Nullable ResourceLocation rollTypeId(int code) {
+        Item item = switch (code) {
+            case 1 -> MiLine.FLAT_ROLL.get();
+            case 2 -> MiLine.GROOVE_ROLL.get();
+            case 3 -> MiLine.PIERCING_ROLL.get();
+            default -> null;
+        };
+        return item == null ? null : net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(item);
+    }
+
+    private static int rollCode(String type) {
+        return switch (type) {
+            case "flat" -> 1;
+            case "groove" -> 2;
+            case "piercing" -> 3;
+            default -> 0;
+        };
+    }
+
+    @Override
+    public boolean writeControl(String field, double value) {
+        if (kind == Kind.STAND && "ROLL".equals(field)) {
+            int code = (int) Math.round(value);
+            if (code >= 1 && code <= 3) {
+                pendingRollSwitch = code;
+                return true;
+            }
+        }
+        return false;
+    }
+
+    @Override
+    public List<? extends io.github.muxue1230.mi.api.machine.WearView> wearParts() {
+        if (kind != Kind.STAND) return List.of();
+        return List.of(new io.github.muxue1230.mi.api.machine.WearView() {
+            @Override public String name() { return "roll"; }
+            @Override public long capacity() { return rollStack.isEmpty() ? 1 : Math.max(1, rollStack.getMaxDamage()); }
+            @Override public long damage() { return rollStack.isEmpty() ? 1 : rollStack.getDamageValue(); }
+            @Override public int swapSeconds() { return ROLL_SWAP_SECONDS; }
+        });
+    }
+
+    @Override
+    public List<String> maintenanceParts() {
+        return kind == Kind.STAND ? List.of("roll") : List.of();
+    }
+
+    @Override
+    public boolean acceptsSpare(String part, ItemStack stack) {
+        return kind == Kind.STAND && "roll".equalsIgnoreCase(part) && rollTypeOf(stack) != null;
+    }
+
+    @Override
+    public int spareCount(StructureContext ctx, String part) {
+        return kind == Kind.STAND && "roll".equalsIgnoreCase(part) ? 1 : 0;
+    }
+
+    @Override
+    public @Nullable String canStartMaintenance(StructureContext ctx, String part) {
+        if (kind != Kind.STAND || !"roll".equalsIgnoreCase(part)) return "unknown_part";
+        if (maint.isSwapping()) return "swapping";
+        if (piece != null) return "running";
+        return null;
+    }
+
+    @Override
+    public int requestMaintenance(StructureContext ctx, String part, @Nullable ResourceLocation preferredItem) {
+        if (canStartMaintenance(ctx, part) != null) {
+            maint.markStatus(STATUS_REJECTED);
+            return STATUS_REJECTED;
+        }
+        var port = io.github.muxue1230.mi.machines.logic.MaintenanceSession.findPort(ctx);
+        if (port == null) {
+            maint.markStatus(STATUS_MISSING_SPARES);
+            return STATUS_MISSING_SPARES;
+        }
+        Item pref = preferredItem == null ? null
+                : net.minecraft.core.registries.BuiltInRegistries.ITEM.getOptional(preferredItem)
+                .filter(i -> i != net.minecraft.world.item.Items.AIR).orElse(null);
+        ItemStack taken = port.consumeSpares(s -> acceptsSpare("roll", s), 1, pref);
+        if (taken.isEmpty()) {
+            maint.markStatus(STATUS_MISSING_SPARES);
+            return STATUS_MISSING_SPARES;
+        }
+        ItemStack oldOut = rollStack.isEmpty() ? ItemStack.EMPTY
+                : (rollStack.getDamageValue() >= rollStack.getMaxDamage()
+                ? new ItemStack(io.github.muxue1230.mi.machines.MiItems.WORN_ROLL.get())
+                : rollStack.copy());
+        rollStack = ItemStack.EMPTY;
+        roll = "";
+        maint.start(ctx, "roll", ROLL_SWAP_SECONDS, false, 1.0, taken, oldOut);
+        maint.updateSpares(ctx, this);
+        return STATUS_SWAPPING;
+    }
+
+    @Override
+    public int maintenanceStatus() {
+        return maint.status();
+    }
+
+    /** 手持轧辊右键机架控制器：装上（遵守停机与 30 s 换辊规则，旧辊退回维护口或掉落）。 */
     @Override
     public boolean useItem(StructureContext ctx, ItemStack stack, Player player) {
         if (kind != Kind.STAND) return false;
-        String type = stack.is(MiLine.FLAT_ROLL.get()) ? "flat" : stack.is(MiLine.GROOVE_ROLL.get()) ? "groove"
-                : stack.is(MiLine.PIERCING_ROLL.get()) ? "piercing" : null;
+        String type = rollTypeOf(stack);
         if (type == null) return false;
-        if (type.equals(roll) && rollStack.getDamageValue() <= stack.getDamageValue()) return false; // 同型号只换更新的辊
-        ItemStack old = rollStack;
-        roll = type;
-        rollStack = stack.copyWithCount(1);
-        if (!player.getAbilities().instabuild) {
-            stack.shrink(1);
-            if (!old.isEmpty()) player.getInventory().placeItemBackInInventory(old);
+        if (type.equals(roll) && rollStack.getDamageValue() <= stack.getDamageValue()) return false;
+        String deny = canStartMaintenance(ctx, "roll");
+        if (deny != null) {
+            player.displayClientMessage(Component.translatable("mi.maint.denied." + deny), true);
+            return true;
         }
+        ItemStack newRoll = stack.copyWithCount(1);
+        ItemStack old = rollStack;
+        rollStack = ItemStack.EMPTY;
+        roll = "";
+        if (!player.getAbilities().instabuild) stack.shrink(1);
+        maint.start(ctx, "roll", ROLL_SWAP_SECONDS, false, 1.0, newRoll, old);
         player.displayClientMessage(Component.translatable("mi.line.roll_installed", Component.translatable("item.mi." + type + "_roll")), true);
-        ctx.markDirty();
         return true;
     }
 
@@ -402,7 +551,13 @@ public final class LineStationLogic implements StructureLogic {
         sink.put("station", kind.name().toLowerCase(java.util.Locale.ROOT));
         if (kind == Kind.STAND) {
             sink.put("roll", roll);
+            sink.put("roll_code", rollCode(roll));
+            double rem = rollStack.isEmpty() ? 0.0 : Math.max(0.0, 1.0 - rollStack.getDamageValue() / (double) Math.max(1, rollStack.getMaxDamage()));
+            sink.put("roll.remaining", rem);
+            sink.put("roll.worn_out", rollStack.isEmpty());
+            sink.put("roll.life_factor", 1.0);
             if (!rollStack.isEmpty()) sink.put("roll_life", rollStack.getMaxDamage() - rollStack.getDamageValue());
+            maint.writeDataPoints(sink, maintenanceParts());
         }
         sink.put("holding", piece != null);
         sink.put("produced", produced);
@@ -415,6 +570,8 @@ public final class LineStationLogic implements StructureLogic {
         tag.putString("roll", roll);
         if (!rollStack.isEmpty()) tag.put("roll_stack", rollStack.save(registries));
         tag.putInt("produced", produced);
+        if (pendingRollSwitch > 0) tag.putInt("pending_roll_switch", pendingRollSwitch);
+        maint.save(tag, registries);
     }
 
     @Override
@@ -429,5 +586,7 @@ public final class LineStationLogic implements StructureLogic {
             if (item != null) rollStack = new ItemStack(item);
         }
         produced = tag.getInt("produced");
+        pendingRollSwitch = tag.getInt("pending_roll_switch");
+        maint.load(tag, registries);
     }
 }

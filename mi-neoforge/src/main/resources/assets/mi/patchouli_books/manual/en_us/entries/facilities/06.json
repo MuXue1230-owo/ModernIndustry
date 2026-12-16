@@ -13,7 +13,7 @@
     },
     {
       "type": "patchouli:text",
-      "text": "Crushed ore is the start of flotation and smelting, so this is usually the first machine you put on power.$(li)Structure: 3×3×4 (W×D×H); controller: Jaw Crusher Controller$(li)Ports: Item 0–2, Shaft 1–1$(li)Wear part: Wear-Resistant Jaw Plate ×2, lasts 5000 batches"
+      "text": "Crushed ore is the start of flotation and smelting, so this is usually the first machine you put on power.$(li)Structure: 3×3×4 (W×D×H); controller: Jaw Crusher Controller$(li)Ports: Item 0–2, Shaft 1–1, Maintenance 0–1$(li)Wear part: Wear-Resistant Jaw Plate ×2, lasts 5000 batches"
     },
     {
       "type": "patchouli:multiblock",

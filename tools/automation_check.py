@@ -1,18 +1,14 @@
-"""可自动化检查：除了采矿（矿石、原版原料的采集）和检修（换磨损件），每条生产链能不能全自动跑。
+"""可自动化检查：除了采矿（矿石、原版原料的采集，待 M3 取消豁免），每条生产链与易损件检修能不能全自动跑。
 
 在可达性检查（reachability_check.py）第 4 轮的基础上，把「只能玩家手动做」的路去掉再推一遍：
   - 手摇破碎机、手工装配台不算（要玩家摇、要玩家点）；
   - 桶装流体和流体互换不算（装桶倒桶是手动的）；
   - 工艺配方只算在「这个配方要的端口都能装」的设施里做：有物品进出要物品端口，有流体进出要流体端口，
     用电要电端口，用机械能要轴端口，用热要热端口或燃料能从端口进；
-  - 工作台配方算（原版合成器能自动合成），熔炉配方算（漏斗）。
-采矿得到的东西（MI 矿石掉落、原版原料）当作已有。设施本身的方块、磨损件不要求自动做（建造和检修）。
-海水泵的生物附着用刷子清理也算检修；装一块海晶取水格栅后就不再附着，不需要人去清。
-
-输出：
-  1 第 4 轮能做、自动化做不出的 MI 产物（缺口，CI 判失败）；
-  2 只能手动跑的工艺配方（产物另有自动路线，所以不算缺口，只列出来）。
-用法（仓库根目录）：python tools/automation_check.py
+  - 工作台配方算（原版合成器能自动合成），熔炉配方算（漏斗）；
+  - 检修全自动化（M2 取消检修豁免）：每座带耗损件的设施都必须可装维护口（maintenance），
+    维护口本身及所有耗损件替换物都必须有全自动产线。
+海晶取水格栅装上后海水泵不再附着，不需要人去清。
 """
 import os
 import sys
@@ -116,16 +112,61 @@ class AutoWorld(rc.World):
         return super().process_ok(proc, d) and self.auto_process_ok(proc, d)
 
 
+# 硬编码耗损件的设施及其备件（结构 JSON parameters.wear 之外由逻辑类管理的易损件）
+CODE_WEAR_FACILITIES = {
+    "steam_turbine": ["mi:turbine_blade", "mi:copper_coil"],
+    "gas_turbine": ["mi:superalloy_turbine_blade", "mi:copper_coil"],
+    "rolling_stand": ["mi:flat_roll", "mi:groove_roll", "mi:piercing_roll"],
+    "substation": ["mi:copper_coil"],
+    "hv_substation": ["mi:copper_coil"],
+    "ehv_substation": ["mi:copper_coil"],
+    "uhv_substation": ["mi:copper_coil"],
+}
+
+
+def check_maintenance(auto):
+    """M2：去掉检修豁免——校验维护口可自动造、全部耗损设施都能装维护口、全部备件有自动产线。"""
+    errors = []
+    if not auto.ok("mi:maintenance_port"):
+        errors.append("维护口 mi:maintenance_port 无法全自动生产")
+    wear_hosts = dict(CODE_WEAR_FACILITIES)
+    for name, s in sorted(rc.STRUCTURES.items()):
+        wear = s.get("parameters", {}).get("wear", [])
+        if not wear:
+            continue
+        items = list(wear_hosts.get(name, []))
+        for w in wear:
+            rep = w.get("replace", {})
+            if rep.get("item"):
+                items.append(rc.norm(rep["item"]))
+            for alt in rep.get("alternatives", []):
+                if alt.get("item"):
+                    items.append(rc.norm(alt["item"]))
+        wear_hosts[name] = items
+
+    for name, spares in sorted(wear_hosts.items()):
+        if "maintenance" not in port_types(name):
+            errors.append(f"带耗损件设施 {name} 未开放 maintenance 端口")
+        for sp in sorted(set(spares)):
+            if not auto.ok(sp):
+                errors.append(f"设施 {name} 的易损备件 {sp} 无法全自动生产")
+    return errors, len(wear_hosts)
+
+
 def main():
     recipes = rc.read_recipes()
     targets = rc.products(recipes)
     full = rc.World(4).run(recipes)
     auto = AutoWorld().run(recipes)
     gap = sorted((targets & full.have) - auto.have)
+    maint_errors, maint_hosts = check_maintenance(auto)
     print(f"== 可自动化：第 4 轮能做的 {len(targets & full.have)} 项 MI 产物里，自动化做得出 {len(targets & auto.have)} 项")
     print(f"   做不出 {len(gap)} 项" + ("" if gap else "，通过"))
     for t in gap:
         print(f"   ✗ {t}  ←  {'; '.join(why(auto, t, recipes))}")
+    print(f"== 自动检修（维护口）：核查 {maint_hosts} 座带耗损件设施及全部备件产线，缺口 {len(maint_errors)} 项" + ("" if maint_errors else "，通过"))
+    for e in maint_errors:
+        print(f"   ✗ {e}")
     manual, hand = [], 0
     for r in recipes:
         for n in r.needs:
@@ -141,7 +182,7 @@ def main():
     print("\n".join(manual))
     if hand:
         print(f"   （另有 {hand} 条手摇破碎配方，产物都能在颚式破碎机里做，不列）")
-    sys.exit(1 if gap else 0)
+    sys.exit(1 if (gap or maint_errors) else 0)
 
 
 def why(w, target, recipes):

@@ -229,6 +229,7 @@
     "mi:deepslate_bituminous_coal_ore",
     "mi:deepslate_cryolite_ore",
     "mi:native_sulfur_ore",
-    "mi:sperrylite_ore"
+    "mi:sperrylite_ore",
+    "mi:maintenance_port"
   ]
 }

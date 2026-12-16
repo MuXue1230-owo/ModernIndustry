@@ -30,13 +30,15 @@ import java.util.Map;
  * 零件按配方的有序工序在机床之间流转（{@link JobShop}），多台同种机床并行。
  * 每台在加工的机床耗电 {@code station_power}（缺省 6 kW）；刀具按完成的零件数磨损。
  */
-public final class MachiningCenterLogic implements StructureLogic, io.github.muxue1230.mi.api.machine.WearView.Provider {
+public final class MachiningCenterLogic implements StructureLogic, io.github.muxue1230.mi.api.machine.WearView.Provider,
+        io.github.muxue1230.mi.api.machine.MaintenanceTarget {
     public static final ResourceLocation TYPE = MiConstants.id("machining_center");
     static final List<String> MACHINES = List.of("turning", "milling", "drilling", "grinding");
 
     private final ResourceLocation process;
     private final long stationPower;
     private final List<WearPart> wear = new ArrayList<>();
+    private final MaintenanceSession maint = new MaintenanceSession();
     static final long CUTTING_FLUID_PER_PIECE = 50;
     private boolean lastCooled;
     private double wearCarry;
@@ -89,6 +91,10 @@ public final class MachiningCenterLogic implements StructureLogic, io.github.mux
 
     @Override
     public void tick(StructureContext ctx, int dt) {
+        if (!wear.isEmpty()) {
+            maint.updateSpares(ctx, this);
+            if (maint.tick(ctx, dt, this::completeMaintenance)) return;
+        }
         for (WearPart w : wear) {
             if (w.state().isWornOut()) {
                 ctx.fault(ReasonCode.WORN_OUT);
@@ -199,10 +205,90 @@ public final class MachiningCenterLogic implements StructureLogic, io.github.mux
     }
 
     @Override
+    public void tickWhenStopped(StructureContext ctx, int dt) {
+        if (!wear.isEmpty()) {
+            maint.updateSpares(ctx, this);
+            maint.tick(ctx, dt, this::completeMaintenance);
+        }
+    }
+
+    private void completeMaintenance(MaintenanceSession.Completed done) {
+        for (WearPart w : wear) if (w.name().equalsIgnoreCase(done.part())) w.state().repair(done.lifeFactor());
+    }
+
+    private @Nullable WearPart findWear(String part) {
+        for (WearPart w : wear) if (w.name().equalsIgnoreCase(part)) return w;
+        return null;
+    }
+
+    @Override
+    public List<String> maintenanceParts() {
+        List<String> out = new ArrayList<>(wear.size());
+        for (WearPart w : wear) out.add(w.name());
+        return out;
+    }
+
+    @Override
+    public boolean acceptsSpare(String part, ItemStack stack) {
+        WearPart w = findWear(part);
+        return w != null && w.accepts(stack);
+    }
+
+    @Override
+    public int spareCount(StructureContext ctx, String part) {
+        WearPart w = findWear(part);
+        return w == null ? 0 : w.replaceCount();
+    }
+
+    @Override
+    public @Nullable String canStartMaintenance(StructureContext ctx, String part) {
+        WearPart w = findWear(part);
+        if (w == null) return "unknown_part";
+        if (maint.isSwapping()) return "swapping";
+        if (!w.swap().hot() && shop.working() > 0) return "running";
+        return null;
+    }
+
+    @Override
+    public int requestMaintenance(StructureContext ctx, String part, @Nullable ResourceLocation preferredItem) {
+        WearPart w = findWear(part);
+        if (w == null || canStartMaintenance(ctx, part) != null) {
+            maint.markStatus(STATUS_REJECTED);
+            return STATUS_REJECTED;
+        }
+        var port = MaintenanceSession.findPort(ctx);
+        if (port == null) {
+            maint.markStatus(STATUS_MISSING_SPARES);
+            return STATUS_MISSING_SPARES;
+        }
+        net.minecraft.world.item.Item pref = preferredItem == null ? null
+                : net.minecraft.core.registries.BuiltInRegistries.ITEM.getOptional(preferredItem)
+                .filter(i -> i != net.minecraft.world.item.Items.AIR).orElse(null);
+        ItemStack taken = port.consumeSpares(w::accepts, w.replaceCount(), pref);
+        if (taken.isEmpty()) {
+            maint.markStatus(STATUS_MISSING_SPARES);
+            return STATUS_MISSING_SPARES;
+        }
+        maint.start(ctx, w.name(), w.swap().seconds(), w.swap().hot(), w.lifeFor(taken), ItemStack.EMPTY, w.swap().scrapStack());
+        maint.updateSpares(ctx, this);
+        return STATUS_SWAPPING;
+    }
+
+    @Override
+    public int maintenanceStatus() {
+        return maint.status();
+    }
+
+    @Override
     public boolean useItem(StructureContext ctx, ItemStack stack, Player player) {
         for (WearPart w : wear) {
             double life = w.lifeFor(stack);
             if (life < 0 || w.state().damage() == 0) continue;
+            String deny = canStartMaintenance(ctx, w.name());
+            if (deny != null) {
+                player.displayClientMessage(Component.translatable("mi.maint.denied." + deny), true);
+                return true;
+            }
             if (!player.getAbilities().instabuild) {
                 if (stack.getCount() < w.replaceCount()) {
                     player.displayClientMessage(Component.translatable("mi.wear.need_items", w.replaceCount(), stack.getHoverName()), true);
@@ -210,11 +296,8 @@ public final class MachiningCenterLogic implements StructureLogic, io.github.mux
                 }
                 stack.shrink(w.replaceCount());
             }
-            boolean was = w.state().isWornOut();
-            w.state().repair(life);
-            if (was) ctx.clearFault();
+            maint.start(ctx, w.name(), w.swap().seconds(), w.swap().hot(), life, ItemStack.EMPTY, w.swap().scrapStack());
             player.displayClientMessage(Component.translatable("mi.wear.replaced", Component.translatable("mi.datapoint." + w.name())), true);
-            ctx.markDirty();
             return true;
         }
         return false;
@@ -228,6 +311,7 @@ public final class MachiningCenterLogic implements StructureLogic, io.github.mux
         sink.put("rack", shop.rackSize());
         sink.put("produced", shop.completed());
         for (WearPart w : wear) w.state().writeDataPoints(sink);
+        if (!wear.isEmpty()) maint.writeDataPoints(sink, maintenanceParts());
         sink.put("cutting_fluid", lastCooled);
     }
 
@@ -237,6 +321,7 @@ public final class MachiningCenterLogic implements StructureLogic, io.github.mux
         CompoundTag w = new CompoundTag();
         for (WearPart part : wear) part.state().save(w);
         tag.put("wear", w);
+        maint.save(tag, registries);
     }
 
     @Override
@@ -244,6 +329,7 @@ public final class MachiningCenterLogic implements StructureLogic, io.github.mux
         pending = tag.getCompound("shop");
         CompoundTag w = tag.getCompound("wear");
         for (WearPart part : wear) part.state().load(w);
+        maint.load(tag, registries);
     }
 
     @Override

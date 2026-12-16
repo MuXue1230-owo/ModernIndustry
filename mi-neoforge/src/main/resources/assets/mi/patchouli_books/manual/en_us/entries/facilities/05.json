@@ -13,7 +13,7 @@
     },
     {
       "type": "patchouli:text",
-      "text": "It draws a lot of power, hundreds of kW for a heat of alloy steel, so check your grid before you start it.$(li)Structure: 5×5×5 (W×D×H); controller: Electric Arc Furnace Controller$(li)Ports: Item 0–4, Fluid 0–2, Energy 1–1$(li)Wear part: Carbon Electrode ×3, lasts 60 batches"
+      "text": "It draws a lot of power, hundreds of kW for a heat of alloy steel, so check your grid before you start it.$(li)Structure: 5×5×5 (W×D×H); controller: Electric Arc Furnace Controller$(li)Ports: Item 0–4, Fluid 0–2, Energy 1–1, Maintenance 0–1$(li)Wear part: Carbon Electrode ×3, lasts 60 batches"
     },
     {
       "type": "patchouli:multiblock",
@@ -95,7 +95,11 @@
     },
     {
       "type": "patchouli:text",
-      "text": "$(li)Tungsten Dust ×4 → Tungsten Ingot ×4 (20 s, 500 kW electric)$(li)Zinc Scrap ×9 → Slag ×1 + Molten Zinc 1296 mB (40 s, 600 kW electric)"
+      "text": "$(li)Tungsten Dust ×4 → Tungsten Ingot ×4 (20 s, 500 kW electric)$(li)Worn Drawing Die ×4 → Slag ×1 + Molten Steel 288 mB (20 s, 600 kW electric)$(li)Worn Jaw Plate ×2 → Slag ×1 + Molten Steel 576 mB (20 s, 600 kW electric)$(li)Worn Machining Tool ×4 → Slag ×1 + Molten Steel 288 mB (20 s, 600 kW electric)$(li)Worn Mill Roll ×2 → Slag ×1 + Molten Steel 576 mB (20 s, 600 kW electric)"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)Worn Turbine Blade ×4 → Slag ×1 + Molten Steel 576 mB (20 s, 600 kW electric)$(li)Zinc Scrap ×9 → Slag ×1 + Molten Zinc 1296 mB (40 s, 600 kW electric)"
     }
   ]
 }

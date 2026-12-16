@@ -56,7 +56,7 @@ CAPS = {"mi:segments": ("≥{} 段", "≥{} sections"), "mi:stirring": ("搅拌�
         "mi:analysis/sectioning": ("切片台", "sectioning stage"), "mi:analysis/microscopy": ("显微镜工作站", "microscopy station"),
         "mi:analysis/spectrometry": ("光谱仪", "spectrometer")}
 T = {
-    "zh": {"ports": {"item": "物品", "fluid": "流体", "energy": "能源", "shaft": "机械轴", "link": "产线连接", "data": "数据", "heat": "热"},
+    "zh": {"ports": {"item": "物品", "fluid": "流体", "energy": "能源", "shaft": "机械轴", "link": "产线连接", "data": "数据", "heat": "热", "maintenance": "维护"},
            "sep": "，", "list": "、", "paren": "（{}）", "not_consumed": "（不消耗）", "elec": "电", "mech": "机械", "fixed": "{}×{}×{}（宽×深×高）",
            "seg": "{} {}–{} 段", "segname": "段", "modular": "模块化：头部 + {} + 尾部，截面 {}×{}",
            "title": "# 设施参考（自动生成）",
@@ -66,7 +66,7 @@ T = {
            "life_b": "{} 批", "life_h": "运行 {} 小时", "wear": "- 耗损件：{} ×{}，寿命 {}",
            "head": "| 输入 | 产出 | 时长 | 能耗 | 条件 |", "hand": "## 手摇破碎台（单方块）",
            "hand_head": "| 输入 | 产出 | 摇柄次数 | 能耗 | 条件 |", "file": "manual-reference.md", "intro_file": "facilities.md"},
-    "en": {"ports": {"item": "Item", "fluid": "Fluid", "energy": "Energy", "shaft": "Shaft", "link": "Line link", "data": "Data", "heat": "Heat"},
+    "en": {"ports": {"item": "Item", "fluid": "Fluid", "energy": "Energy", "shaft": "Shaft", "link": "Line link", "data": "Data", "heat": "Heat", "maintenance": "Maintenance"},
            "sep": ", ", "list": ", ", "paren": " ({})", "not_consumed": " (not consumed)", "elec": "electric", "mech": "mechanical", "fixed": "{}×{}×{} (W×D×H)",
            "seg": "{} {}–{}", "segname": "section", "modular": "Modular: head + {} + tail, cross-section {}×{}",
            "title": "# Facility Reference (generated)",

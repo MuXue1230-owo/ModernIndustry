@@ -74,17 +74,17 @@ USE_ITEM_REGISTRY = {
     "mi-machines/src/main/java/io/github/muxue1230/mi/machines/power/PmuBlock.java":
         ("networked", "ControlPoint", ["PHASE"]),
 
-    # 易损件更换（待 M2 维护口全自动化）
+    # 易损件更换（已通过 M2 维护口全自动化，校验实现 MaintenanceTarget）
     "mi-machines/src/main/java/io/github/muxue1230/mi/machines/logic/ProcessMachineLogic.java":
-        ("wear_m2", "易损件更换，M2 接入维护口"),
+        ("networked", "MaintenanceTarget", ["requestMaintenance"]),
     "mi-machines/src/main/java/io/github/muxue1230/mi/machines/logic/MachiningCenterLogic.java":
-        ("wear_m2", "刀具更换，M2 接入维护口"),
+        ("networked", "MaintenanceTarget", ["requestMaintenance"]),
     "mi-machines/src/main/java/io/github/muxue1230/mi/machines/logic/SteamTurbineLogic.java":
-        ("wear_m2", "叶片与绕组更换，M2 接入维护口"),
+        ("networked", "MaintenanceTarget", ["requestMaintenance"]),
     "mi-machines/src/main/java/io/github/muxue1230/mi/machines/logic/GasTurbineLogic.java":
-        ("wear_m2", "高温合金叶片与绕组更换，M2 接入维护口"),
+        ("networked", "MaintenanceTarget", ["requestMaintenance"]),
     "mi-machines/src/main/java/io/github/muxue1230/mi/machines/line/LineStationLogic.java":
-        ("wear_m2", "轧辊更换与换型，M2 接入维护口"),
+        ("networked", "MaintenanceTarget", ["requestMaintenance", "ROLL"]),
 
     # 非配置交互（命名牌、装料、书/程序卡、早期手动设施、通用转发）
     "mi-machines/src/main/java/io/github/muxue1230/mi/machines/transport/HandCrusherBlock.java":

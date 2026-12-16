@@ -28,6 +28,21 @@ public interface WearView {
         return capacity() <= 0 ? 0 : Math.max(0, 1 - damage() / (double) capacity());
     }
 
+    /** 是否允许热换（运行中批与批之间直接换件，0.7.0 新增）。 */
+    default boolean hotSwap() {
+        return false;
+    }
+
+    /** 换件耗时（秒，0.7.0 新增）。 */
+    default int swapSeconds() {
+        return 0;
+    }
+
+    /** 当前装入部件的寿命倍数（0.7.0 新增）。 */
+    default double lifeFactor() {
+        return 1.0;
+    }
+
     /** 结构逻辑若有耗损部件，实现它供 PLC、看板与衍生模组读取。 */
     interface Provider {
         List<? extends WearView> wearParts();

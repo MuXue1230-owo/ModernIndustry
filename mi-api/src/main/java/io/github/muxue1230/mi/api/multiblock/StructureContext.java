@@ -67,4 +67,18 @@ public interface StructureContext {
     default int memberCount(net.minecraft.world.level.block.Block block) {
         return 0;
     }
+
+    /**
+     * 让设施进入停机状态（例如开始停机检修换件）。
+     * @since 0.7.0
+     */
+    @org.jetbrains.annotations.ApiStatus.Experimental
+    default void turnOff(ReasonCode reason) {}
+
+    /**
+     * 从停机状态恢复开机（例如检修完毕恢复运行）。
+     * @since 0.7.0
+     */
+    @org.jetbrains.annotations.ApiStatus.Experimental
+    default void turnOn() {}
 }

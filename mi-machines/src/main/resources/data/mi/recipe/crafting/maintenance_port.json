@@ -1,0 +1,27 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "CDC",
+    "PAP",
+    "CDC"
+  ],
+  "key": {
+    "C": {
+      "item": "mi:machine_casing"
+    },
+    "D": {
+      "item": "mi:data_cable"
+    },
+    "A": {
+      "item": "mi:robotic_arm"
+    },
+    "P": {
+      "item": "mi:item_input_port"
+    }
+  },
+  "result": {
+    "id": "mi:maintenance_port",
+    "count": 1
+  }
+}

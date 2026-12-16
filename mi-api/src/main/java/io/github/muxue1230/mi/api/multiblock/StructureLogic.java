@@ -18,6 +18,14 @@ public interface StructureLogic extends DataPointProvider {
      */
     void tick(StructureContext ctx, int dt);
 
+    /**
+     * 设施处于停机（OFF）或故障（FAULT）状态时的低频维护/物理衰减钩子：
+     * 用于自然冷却、转子惰转降速以及换件倒计时推进。
+     * @since 0.7.0
+     */
+    @org.jetbrains.annotations.ApiStatus.Experimental
+    default void tickWhenStopped(StructureContext ctx, int dt) {}
+
     default void onSuspended(StructureContext ctx, SuspendReason reason) {}
 
     /** 控制器被破坏：把内部库存交给 drops。 */

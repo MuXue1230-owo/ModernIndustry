@@ -7,7 +7,8 @@
       "port": [
         "item",
         "fluid",
-        "heat"
+        "heat",
+        "maintenance"
       ],
       "else": "mi:refractory_bricks"
     }
@@ -81,6 +82,10 @@
     "heat": {
       "min": 0,
       "max": 2
+    },
+    "maintenance": {
+      "min": 0,
+      "max": 1
     }
   },
   "logic": "mi:process_machine",
@@ -106,6 +111,11 @@
         "replace": {
           "item": "mi:refractory_bricks",
           "count": 32
+        },
+        "swap": {
+          "hot": false,
+          "seconds": 300,
+          "max_temp": 600
         }
       }
     ]

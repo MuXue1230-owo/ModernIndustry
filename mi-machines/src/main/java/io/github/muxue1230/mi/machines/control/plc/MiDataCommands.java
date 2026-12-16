@@ -66,6 +66,7 @@ public final class MiDataCommands {
         reg(plc, "device_status", MiDataCommands::deviceStatus);
         reg(plc, "dispatch", MiDataCommands::dispatch);
         reg(plc, "energy_status", MiDataCommands::energyStatus);
+        reg(plc, "maintain", MiDataCommands::maintain);
     }
 
     private static void reg(PlcApi plc, String name, BiFunction<PlcContext, CompoundTag, CompoundTag> body) {
@@ -336,6 +337,30 @@ public final class MiDataCommands {
         }
         double power = PlcBlock.PlcBlockEntity.dataPoint(c, "power");
         if (!Double.isNaN(power)) o.putDouble("power", power);
+        if (c.logic() instanceof io.github.muxue1230.mi.api.machine.MaintenanceTarget mt) {
+            o.putDouble("maint", mt.maintenanceStatus());
+        }
+        return o;
+    }
+
+    /** DEVICE、PART [, ITEM] → 经维护口触发换件。返回 STATUS（1 换件中、2 缺件、3 被拒）与 OK（1/0）。 */
+    private static CompoundTag maintain(PlcContext ctx, CompoundTag args) {
+        DataLabeled d = device(ctx, args);
+        if (!(d instanceof ControllerBlockEntity c) || !(c.logic() instanceof io.github.muxue1230.mi.api.machine.MaintenanceTarget mt)) {
+            throw new IllegalArgumentException(io.github.muxue1230.mi.core.gui.MiText.key("mi.error.not_facility", d.label()));
+        }
+        String part = args.getString("PART").trim().toLowerCase(java.util.Locale.ROOT);
+        if (part.isEmpty()) throw new IllegalArgumentException(io.github.muxue1230.mi.core.gui.MiText.key("mi.error.missing_part"));
+        ResourceLocation preferred = null;
+        if (args.contains("ITEM")) {
+            Item it = item(args);
+            preferred = BuiltInRegistries.ITEM.getKey(it);
+        }
+        int status = mt.requestMaintenance(c.context(), part, preferred);
+        c.setChanged();
+        CompoundTag o = new CompoundTag();
+        o.putDouble("ok", status == io.github.muxue1230.mi.api.machine.MaintenanceTarget.STATUS_SWAPPING ? 1 : 0);
+        o.putDouble("status", status);
         return o;
     }
 

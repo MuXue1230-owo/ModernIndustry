@@ -45,7 +45,7 @@ Turns coal into coke, with coal tar and coke oven gas on the side. The blast fur
 Iron concentrate, coke and limestone go in; molten pig iron and slag come out. Pair it with a hot blast stove that burns the furnace's own gas and blows hot air back in: the same charge runs half again as fast and uses one less coke. The refractory lining wears out over time, so keep spare bricks.
 
 - Structure: 5×5×11 (W×D×H); controller: Blast Furnace Controller
-- Ports: Item 0–4, Fluid 0–4, Heat 0–2
+- Ports: Item 0–4, Fluid 0–4, Heat 0–2, Maintenance 0–1
 - Thermal: target 1500 °C, max heating 2000 kW, fuel: Coke
 - Wear part: Refractory Bricks ×32, lasts 100 hours of running
 
@@ -85,7 +85,7 @@ Blows compressed air through molten pig iron to burn off the carbon, which gives
 Melts its charge with electricity. Three main jobs: remelting scrap, making stainless and alloy steel, and melting aluminum. It draws a lot of power, hundreds of kW for a heat of alloy steel, so check your grid before you start it.
 
 - Structure: 5×5×5 (W×D×H); controller: Electric Arc Furnace Controller
-- Ports: Item 0–4, Fluid 0–2, Energy 1–1
+- Ports: Item 0–4, Fluid 0–2, Energy 1–1, Maintenance 0–1
 - Wear part: Carbon Electrode ×3, lasts 60 batches
 
 | Input | Output | Time | Energy | Conditions |
@@ -120,6 +120,11 @@ Melts its charge with electricity. Three main jobs: remelting scrap, making stai
 | Aluminum Dust ×2 + Titanium Tetrachloride 500 mB | Titanium Sponge ×2 + Slag ×1 | 20 s | 400 kW electric | — |
 | Tungsten Dust ×4 + Graphite ×1 | Tungsten Carbide Powder ×4 | 20 s | 400 kW electric | — |
 | Tungsten Dust ×4 | Tungsten Ingot ×4 | 20 s | 500 kW electric | — |
+| Worn Drawing Die ×4 | Slag ×1 + Molten Steel 288 mB | 20 s | 600 kW electric | — |
+| Worn Jaw Plate ×2 | Slag ×1 + Molten Steel 576 mB | 20 s | 600 kW electric | — |
+| Worn Machining Tool ×4 | Slag ×1 + Molten Steel 288 mB | 20 s | 600 kW electric | — |
+| Worn Mill Roll ×2 | Slag ×1 + Molten Steel 576 mB | 20 s | 600 kW electric | — |
+| Worn Turbine Blade ×4 | Slag ×1 + Molten Steel 576 mB | 20 s | 600 kW electric | — |
 | Zinc Scrap ×9 | Slag ×1 + Molten Zinc 1296 mB | 40 s | 600 kW electric | — |
 
 ## Jaw Crusher
@@ -127,7 +132,7 @@ Melts its charge with electricity. Three main jobs: remelting scrap, making stai
 The hand crusher, automated: give it a shaft and it crushes ore on its own, and it can also grind ingots and plates back down for recycling. Crushed ore is the start of flotation and smelting, so this is usually the first machine you put on power.
 
 - Structure: 3×3×4 (W×D×H); controller: Jaw Crusher Controller
-- Ports: Item 0–2, Shaft 1–1
+- Ports: Item 0–2, Shaft 1–1, Maintenance 0–1
 - Wear part: Wear-Resistant Jaw Plate ×2, lasts 5000 batches
 
 | Input | Output | Time | Energy | Conditions |
@@ -295,7 +300,7 @@ The first machine of the casting and rolling line: it casts molten steel, alumin
 Rolls the cast strand into plate, rod, wire and pipe. The rolls wear out, and heat-treated rolls last longer. A line takes up to 6 stands.
 
 - Structure: 3×3×4 (W×D×H); controller: Rolling Stand Controller
-- Ports: Line link 2–2, Energy 0–1, Shaft 0–1
+- Ports: Line link 2–2, Energy 0–1, Shaft 0–1, Maintenance 0–1
 
 ## Flying Shear
 
@@ -316,7 +321,7 @@ The last machine on the rolling line; it coils finished wire and pipe. A line th
 Turns plate and rod into gears, bearings, shafts and pump casings with lathe, mill, drill and grinder modules. Different parts need different module combinations. Tools wear, so check their life before a long run, and send used cutting fluid to water treatment.
 
 - Structure: 5×5×4 (W×D×H); controller: Machining Center Controller
-- Ports: Item 0–4, Fluid 0–1, Energy 1–1
+- Ports: Item 0–4, Fluid 0–1, Energy 1–1, Maintenance 0–1
 - 4 module slot(s): Drill Press, Five-Axis Spindle, Grinder, Lathe, Milling Machine
 - Wear part: High-Speed Steel Tool ×1, lasts 500 batches
 
@@ -405,14 +410,14 @@ Makes 40 bar superheated high-pressure steam for the steam turbine generator. Hi
 Turns boiler steam into electricity and is the main power source of most factories. More rotor stages mean more power. Forged steel rotors are stronger and spin faster than iron ones. It produces MV power, so you need a substation to step it down for ordinary facilities.
 
 - Structure: Modular: head + stage 1–8 + tail, cross-section 3×3; controller: Steam Turbine Generator Controller
-- Ports: Fluid 2–3, Energy 0–1, Shaft 0–1
+- Ports: Fluid 2–3, Energy 0–1, Shaft 0–1, Maintenance 0–1
 
 ## Substation
 
 Steps MV down to LV, or the other way, linking grids at two voltage levels. Most facilities run on LV, so there is nearly always a substation between your generators and your machines.
 
 - Structure: 3×3×4 (W×D×H); controller: Substation Controller
-- Ports: Energy 2–17
+- Ports: Energy 2–17, Maintenance 0–1
 - 2 module slot(s): Energy Meter Module, Substation Breaker Module
 
 ## Fluid Tank
@@ -487,7 +492,7 @@ Reduces iron concentrate to sponge iron with hydrogen or natural gas, with no bl
 Steps between MV and HV. Once the factory spreads out, send power long distances at HV for much lower losses and step it down where it's used.
 
 - Structure: 3×3×5 (W×D×H); controller: HV Substation Controller
-- Ports: Energy 2–17
+- Ports: Energy 2–17, Maintenance 0–1
 - 2 module slot(s): Energy Meter Module, Substation Breaker Module
 
 ## Crystal Puller
@@ -529,7 +534,7 @@ One layer of battery modules per section. It charges when power is available and
 Burns natural gas, fuel gas, hydrogen or fuel oil for power; quick to start and powerful. Don't waste the hot exhaust: a heat recovery boiler behind it makes steam, and together they form a combined cycle. The turbine blades wear, so keep superalloy blades on hand.
 
 - Structure: Modular: head + stage 1–6 + tail, cross-section 3×3; controller: Gas Turbine Controller
-- Ports: Fluid 1–3, Energy 1–2
+- Ports: Fluid 1–3, Energy 1–2, Maintenance 0–1
 
 ## Heat Recovery Boiler
 
@@ -566,7 +571,7 @@ Large-scale storage: capacity depends on how much vanadium electrolyte you fill 
 Steps between HV and EHV. EHV lines carry large amounts of power over long distances, which suits connecting remote power plants to the main factory.
 
 - Structure: 5×3×5 (W×D×H); controller: EHV Substation Controller
-- Ports: Energy 2–20
+- Ports: Energy 2–20, Maintenance 0–1
 - 2 module slot(s): Energy Meter Module, Substation Breaker Module
 
 ## UHV Substation
@@ -574,7 +579,7 @@ Steps between HV and EHV. EHV lines carry large amounts of power over long dista
 The top level of the grid, stepping EHV up to UHV. It needs arc contacts and UHV breakers, so it is a late-game facility.
 
 - Structure: 7×3×6 (W×D×H); controller: UHV Substation Controller
-- Ports: Energy 2–24
+- Ports: Energy 2–24, Maintenance 0–1
 - 2 module slot(s): Energy Meter Module, Substation Breaker Module
 
 ## Rectifier Station
@@ -672,7 +677,7 @@ Driven by a shaft, it forges ingots straight into plates without a whole rolling
 Draws ingots into rods and rods into wire. Drawing dies wear, and carbide dies last far longer than plain ones. All the copper wire for cables comes from here.
 
 - Structure: 5×3×2 (W×D×H); controller: Drawing Bench Controller
-- Ports: Item 0–2, Shaft 1–1
+- Ports: Item 0–2, Shaft 1–1, Maintenance 0–1
 - Wear part: Drawing Die ×1, lasts 800 batches
 
 | Input | Output | Time | Energy | Conditions |

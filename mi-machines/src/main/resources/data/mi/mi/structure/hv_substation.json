@@ -6,7 +6,10 @@
     "K": "mi:copper_coil",
     "I": "mi:insulation",
     "P": {
-      "port": "energy",
+      "port": [
+        "energy",
+        "maintenance"
+      ],
       "else": "mi:machine_casing"
     },
     "1": {
@@ -73,6 +76,10 @@
     "energy": {
       "min": 2,
       "max": 17
+    },
+    "maintenance": {
+      "min": 0,
+      "max": 1
     }
   },
   "logic": "mi:substation",

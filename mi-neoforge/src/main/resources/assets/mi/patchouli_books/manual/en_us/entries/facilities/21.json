@@ -13,7 +13,7 @@
     },
     {
       "type": "patchouli:text",
-      "text": "It produces MV power, so you need a substation to step it down for ordinary facilities.$(li)Structure: Modular: head + stage 1–8 + tail, cross-section 3×3; controller: Steam Turbine Generator Controller$(li)Ports: Fluid 2–3, Energy 0–1, Shaft 0–1"
+      "text": "It produces MV power, so you need a substation to step it down for ordinary facilities.$(li)Structure: Modular: head + stage 1–8 + tail, cross-section 3×3; controller: Steam Turbine Generator Controller$(li)Ports: Fluid 2–3, Energy 0–1, Shaft 0–1, Maintenance 0–1"
     },
     {
       "type": "patchouli:multiblock",

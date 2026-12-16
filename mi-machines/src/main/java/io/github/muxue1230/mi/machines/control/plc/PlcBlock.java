@@ -395,12 +395,22 @@ public class PlcBlock extends Block implements EntityBlock {
                 DataLabeled d = find(device);
                 if (d == null) return false;
                 if (d instanceof io.github.muxue1230.mi.api.control.ControlPoint cp) return cp.writeControl(field.toUpperCase(Locale.ROOT), value);
+                String up = field.toUpperCase(Locale.ROOT);
+                if (d instanceof ControllerBlockEntity mc && mc.logic() instanceof io.github.muxue1230.mi.api.machine.MaintenanceTarget mt
+                        && up.endsWith(".REPLACE")) {
+                    if (PlcVm.truth(value)) {
+                        String part = up.substring(0, up.length() - ".REPLACE".length()).toLowerCase(Locale.ROOT);
+                        mt.requestMaintenance(mc.context(), part, null);
+                        mc.setChanged();
+                    }
+                    return true;
+                }
                 if (d instanceof ControllerBlockEntity wc && wc.logic() instanceof io.github.muxue1230.mi.machines.control.ControlWritable cw
-                        && cw.writeControl(field.toUpperCase(Locale.ROOT), value)) {
+                        && cw.writeControl(up, value)) {
                     wc.setChanged();
                     return true;
                 }
-                switch (field.toUpperCase(Locale.ROOT)) {
+                switch (up) {
                     case "RUN" -> {
                         if (!(d instanceof ControllerBlockEntity c)) return false;
                         if (PlcVm.truth(value)) {

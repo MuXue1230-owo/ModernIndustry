@@ -267,7 +267,8 @@ public class RoboticArmBlock extends Block implements EntityBlock {
             if (be instanceof ConveyorBlock.ConveyorBlockEntity c) return c.insert(s, null, simulate);
             // 往箱子里放要经过漏斗（漏斗正面朝着机械臂）；设施的进料口直接放
             if (be instanceof FunnelBlock.FunnelBlockEntity f) return f.facing() == front ? f.accept(level, s, simulate) : s;
-            if (be instanceof io.github.muxue1230.mi.logistics.port.ItemPortBlockEntity) {
+            if (be instanceof io.github.muxue1230.mi.logistics.port.ItemPortBlockEntity
+                    || be instanceof io.github.muxue1230.mi.machines.port.MaintenancePortBlockEntity) {
                 return MiPlatform.get().transfer().insertItem(level, pos, front.getOpposite(), s, simulate);
             }
             return s;

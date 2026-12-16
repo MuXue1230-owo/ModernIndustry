@@ -74,6 +74,16 @@ public final class MiControl {
     /** 发电机保护（T2）：贴在发电机的电能出线口旁，非同期合闸时跳闸停机代替损坏。 */
     public static final RegistryRef<Block> GENERATOR_PROTECTION = register("generator_protection", () -> new Block(props()));
 
+    /** 维护口（与基础控制器同时代，D04）：4 格备件槽 + 2 格旧件槽，只收所属设施耗损件。 */
+    public static final RegistryRef<io.github.muxue1230.mi.logistics.port.PortBlock> MAINTENANCE_PORT = register("maintenance_port",
+            () -> new io.github.muxue1230.mi.logistics.port.PortBlock(props(),
+                    io.github.muxue1230.mi.api.multiblock.PortType.MAINTENANCE,
+                    io.github.muxue1230.mi.api.multiblock.PortRole.NONE,
+                    io.github.muxue1230.mi.machines.port.MaintenancePortBlockEntity::new));
+    public static final RegistryRef<BlockEntityType<io.github.muxue1230.mi.machines.port.MaintenancePortBlockEntity>> MAINTENANCE_PORT_BLOCK_ENTITY =
+            MiRegistries.BLOCK_ENTITIES.register("maintenance_port", () -> MiPlatform.get().createBlockEntityType(
+                    io.github.muxue1230.mi.machines.port.MaintenancePortBlockEntity::new, MAINTENANCE_PORT.get()));
+
     /** 过压保护器：贴在能源口旁，接错电压等级时端口拒收而不是损毁。 */
     public static final RegistryRef<Block> OVERVOLTAGE_PROTECTOR = register("overvoltage_protector", () -> new Block(props()));
 

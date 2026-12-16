@@ -13,7 +13,11 @@
     },
     {
       "type": "patchouli:text",
-      "text": "Tools wear, so check their life before a long run, and send used cutting fluid to water treatment.$(li)Structure: 5×5×4 (W×D×H); controller: Machining Center Controller$(li)Ports: Item 0–4, Fluid 0–1, Energy 1–1$(li)4 module slot(s): Drill Press, Five-Axis Spindle, Grinder, Lathe, Milling Machine$(li)Wear part: High-Speed Steel Tool ×1, lasts 500 batches"
+      "text": "Tools wear, so check their life before a long run, and send used cutting fluid to water treatment.$(li)Structure: 5×5×4 (W×D×H); controller: Machining Center Controller$(li)Ports: Item 0–4, Fluid 0–1, Energy 1–1, Maintenance 0–1$(li)4 module slot(s): Drill Press, Five-Axis Spindle, Grinder, Lathe, Milling Machine$(li)Wear part: High-Speed Steel Tool ×1, "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "lasts 500 batches"
     },
     {
       "type": "patchouli:multiblock",

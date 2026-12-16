@@ -3,6 +3,16 @@
 版本按 semver，以 `MiConstants.API_VERSION` 为准，独立于模组版本。1.0 之前次版本号可以有破坏性变更，在这里单列。
 新接口统一标 `@ApiStatus.Experimental`，评审冻结后去掉；准备移除的标 `@Deprecated(forRemoval = true)` 并至少保留一个次版本。实现包（`mi-core`、`mi-logistics` 等）不承诺兼容。
 
+## 0.7.0（2026-12-15）
+
+无破坏性变更，只有新增。
+
+**新增**
+- `machine.MaintenanceTarget`（`@ApiStatus.Experimental`）：多方块设施接入维护口（`mi:maintenance`）与自动换件（PLC `<部件>.replace := 1`、基础控制器 `REPLACE`、工厂中控 `CALL("mi:maintain")`）的统一扩展接口。
+- `multiblock.PortType.MAINTENANCE`（`mi:maintenance`）与 `machine.ReasonCode.MAINTENANCE`（`mi:maintenance`）。
+- `machine.WearView` 默认方法：`hotSwap()`、`swapSeconds()`、`lifeFactor()`。
+- `multiblock.StructureLogic.tickWhenStopped(StructureContext, int)` 与 `StructureContext.turnOff(ReasonCode)` / `turnOn()`（`@ApiStatus.Experimental`），支持停机/故障态下的自然冷却、转子惰转与换件倒计时推进。
+
 ## 0.6.0（2026-12-14）
 
 无破坏性变更，只有新增。

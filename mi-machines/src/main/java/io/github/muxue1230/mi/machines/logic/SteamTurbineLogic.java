@@ -40,7 +40,9 @@ import java.util.List;
  */
 public final class SteamTurbineLogic implements StructureLogic, io.github.muxue1230.mi.machines.control.ValveControlled,
         io.github.muxue1230.mi.api.machine.WearView.Provider, io.github.muxue1230.mi.machines.power.PhaseSource,
-        io.github.muxue1230.mi.machines.control.ControlWritable {
+        io.github.muxue1230.mi.machines.control.ControlWritable, io.github.muxue1230.mi.api.machine.MaintenanceTarget {
+    private static final int SWAP_SECONDS = 120;
+    private final MaintenanceSession maint = new MaintenanceSession();
     public static final ReasonCode GENERATOR_FAULT = ReasonCode.of("generator_fault");
     public static final ReasonCode OVERSPEED = ReasonCode.of("overspeed");
     /** 并网后缺汽，被电网倒拖（没有发电机保护）。 */
@@ -91,8 +93,10 @@ public final class SteamTurbineLogic implements StructureLogic, io.github.muxue1
         this.inertiaPerStage = p.contains("inertia_per_stage") ? p.getDouble("inertia_per_stage") : 5;
         this.governorRate = p.contains("governor_rate") ? p.getDouble("governor_rate") : 2.0;
         double hours = p.contains("blade_life_hours") ? p.getDouble("blade_life_hours") : 200;
-        this.blades = new io.github.muxue1230.mi.core.machine.WearState("blades", Math.max(1, Math.round(hours * 3600 * 20)));
+        this.blades = new io.github.muxue1230.mi.core.machine.WearState("blades", Math.max(1, Math.round(hours * 3600 * 20)))
+                .withSwap(false, SWAP_SECONDS);
         this.sync = new GeneratorSync(ratedRpm);
+        this.sync.generator().withSwap(false, SWAP_SECONDS);
         this.manual = io.github.muxue1230.mi.core.config.MiServerConfig.defaultControllerOff() ? 0 : -1;
     }
 
@@ -165,15 +169,98 @@ public final class SteamTurbineLogic implements StructureLogic, io.github.muxue1
         return java.util.List.of(blades, sync.generator());
     }
 
-    /** 手持涡轮叶片（每级 4 片）右键控制器：更换全部叶片。 */
+    @Override
+    public List<String> maintenanceParts() {
+        return List.of("blades", "generator");
+    }
+
+    @Override
+    public boolean acceptsSpare(String part, net.minecraft.world.item.ItemStack stack) {
+        if ("blades".equalsIgnoreCase(part)) return stack.is(io.github.muxue1230.mi.machines.MiItems.TURBINE_BLADE.get());
+        if ("generator".equalsIgnoreCase(part)) return stack.is(io.github.muxue1230.mi.machines.MiBlocks.COPPER_COIL.get().asItem());
+        return false;
+    }
+
+    @Override
+    public int spareCount(StructureContext ctx, String part) {
+        if ("blades".equalsIgnoreCase(part)) return 4 * Math.max(1, ctx.segmentCount());
+        if ("generator".equalsIgnoreCase(part)) return GeneratorSync.COILS_TO_REPAIR;
+        return 0;
+    }
+
+    @Override
+    public @org.jetbrains.annotations.Nullable String canStartMaintenance(StructureContext ctx, String part) {
+        if (!"blades".equalsIgnoreCase(part) && !"generator".equalsIgnoreCase(part)) return "unknown_part";
+        if (maint.isSwapping()) return "swapping";
+        if (rpm > RESET_RPM) return "rpm_high";
+        if (ctx.status() == io.github.muxue1230.mi.api.machine.MachineStatus.RUNNING) return "running";
+        return null;
+    }
+
+    @Override
+    public int requestMaintenance(StructureContext ctx, String part, @org.jetbrains.annotations.Nullable ResourceLocation preferredItem) {
+        String p = part.toLowerCase(java.util.Locale.ROOT);
+        if (canStartMaintenance(ctx, p) != null) {
+            maint.markStatus(STATUS_REJECTED);
+            return STATUS_REJECTED;
+        }
+        var port = MaintenanceSession.findPort(ctx);
+        if (port == null) {
+            maint.markStatus(STATUS_MISSING_SPARES);
+            return STATUS_MISSING_SPARES;
+        }
+        int need = spareCount(ctx, p);
+        net.minecraft.world.item.Item pref = preferredItem == null ? null
+                : net.minecraft.core.registries.BuiltInRegistries.ITEM.getOptional(preferredItem)
+                .filter(i -> i != net.minecraft.world.item.Items.AIR).orElse(null);
+        var taken = port.consumeSpares(s -> acceptsSpare(p, s), need, pref);
+        if (taken.isEmpty()) {
+            maint.markStatus(STATUS_MISSING_SPARES);
+            return STATUS_MISSING_SPARES;
+        }
+        var scrap = "blades".equals(p) ? new net.minecraft.world.item.ItemStack(io.github.muxue1230.mi.machines.MiItems.WORN_TURBINE_BLADE.get(), need)
+                : net.minecraft.world.item.ItemStack.EMPTY;
+        maint.start(ctx, p, SWAP_SECONDS, false, io.github.muxue1230.mi.core.registry.MiDataComponents.lifeFactor(taken),
+                net.minecraft.world.item.ItemStack.EMPTY, scrap);
+        maint.updateSpares(ctx, this);
+        return STATUS_SWAPPING;
+    }
+
+    @Override
+    public int maintenanceStatus() {
+        return maint.status();
+    }
+
+    private void completeMaintenance(MaintenanceSession.Completed done) {
+        if ("blades".equals(done.part())) blades.repair(done.lifeFactor());
+        else if ("generator".equals(done.part())) sync.generator().repair(done.lifeFactor());
+    }
+
+    /** 手持涡轮叶片（每级 4 片）或 8 个铜线圈右键控制器：遵守停机且转速 < 300 rpm 与 120 s 检修规则（D01）。 */
     @Override
     public boolean useItem(StructureContext ctx, net.minecraft.world.item.ItemStack stack, net.minecraft.world.entity.player.Player player) {
-        if (sync.repair(stack, player)) {
-            ctx.clearFault();
-            ctx.markDirty();
+        if (stack.is(io.github.muxue1230.mi.machines.MiBlocks.COPPER_COIL.get().asItem()) && sync.generator().damage() > 0) {
+            String deny = canStartMaintenance(ctx, "generator");
+            if (deny != null) {
+                player.displayClientMessage(net.minecraft.network.chat.Component.translatable("mi.maint.denied." + deny), true);
+                return true;
+            }
+            if (!player.getAbilities().instabuild) {
+                if (stack.getCount() < GeneratorSync.COILS_TO_REPAIR) {
+                    player.displayClientMessage(net.minecraft.network.chat.Component.translatable("mi.generator.coils_needed", GeneratorSync.COILS_TO_REPAIR), true);
+                    return false;
+                }
+                stack.shrink(GeneratorSync.COILS_TO_REPAIR);
+            }
+            maint.start(ctx, "generator", SWAP_SECONDS, false, 1.0, net.minecraft.world.item.ItemStack.EMPTY, net.minecraft.world.item.ItemStack.EMPTY);
             return true;
         }
         if (!stack.is(io.github.muxue1230.mi.machines.MiItems.TURBINE_BLADE.get()) || blades.damage() == 0) return false;
+        String deny = canStartMaintenance(ctx, "blades");
+        if (deny != null) {
+            player.displayClientMessage(net.minecraft.network.chat.Component.translatable("mi.maint.denied." + deny), true);
+            return true;
+        }
         int need = 4 * Math.max(1, ctx.segmentCount());
         if (!player.getAbilities().instabuild) {
             if (stack.getCount() < need) {
@@ -182,9 +269,30 @@ public final class SteamTurbineLogic implements StructureLogic, io.github.muxue1
             }
             stack.shrink(need);
         }
-        blades.repair();
-        ctx.markDirty();
+        var scrap = new net.minecraft.world.item.ItemStack(io.github.muxue1230.mi.machines.MiItems.WORN_TURBINE_BLADE.get(), need);
+        maint.start(ctx, "blades", SWAP_SECONDS, false, io.github.muxue1230.mi.core.registry.MiDataComponents.lifeFactor(stack),
+                net.minecraft.world.item.ItemStack.EMPTY, scrap);
         return true;
+    }
+
+    @Override
+    public void tickWhenStopped(StructureContext ctx, int dt) {
+        int step = Math.min(dt, 20);
+        int stages = Math.max(1, ctx.segmentCount());
+        double seconds = step / 20.0;
+        double inertia = inertiaPerStage * stages;
+        double maxShaftPower = flowPerStage * stages * rotorFactor() * HP_JOULES_PER_MB * efficiency(stages);
+        if (rpm > 0) {
+            double kinetic = 0.5 * inertia * omega(rpm) * omega(rpm);
+            kinetic = Math.max(0, kinetic - 0.02 * maxShaftPower * Math.max(0.2, rpm / ratedRpm) * seconds);
+            rpm = rpmOf(Math.sqrt(2 * kinetic / inertia));
+            if (rpm < 1) rpm = 0;
+            power = 0;
+            flow = 0;
+            ctx.markDirty();
+        }
+        maint.updateSpares(ctx, this);
+        maint.tick(ctx, dt, this::completeMaintenance);
     }
 
     @Override
@@ -224,6 +332,8 @@ public final class SteamTurbineLogic implements StructureLogic, io.github.muxue1
 
     @Override
     public void tick(StructureContext ctx, int dt) {
+        maint.updateSpares(ctx, this);
+        if (maint.tick(ctx, dt, this::completeMaintenance)) return;
         ServerLevel level = ctx.level();
         List<FluidPortBlockEntity> in = new ArrayList<>();
         List<FluidPortBlockEntity> out = new ArrayList<>();
@@ -439,6 +549,7 @@ public final class SteamTurbineLogic implements StructureLogic, io.github.muxue1
         sink.put("steam_flow", Math.round(flow));
         if (ironRotorShare > 0) sink.put("iron_rotors", Math.round(ironRotorShare * 100));
         sync.writeDataPoints(sink);
+        maint.writeDataPoints(sink, maintenanceParts());
     }
 
     @Override
@@ -454,6 +565,7 @@ public final class SteamTurbineLogic implements StructureLogic, io.github.muxue1
         CompoundTag w = new CompoundTag();
         blades.save(w);
         tag.put("blades", w);
+        maint.save(tag, registries);
     }
 
     @Override
@@ -467,5 +579,6 @@ public final class SteamTurbineLogic implements StructureLogic, io.github.muxue1
         tripped = tag.getBoolean("tripped");
         ironRotorShare = tag.getDouble("iron_rotor_share");
         blades.load(tag.getCompound("blades"));
+        maint.load(tag, registries);
     }
 }

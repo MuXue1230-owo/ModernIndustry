@@ -51,9 +51,13 @@ public final class ControlProgram {
     /** @param and 与前一项的连接：true = AND，false = OR（第一项忽略） */
     public record Clause(boolean and, Term term) {}
 
-    public enum Verb { START, STOP, VALVE, SIGNAL }
+    public enum Verb { START, STOP, VALVE, SIGNAL, REPLACE }
 
-    public record Action(Verb verb, String target, int value) {}
+    public record Action(Verb verb, String target, int value, String arg) {
+        public Action(Verb verb, String target, int value) {
+            this(verb, target, value, "");
+        }
+    }
 
     public record Rule(int line, List<Clause> condition, List<Action> then, List<Action> otherwise) {
         public Rule {
@@ -112,7 +116,7 @@ public final class ControlProgram {
     static String normalize(String line) {
         String s = " " + line + " ";
         String[][] words = {{"如果", "IF"}, {"否则", "ELSE"}, {"则", "THEN"}, {"并且", "AND"}, {"或者", "OR"},
-                {"启动", "START"}, {"停止", "STOP"}, {"阀门", "VALVE"}, {"信号", "SIGNAL"}, {"；", ";"}};
+                {"启动", "START"}, {"停止", "STOP"}, {"阀门", "VALVE"}, {"信号", "SIGNAL"}, {"更换", "REPLACE"}, {"；", ";"}};
         for (String[] w : words) s = s.replace(w[0], " " + w[1] + " ");
         s = s.replace(">=", " >= ").replace("<=", " <= ").replace("!=", " != ")
                 .replaceAll("(?<![<>!=])([<>])(?!=)", " $1 ").replaceAll("(?<![<>!])=", " = ").replace(";", " ; ");
@@ -198,6 +202,10 @@ public final class ControlProgram {
                 int n = (int) number(t.get(1));
                 if (n < 0 || n > 15) throw new IllegalArgumentException(io.github.muxue1230.mi.core.gui.MiText.key("mi.error.signal_range"));
                 yield new Action(v, "", n);
+            }
+            case REPLACE -> {
+                if (t.size() != 3) throw new IllegalArgumentException(io.github.muxue1230.mi.core.gui.MiText.key("mi.error.replace_syntax"));
+                yield new Action(v, t.get(1), 0, t.get(2).toLowerCase(Locale.ROOT));
             }
         };
     }

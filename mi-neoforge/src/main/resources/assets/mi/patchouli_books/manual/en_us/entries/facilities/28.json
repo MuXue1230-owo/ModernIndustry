@@ -13,7 +13,7 @@
     },
     {
       "type": "patchouli:text",
-      "text": "$(li)Structure: 3×3×5 (W×D×H); controller: HV Substation Controller$(li)Ports: Energy 2–17$(li)2 module slot(s): Energy Meter Module, Substation Breaker Module"
+      "text": "$(li)Structure: 3×3×5 (W×D×H); controller: HV Substation Controller$(li)Ports: Energy 2–17, Maintenance 0–1$(li)2 module slot(s): Energy Meter Module, Substation Breaker Module"
     },
     {
       "type": "patchouli:multiblock",

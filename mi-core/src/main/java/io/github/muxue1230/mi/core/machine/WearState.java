@@ -18,6 +18,8 @@ public final class WearState implements io.github.muxue1230.mi.api.machine.WearV
     private double damage;
     /** 装上的件的寿命倍数（热处理过的件更耐磨）。 */
     private double lifeFactor = 1.0;
+    private boolean hotSwap;
+    private int swapSeconds;
 
     /**
      * @param name     部件名（数据点名前缀），例如 "lining"
@@ -88,6 +90,22 @@ public final class WearState implements io.github.muxue1230.mi.api.machine.WearV
         return lifeFactor;
     }
 
+    public WearState withSwap(boolean hotSwap, int swapSeconds) {
+        this.hotSwap = hotSwap;
+        this.swapSeconds = Math.max(0, swapSeconds);
+        return this;
+    }
+
+    @Override
+    public boolean hotSwap() {
+        return hotSwap;
+    }
+
+    @Override
+    public int swapSeconds() {
+        return swapSeconds;
+    }
+
     public long damage() {
         return (long) Math.floor(damage);
     }
@@ -95,6 +113,7 @@ public final class WearState implements io.github.muxue1230.mi.api.machine.WearV
     public void writeDataPoints(DataPointSink sink) {
         sink.put(name + ".remaining", remaining());
         sink.put(name + ".worn_out", isWornOut());
+        sink.put(name + ".life_factor", lifeFactor);
     }
 
     public void save(CompoundTag tag) {
