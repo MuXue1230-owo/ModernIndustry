@@ -6,6 +6,7 @@ import io.github.muxue1230.mi.machines.control.plc.vm.PlcBytecode.FbDesc;
 import io.github.muxue1230.mi.machines.control.plc.vm.PlcBytecode.SfcStep;
 import io.github.muxue1230.mi.machines.control.plc.vm.PlcBytecode.SfcTrans;
 import io.github.muxue1230.mi.machines.control.plc.vm.PlcBytecode.SubDesc;
+import io.github.muxue1230.mi.machines.control.plc.vm.PlcBytecode.TaskDesc;
 import io.github.muxue1230.mi.machines.control.plc.vm.PlcCompiler;
 import net.minecraft.nbt.CompoundTag;
 import org.jetbrains.annotations.Nullable;
@@ -91,6 +92,40 @@ public final class PlcVm {
     private final Frame[] frames = new Frame[MAX_FRAMES_HARD];
     private int fp;
     private int pc;
+
+    /** 单个后台任务的可挂起 / 可持久化运行状态（M5d，规格 §3.6.4）。 */
+    public static final class TaskState {
+        public final String name;
+        public boolean busy;
+        public boolean done;
+        public boolean fault;
+        public boolean prevTrigger;
+        public boolean stoppedManually;
+        public int scans;
+        public int pc;
+        public int sp;
+        public int fp;
+        public int baseLocal;
+        public int localTop;
+        public @Nullable String currentFb;
+        public double[] stack = new double[64];
+        public double[] locals = new double[32];
+        public Frame[] frames = new Frame[16];
+
+        TaskState(String name, int bodyStartPc, int localCount) {
+            this.name = name;
+            this.pc = bodyStartPc;
+            this.localTop = localCount;
+            if (localCount > locals.length) locals = new double[localCount + 16];
+            for (int i = 0; i < frames.length; i++) frames[i] = new Frame();
+        }
+    }
+
+    private enum RunOutcome { HALTED, SUSPENDED }
+
+    private TaskState[] taskStates = new TaskState[0];
+    private int taskRrCursor;
+    private String loadedHash = "";
 
     private Io io;
     private double dt;
@@ -243,6 +278,11 @@ public final class PlcVm {
         }
         declaredArrayBuffers.clear();
         declaredArrayBuffers.putAll(nextArrays);
+        // 哈希变化或任务数变化时复位全部后台任务（规格 §3.6.4）
+        if (!program.programHash().equals(loadedHash) || taskStates.length != bytecode.taskPool().length) {
+            loadedHash = program.programHash();
+            initTaskStates();
+        }
         program.initialValues().forEach(mem::putIfAbsent);
         if (!program.steps().isEmpty() && program.steps().stream().noneMatch(s -> truth(mem.getOrDefault(s.name() + ".X", 0.0)))) {
             for (Step s : program.steps()) {
@@ -258,7 +298,157 @@ public final class PlcVm {
         mem.clear();
         declaredArrayBuffers.clear();
         callStates.clear();
+        loadedHash = "";
         load(program);
+    }
+
+    private void initTaskStates() {
+        TaskDesc[] descs = bytecode.taskPool();
+        taskStates = new TaskState[descs.length];
+        taskRrCursor = 0;
+        for (int i = 0; i < descs.length; i++) {
+            taskStates[i] = new TaskState(descs[i].name(), descs[i].bodyStartPc(), descs[i].localCount());
+            syncTaskMem(taskStates[i]);
+        }
+    }
+
+    /** 当前运行中（busy）的后台任务数量（供 .tasks_used 数据点）。 */
+    public int activeTaskCount() {
+        int c = 0;
+        for (TaskState ts : taskStates) if (ts.busy) c++;
+        return c;
+    }
+
+    private void syncTaskMem(TaskState ts) {
+        mem.put(ts.name + ".BUSY", ts.busy ? 1.0 : 0.0);
+        mem.put(ts.name + ".DONE", ts.done ? 1.0 : 0.0);
+        mem.put(ts.name + ".SCANS", (double) ts.scans);
+        mem.put(ts.name + ".FAULT", ts.fault ? 1.0 : 0.0);
+    }
+
+    private void startTask(int idx) {
+        TaskDesc[] descs = bytecode.taskPool();
+        if (idx < 0 || idx >= taskStates.length) return;
+        TaskState ts = taskStates[idx];
+        TaskDesc desc = descs[idx];
+        ts.busy = true;
+        ts.done = false;
+        ts.fault = false;
+        ts.stoppedManually = false;
+        ts.scans = 0;
+        ts.pc = desc.bodyStartPc();
+        ts.sp = 0;
+        ts.fp = 0;
+        ts.baseLocal = 0;
+        ts.localTop = desc.localCount();
+        ts.currentFb = null;
+        if (ts.locals.length < ts.localTop + 16) ts.locals = new double[ts.localTop + 16];
+        Arrays.fill(ts.locals, 0, ts.localTop, 0.0);
+        syncTaskMem(ts);
+    }
+
+    private void stopTask(int idx) {
+        if (idx < 0 || idx >= taskStates.length) return;
+        TaskState ts = taskStates[idx];
+        ts.busy = false;
+        ts.stoppedManually = true;
+        syncTaskMem(ts);
+    }
+
+    /** 持久化挂起中的后台任务状态（含程序哈希、pc、值栈、局部变量、显式调用帧）。 */
+    public CompoundTag saveTaskStates() {
+        CompoundTag root = new CompoundTag();
+        if (taskStates.length == 0) return root;
+        root.putString("hash", program.programHash());
+        root.putInt("rr", taskRrCursor);
+        net.minecraft.nbt.ListTag list = new net.minecraft.nbt.ListTag();
+        for (TaskState ts : taskStates) {
+            CompoundTag t = new CompoundTag();
+            t.putString("name", ts.name);
+            t.putBoolean("busy", ts.busy);
+            t.putBoolean("done", ts.done);
+            t.putBoolean("fault", ts.fault);
+            t.putBoolean("prevTrig", ts.prevTrigger);
+            t.putBoolean("stopped", ts.stoppedManually);
+            t.putInt("scans", ts.scans);
+            t.putInt("pc", ts.pc);
+            t.putInt("sp", ts.sp);
+            t.putInt("fp", ts.fp);
+            t.putInt("baseLocal", ts.baseLocal);
+            t.putInt("localTop", ts.localTop);
+            if (ts.currentFb != null) t.putString("fb", ts.currentFb);
+            long[] sBits = new long[ts.sp];
+            for (int i = 0; i < ts.sp; i++) sBits[i] = Double.doubleToRawLongBits(ts.stack[i]);
+            t.putLongArray("stack", sBits);
+            long[] lBits = new long[ts.localTop];
+            for (int i = 0; i < ts.localTop; i++) lBits[i] = Double.doubleToRawLongBits(ts.locals[i]);
+            t.putLongArray("locals", lBits);
+            net.minecraft.nbt.ListTag fl = new net.minecraft.nbt.ListTag();
+            for (int i = 0; i < ts.fp; i++) {
+                Frame f = ts.frames[i];
+                CompoundTag ft = new CompoundTag();
+                ft.putInt("ret", f.returnPc);
+                ft.putInt("bl", f.prevBaseLocal);
+                ft.putInt("lt", f.prevLocalTop);
+                if (f.prevFbInstance != null) ft.putString("fb", f.prevFbInstance);
+                ft.putBoolean("isFb", f.isFb);
+                fl.add(ft);
+            }
+            t.put("frames", fl);
+            list.add(t);
+        }
+        root.put("tasks", list);
+        return root;
+    }
+
+    /** 恢复后台任务状态；若程序哈希与存档不一致则全部复位（规格 §3.6.4）。 */
+    public void loadTaskStates(CompoundTag root) {
+        initTaskStates();
+        if (root == null || root.isEmpty()) return;
+        if (!program.programHash().equals(root.getString("hash"))) return;
+        taskRrCursor = Math.max(0, root.getInt("rr")) % Math.max(1, taskStates.length);
+        net.minecraft.nbt.ListTag list = root.getList("tasks", net.minecraft.nbt.Tag.TAG_COMPOUND);
+        for (int i = 0; i < Math.min(list.size(), taskStates.length); i++) {
+            CompoundTag t = list.getCompound(i);
+            TaskState ts = taskStates[i];
+            if (!ts.name.equals(t.getString("name"))) continue;
+            ts.busy = t.getBoolean("busy");
+            ts.done = t.getBoolean("done");
+            ts.fault = t.getBoolean("fault");
+            ts.prevTrigger = t.getBoolean("prevTrig");
+            ts.stoppedManually = t.getBoolean("stopped");
+            ts.scans = t.getInt("scans");
+            ts.pc = t.getInt("pc");
+            ts.sp = t.getInt("sp");
+            ts.fp = t.getInt("fp");
+            ts.baseLocal = t.getInt("baseLocal");
+            ts.localTop = t.getInt("localTop");
+            ts.currentFb = t.contains("fb") ? t.getString("fb") : null;
+            long[] sBits = t.getLongArray("stack");
+            if (ts.stack.length < sBits.length + 16) ts.stack = new double[sBits.length + 16];
+            for (int k = 0; k < sBits.length; k++) ts.stack[k] = Double.longBitsToDouble(sBits[k]);
+            ts.sp = Math.min(ts.sp, sBits.length);
+            long[] lBits = t.getLongArray("locals");
+            if (ts.locals.length < lBits.length + 16) ts.locals = new double[lBits.length + 16];
+            for (int k = 0; k < lBits.length; k++) ts.locals[k] = Double.longBitsToDouble(lBits[k]);
+            net.minecraft.nbt.ListTag fl = t.getList("frames", net.minecraft.nbt.Tag.TAG_COMPOUND);
+            if (ts.frames.length < fl.size()) {
+                int oldLen = ts.frames.length;
+                ts.frames = Arrays.copyOf(ts.frames, Math.max(fl.size(), oldLen * 2));
+                for (int k = oldLen; k < ts.frames.length; k++) ts.frames[k] = new Frame();
+            }
+            for (int k = 0; k < fl.size(); k++) {
+                CompoundTag ft = fl.getCompound(k);
+                Frame f = ts.frames[k];
+                f.returnPc = ft.getInt("ret");
+                f.prevBaseLocal = ft.getInt("bl");
+                f.prevLocalTop = ft.getInt("lt");
+                f.prevFbInstance = ft.contains("fb") ? ft.getString("fb") : null;
+                f.isFb = ft.getBoolean("isFb");
+            }
+            ts.fp = Math.min(ts.fp, fl.size());
+            syncTaskMem(ts);
+        }
     }
 
     /** 持久化扁平数组缓冲区（大数组只写非零元素以节省 NBT 空间）。 */
@@ -342,9 +532,106 @@ public final class PlcVm {
             else if (f == STACK_FAULT) stackFault = true;
             else watchdog = true;
         }
+        if (!watchdog && !indexFault && !stackFault && taskStates.length > 0) {
+            runBackgroundTasks();
+        }
         forced.forEach((k, v) -> {
             if (mem.containsKey(k)) mem.put(k, v);
         });
+    }
+
+    // ---------------- 跨扫描后台任务调度器（M5d） ----------------
+
+    private void runBackgroundTasks() {
+        TaskDesc[] descs = bytecode.taskPool();
+        int n = descs.length;
+        // 1. 触发检测（ON 上升沿 / CONTINUOUS 自动重开）
+        for (int i = 0; i < n; i++) {
+            TaskDesc desc = descs[i];
+            TaskState ts = taskStates[i];
+            if (!desc.continuous() && desc.triggerStartPc() >= 0) {
+                try {
+                    runFrom(desc.triggerStartPc());
+                    boolean trig = sp > 0 && truth(pop());
+                    if (trig && !ts.prevTrigger && !ts.busy) startTask(i);
+                    ts.prevTrigger = trig;
+                } catch (Fault ignored) {}
+            } else if (desc.continuous() && !ts.busy && !ts.fault && !ts.stoppedManually) {
+                startTask(i);
+            }
+        }
+        // 2. 用周期任务剩余的 CPU 预算轮转推进后台任务
+        boolean[] ranThisScan = new boolean[n];
+        for (int step = 0; step < n && used < instructionLimit; step++) {
+            int idx = (taskRrCursor + step) % n;
+            TaskState ts = taskStates[idx];
+            TaskDesc desc = descs[idx];
+            if (!ts.busy || ts.fault || ranThisScan[idx]) continue;
+            if (desc.timeoutScans() > 0 && ts.scans >= desc.timeoutScans()) {
+                ts.fault = true;
+                ts.busy = false;
+                syncTaskMem(ts);
+                continue;
+            }
+            ranThisScan[idx] = true;
+            ts.scans++;
+            used++; // 恢复任务切片的基础调度开销
+
+            // 切换到该后台任务的执行上下文
+            double[] savedStack = this.stack;
+            double[] savedLocals = this.locals;
+            Frame[] savedFrames = this.frames;
+            this.stack = ts.stack;
+            this.sp = ts.sp;
+            this.locals = ts.locals;
+            this.baseLocal = ts.baseLocal;
+            this.localTop = ts.localTop;
+            this.currentFb = ts.currentFb;
+            this.fp = ts.fp;
+            this.pc = ts.pc;
+            Frame[] taskFrames = ts.frames;
+            if (taskFrames.length < MAX_FRAMES_HARD) {
+                int old = taskFrames.length;
+                taskFrames = Arrays.copyOf(taskFrames, Math.max(maxCallDepth, old));
+                for (int k = old; k < taskFrames.length; k++) taskFrames[k] = new Frame();
+            }
+
+            try {
+                RunOutcome out = execLoop(true, taskFrames);
+                if (out == RunOutcome.HALTED) {
+                    ts.busy = false;
+                    ts.done = true;
+                    ts.pc = desc.bodyStartPc();
+                    ts.sp = 0;
+                    ts.fp = 0;
+                } else {
+                    ts.pc = this.pc;
+                    ts.sp = this.sp;
+                    ts.fp = this.fp;
+                    ts.baseLocal = this.baseLocal;
+                    ts.localTop = this.localTop;
+                    ts.currentFb = this.currentFb;
+                }
+            } catch (Fault f) {
+                // 后台任务故障只置自身 fault 标志，不让整台 PLC 停机
+                ts.fault = true;
+                ts.busy = false;
+            } finally {
+                ts.stack = this.stack;
+                ts.locals = this.locals;
+                ts.frames = taskFrames;
+                this.stack = savedStack;
+                this.locals = savedLocals;
+                this.sp = 0;
+                this.fp = 0;
+                this.baseLocal = 0;
+                this.localTop = bytecode.localCount();
+                this.currentFb = null;
+            }
+            syncTaskMem(ts);
+            taskRrCursor = (idx + 1) % n;
+        }
+        for (TaskState ts : taskStates) syncTaskMem(ts);
     }
 
     // ---------------- SFC 三阶段 ----------------
@@ -414,6 +701,10 @@ public final class PlcVm {
         ensureLocals(localTop + 16);
         currentFb = null;
         pc = startPc;
+        execLoop(false, frames);
+    }
+
+    private RunOutcome execLoop(boolean background, Frame[] activeFrames) {
         byte[] ops = bytecode.ops();
         int[] a1 = bytecode.arg1();
         int[] a2 = bytecode.arg2();
@@ -421,6 +712,7 @@ public final class PlcVm {
         String[] strs = bytecode.strPool();
         FbDesc[] fbs = bytecode.fbPool();
         SubDesc[] subs = bytecode.subPool();
+        boolean didWork = false;
 
         while (pc < ops.length) {
             byte op = ops[pc];
@@ -428,8 +720,11 @@ public final class PlcVm {
             int y = a2[pc];
             pc++;
             switch (op) {
-                case OP_NOP, OP_YIELD -> {}
-                case OP_HALT -> { return; }
+                case OP_NOP -> {}
+                case OP_YIELD -> {
+                    if (background) return RunOutcome.SUSPENDED;
+                }
+                case OP_HALT -> { return RunOutcome.HALTED; }
                 case OP_PUSH_NUM -> push(nums[x]);
                 case OP_POP -> pop();
                 case OP_DUP -> push(sp > 0 ? stack[sp - 1] : 0.0);
@@ -515,7 +810,12 @@ public final class PlcVm {
                 }
                 case OP_LOOP_CHARGE -> {
                     used += Math.max(1, x);
-                    if (used > instructionLimit) throw WATCHDOG_FAULT;
+                    didWork = true;
+                    if (background) {
+                        if (used >= instructionLimit) return RunOutcome.SUSPENDED;
+                    } else if (used > instructionLimit) {
+                        throw WATCHDOG_FAULT;
+                    }
                 }
                 case OP_ACT -> execAct(strs[x], strs[y], false, 0.0);
                 case OP_ACT_VAL -> execAct(strs[x], strs[y], true, pop());
@@ -532,17 +832,27 @@ public final class PlcVm {
                     }
                 }
                 case OP_FB_EXEC -> execFb(fbs[x]);
+                case OP_TASK_CTRL -> {
+                    if (x == 0) startTask(y);
+                    else stopTask(y);
+                }
                 case OP_CALL_SUB -> {
                     SubDesc sub = subs[x];
-                    used += 2 + sub.paramCount() + sub.bodyCost();
-                    if (used > instructionLimit) throw WATCHDOG_FAULT;
-                    if (fp >= maxCallDepth || fp >= frames.length) throw STACK_FAULT;
+                    int callCost = 2 + sub.paramCount() + sub.bodyCost();
+                    if (background && didWork && used + callCost > instructionLimit) {
+                        pc--; // 回到 OP_CALL_SUB，保留值栈上的参数，下一次扫描续跑
+                        return RunOutcome.SUSPENDED;
+                    }
+                    used += callCost;
+                    didWork = true;
+                    if (!background && used > instructionLimit) throw WATCHDOG_FAULT;
+                    if (fp >= maxCallDepth || fp >= activeFrames.length) throw STACK_FAULT;
                     int newBase = localTop;
                     int newTop = newBase + sub.localCount();
                     if (newTop > maxRamCells) throw STACK_FAULT;
                     ensureLocals(newTop);
                     Arrays.fill(locals, newBase, newTop, 0.0);
-                    Frame f = frames[fp++];
+                    Frame f = activeFrames[fp++];
                     f.returnPc = pc;
                     f.prevBaseLocal = baseLocal;
                     f.prevLocalTop = localTop;
@@ -573,8 +883,8 @@ public final class PlcVm {
                     pc = sub.entryPc();
                 }
                 case OP_RET -> {
-                    if (fp <= 0) return;
-                    Frame f = frames[--fp];
+                    if (fp <= 0) return RunOutcome.HALTED;
+                    Frame f = activeFrames[--fp];
                     double retVal = f.isFb ? 0.0 : locals[baseLocal];
                     baseLocal = f.prevBaseLocal;
                     localTop = f.prevLocalTop;
@@ -585,6 +895,7 @@ public final class PlcVm {
                 default -> {}
             }
         }
+        return RunOutcome.HALTED;
     }
 
     // ---------------- 读写变量与数组 ----------------

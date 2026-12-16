@@ -743,7 +743,7 @@ public class PlcBlock extends Block implements EntityBlock {
             if (isPowerStarvedNow()) return "mi.plc.fault.power";
             if (!program.errors().isEmpty()) return "mi.plc.fault.errors";
             if (program.cost() > romCapacity()) return "mi.plc.fault.hardware";
-            if (ramUsed() > ramCapacity()) return "mi.plc.fault.ram";
+            if (ramUsed() > ramCapacity() || program.tasks().size() > maxTasks()) return "mi.plc.fault.ram";
             if (!bindFault.isEmpty()) return "mi.plc.fault.bind_type";
             if (stackFault) return "mi.plc.fault.stack";
             if (watchdog) return "mi.plc.fault.watchdog";
@@ -755,7 +755,8 @@ public class PlcBlock extends Block implements EntityBlock {
         /** 停机原因码（对应 ReasonCode 常量）。 */
         public @Nullable ReasonCode reasonCode() {
             if (!hasAllHardware() || !program.unresolvedUses().isEmpty()
-                    || program.cost() > romCapacity() || ramUsed() > ramCapacity()) return ReasonCode.HARDWARE;
+                    || program.cost() > romCapacity() || ramUsed() > ramCapacity()
+                    || program.tasks().size() > maxTasks()) return ReasonCode.HARDWARE;
             if (isPowerStarvedNow()) return ReasonCode.POWER;
             return null;
         }
@@ -914,7 +915,7 @@ public class PlcBlock extends Block implements EntityBlock {
                     case "RAM_CAP" -> { return other.ramCapacity(); }
                     case "SCAN_USED" -> { return other.vm.lastUsed(); }
                     case "SCAN_CAP" -> { return other.instructionLimit(); }
-                    case "TASKS_USED" -> { return 0; }
+                    case "TASKS_USED" -> { return other.vm.activeTaskCount(); }
                     case "TASKS_CAP" -> { return other.maxTasks(); }
                     case "POWER" -> { return other.currentWatts(); }
                     case "ISA" -> {
@@ -1370,6 +1371,8 @@ public class PlcBlock extends Block implements EntityBlock {
             }
             CompoundTag cs = vm.saveCallStates();
             if (!cs.isEmpty()) tag.put("call_states", cs);
+            CompoundTag ts = vm.saveTaskStates();
+            if (!ts.isEmpty()) tag.put("task_states", ts);
             if (!orders.all().isEmpty()) tag.put("orders", orders.save());
         }
 
@@ -1419,6 +1422,7 @@ public class PlcBlock extends Block implements EntityBlock {
                 if (f.get(k) instanceof NumericTag n) vm.force(k, n.getAsDouble());
             }
             vm.loadCallStates(tag.getCompound("call_states"));
+            vm.loadTaskStates(tag.getCompound("task_states"));
             orders.load(tag.getCompound("orders"));
         }
     }

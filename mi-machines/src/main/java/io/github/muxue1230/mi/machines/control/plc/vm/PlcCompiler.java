@@ -32,8 +32,10 @@ public final class PlcCompiler {
     private final Map<String, Integer> strIdx = new LinkedHashMap<>();
     private final List<FbDesc> fbs = new ArrayList<>();
     private final List<SubDesc> subs = new ArrayList<>();
+    private final List<TaskDesc> compiledTasks = new ArrayList<>();
     private final Map<String, Integer> funcSubIdx = new LinkedHashMap<>();
     private final Map<String, Integer> fbSubIdx = new LinkedHashMap<>();
+    private final Map<String, Integer> taskIdxMap = new LinkedHashMap<>();
     private PlcProgram program = PlcProgram.EMPTY;
     /** 当前编译中的 FUNCTION 局部槽映射（变量名大写 → 帧内槽号）。null 表示不在 FUNCTION 中。 */
     private Map<String, Integer> activeFuncLocals;
@@ -60,6 +62,9 @@ public final class PlcCompiler {
         for (String fbKey : p.functionBlocks().keySet()) {
             fbSubIdx.put(fbKey, subs.size());
             subs.add(null);
+        }
+        for (int ti = 0; ti < p.tasks().size(); ti++) {
+            taskIdxMap.put(p.tasks().get(ti).name().toUpperCase(java.util.Locale.ROOT), ti);
         }
 
         int mainStart = pc();
@@ -151,6 +156,25 @@ public final class PlcCompiler {
             activeFbFields = null;
         }
 
+        // 编译跨扫描后台任务（M5d）
+        for (TaskDef td : p.tasks()) {
+            int trigPc = -1;
+            if (!td.continuous() && td.trigger() != null) {
+                trigPc = pc();
+                nextLocal = 0;
+                maxLocals = 0;
+                compileExpr(td.trigger());
+                emit(OP_HALT, 0, 0);
+                mainLocals = Math.max(mainLocals, maxLocals);
+            }
+            int bodyPc = pc();
+            nextLocal = 0;
+            maxLocals = 0;
+            for (Stmt st : td.body()) compileStmt(st);
+            emit(OP_HALT, 0, 0);
+            compiledTasks.add(new TaskDesc(td.name(), td.continuous(), trigPc, bodyPc, maxLocals, td.timeoutScans()));
+        }
+
         byte[] opArr = new byte[ops.size()];
         int[] arg1Arr = new int[a1.size()];
         int[] arg2Arr = new int[a2.size()];
@@ -162,7 +186,7 @@ public final class PlcCompiler {
         double[] numArr = new double[nums.size()];
         for (int i = 0; i < nums.size(); i++) numArr[i] = nums.get(i);
         return new PlcBytecode(opArr, arg1Arr, arg2Arr, numArr, strs.toArray(String[]::new),
-                fbs.toArray(FbDesc[]::new), subs.toArray(SubDesc[]::new),
+                fbs.toArray(FbDesc[]::new), subs.toArray(SubDesc[]::new), compiledTasks.toArray(TaskDesc[]::new),
                 mainStart, mainLocals, steps, trans);
     }
 
@@ -244,6 +268,11 @@ public final class PlcCompiler {
                 if (!exitPatches.isEmpty()) {
                     exitPatches.peek().add(emit(OP_JMP, 0, 0));
                 }
+            }
+            case Yield ignored -> emit(OP_YIELD, 0, 0);
+            case TaskCtrl tc -> {
+                Integer idx = taskIdxMap.get(tc.taskName().toUpperCase(java.util.Locale.ROOT));
+                if (idx != null) emit(OP_TASK_CTRL, tc.verb().equals("START") ? 0 : 1, idx);
             }
         }
     }

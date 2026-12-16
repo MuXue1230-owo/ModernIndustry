@@ -33,6 +33,8 @@ public final class PlcDiagram {
                 case While w -> net.cell(0, 0, "assign", "WHILE " + label(w.condition()) + " DO …", null);
                 case Repeat r -> net.cell(0, 0, "assign", "REPEAT … UNTIL " + label(r.until()), null);
                 case Exit e -> net.cell(0, 0, "act", "EXIT", null);
+                case Yield y -> net.cell(0, 0, "act", "YIELD", null);
+                case TaskCtrl tc -> net.cell(0, 0, "act", tc.verb() + "(" + tc.taskName() + ")", null);
             }
             nets.add(net.tag("ld"));
         }

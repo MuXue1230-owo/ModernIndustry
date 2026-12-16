@@ -288,6 +288,8 @@ final class LegacyPlcVm {
                 } while (!truth(eval(r.until())));
             }
             case Exit e -> throw EXIT;
+            case Yield ignored -> {}
+            case TaskCtrl ignored -> {}
         }
     }
 

@@ -88,7 +88,17 @@ public final class PlcProgram {
 
     // ---------------- 语句 ----------------
 
-    public sealed interface Stmt permits Assign, Act, FbCall, UserFbCall, Rung, If, Case, For, While, Repeat, Exit {}
+    public sealed interface Stmt permits Assign, Act, FbCall, UserFbCall, Rung, If, Case, For, While, Repeat, Exit, Yield, TaskCtrl {}
+
+    /** 后台任务主动让出本扫描剩余预算（M5d）；周期任务中为空操作。 */
+    public record Yield() implements Stmt {}
+
+    /** 启停后台任务：START(任务) / STOP(任务)（M5d）。 */
+    public record TaskCtrl(String verb, String taskName) implements Stmt {}
+
+    /** 跨扫描后台任务定义（M5d，规格 §3.6.4）。 */
+    public record TaskDef(String name, boolean continuous, @Nullable Expr trigger, int timeoutScans,
+                          List<Stmt> body, int bodyCost) {}
 
     /** 自定义功能块调用语句（M5c）：ST {@code inst(pv := ...)} / FBD {@code inst := MyFb(...)} / 梯形图 {@code {MyFb inst ...}}。 */
     public record UserFbCall(String instance, String fbType, List<Expr> positionalArgs, Map<String, Expr> namedArgs) implements Stmt {}
@@ -187,8 +197,10 @@ public final class PlcProgram {
     private final Map<String, FuncDef> functions;
     private final Map<String, FbDef> functionBlocks;
     private final Map<String, String> fbInstances;
+    private final List<TaskDef> tasks;
     private final List<String> unresolvedUses;
     private final boolean usesExternalRom;
+    private final String programHash;
     private final int staticRamCells;
     private final List<Error> errors;
     private final int scanTicks;
@@ -198,7 +210,7 @@ public final class PlcProgram {
     private PlcProgram(List<Network> networks, List<Step> steps, List<Transition> transitions, Map<String, Double> initial,
                        Set<String> written, Map<String, ArrayDecl> arrays,
                        Map<String, FuncDef> functions, Map<String, FbDef> functionBlocks, Map<String, String> fbInstances,
-                       List<String> unresolvedUses, boolean usesExternalRom,
+                       List<TaskDef> tasks, List<String> unresolvedUses, boolean usesExternalRom, String programHash,
                        int staticRamCells, List<Error> errors, int scanTicks, int cost, int mainCost) {
         this.networks = List.copyOf(networks);
         this.steps = List.copyOf(steps);
@@ -209,8 +221,10 @@ public final class PlcProgram {
         this.functions = Map.copyOf(functions);
         this.functionBlocks = Map.copyOf(functionBlocks);
         this.fbInstances = Map.copyOf(fbInstances);
+        this.tasks = List.copyOf(tasks);
         this.unresolvedUses = List.copyOf(unresolvedUses);
         this.usesExternalRom = usesExternalRom;
+        this.programHash = programHash;
         this.staticRamCells = staticRamCells;
         this.errors = List.copyOf(errors);
         this.scanTicks = scanTicks;
@@ -219,7 +233,7 @@ public final class PlcProgram {
     }
 
     public static final PlcProgram EMPTY = new PlcProgram(List.of(), List.of(), List.of(), Map.of(), Set.of(), Map.of(),
-            Map.of(), Map.of(), Map.of(), List.of(), false, 0, List.of(), DEFAULT_SCAN, 0, 0);
+            Map.of(), Map.of(), Map.of(), List.of(), List.of(), false, "0", 0, List.of(), DEFAULT_SCAN, 0, 0);
 
     public List<Network> networks() { return networks; }
     public List<Step> steps() { return steps; }
@@ -235,19 +249,23 @@ public final class PlcProgram {
     public Map<String, FbDef> functionBlocks() { return functionBlocks; }
     /** 已声明的自定义功能块实例：实例名 → 功能块类型名（大写）。 */
     public Map<String, String> fbInstances() { return fbInstances; }
+    /** 跨扫描后台任务定义列表（M5d）。 */
+    public List<TaskDef> tasks() { return tasks; }
     /** 未解析到的 {@code #@use} 引用列表（用于区分缺少库 ROM 的硬件故障）。 */
     public List<String> unresolvedUses() { return unresolvedUses; }
     /** 是否引用了中控库 ROM 里的定义。 */
     public boolean usesExternalRom() { return usesExternalRom; }
+    /** 源码稳定哈希（程序修改时用于复位挂起中的后台任务）。 */
+    public String programHash() { return programHash; }
     /** 静态占用的 RAM 格数（标量变量 + 全部数组元素 + 功能块实例字段）。 */
     public int staticRamCells() { return staticRamCells; }
     public List<Error> errors() { return errors; }
     public int scanTicks() { return scanTicks; }
-    /** 占用主 ROM 的指令数（顶层代码 + 本程序和程序库内联的函数/功能块定义，不含中控库 ROM）。 */
+    /** 占用主 ROM 的指令数（顶层代码 + 本程序和程序库内联的函数/功能块定义 + 后台任务体，不含中控库 ROM）。 */
     public int cost() { return cost; }
-    /** 顶层周期任务基础扫描指令数（不含函数/功能块定义体，调用时按实耗计费）。 */
+    /** 顶层周期任务基础扫描指令数（不含函数/功能块/后台任务定义体）。 */
     public int mainCost() { return mainCost; }
-    public boolean isEmpty() { return networks.isEmpty() && steps.isEmpty() && functions.isEmpty() && functionBlocks.isEmpty(); }
+    public boolean isEmpty() { return networks.isEmpty() && steps.isEmpty() && functions.isEmpty() && functionBlocks.isEmpty() && tasks.isEmpty(); }
 
     // ---------------- 功能块与函数表 ----------------
 
@@ -291,7 +309,7 @@ public final class PlcProgram {
             }
         }
 
-        Builder b = new Builder(unresolved, extRom);
+        Builder b = new Builder(unresolved, extRom, hash64(cleanMain));
         // Pass 1：预扫所有 FUNCTION / FUNCTION_BLOCK 名字，支持递归与前向引用
         for (LibrarySource lib : resolvedLibs) b.prescanDefs(lib.source());
         b.prescanDefs(cleanMain);
@@ -302,6 +320,15 @@ public final class PlcProgram {
         }
         b.parseSource(cleanMain, false, false);
         return b.build();
+    }
+
+    private static String hash64(String s) {
+        long h = 0xcbf29ce484222325L;
+        for (int i = 0; i < s.length(); i++) {
+            h ^= s.charAt(i);
+            h *= 0x100000001b3L;
+        }
+        return Long.toHexString(h);
     }
 
     /** 剥离 IEC 61131-3 块注释 (* ... *)，保留换行以维持准确行号。 */
@@ -372,8 +399,10 @@ public final class PlcProgram {
         final Map<String, FuncDef> functions = new LinkedHashMap<>();
         final Map<String, FbDef> functionBlocks = new LinkedHashMap<>();
         final Map<String, String> fbInstances = new LinkedHashMap<>();
+        final List<TaskDef> tasks = new ArrayList<>();
         final List<String> unresolvedUses;
         final boolean usesExternalRom;
+        final String programHash;
         final List<Error> errors = new ArrayList<>();
         boolean inVarBlock;
         String varSection = "VAR"; // VAR / VAR_INPUT / VAR_OUTPUT
@@ -384,8 +413,29 @@ public final class PlcProgram {
         boolean parsingDefsOnly;
         boolean currentExternalRom;
 
-        /** 当前正在解析的 FUNCTION 或 FUNCTION_BLOCK 定义；null 表示在顶层主程序。 */
+        /** 当前正在解析的 FUNCTION 或 FUNCTION_BLOCK 定义；null 表示不在其中。 */
         @Nullable DefBuilder activeDef;
+        /** 当前正在解析的 TASK 后台任务定义；null 表示不在其中。 */
+        @Nullable TaskBuilder activeTask;
+
+        static final class TaskBuilder {
+            final String name;
+            final boolean continuous;
+            final @Nullable Expr trigger;
+            final int timeoutScans;
+            final int line;
+            final int startCost;
+            final List<Stmt> body = new ArrayList<>();
+
+            TaskBuilder(String name, boolean continuous, @Nullable Expr trigger, int timeoutScans, int line, int startCost) {
+                this.name = name;
+                this.continuous = continuous;
+                this.trigger = trigger;
+                this.timeoutScans = timeoutScans;
+                this.line = line;
+                this.startCost = startCost;
+            }
+        }
 
         static final class DefBuilder {
             final boolean isFb;
@@ -410,9 +460,10 @@ public final class PlcProgram {
             }
         }
 
-        Builder(List<String> unresolvedUses, boolean usesExternalRom) {
+        Builder(List<String> unresolvedUses, boolean usesExternalRom, String programHash) {
             this.unresolvedUses = unresolvedUses;
             this.usesExternalRom = usesExternalRom;
+            this.programHash = programHash;
         }
 
         void prescanDefs(String src) {
@@ -448,6 +499,10 @@ public final class PlcProgram {
             if (activeDef != null) {
                 errors.add(new Error(activeDef.line, "Unclosed " + (activeDef.isFb ? "FUNCTION_BLOCK" : "FUNCTION") + " " + activeDef.name));
                 activeDef = null;
+            }
+            if (activeTask != null) {
+                errors.add(new Error(activeTask.line, "Unclosed TASK " + activeTask.name));
+                activeTask = null;
             }
             inVarBlock = false;
         }
@@ -506,6 +561,46 @@ public final class PlcProgram {
                 activeDef = null;
                 return;
             }
+            if (t.is("TASK") && activeDef == null && activeTask == null && blocks.isEmpty() && !parsingDefsOnly) {
+                p.next();
+                String name = p.ident();
+                p.expect(":");
+                p.expectWord("BACKGROUND");
+                boolean continuous = false;
+                Expr trigger = null;
+                int timeout = 0;
+                while (p.peek().kind() != Kind.END && !p.peek().sym(";")) {
+                    if (p.acceptWord("CONTINUOUS")) {
+                        continuous = true;
+                    } else if (p.acceptWord("ON")) {
+                        trigger = p.expr();
+                    } else if (p.acceptWord("TIMEOUT")) {
+                        p.expect(":=");
+                        timeout = Math.max(1, (int) Math.round(p.number()));
+                    } else {
+                        throw new IllegalArgumentException("Unexpected token in TASK header: " + p.peek());
+                    }
+                }
+                p.accept(";");
+                p.end();
+                for (TaskDef existing : tasks) {
+                    if (existing.name().equalsIgnoreCase(name)) throw new IllegalArgumentException("Duplicate TASK: " + name);
+                }
+                written.add(name);
+                activeTask = new TaskBuilder(name, continuous, trigger, timeout, no, cost);
+                return;
+            }
+            if (t.is("END_TASK") && activeTask != null) {
+                p.next();
+                p.accept(";");
+                p.end();
+                if (!blocks.isEmpty()) throw err("mi.error.st_unclosed", blocks.peek().kind, blocks.peek().endWord());
+                int bodyCost = Math.max(1, cost - activeTask.startCost);
+                tasks.add(new TaskDef(activeTask.name, activeTask.continuous, activeTask.trigger, activeTask.timeoutScans,
+                        List.copyOf(activeTask.body), bodyCost));
+                activeTask = null;
+                return;
+            }
             if (parsingDefsOnly && activeDef == null) {
                 // 库源码里在定义块之外的语句忽略（如 SCAN 或注释头）
                 return;
@@ -520,11 +615,18 @@ public final class PlcProgram {
             if (!blocks.isEmpty() || t.kind() == Kind.ID && ST_OPENERS.contains(t.text().toUpperCase(Locale.ROOT))) {
                 int before = cost;
                 st(no, p);
-                if (activeDef == null) mainCost += (cost - before);
+                if (activeDef == null && activeTask == null) mainCost += (cost - before);
             } else if (activeDef != null) {
                 do {
                     if (p.peek().kind() == Kind.END) break;
                     activeDef.body.add(p.statement(false));
+                    cost += 1;
+                } while (p.accept(";"));
+                p.end();
+            } else if (activeTask != null) {
+                do {
+                    if (p.peek().kind() == Kind.END) break;
+                    activeTask.body.add(p.statement(false));
                     cost += 1;
                 } while (p.accept(";"));
                 p.end();
@@ -606,7 +708,7 @@ public final class PlcProgram {
         // ---- 结构化文本 ----
 
         static final Set<String> ST_OPENERS = Set.of("IF", "CASE", "FOR", "WHILE", "REPEAT",
-                "ELSIF", "ELSE", "END_IF", "END_CASE", "END_FOR", "END_WHILE", "UNTIL", "END_REPEAT", "EXIT");
+                "ELSIF", "ELSE", "END_IF", "END_CASE", "END_FOR", "END_WHILE", "UNTIL", "END_REPEAT", "EXIT", "YIELD");
 
         /** 一个没写完的块；current 指向正在往里写语句的那一段。 */
         static final class Frame {
@@ -641,12 +743,13 @@ public final class PlcProgram {
             return new IllegalArgumentException(io.github.muxue1230.mi.core.gui.MiText.key(key, args));
         }
 
-        /** 把一条语句放进最内层的块；不在块里时进入当前函数/功能块体或独立网络。 */
+        /** 把一条语句放进最内层的块；不在块里时进入当前函数/功能块/后台任务体或独立网络。 */
         void emit(int no, Stmt s) {
             cost += 1;
             Frame f = blocks.peek();
             if (f == null) {
                 if (activeDef != null) activeDef.body.add(s);
+                else if (activeTask != null) activeTask.body.add(s);
                 else networks.add(new Network(no, s));
                 return;
             }
@@ -790,6 +893,10 @@ public final class PlcProgram {
                         if (blocks.stream().noneMatch(Frame::loop)) throw err("mi.error.st_exit");
                         emit(no, new Exit());
                     }
+                    case "YIELD" -> {
+                        p.next();
+                        emit(no, new Yield());
+                    }
                     default -> {
                         Frame f = blocks.peek();
                         if (f != null && f.kind.equals("CASE") && f.otherwise == null
@@ -911,7 +1018,7 @@ public final class PlcProgram {
                 if (!allArrays.containsKey(w) && !fbInstances.containsKey(w)) ramCells += 1;
             }
             return new PlcProgram(networks, steps, transitions, initial, written, allArrays,
-                    functions, functionBlocks, fbInstances, unresolvedUses, usesExternalRom,
+                    functions, functionBlocks, fbInstances, tasks, unresolvedUses, usesExternalRom, programHash,
                     ramCells, errors, scan, cost, mainCost);
         }
     }
@@ -1003,6 +1110,18 @@ public final class PlcProgram {
         Stmt statement(boolean inStep) {
             Token k = peek();
             String w = k.kind() == Kind.ID ? k.text().toUpperCase(Locale.ROOT) : "";
+            if (w.equals("YIELD")) {
+                next();
+                return new Yield();
+            }
+            if ((w.equals("START") || w.equals("STOP")) && peek(1).sym("(")) {
+                next();
+                expect("(");
+                String task = ident();
+                expect(")");
+                b.cost += 1;
+                return new TaskCtrl(w, task);
+            }
             if (isActionWord(w) && !peek(1).sym(":=") && !peek(1).sym(".") && !peek(1).sym("[")) return action();
             if ((w.equals("S") || w.equals("R")) && peek(1).kind() == Kind.ID) {
                 next();
