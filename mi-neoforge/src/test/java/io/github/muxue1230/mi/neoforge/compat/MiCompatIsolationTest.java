@@ -48,5 +48,10 @@ class MiCompatIsolationTest {
         assertEquals(MiCompat.CompatLevel.C1, ae2.level());
         assertFalse(ae2.hasBalance(), "AE2 没有平衡内容，不应宣称有平衡包");
         assertFalse(ae2.registersContent());
+
+        var rs = MiCompat.adapter("refinedstorage").orElseThrow();
+        assertEquals(MiCompat.CompatLevel.C1, rs.level());
+        assertFalse(rs.hasBalance());
+        assertFalse(rs.registersContent());
     }
 }

@@ -77,3 +77,10 @@ file="META-INF/accesstransformer.cfg"
     versionRange="[19.2.20,20)"
     ordering="AFTER"
     side="BOTH"
+
+[[dependencies.${mod_id}]]
+    modId="refinedstorage"
+    type="optional"
+    versionRange="[2.0.9,3)"
+    ordering="AFTER"
+    side="BOTH"

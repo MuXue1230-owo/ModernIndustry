@@ -60,7 +60,8 @@ public final class MiCompat {
             new Adapter("create", CompatLevel.C0, "[6.0.11,7)", true, true),
             new Adapter("mekanism", CompatLevel.C0, "[10.7.19,10.8)", true, false),
             new Adapter("immersiveengineering", CompatLevel.C0, "[12.4.2,13)", true, false),
-            new Adapter("ae2", CompatLevel.C1, "[19.2.20,20)", false, false));
+            new Adapter("ae2", CompatLevel.C1, "[19.2.20,20)", false, false),
+            new Adapter("refinedstorage", CompatLevel.C1, "[2.0.9,3)", false, false));
 
     public static final ModConfigSpec SPEC;
     private static final Map<String, ModConfigSpec.BooleanValue> ENABLED = new HashMap<>();
@@ -94,6 +95,9 @@ public final class MiCompat {
         }
         if (active("ae2")) {
             safeRun("ae2", "init", io.github.muxue1230.mi.neoforge.compat.ae2.Ae2Compat::init);
+        }
+        if (active("refinedstorage")) {
+            safeRun("refinedstorage", "init", io.github.muxue1230.mi.neoforge.compat.rs.RsCompat::init);
         }
         if (active("immersiveengineering")) {
             safeRun("immersiveengineering", "init", () -> {

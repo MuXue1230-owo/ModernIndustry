@@ -25,15 +25,15 @@
 | **Mekanism（通用机械）** | C0 | `[10.7.19,10.8)` | MI 流体口经纯公开 API（`mekanism:chemical_handler` + `IChemicalHandler`）暴露 Mekanism 化学品能力（7 种流体 1:1 互换，见 §4）；**仅放行默认状态（常温常压工业级）流体**；铅/锡/青铜锭产物统一到 Mekanism（无 IE 时钢锭回退 Mekanism）；方铅精矿 → 铅 2 条配方；MI 多方块成员经 `#c:relocation_not_supported` 自动进入纸箱黑名单 | `[compat] mekanism = false` | 原始 / MI 平衡（默认，矿处理 2/3/4/5 倍压到 1.5/2/2.5/3 倍 + 修复 Create 灵魂火把循环）/ 自定义 |
 | **Immersive Engineering（沉浸工程）** | C0 | `[12.4.2,13)` | 破碎机 21 + 金属压模机 8 + 电弧炉 1 条互通配方；柴油发电机烧 MI 柴油/燃料油；MI 锅炉与燃气轮机烧生物柴油（36 kJ/mB）；煤焦油入 `c:creosote`；钢/铝/镍锭产物统一到 IE（无 Mekanism 时铅锭回退 IE） | `[compat] immersiveengineering = false` | 原始 / MI 平衡（默认，矿处理压到 1.5×）/ 自定义 |
 | **Applied Energistics 2（AE2）** | C1 | `[19.2.20,20)` | 传感器与 PLC 可经 `InventoryApi` 只读查询整座 ME 网络库存；赛特斯石英 → 石英砂 2 条配方；MI 硅入 `c:silicon` | `[compat] ae2 = false` | 无（不显示平衡档） |
-| **Refined Storage 2** | C1 | `[2.0.0,3)` | 传感器与 PLC 可经 `InventoryApi` 只读查询整座 RS2 存储网络库存（与 AE2 对称，仓储深度对接归 MI: Storage） | `[compat] refinedstorage = false` | 无 |
+| **Refined Storage 2** | C1 | `[2.0.9,3)` | 传感器与 PLC 可经 `InventoryApi` 只读查询整座 RS2 存储网络库存（与 AE2 对称，仓储深度对接归 MI: Storage） | `[compat] refinedstorage = false` | 无 |
 | **JEI** | C1 | `19.76+` | 每种工艺一个配方分类 + 可旋转切层的 3D 多方块结构分类；自动隐藏产物统一后被替代的 MI 锭；设施/设备界面排除区域 | 随 JEI 自动扫描 | — |
 | **EMI** | C1 | `1.1.24+` | **原生 EMI 插件**（不依赖 JEI 兼容层）：全部工艺分类、3D 多方块结构分类、工作站绑定、排除区域与统一物品隐藏；与 JEI 共装时因分类 ID 对齐自动去重 | 随 EMI 自动扫描 | — |
 | **Jade** | C1 | `15.11+` | 设施、设备、管道、多方块成员 4 种实时信息提示 | 随 Jade 自动扫描 | — |
 | **Ponder** | C1 | `1.0.92+` | 按 W 查看 54 座设施 3D 搭建演示与机械臂/水泵演示；1.21.1 仅装 Create 即可（Create 内置 Ponder，Modrinth 无官方独立 Ponder 项目） | 客户端自动检测 | — |
 | **Patchouli** | C2 | `1.21.1-93+` | 书 + 燧石合成《现代工业手册》（含 3D 搭建投影页） | 纯数据书 | — |
-| **KubeJS** | C1 | `2101.7.2+` | 注册 `mi:process` 原生 `RecipeSchema`（含全部字段提示与 Codec 值域校验，不做额外 KubeJS 事件） | 随 KubeJS SPI 自动加载 | — |
+| **KubeJS** | C1 | `2101.7.2+` | 注册 `mi:process` 原生 `RecipeSchema`（通过 `kubejs.plugins.txt` 自动发现，含全部字段提示与 Codec 值域校验，不做额外 KubeJS 事件） | 随 KubeJS 自动加载 | — |
 | **Almost Unified** | C2 | `1.21.1` | 见 §3.2 协作说明与推荐配置 `docs/examples/almostunified-unify.json` | 整合包配置 | — |
-| **Powah / Flux Networks / Create Crafts & Additions / Create: New Age / Oritech** | C3 | 1.21.1 NeoForge | 经并网变流器 `mi:grid_tie_converter`（默认 1 FE = 2.5 J、损耗 5%，服务端可配）直接收发 FE，不破坏 MI 交直流电压体系 | 通用接口，无需开关 | — |
+| **Powah / Flux Networks / Create Crafts & Additions / Create: New Age / Oritech** | C3 | `Powah 6.2.10` / `Flux Networks 8.0.0` / `Create C&A 1.7.2` / `Create: New Age 1.2.0` / `Oritech 1.2.14` | 经并网变流器 `mi:grid_tie_converter`（默认 1 FE = 2.5 J、损耗 5%，服务端可配）直接收发 FE（5 个模组均已通过 `FeCompatGameTests` 实测），不破坏 MI 交直流电压体系 | 通用接口，无需开关 | — |
 
 > **未支持 / 不规划**：
 > - **Thermal 系列**：截至 2026-12，TeamCoFH 的 Thermal Foundation / Expansion 在 Modrinth 与 CurseForge 均无官方 1.21.1 NeoForge 版本。
