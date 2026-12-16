@@ -1,0 +1,16 @@
+#!MI-PLC 1
+#@name     颚式破碎机自动停机换颚板
+#@author   Modern Industry
+#@license  CC0-1.0
+#@target   plc
+#@requires mi >= 0.3
+#@bind crusher : mi:jaw_crusher "颚式破碎机"
+#@param THRESH := 0.08 "剩余寿命低于此比例时停机换件"
+
+SCAN 10
+IF crusher.jaw_plate.remaining < THRESH AND crusher.jaw_plate.spares >= 2 THEN
+    crusher.run := 0;
+    crusher.jaw_plate.replace := 1;
+ELSIF crusher.maint = 0 AND crusher.jaw_plate.remaining >= THRESH THEN
+    crusher.run := 1;
+END_IF;

@@ -152,8 +152,14 @@ public class PlcBlock extends Block implements EntityBlock {
         return InteractionResult.sidedSuccess(level.isClientSide);
     }
 
-    public static class PlcBlockEntity extends BlockEntity implements GuiDevice, DataLabeled {
+    public static class PlcBlockEntity extends BlockEntity implements GuiDevice, DataLabeled, ProgramHost {
+        private static final int INLINE_PREVIEW_MAX = 2048;
         private String source = "";
+        private ProgramPackage pkg = ProgramPackage.EMPTY;
+        private final Map<String, String> bindings = new java.util.LinkedHashMap<>();
+        private final Map<String, Double> paramOverrides = new java.util.LinkedHashMap<>();
+        private String bindFault = "";
+        private int programRevision;
         private PlcProgram program = PlcProgram.EMPTY;
         private final PlcVm vm = new PlcVm();
         private boolean running = true;
@@ -204,10 +210,85 @@ public class PlcBlock extends Block implements EntityBlock {
             super(MiControl.PLC_BLOCK_ENTITY.get(), pos, state);
         }
 
+        @Override
+        public String programSource() {
+            return source;
+        }
+
+        @Override
+        public String programTarget() {
+            return central() ? "central" : "plc";
+        }
+
+        @Override
+        public Map<String, String> bindings() {
+            return java.util.Collections.unmodifiableMap(bindings);
+        }
+
+        @Override
+        public void setBindings(Map<String, String> map) {
+            bindings.clear();
+            if (map != null) map.forEach((k, v) -> {
+                if (k != null && !k.isBlank() && v != null && !v.isBlank()) bindings.put(k.trim(), v.trim());
+            });
+            validateBindings();
+            setChanged();
+        }
+
+        @Override
+        public Map<String, Double> paramOverrides() {
+            return java.util.Collections.unmodifiableMap(paramOverrides);
+        }
+
+        @Override
+        public void setParamOverrides(Map<String, Double> map) {
+            paramOverrides.clear();
+            if (map != null) map.forEach((k, v) -> {
+                if (k != null && !k.isBlank() && v != null && !v.isNaN() && !v.isInfinite()) paramOverrides.put(k.trim(), v);
+            });
+            applyPackageParams();
+            setChanged();
+        }
+
+        public ProgramPackage packageMeta() {
+            return pkg;
+        }
+
+        public String bindFault() {
+            return bindFault;
+        }
+
+        private void applyPackageParams() {
+            Map<String, Double> resolved = new java.util.LinkedHashMap<>();
+            for (ProgramPackage.ParamSpec p : pkg.params()) {
+                resolved.put(p.name(), paramOverrides.getOrDefault(p.name(), p.defaultValue()));
+            }
+            vm.setConstants(resolved);
+        }
+
+        private void validateBindings() {
+            bindFault = "";
+            if (pkg.binds().isEmpty()) return;
+            for (ProgramPackage.BindSpec b : pkg.binds()) {
+                String local = bindings.getOrDefault(b.alias(), b.alias());
+                DataLabeled dev = findDirect(local);
+                if (dev != null && !ProgramPackage.matchesType(ProgramPackage.deviceType(dev), b.type())) {
+                    bindFault = b.alias();
+                    return;
+                }
+            }
+        }
+
+        @Override
         public void setProgram(String text) {
-            source = text;
-            program = PlcProgram.parse(text);
+            source = text == null ? "" : (text.length() > io.github.muxue1230.mi.machines.control.ProgramCardItem.MAX_LENGTH
+                    ? text.substring(0, io.github.muxue1230.mi.machines.control.ProgramCardItem.MAX_LENGTH) : text);
+            pkg = ProgramPackage.parse(source);
+            program = PlcProgram.parse(source);
             vm.load(program);
+            applyPackageParams();
+            validateBindings();
+            programRevision++;
             watchdog = false;
             indexFault = false;
             setChanged();
@@ -241,6 +322,7 @@ public class PlcBlock extends Block implements EntityBlock {
         /** 不能运行的原因（语言键）；能运行返回 null。 */
         public @Nullable String fault() {
             if (!program.errors().isEmpty()) return "mi.plc.fault.errors";
+            if (!bindFault.isEmpty()) return "mi.plc.fault.bind_type";
             if (watchdog) return "mi.plc.fault.watchdog";
             if (indexFault) return "mi.plc.fault.index";
             if (program.cost() > instructionLimit()) return "mi.plc.fault.budget";
@@ -298,12 +380,13 @@ public class PlcBlock extends Block implements EntityBlock {
         }
 
         private void scanOnce(ServerLevel level, long now, double dt) {
-            if (program.isEmpty() || fault() != null) return;
             if (cachedVersion != DataNetwork.version() || now - cachedAt > 100) {
                 devices = DataNetwork.collect(level, worldPosition);
                 cachedVersion = DataNetwork.version();
                 cachedAt = now;
+                validateBindings();
             }
+            if (program.isEmpty() || fault() != null) return;
             vm.setInstructionLimit(instructionLimit());
             vm.scan(new WorldIo(level, now), dt);
             if (vm.indexFault()) {
@@ -321,9 +404,16 @@ public class PlcBlock extends Block implements EntityBlock {
             if (scans % 20 == 0) setChanged();
         }
 
-        private @Nullable DataLabeled find(String name) {
-            for (DataLabeled d : devices) if (d.label().equals(name)) return d;
+        private @Nullable DataLabeled findDirect(String label) {
+            for (DataLabeled d : devices) if (d.label().equals(label)) return d;
             return null;
+        }
+
+        private @Nullable DataLabeled find(String name) {
+            String mapped = resolveAlias(name);
+            DataLabeled d = findDirect(mapped);
+            if (d != null) return d;
+            return mapped.equals(name) ? null : findDirect(name);
         }
 
         /** 设施的数据点（按名字，不分大小写）；没有返回 NaN。 */
@@ -462,8 +552,11 @@ public class PlcBlock extends Block implements EntityBlock {
                 }
                 CompoundTag a = new CompoundTag();
                 args.forEach((k, v) -> {
-                    if (v instanceof String s) a.putString(k, s);
-                    else a.putDouble(k, (Double) v);
+                    if (v instanceof String s) {
+                        a.putString(k, k.equalsIgnoreCase("DEVICE") ? resolveAlias(s) : s);
+                    } else {
+                        a.putDouble(k, (Double) v);
+                    }
                 });
                 CompoundTag st = (CompoundTag) state.computeIfAbsent("$tag", k -> new CompoundTag());
                 CompoundTag result = new CompoundTag();
@@ -502,7 +595,44 @@ public class PlcBlock extends Block implements EntityBlock {
 
         @Override
         public void writeGui(GuiWriter out) {
-            out.editor(0, source, true, Component.translatable("mi.plc.hint"));
+            String preview = source.length() > INLINE_PREVIEW_MAX ? source.substring(0, INLINE_PREVIEW_MAX) : source;
+            out.editor(0, preview, true, Component.translatable("mi.plc.hint"));
+            if (level instanceof ServerLevel sl && (cachedVersion != DataNetwork.version() || sl.getGameTime() - cachedAt > 100)) {
+                devices = DataNetwork.collect(sl, worldPosition);
+                cachedVersion = DataNetwork.version();
+                cachedAt = sl.getGameTime();
+                validateBindings();
+            }
+            CompoundTag meta = new CompoundTag();
+            meta.putInt("rev", programRevision);
+            meta.putInt("len", source.length());
+            meta.putString("target", programTarget());
+            meta.putString("bind_fault", bindFault);
+            meta.putInt("cost", program.cost());
+            meta.putInt("limit", instructionLimit());
+            net.minecraft.nbt.ListTag devList = new net.minecraft.nbt.ListTag();
+            for (DataLabeled d : devices) {
+                CompoundTag dt = new CompoundTag();
+                dt.putString("label", d.label());
+                dt.putString("type", ProgramPackage.deviceType(d));
+                devList.add(dt);
+            }
+            meta.put("devices", devList);
+            CompoundTag bTag = new CompoundTag();
+            bindings.forEach(bTag::putString);
+            meta.put("bindings", bTag);
+            CompoundTag pTag = new CompoundTag();
+            paramOverrides.forEach(pTag::putDouble);
+            meta.put("params", pTag);
+            net.minecraft.nbt.ListTag errList = new net.minecraft.nbt.ListTag();
+            for (PlcProgram.Error e : program.errors()) {
+                CompoundTag et = new CompoundTag();
+                et.putInt("line", e.line());
+                et.putString("msg", e.message());
+                errList.add(et);
+            }
+            meta.put("errors", errList);
+            out.meta("plc_meta", meta);
             String fault = fault();
             Component state = fault != null ? Component.translatable("mi.plc.state.fault").withStyle(ChatFormatting.RED)
                     : running ? Component.translatable("mi.plc.state.run").withStyle(ChatFormatting.DARK_GREEN)
@@ -660,11 +790,21 @@ public class PlcBlock extends Block implements EntityBlock {
         @Override
         protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
             super.saveAdditional(tag, registries);
-            tag.putString("program", source);
+            io.github.muxue1230.mi.core.nbt.LongTextNbt.write(tag, "program", source);
             tag.putBoolean("running", running);
             tag.putInt("signal", signal);
             if (fastCpu) tag.putBoolean("fast_cpu", true);
             if (!label.isEmpty()) tag.putString("label", label);
+            if (!bindings.isEmpty()) {
+                CompoundTag b = new CompoundTag();
+                bindings.forEach(b::putString);
+                tag.put("bindings", b);
+            }
+            if (!paramOverrides.isEmpty()) {
+                CompoundTag p = new CompoundTag();
+                paramOverrides.forEach(p::putDouble);
+                tag.put("params", p);
+            }
             CompoundTag mem = new CompoundTag();
             vm.memory().forEach(mem::putDouble);
             tag.put("memory", mem);
@@ -679,18 +819,28 @@ public class PlcBlock extends Block implements EntityBlock {
         @Override
         protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
             super.loadAdditional(tag, registries);
-            source = tag.getString("program");
+            source = io.github.muxue1230.mi.core.nbt.LongTextNbt.read(tag, "program");
             running = !tag.contains("running") || tag.getBoolean("running");
             signal = tag.getInt("signal");
             fastCpu = tag.getBoolean("fast_cpu");
             label = tag.getString("label");
+            bindings.clear();
+            CompoundTag b = tag.getCompound("bindings");
+            for (String k : b.getAllKeys()) bindings.put(k, b.getString(k));
+            paramOverrides.clear();
+            CompoundTag p = tag.getCompound("params");
+            for (String k : p.getAllKeys()) {
+                if (p.get(k) instanceof NumericTag n) paramOverrides.put(k, n.getAsDouble());
+            }
             vm.memory().clear();
             CompoundTag mem = tag.getCompound("memory");
             for (String k : mem.getAllKeys()) {
                 if (mem.get(k) instanceof NumericTag n) vm.memory().put(k, n.getAsDouble());
             }
+            pkg = ProgramPackage.parse(source);
             program = PlcProgram.parse(source);
             vm.load(program);
+            applyPackageParams();
             vm.releaseAll();
             CompoundTag f = tag.getCompound("forced");
             for (String k : f.getAllKeys()) {

@@ -80,10 +80,10 @@ public class DeviceScreen extends net.minecraft.client.gui.screens.inventory.Abs
         super.init();
         if (!inMain()) leftPos = (width - imageWidth - SIDE_W - 2) / 2;
         diagramShown = diagram() != null;
-        // 有程序图的设备（PLC）：保存按钮旁边放一个「程序图」按钮，打开全屏的图
+        // 有程序图的设备（PLC）：编辑器按钮旁边放「程序图」按钮，打开全屏的图
         if (diagramShown) {
             addRenderableWidget(Button.builder(Component.translatable("mi.plc.diagram_button"),
-                    b -> minecraft.setScreen(new PlcDiagramScreen(this))).bounds(leftPos + 64, topPos + 77, 55, 14).build());
+                    b -> minecraft.setScreen(new PlcDiagramScreen(this))).bounds(leftPos + 106, topPos + 77, 55, 14).build());
         }
         buttonKey = "";
         buttons.clear();
@@ -109,8 +109,15 @@ public class DeviceScreen extends net.minecraft.client.gui.screens.inventory.Abs
             box.setCharacterLimit(io.github.muxue1230.mi.machines.gui.DeviceTextPayload.MAX);
             box.setValue(w.getString("text"));
             editors.put(id, addRenderableWidget(box));
+            boolean hasPlcMeta = menu.data().contains("plc_meta");
+            int saveW = diagram() != null ? 44 : (hasPlcMeta ? 64 : 80);
             addRenderableWidget(Button.builder(Component.translatable("mi.gui.save"), b -> sendText(id, box.getValue()))
-                    .bounds(leftPos + 7, topPos + 77, diagram() != null ? 55 : 80, 14).build());
+                    .bounds(leftPos + 7, topPos + 77, saveW, 14).build());
+            if (hasPlcMeta) {
+                addRenderableWidget(Button.builder(Component.translatable("mi.plc.editor_button"),
+                                b -> minecraft.setScreen(new PlcEditorScreen(this)))
+                        .bounds(leftPos + 7 + saveW + 2, topPos + 77, 50, 14).build());
+            }
         } else {
             var box = new net.minecraft.client.gui.components.EditBox(font, sideX + 7, cy, contentW() - 14, 14, hint) {
                 @Override

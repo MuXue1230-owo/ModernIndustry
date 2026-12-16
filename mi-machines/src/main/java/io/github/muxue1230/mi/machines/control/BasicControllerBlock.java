@@ -123,13 +123,54 @@ public class BasicControllerBlock extends Block implements EntityBlock {
         return null;
     }
 
-    public static class ControllerBE extends BlockEntity implements io.github.muxue1230.mi.core.gui.GuiDevice {
+    public static class ControllerBE extends BlockEntity implements io.github.muxue1230.mi.core.gui.GuiDevice,
+            io.github.muxue1230.mi.machines.control.plc.ProgramHost {
+        private static final int INLINE_PREVIEW_MAX = 2048;
+
         @Override
         public void writeGui(io.github.muxue1230.mi.core.gui.GuiWriter out) {
-            out.editor(0, source, true, Component.translatable("mi.gui.program_hint"));
+            String preview = source.length() > INLINE_PREVIEW_MAX ? source.substring(0, INLINE_PREVIEW_MAX) : source;
+            out.editor(0, preview, true, Component.translatable("mi.gui.program_hint"));
+            if (level instanceof ServerLevel sl && (cachedVersion != DataNetwork.version() || sl.getGameTime() - cachedAt > 100)) {
+                devices = DataNetwork.collect(sl, worldPosition);
+                cachedVersion = DataNetwork.version();
+                cachedAt = sl.getGameTime();
+                validateBindings();
+            }
+            CompoundTag meta = new CompoundTag();
+            meta.putInt("rev", programRevision);
+            meta.putInt("len", source.length());
+            meta.putString("target", programTarget());
+            meta.putString("bind_fault", bindFault);
+            meta.putInt("cost", program.cost());
+            meta.putInt("limit", MiServerConfig.plcBudgetPerScan);
+            net.minecraft.nbt.ListTag devList = new net.minecraft.nbt.ListTag();
+            for (DataLabeled d : devices) {
+                CompoundTag dt = new CompoundTag();
+                dt.putString("label", d.label());
+                dt.putString("type", io.github.muxue1230.mi.machines.control.plc.ProgramPackage.deviceType(d));
+                devList.add(dt);
+            }
+            meta.put("devices", devList);
+            CompoundTag bTag = new CompoundTag();
+            bindings.forEach(bTag::putString);
+            meta.put("bindings", bTag);
+            CompoundTag pTag = new CompoundTag();
+            paramOverrides.forEach(pTag::putDouble);
+            meta.put("params", pTag);
+            net.minecraft.nbt.ListTag errList = new net.minecraft.nbt.ListTag();
+            for (ControlProgram.Error e : program.errors()) {
+                CompoundTag et = new CompoundTag();
+                et.putInt("line", e.line());
+                et.putString("msg", e.message());
+                errList.add(et);
+            }
+            meta.put("errors", errList);
+            out.meta("plc_meta", meta);
             out.value(Component.translatable("mi.gui.rules"), Integer.toString(program.rules().size()));
             out.value(Component.translatable("mi.gui.cost"), program.cost() + " / " + MiServerConfig.plcBudgetPerScan);
             out.value(Component.translatable("mi.gui.signal"), Integer.toString(signal));
+            if (!bindFault.isEmpty()) out.line(Component.translatable("mi.plc.fault.bind_type").withStyle(ChatFormatting.RED));
             int n = 0;
             for (ControlProgram.Error e : program.errors()) {
                 if (n++ >= 4) break;
@@ -148,6 +189,11 @@ public class BasicControllerBlock extends Block implements EntityBlock {
         }
 
         private String source = "";
+        private io.github.muxue1230.mi.machines.control.plc.ProgramPackage pkg = io.github.muxue1230.mi.machines.control.plc.ProgramPackage.EMPTY;
+        private final java.util.Map<String, String> bindings = new java.util.LinkedHashMap<>();
+        private final java.util.Map<String, Double> paramOverrides = new java.util.LinkedHashMap<>();
+        private String bindFault = "";
+        private int programRevision;
         private ControlProgram program = ControlProgram.EMPTY;
         private int signal;
         private long lastScan = Long.MIN_VALUE / 2;
@@ -161,9 +207,68 @@ public class BasicControllerBlock extends Block implements EntityBlock {
             super(MiControl.BASIC_CONTROLLER_BLOCK_ENTITY.get(), pos, state);
         }
 
+        @Override
+        public String programSource() {
+            return source;
+        }
+
+        @Override
+        public String programTarget() {
+            return "basic";
+        }
+
+        @Override
+        public java.util.Map<String, String> bindings() {
+            return java.util.Collections.unmodifiableMap(bindings);
+        }
+
+        @Override
+        public void setBindings(java.util.Map<String, String> map) {
+            bindings.clear();
+            if (map != null) map.forEach((k, v) -> {
+                if (k != null && !k.isBlank() && v != null && !v.isBlank()) bindings.put(k.trim(), v.trim());
+            });
+            validateBindings();
+            setChanged();
+        }
+
+        @Override
+        public java.util.Map<String, Double> paramOverrides() {
+            return java.util.Collections.unmodifiableMap(paramOverrides);
+        }
+
+        @Override
+        public void setParamOverrides(java.util.Map<String, Double> map) {
+            paramOverrides.clear();
+            if (map != null) map.forEach((k, v) -> {
+                if (k != null && !k.isBlank() && v != null && !v.isNaN() && !v.isInfinite()) paramOverrides.put(k.trim(), v);
+            });
+            setChanged();
+        }
+
+        private void validateBindings() {
+            bindFault = "";
+            for (var b : pkg.binds()) {
+                String local = bindings.getOrDefault(b.alias(), b.alias());
+                for (DataLabeled d : devices) {
+                    if (d.label().equals(local)) {
+                        if (!io.github.muxue1230.mi.machines.control.plc.ProgramPackage.matchesType(
+                                io.github.muxue1230.mi.machines.control.plc.ProgramPackage.deviceType(d), b.type())) {
+                            bindFault = b.alias();
+                            return;
+                        }
+                    }
+                }
+            }
+        }
+
+        @Override
         public void setProgram(String text) {
-            source = text;
-            program = ControlProgram.parse(text);
+            source = text == null ? "" : (text.length() > ProgramCardItem.MAX_LENGTH ? text.substring(0, ProgramCardItem.MAX_LENGTH) : text);
+            pkg = io.github.muxue1230.mi.machines.control.plc.ProgramPackage.parse(source);
+            program = ControlProgram.parse(source);
+            validateBindings();
+            programRevision++;
             overBudget = false;
             setChanged();
         }
@@ -193,14 +298,17 @@ public class BasicControllerBlock extends Block implements EntityBlock {
                 devices = DataNetwork.collect(level, worldPosition);
                 cachedVersion = DataNetwork.version();
                 cachedAt = now;
+                validateBindings();
             }
+            if (!bindFault.isEmpty()) return;
             Set<String> miss = new LinkedHashSet<>();
             miss.addAll(program.run(new ControlProgram.Io() {
                 @Override
                 public double read(String name) {
                     if (name.equalsIgnoreCase("redstone")) return level.getBestNeighborSignal(worldPosition);
                     int dot = name.indexOf('.');
-                    String dev = dot > 0 ? name.substring(0, dot) : name;
+                    String rawDev = dot > 0 ? name.substring(0, dot) : name;
+                    String dev = resolveAlias(rawDev);
                     String field = dot > 0 ? name.substring(dot + 1) : null;
                     for (DataLabeled d : devices) {
                         if (!d.label().equals(dev)) continue;
@@ -221,9 +329,10 @@ public class BasicControllerBlock extends Block implements EntityBlock {
                         setSignal(level, a.value());
                         return true;
                     }
+                    String target = resolveAlias(a.target());
                     boolean hit = false;
                     for (DataLabeled d : devices) {
-                        if (!d.label().equals(a.target())) continue;
+                        if (!d.label().equals(target)) continue;
                         switch (a.verb()) {
                             case START -> {
                                 if (d instanceof ControllerBlockEntity c) {
@@ -287,16 +396,35 @@ public class BasicControllerBlock extends Block implements EntityBlock {
         @Override
         protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
             super.saveAdditional(tag, registries);
-            tag.putString("program", source);
+            io.github.muxue1230.mi.core.nbt.LongTextNbt.write(tag, "program", source);
             tag.putInt("signal", signal);
+            if (!bindings.isEmpty()) {
+                CompoundTag b = new CompoundTag();
+                bindings.forEach(b::putString);
+                tag.put("bindings", b);
+            }
+            if (!paramOverrides.isEmpty()) {
+                CompoundTag p = new CompoundTag();
+                paramOverrides.forEach(p::putDouble);
+                tag.put("params", p);
+            }
         }
 
         @Override
         protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
             super.loadAdditional(tag, registries);
-            source = tag.getString("program");
+            source = io.github.muxue1230.mi.core.nbt.LongTextNbt.read(tag, "program");
+            pkg = io.github.muxue1230.mi.machines.control.plc.ProgramPackage.parse(source);
             program = ControlProgram.parse(source);
             signal = tag.getInt("signal");
+            bindings.clear();
+            CompoundTag b = tag.getCompound("bindings");
+            for (String k : b.getAllKeys()) bindings.put(k, b.getString(k));
+            paramOverrides.clear();
+            CompoundTag p = tag.getCompound("params");
+            for (String k : p.getAllKeys()) {
+                if (p.get(k) instanceof net.minecraft.nbt.NumericTag n) paramOverrides.put(k, n.getAsDouble());
+            }
         }
     }
 }

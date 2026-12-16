@@ -12,6 +12,7 @@ import net.minecraft.world.level.material.Fluids;
 public final class GuiWriter {
     private final HolderLookup.Provider registries;
     private final ListTag widgets = new ListTag();
+    private final CompoundTag extras = new CompoundTag();
     private double progress = -1;
 
     public GuiWriter(HolderLookup.Provider registries) {
@@ -118,10 +119,17 @@ public final class GuiWriter {
         return this;
     }
 
+    /** 附带给专用全屏界面的轻量元数据（不影响默认侧栏排版）。 */
+    public GuiWriter meta(String key, CompoundTag data) {
+        extras.put(key, data);
+        return this;
+    }
+
     public CompoundTag build() {
         CompoundTag tag = new CompoundTag();
         tag.put("widgets", widgets);
         tag.putDouble("progress", progress);
+        for (String k : extras.getAllKeys()) tag.put(k, extras.get(k));
         return tag;
     }
 }

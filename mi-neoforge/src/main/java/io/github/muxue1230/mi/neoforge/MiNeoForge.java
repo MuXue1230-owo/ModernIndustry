@@ -37,6 +37,7 @@ public final class MiNeoForge {
         io.github.muxue1230.mi.neoforge.compat.MiCompat.initAdapters(modBus);
         modBus.addListener(net.neoforged.neoforge.event.AddPackFindersEvent.class,
                 io.github.muxue1230.mi.neoforge.compat.balance.CompatBalance::onAddPackFinders);
+        modBus.addListener(net.neoforged.neoforge.event.AddPackFindersEvent.class, MiNeoForge::onAddExamplePack);
         NeoForge.EVENT_BUS.addListener(ServerStartedEvent.class,
                 e -> io.github.muxue1230.mi.neoforge.compat.balance.CompatBalance.onServerStarted(e.getServer()));
         if (net.neoforged.fml.loading.FMLEnvironment.dist.isClient()) {
@@ -100,6 +101,18 @@ public final class MiNeoForge {
         bus.addListener(net.neoforged.bus.api.EventPriority.LOWEST, net.neoforged.neoforge.event.entity.item.ItemExpireEvent.class, e -> {
             if (e.getExtraLife() <= 0 && e.getEntity().level() instanceof ServerLevel sl) events.fireItemExpire(sl, e.getEntity());
         });
+    }
+
+    /** 注册默认关闭的内置示例程序数据包 mi_examples（规格 §3.4.4 / D10，PackSource.FEATURE）。 */
+    private static void onAddExamplePack(net.neoforged.neoforge.event.AddPackFindersEvent event) {
+        if (event.getPackType() != net.minecraft.server.packs.PackType.SERVER_DATA) return;
+        event.addPackFinders(
+                net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(MiConstants.MOD_ID, "packs/mi_examples"),
+                net.minecraft.server.packs.PackType.SERVER_DATA,
+                net.minecraft.network.chat.Component.translatable("mi.pack.mi_examples"),
+                net.minecraft.server.packs.repository.PackSource.FEATURE,
+                false,
+                net.minecraft.server.packs.repository.Pack.Position.TOP);
     }
 
     /**

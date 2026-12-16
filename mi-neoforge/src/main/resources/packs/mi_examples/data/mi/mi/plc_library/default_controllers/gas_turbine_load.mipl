@@ -1,0 +1,12 @@
+#!MI-PLC 1
+#@name     燃气轮机负荷跟随（默认控制器等价程序）
+#@author   Modern Industry
+#@license  CC0-1.0
+#@target   plc
+#@requires mi >= 0.3
+#@bind gt : mi:gas_turbine "燃气轮机"
+#@param SP := 3000 "目标转速 rpm"
+
+SCAN 4
+err := SP - gt.rpm;
+gt.fuel := LIMIT(0, 50 + err * 0.15, 100);

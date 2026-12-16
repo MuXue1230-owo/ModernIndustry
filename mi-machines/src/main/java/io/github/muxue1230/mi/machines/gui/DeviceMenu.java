@@ -30,6 +30,7 @@ public class DeviceMenu extends AbstractContainerMenu implements SyncedMenu {
     private final GuiLayout layout;
     private CompoundTag data = new CompoundTag();
     private int tick;
+    private final ProgramTransferPayloads.Assembler c2sAssembler = new ProgramTransferPayloads.Assembler();
 
     /** 客户端：从打开时附带的数据读出槽位布局。 */
     public static DeviceMenu client(int id, Inventory inv, RegistryFriendlyByteBuf buf) {
@@ -132,6 +133,52 @@ public class DeviceMenu extends AbstractContainerMenu implements SyncedMenu {
             be.setChanged();
             tick = 0;
             broadcastChanges();
+        }
+    }
+
+    void receiveChunk(ServerPlayer p, ProgramTransferPayloads.ProgramChunkC2SPayload payload) {
+        if (!(be instanceof io.github.muxue1230.mi.machines.control.plc.ProgramHost host) || !stillValid(p)) return;
+        String full = c2sAssembler.accept(payload.transferId(), payload.index(), payload.total(), payload.chunk());
+        if (full == null) return;
+        switch (payload.kind()) {
+            case ProgramTransferPayloads.C2S_SAVE_SOURCE -> {
+                host.setProgram(full);
+                be.setChanged();
+                tick = 0;
+                broadcastChanges();
+            }
+            case ProgramTransferPayloads.C2S_SAVE_BINDINGS -> {
+                host.applyBindingsText(full);
+                be.setChanged();
+                tick = 0;
+                broadcastChanges();
+            }
+            case ProgramTransferPayloads.C2S_REQUEST_SOURCE -> {
+                ProgramTransferPayloads.sendToPlayer(p, containerId, ProgramTransferPayloads.S2C_SOURCE, host.programSource());
+                ProgramTransferPayloads.sendToPlayer(p, containerId, ProgramTransferPayloads.S2C_LIBRARY_META,
+                        io.github.muxue1230.mi.machines.control.plc.PlcLibrary.INSTANCE.serializeMetadata().toString());
+            }
+            case ProgramTransferPayloads.C2S_REQUEST_LIBRARY_BODY -> {
+                var id = net.minecraft.resources.ResourceLocation.tryParse(full.strip());
+                var entry = id == null ? null : io.github.muxue1230.mi.machines.control.plc.PlcLibrary.INSTANCE.get(id);
+                if (entry != null) {
+                    ProgramTransferPayloads.sendToPlayer(p, containerId, ProgramTransferPayloads.S2C_LIBRARY_BODY, entry.source());
+                }
+            }
+            case ProgramTransferPayloads.C2S_WRITE_LIBRARY_TO_CARD -> {
+                var id = net.minecraft.resources.ResourceLocation.tryParse(full.strip());
+                var entry = id == null ? null : io.github.muxue1230.mi.machines.control.plc.PlcLibrary.INSTANCE.get(id);
+                if (entry != null) {
+                    ItemStack card = p.getMainHandItem().getItem() instanceof io.github.muxue1230.mi.machines.control.ProgramCardItem
+                            ? p.getMainHandItem()
+                            : (p.getOffhandItem().getItem() instanceof io.github.muxue1230.mi.machines.control.ProgramCardItem ? p.getOffhandItem() : ItemStack.EMPTY);
+                    if (!card.isEmpty()) {
+                        io.github.muxue1230.mi.machines.control.ProgramCardItem.store(card, entry.id().toString(), entry.source());
+                        p.displayClientMessage(net.minecraft.network.chat.Component.translatable("mi.program_card.saved"), true);
+                    }
+                }
+            }
+            default -> {}
         }
     }
 

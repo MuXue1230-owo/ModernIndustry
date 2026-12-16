@@ -1,0 +1,15 @@
+#!MI-PLC 1
+#@name     储罐伴热温控（默认控制器等价程序）
+#@author   Modern Industry
+#@license  CC0-1.0
+#@target   plc
+#@requires mi >= 0.3
+#@bind tank : mi:fluid_tank "需要保温的储罐"
+#@param SP := 120 "伴热目标温度 °C"
+
+SCAN 10
+IF tank.temp < SP THEN
+    tank.heat := 100;
+ELSE
+    tank.heat := 0;
+END_IF;

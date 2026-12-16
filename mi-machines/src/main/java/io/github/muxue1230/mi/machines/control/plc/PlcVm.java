@@ -42,6 +42,8 @@ public final class PlcVm {
      * 强制期间读到的都是强制值，程序写它也只会写进强制值（输出点照样把强制值送到设备）。
      */
     private final Map<String, Double> forced = new LinkedHashMap<>();
+    /** 程序包 #@param 注入的只读常量（可被 PLC 界面参数覆写，不修改正文）。 */
+    private final Map<String, Double> constants = new LinkedHashMap<>();
     private final Map<String, Map<String, Object>> callStates = new HashMap<>();
     private final Set<String> missing = new LinkedHashSet<>();
     private PlcProgram program = PlcProgram.EMPTY;
@@ -86,6 +88,15 @@ public final class PlcVm {
     /** 正在强制的变量（只读视图）。 */
     public Map<String, Double> forced() {
         return java.util.Collections.unmodifiableMap(forced);
+    }
+
+    public void setConstants(Map<String, Double> values) {
+        constants.clear();
+        if (values != null) constants.putAll(values);
+    }
+
+    public Map<String, Double> constants() {
+        return java.util.Collections.unmodifiableMap(constants);
     }
 
     /** 把名字规整成内存键：设备点的字段转大写，去掉空白。 */
@@ -373,6 +384,7 @@ public final class PlcVm {
         }
         Double f = forced.get(r.key());
         if (f != null) v = f;
+        if (r.field() == null && constants.containsKey(r.name())) return;
         if (r.field() == null || program.written().contains(r.name()) && !isDeviceField(r.field())) {
             mem.put(r.key(), v);
             return;
@@ -392,6 +404,7 @@ public final class PlcVm {
         }
         Double pinned = forced.get(r.key());
         if (pinned != null) return pinned;
+        if (r.field() == null && constants.containsKey(r.name())) return constants.get(r.name());
         Double m = mem.get(r.key());
         if (m != null) return m;
         if (program.written().contains(r.name())) {

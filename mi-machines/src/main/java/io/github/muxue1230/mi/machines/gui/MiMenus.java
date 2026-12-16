@@ -24,8 +24,12 @@ public final class MiMenus {
 
     public static void init() {
         MiPlatform.get().registerClientbound(FacilitySyncPayload.TYPE, FacilitySyncPayload.CODEC);
+        MiPlatform.get().registerClientbound(ProgramTransferPayloads.ProgramChunkS2CPayload.TYPE, ProgramTransferPayloads.ProgramChunkS2CPayload.CODEC);
         MiPlatform.get().registerServerbound(DeviceTextPayload.TYPE, DeviceTextPayload.CODEC, (p, player) -> {
             if (player.containerMenu.containerId == p.containerId() && player.containerMenu instanceof DeviceMenu m) m.text(player, p.id(), p.text());
+        });
+        MiPlatform.get().registerServerbound(ProgramTransferPayloads.ProgramChunkC2SPayload.TYPE, ProgramTransferPayloads.ProgramChunkC2SPayload.CODEC, (p, player) -> {
+            if (player.containerMenu.containerId == p.containerId() && player.containerMenu instanceof DeviceMenu m) m.receiveChunk(player, p);
         });
         ControllerBlockEntity.menuOpener = (player, be) -> {
             GuiLayout layout = FacilityMenu.layoutOf(be);

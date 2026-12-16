@@ -1,5 +1,7 @@
 package io.github.muxue1230.mi.machines.control;
 
+import io.github.muxue1230.mi.core.nbt.LongTextNbt;
+import io.github.muxue1230.mi.machines.control.plc.ProgramPackage;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
@@ -29,13 +31,13 @@ public class ProgramCardItem extends Item {
         CustomData data = stack.get(DataComponents.CUSTOM_DATA);
         if (data == null) return null;
         CompoundTag tag = data.copyTag();
-        return tag.contains("mi_program") ? tag.getString("mi_program") : null;
+        return LongTextNbt.contains(tag, "mi_program") ? LongTextNbt.read(tag, "mi_program") : null;
     }
 
     public static void store(ItemStack stack, String source, String text) {
         String clipped = text.length() > MAX_LENGTH ? text.substring(0, MAX_LENGTH) : text;
         CustomData.update(DataComponents.CUSTOM_DATA, stack, t -> {
-            t.putString("mi_program", clipped);
+            LongTextNbt.write(t, "mi_program", clipped);
             t.putString("mi_source", source);
         });
     }
@@ -46,6 +48,10 @@ public class ProgramCardItem extends Item {
         if (text == null) {
             tooltip.add(Component.translatable("mi.program_card.empty").withStyle(ChatFormatting.GRAY));
             return;
+        }
+        ProgramPackage pkg = ProgramPackage.parse(text);
+        if (!pkg.name().isEmpty()) {
+            tooltip.add(Component.literal(pkg.name() + (pkg.author().isEmpty() ? "" : " · " + pkg.author())).withStyle(ChatFormatting.AQUA));
         }
         CustomData data = stack.get(DataComponents.CUSTOM_DATA);
         String source = data == null ? "" : data.copyTag().getString("mi_source");

@@ -107,6 +107,9 @@ public final class MiDataCommands {
     private static DataLabeled device(PlcContext ctx, CompoundTag args) {
         String name = args.getString("DEVICE");
         if (name.isEmpty()) throw new IllegalArgumentException(io.github.muxue1230.mi.core.gui.MiText.key("mi.error.need_device"));
+        if (ctx.level().getBlockEntity(ctx.plcPos()) instanceof PlcBlock.PlcBlockEntity plc) {
+            name = plc.resolveAlias(name);
+        }
         for (DataLabeled d : network(ctx)) if (d.label().equals(name)) return d;
         throw new IllegalArgumentException(io.github.muxue1230.mi.core.gui.MiText.key("mi.error.no_device", name));
     }

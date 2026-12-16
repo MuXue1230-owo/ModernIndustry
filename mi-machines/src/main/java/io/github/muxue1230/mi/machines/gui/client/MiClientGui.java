@@ -23,12 +23,32 @@ public final class MiClientGui {
         S create(M menu, net.minecraft.world.entity.player.Inventory inventory, net.minecraft.network.chat.Component title);
     }
 
+    private static final io.github.muxue1230.mi.machines.gui.ProgramTransferPayloads.Assembler S2C_ASSEMBLER =
+            new io.github.muxue1230.mi.machines.gui.ProgramTransferPayloads.Assembler();
+
     public static void init() {
         MiPlatform.get().setClientHandler(io.github.muxue1230.mi.machines.env.WaterTintPayload.TYPE, WaterTint::receive);
         MiPlatform.get().setClientHandler(FacilitySyncPayload.TYPE, p -> {
             var player = Minecraft.getInstance().player;
             if (player != null && player.containerMenu.containerId == p.containerId() && player.containerMenu instanceof SyncedMenu m) {
                 m.receive(p.data());
+            }
+        });
+        MiPlatform.get().setClientHandler(io.github.muxue1230.mi.machines.gui.ProgramTransferPayloads.ProgramChunkS2CPayload.TYPE, p -> {
+            String full = S2C_ASSEMBLER.accept(p.transferId(), p.index(), p.total(), p.chunk());
+            if (full == null) return;
+            if (p.kind() == io.github.muxue1230.mi.machines.gui.ProgramTransferPayloads.S2C_LIBRARY_META) {
+                try {
+                    var tag = net.minecraft.nbt.TagParser.parseTag(full);
+                    io.github.muxue1230.mi.machines.control.plc.PlcLibrary.setClientEntries(
+                            io.github.muxue1230.mi.machines.control.plc.PlcLibrary.deserializeMetadata(tag));
+                } catch (Exception ignored) {}
+                return;
+            }
+            var screen = Minecraft.getInstance().screen;
+            if (screen instanceof PlcEditorScreen editor) {
+                if (p.kind() == io.github.muxue1230.mi.machines.gui.ProgramTransferPayloads.S2C_SOURCE) editor.receiveSource(full);
+                else if (p.kind() == io.github.muxue1230.mi.machines.gui.ProgramTransferPayloads.S2C_LIBRARY_BODY) editor.receiveLibraryBody(full);
             }
         });
     }

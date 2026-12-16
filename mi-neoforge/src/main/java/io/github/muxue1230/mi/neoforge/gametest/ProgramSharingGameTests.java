@@ -1,0 +1,161 @@
+package io.github.muxue1230.mi.neoforge.gametest;
+
+import io.github.muxue1230.mi.api.MiConstants;
+import io.github.muxue1230.mi.logistics.MiLogistics;
+import io.github.muxue1230.mi.logistics.pipe.ValveBlock;
+import io.github.muxue1230.mi.machines.MiControl;
+import io.github.muxue1230.mi.machines.control.ProgramCardItem;
+import io.github.muxue1230.mi.machines.control.plc.PlcBlock;
+import io.github.muxue1230.mi.machines.control.plc.PlcLibrary;
+import io.github.muxue1230.mi.machines.logic.ProcessMachineLogic;
+import io.github.muxue1230.mi.multiblock.block.ControllerBlockEntity;
+import net.minecraft.core.BlockPos;
+import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtAccounter;
+import net.minecraft.nbt.NbtIo;
+import net.minecraft.world.item.ItemStack;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.util.Map;
+
+import static io.github.muxue1230.mi.neoforge.gametest.MultiblockGameTests.build;
+import static io.github.muxue1230.mi.neoforge.gametest.MultiblockGameTests.check;
+import static io.github.muxue1230.mi.neoforge.gametest.MvpGameTests.F;
+import static io.github.muxue1230.mi.neoforge.gametest.MvpGameTests.TEMPLATE;
+import static io.github.muxue1230.mi.neoforge.gametest.MvpGameTests.form;
+import static io.github.muxue1230.mi.neoforge.gametest.ProcessGameTests.at;
+import static io.github.muxue1230.mi.neoforge.gametest.ProcessGameTests.put;
+
+/** M4 程序分享、绑定表、参数覆写、32K 中文安全存档与内置示例包测试（规格 §5.4）。 */
+@GameTestHolder(MiConstants.MOD_ID)
+@PrefixGameTestTemplate(false)
+public final class ProgramSharingGameTests {
+    private ProgramSharingGameTests() {}
+
+    /** 绑定表在直接点名读写与 CALL("mi:device_status") 双路径同时生效；#@param 参数可覆写且不改源码。 */
+    @GameTest(template = TEMPLATE, timeoutTicks = 200)
+    public static void bindingsAndParamsWorkAcrossDirectAndCall(GameTestHelper h) {
+        BlockPos ctrl = new BlockPos(4, 2, 3);
+        ControllerBlockEntity bf = build(h, "brick_furnace", ctrl, F, new int[0]);
+        form(h, bf, "砖砌熔炉");
+        bf.setLabel("炉子_甲");
+
+        put(h, at(h, ctrl, F, 0, 0, -1), MiControl.DATA_CABLE.get().defaultBlockState());
+        BlockPos plcPos = h.absolutePos(new BlockPos(4, 2, 1));
+        put(h, plcPos, MiControl.FACTORY_CONTROLLER.get().defaultBlockState());
+        var plc = (PlcBlock.PlcBlockEntity) h.getLevel().getBlockEntity(plcPos);
+        plc.setProgram("""
+                #!MI-PLC 1
+                #@name 绑定双路径测试
+                #@license CC0-1.0
+                #@target central
+                #@bind 炉 : mi:brick_furnace "待控砖炉"
+                #@param 目标温 := 500 "设定温度"
+
+                SCAN 4
+                炉.sp := 目标温;
+                st := CALL("mi:device_status", DEVICE := "炉");
+                """);
+        plc.setBindings(Map.of("炉", "炉子_甲"));
+        plc.setParamOverrides(Map.of("目标温", 640.0));
+        check(h, plc.fault() == null, "类型匹配且无语法错时不应报故障：" + plc.fault() + " errors=" + plc.program().errors());
+
+        h.succeedWhen(() -> {
+            double sp = PlcBlock.PlcBlockEntity.dataPoint(bf, "sp");
+            double done = plc.vm().memory().getOrDefault("st.DONE", 0.0);
+            double ok = plc.vm().memory().getOrDefault("st.OK", 0.0);
+            check(h, Math.abs(sp - 640.0) < 1.0, "参数覆写与别名绑定应把砖炉设定值改为 640 °C，实际 " + sp);
+            check(h, done > 0.5 && ok > 0.5, "CALL(mi:device_status, DEVICE:=炉) 应经别名解析成功返回，done=" + done + " ok=" + ok);
+        });
+    }
+
+    /** 绑定设备类型不符时允许保存，但 PLC 置 bind_type 故障且禁止运行。 */
+    @GameTest(template = TEMPLATE, timeoutTicks = 120)
+    public static void bindingTypeMismatchBlocksExecution(GameTestHelper h) {
+        BlockPos valvePos = h.absolutePos(new BlockPos(4, 2, 3));
+        put(h, valvePos, MiLogistics.VALVE.get().defaultBlockState());
+        var valve = (ValveBlock.ValveBlockEntity) h.getLevel().getBlockEntity(valvePos);
+        valve.setLabel("主阀");
+        valve.setOpening(25);
+
+        put(h, h.absolutePos(new BlockPos(4, 2, 2)), MiControl.DATA_CABLE.get().defaultBlockState());
+        BlockPos plcPos = h.absolutePos(new BlockPos(4, 2, 1));
+        put(h, plcPos, MiControl.PLC.get().defaultBlockState());
+        var plc = (PlcBlock.PlcBlockEntity) h.getLevel().getBlockEntity(plcPos);
+        plc.setProgram("""
+                #!MI-PLC 1
+                #@name 类型校验测试
+                #@license CC0-1.0
+                #@bind 炉 : mi:blast_furnace "高炉"
+
+                SCAN 2
+                炉.open := 90;
+                """);
+        plc.setBindings(Map.of("炉", "主阀"));
+
+        h.runAfterDelay(20, () -> {
+            check(h, plc.program().errors().isEmpty(), "类型不符仍应允许保存源码");
+            check(h, "mi.plc.fault.bind_type".equals(plc.fault()), "绑定类型不符应报 mi.plc.fault.bind_type，实际 " + plc.fault());
+            check(h, valve.opening() == 25, "类型不符禁跑期间不应改写阀门开度，实际 " + valve.opening());
+            h.succeed();
+        });
+    }
+
+    /** 32,000 字中文程序（~96 KB UTF-8）在 PLC 方块实体与程序卡间存盘/读盘不截断、不抛 UTFDataFormatException。 */
+    @GameTest(template = TEMPLATE, timeoutTicks = 80)
+    public static void longChineseProgramRoundTripsNbtAndCard(GameTestHelper h) {
+        String header = "#!MI-PLC 1\n#@name 超长中文程序\n#@license CC0-1.0\n";
+        String filler = "# 这是一段用于验证超长中文程序分段存储与无截断读写的注释行\n";
+        StringBuilder sb = new StringBuilder(header);
+        while (sb.length() + filler.length() <= ProgramCardItem.MAX_LENGTH - 16) sb.append(filler);
+        sb.append("SCAN 10\nx := 42;\n");
+        String big = sb.toString();
+        check(h, big.length() > 31_000 && big.length() <= ProgramCardItem.MAX_LENGTH, "测试程序应接近 32,000 字");
+
+        BlockPos plcPos = h.absolutePos(new BlockPos(4, 2, 2));
+        put(h, plcPos, MiControl.PLC.get().defaultBlockState());
+        var plc = (PlcBlock.PlcBlockEntity) h.getLevel().getBlockEntity(plcPos);
+        plc.setProgram(big);
+
+        ItemStack card = new ItemStack(io.github.muxue1230.mi.machines.MiItems.PROGRAM_CARD.get());
+        ProgramCardItem.store(card, "test", big);
+        check(h, big.equals(ProgramCardItem.text(card)), "程序卡读写 32K 中文应完整无截断");
+
+        try {
+            var regs = h.getLevel().registryAccess();
+            CompoundTag saved = plc.saveWithFullMetadata(regs);
+            ByteArrayOutputStream baos = new ByteArrayOutputStream();
+            NbtIo.writeCompressed(saved, baos);
+            CompoundTag reloaded = NbtIo.readCompressed(new ByteArrayInputStream(baos.toByteArray()), NbtAccounter.unlimitedHeap());
+            plc.setProgram("");
+            plc.loadWithComponents(reloaded, regs);
+            check(h, big.equals(plc.programSource()), "PLC 经 NBT 压缩往返后 32K 中文程序应完全一致");
+        } catch (Exception e) {
+            throw new RuntimeException("32K 中文 NBT 往返不应抛异常", e);
+        }
+        h.succeed();
+    }
+
+    /** 内置示例数据包 mi_examples 声明为默认关闭（PackSource.FEATURE）；加载的示例全部语法合法，元数据同步不含正文。 */
+    @GameTest(template = TEMPLATE, timeoutTicks = 40)
+    public static void miExamplesPackDefaultOffAndMetadataOnly(GameTestHelper h) {
+        var repo = h.getLevel().getServer().getPackRepository();
+        String packId = repo.getAvailableIds().stream().filter(id -> id.contains("mi_examples")).findFirst().orElse(null);
+        check(h, packId != null, "内置示例包 mi_examples 应注册到 PackRepository，当前可用：" + repo.getAvailableIds());
+        var pack = repo.getPack(packId);
+        check(h, pack != null && !pack.getPackSource().shouldAddAutomatically(),
+                "mi_examples 必须默认关闭（PackSource.FEATURE，shouldAddAutomatically=false）");
+        for (var entry : PlcLibrary.INSTANCE.all()) {
+            var parsed = io.github.muxue1230.mi.machines.control.plc.PlcProgram.parse(entry.source());
+            check(h, parsed.errors().isEmpty(), "示例程序 " + entry.id() + " 应无语法错：" + parsed.errors());
+        }
+        CompoundTag meta = PlcLibrary.INSTANCE.serializeMetadata();
+        check(h, !meta.toString().contains("SCAN 10"), "程序库元数据同步包不得携带程序正文");
+        h.succeed();
+    }
+}
