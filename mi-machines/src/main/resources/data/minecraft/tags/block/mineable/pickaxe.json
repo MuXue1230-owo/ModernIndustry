@@ -230,6 +230,8 @@
     "mi:deepslate_cryolite_ore",
     "mi:native_sulfur_ore",
     "mi:sperrylite_ore",
-    "mi:maintenance_port"
+    "mi:maintenance_port",
+    "mi:mining_rig_controller",
+    "mi:mining_drill_module"
   ]
 }

@@ -1,0 +1,27 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "FGF",
+    "MRM",
+    "FFF"
+  ],
+  "key": {
+    "F": {
+      "item": "mi:steel_frame"
+    },
+    "G": {
+      "tag": "c:gears/steel"
+    },
+    "M": {
+      "item": "mi:electric_motor"
+    },
+    "R": {
+      "item": "minecraft:redstone"
+    }
+  },
+  "result": {
+    "id": "mi:mining_rig_controller",
+    "count": 1
+  }
+}

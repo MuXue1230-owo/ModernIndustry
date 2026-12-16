@@ -80,6 +80,8 @@ LINES = {
                      "出 40 bar 过热蒸汽给汽轮机；高压蒸汽一定走钢管"),
     "machining_center": ("Lathe, mill, drill and grinder modules turn plate and rod into gears, bearings and shafts",
                          "车铣钻磨模块把板和棒加工成齿轮、轴承、轴"),
+    "mining_rig": ("Mines ore blocks layer by layer in a PLC-configured box up to 16 blocks out; stops on fluid sources until drained",
+                   "在 PLC 设定的长方体范围内自顶向下逐层采矿，半径最多 16 格；遇到水源会停机，排干后恢复"),
     "oil_pump": ("Build it over an oil reservoir and give it a shaft or LV power; it never runs fully dry",
                  "建在油藏上，接机械轴或低压电就抽原油，永远不会彻底枯竭"),
     "petrochemical_plant": ("Crude is distilled tray by tray; open a side outlet on the tray of the cut you want",

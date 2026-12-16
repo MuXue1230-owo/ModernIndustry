@@ -218,6 +218,10 @@ The earliest engine: takes low- or high-pressure steam and outputs mechanical po
 
 Hammers ingots into plates with low-pressure steam; no shaft and no electricity needed. Before you have a grid, it is the easiest way to make plates.
 
+## Stationary Mining Rig
+
+A modular multiblock miner positioned beside an ore deposit. Configure its box via PLC (`.x0`/`.x1`/`.z0`/`.z1` up to ±16 blocks, `.ymin`/`.ymax` down to bedrock) and mode (`.mode = 0` selective mining of `#c:ores` and limestone; `.mode = 1` full excavation routing waste rock to the byproduct output port). Installing 1–4 drill segments sets the break rate (1–4 blocks/tick). Draws electric or mechanical energy by block hardness, wears cutter picks replaced through a maintenance port, and halts with a flooded alert on fluid sources until drained.
+
 ## Hand Crusher (single block)
 
 Your first machine: put ore on it and right-click the crank until it produces crushed ore. Crushed ore smelts into more ingots than raw ore, so it is worth cranking even by hand. Automate it later with the jaw crusher.

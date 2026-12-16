@@ -95,6 +95,7 @@ Melts its charge with electricity. Three main jobs: remelting scrap, making stai
 | Aluminum Scrap ×9 | Molten Aluminum 1296 mB | 12 s | 100 kW electric | — |
 | Brass Scrap ×9 | Slag ×1 + Molten Brass 1296 mB | 40 s | 600 kW electric | — |
 | Bronze Scrap ×9 | Slag ×1 + Molten Bronze 1296 mB | 40 s | 600 kW electric | — |
+| Tungsten Carbide Powder ×4 + Steel Rod ×2 | Carbide Cutter Pick ×4 | 20 s | 400 kW electric | — |
 | Tungsten Carbide Powder ×6 + Nickel Dust ×1 + Steel Plate ×1 | Carbide Drawing Die ×2 | 20 s | 400 kW electric | — |
 | Tungsten Carbide Powder ×4 + Nickel Dust ×1 | Cemented Carbide Tool ×2 | 20 s | 400 kW electric | — |
 | Copper Scrap ×9 | Molten Copper 1296 mB | 20 s | 200 kW electric | — |
@@ -120,6 +121,7 @@ Melts its charge with electricity. Three main jobs: remelting scrap, making stai
 | Aluminum Dust ×2 + Titanium Tetrachloride 500 mB | Titanium Sponge ×2 + Slag ×1 | 20 s | 400 kW electric | — |
 | Tungsten Dust ×4 + Graphite ×1 | Tungsten Carbide Powder ×4 | 20 s | 400 kW electric | — |
 | Tungsten Dust ×4 | Tungsten Ingot ×4 | 20 s | 500 kW electric | — |
+| Worn Cutter Pick ×4 | Slag ×1 + Molten Steel 288 mB | 20 s | 600 kW electric | — |
 | Worn Drawing Die ×4 | Slag ×1 + Molten Steel 288 mB | 20 s | 600 kW electric | — |
 | Worn Jaw Plate ×2 | Slag ×1 + Molten Steel 576 mB | 20 s | 600 kW electric | — |
 | Worn Machining Tool ×4 | Slag ×1 + Molten Steel 288 mB | 20 s | 600 kW electric | — |
@@ -814,6 +816,14 @@ Hammers ingots into plates with low-pressure steam; no shaft and no electricity 
 | Superalloy Ingot ×1 + Low-Pressure Steam 100 mB | Superalloy Plate ×1 | 3 s | — | — |
 | Tin Ingot ×1 + Low-Pressure Steam 100 mB | Tin Plate ×1 | 3 s | — | — |
 | Zinc Ingot ×1 + Low-Pressure Steam 100 mB | Zinc Plate ×1 | 3 s | — | — |
+
+## Stationary Mining Rig
+
+A modular multiblock miner positioned beside an ore deposit. Configure its box via PLC (`.x0`/`.x1`/`.z0`/`.z1` up to ±16 blocks, `.ymin`/`.ymax` down to bedrock) and mode (`.mode = 0` selective mining of `#c:ores` and limestone; `.mode = 1` full excavation routing waste rock to the byproduct output port). Installing 1–4 drill segments sets the break rate (1–4 blocks/tick). Draws electric or mechanical energy by block hardness, wears cutter picks replaced through a maintenance port, and halts with a flooded alert on fluid sources until drained.
+
+- Structure: Modular: head + drill 1–4 + tail, cross-section 3×3; controller: Stationary Mining Rig Controller
+- Ports: Item 1–3, Energy 0–1, Shaft 0–1, Maintenance 0–1, Data 0–1
+- Wear part: Cutter Pick ×4, lasts 1000 batches
 
 ## Hand Crusher (single block)
 

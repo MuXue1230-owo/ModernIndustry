@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/orientable",
+  "textures": {
+    "top": "mi:block/machine_casing",
+    "front": "mi:block/mining_rig_controller_front_active",
+    "side": "mi:block/machine_casing"
+  }
+}

@@ -39,6 +39,7 @@ public final class MiCommon {
         MiApi.structures().registerLogicType(io.github.muxue1230.mi.machines.logic.MachiningCenterLogic.TYPE, io.github.muxue1230.mi.machines.logic.MachiningCenterLogic::new);
         MiApi.structures().registerLogicType(io.github.muxue1230.mi.machines.logic.AssemblyStationLogic.TYPE, io.github.muxue1230.mi.machines.logic.AssemblyStationLogic::new);
         MiApi.structures().registerLogicType(io.github.muxue1230.mi.machines.logic.OilPumpLogic.TYPE, io.github.muxue1230.mi.machines.logic.OilPumpLogic::new);
+        MiApi.structures().registerLogicType(io.github.muxue1230.mi.machines.logic.MiningRigLogic.TYPE, io.github.muxue1230.mi.machines.logic.MiningRigLogic::new);
         MiApi.structures().registerLogicType(io.github.muxue1230.mi.machines.logic.SeawaterIntakeLogic.TYPE, io.github.muxue1230.mi.machines.logic.SeawaterIntakeLogic::new);
         MiApi.structures().registerLogicType(io.github.muxue1230.mi.machines.logic.SteamEngineLogic.TYPE, io.github.muxue1230.mi.machines.logic.SteamEngineLogic::new);
     }

@@ -1,0 +1,39 @@
+{
+  "name": "Hand Crusher",
+  "icon": "mi:hand_crusher",
+  "category": "mi:facilities",
+  "sortnum": 55,
+  "pages": [
+    {
+      "type": "patchouli:spotlight",
+      "item": "mi:hand_crusher",
+      "title": "Hand Crusher",
+      "link_recipe": false,
+      "text": "Your first machine: put ore on it and right-click the crank until it produces crushed ore. Crushed ore smelts into more ingots than raw ore, so it is worth cranking even by hand."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Automate it later with the jaw crusher."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(l)Recipes$()$(li)Alloy Steel Ingot ×1 → Alloy Steel Dust ×1 (16)$(li)Aluminum Ingot ×1 → Aluminum Dust ×1 (16)$(li)Bauxite ×1 → Crushed Bauxite ×1 + Crushed Bauxite ×1 (50%%) (8)$(li)Brass Ingot ×1 → Brass Dust ×1 (16)$(li)Bronze Ingot ×1 → Bronze Dust ×1 (16)$(li)Cassiterite ×1 → Crushed Tin Ore ×1 + Crushed Tin Ore ×1 (50%%) (8)"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)Chalcopyrite ×1 → Crushed Copper Ore ×1 + Crushed Copper Ore ×1 (50%%) (8)$(li)Cobblestone ×1 → Gravel ×1 (4)$(li)Coke ×1 → Coke Dust ×2 (16)$(li)Copper Ingot ×1 → Copper Dust ×1 (16)$(li)Gravel ×1 → Sand ×1 (4)$(li)Hematite ×1 → Crushed Iron Ore ×1 + Crushed Iron Ore ×1 (50%%) (8)$(li)Iridium Ingot ×1 → Iridium Dust ×1 (16)"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)Iron Ingot ×1 → Iron Dust ×1 (16)$(li)Magnetite ×1 → Crushed Iron Ore ×1 + Crushed Iron Ore ×1 (50%%) (8)$(li)Nickel Ingot ×1 → Nickel Dust ×1 (16)$(li)Platinum Ingot ×1 → Platinum Dust ×1 (16)$(li)Raw Copper ×1 → Crushed Copper Ore ×1 + Crushed Copper Ore ×1 (50%%) (8)$(li)Raw Iron ×1 → Crushed Iron Ore ×1 + Crushed Iron Ore ×1 (50%%) (8)"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)Rhodium Ingot ×1 → Rhodium Dust ×1 (16)$(li)Sphalerite ×1 → Crushed Zinc Ore ×1 + Crushed Zinc Ore ×1 (50%%) (8)$(li)Stainless Steel Ingot ×1 → Stainless Steel Dust ×1 (16)$(li)Steel Ingot ×1 → Steel Dust ×1 (16)$(li)Superalloy Ingot ×1 → Superalloy Dust ×1 (16)$(li)Tin Ingot ×1 → Tin Dust ×1 (16)$(li)Tungsten Ingot ×1 → Tungsten Dust ×1 (16)"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)Zinc Ingot ×1 → Zinc Dust ×1 (16)"
+    }
+  ]
+}

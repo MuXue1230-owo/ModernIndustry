@@ -1,4 +1,4 @@
-"""可自动化检查：除了采矿（矿石、原版原料的采集，待 M3 取消豁免），每条生产链与易损件检修能不能全自动跑。
+"""可自动化检查：全部生产链、采矿（M3 取消采矿豁免）与易损件检修（M2 取消检修豁免）能不能全自动跑。
 
 在可达性检查（reachability_check.py）第 4 轮的基础上，把「只能玩家手动做」的路去掉再推一遍：
   - 手摇破碎机、手工装配台不算（要玩家摇、要玩家点）；
@@ -7,7 +7,9 @@
     用电要电端口，用机械能要轴端口，用热要热端口或燃料能从端口进；
   - 工作台配方算（原版合成器能自动合成），熔炉配方算（漏斗）；
   - 检修全自动化（M2 取消检修豁免）：每座带耗损件的设施都必须可装维护口（maintenance），
-    维护口本身及所有耗损件替换物都必须有全自动产线。
+    维护口本身及所有耗损件替换物都必须有全自动产线；
+  - 采矿全自动化（M3 取消采矿豁免）：校验固定式采掘机组（mining_rig）可全自动制造且配齐端口，
+    且 mi:mining_targets 覆盖 #c:ores（含全部 MI 矿石与原版矿石）及 mi:limestone。
 海晶取水格栅装上后海水泵不再附着，不需要人去清。
 """
 import os
@@ -19,8 +21,8 @@ import reachability_check as rc  # noqa: E402
 MANUAL_HOSTS = {"mi:hand_crusher", "mi:hand_assembly_bench"}
 # 流水线工艺：原料从哪座设施进、产物从哪座出
 LINE_IN, LINE_OUT = "caster", ("coiler", "flying_shear")
-# 逻辑里机械能不够时改用电的设施（OilPumpLogic：轴或电都行）
-ELECTRIC_FOR_MECHANICAL = {"oil_pump"}
+# 逻辑里机械能不够时改用电的设施（OilPumpLogic / MiningRigLogic：轴或电都行）
+ELECTRIC_FOR_MECHANICAL = {"oil_pump", "mining_rig"}
 
 
 def port_types(name):
@@ -153,6 +155,30 @@ def check_maintenance(auto):
     return errors, len(wear_hosts)
 
 
+def check_mining(auto):
+    """M3：取消采矿豁免——校验固定式采掘机组、钻杆模块、截齿可全自动生产，且 mining_targets 标签覆盖 #c:ores 与 mi:limestone。"""
+    errors = []
+    if "mining_rig" not in rc.STRUCTURES:
+        return ["缺少固定式采掘机组结构定义 mining_rig.json"]
+    if not auto.built("mining_rig"):
+        errors.append("固定式采掘机组 mining_rig 无法全自动建造")
+    pts = port_types("mining_rig")
+    if "item" not in pts or not ({"energy", "shaft"} & pts) or "maintenance" not in pts:
+        errors.append(f"固定式采掘机组端口不完整：{sorted(pts)}")
+    for req in ("mi:mining_rig_controller", "mi:mining_drill_module", "mi:cutter_pick"):
+        if not auto.ok(req):
+            errors.append(f"采掘机组构件 {req} 无法全自动生产")
+    raw_targets = rc.BLOCK_TAGS.get("mi:mining_targets", [])
+    if "#c:ores" not in raw_targets:
+        errors.append("标签 mi:mining_targets 缺少 #c:ores")
+    if "mi:limestone" not in raw_targets:
+        errors.append("标签 mi:mining_targets 缺少 mi:limestone")
+    expanded = rc.expand("mi:mining_targets", rc.BLOCK_TAGS)
+    if len(expanded) < 15:
+        errors.append(f"标签 mi:mining_targets 展开覆盖矿石过少（仅 {len(expanded)} 项）")
+    return errors
+
+
 def main():
     recipes = rc.read_recipes()
     targets = rc.products(recipes)
@@ -160,12 +186,16 @@ def main():
     auto = AutoWorld().run(recipes)
     gap = sorted((targets & full.have) - auto.have)
     maint_errors, maint_hosts = check_maintenance(auto)
+    mining_errors = check_mining(auto)
     print(f"== 可自动化：第 4 轮能做的 {len(targets & full.have)} 项 MI 产物里，自动化做得出 {len(targets & auto.have)} 项")
     print(f"   做不出 {len(gap)} 项" + ("" if gap else "，通过"))
     for t in gap:
         print(f"   ✗ {t}  ←  {'; '.join(why(auto, t, recipes))}")
     print(f"== 自动检修（维护口）：核查 {maint_hosts} 座带耗损件设施及全部备件产线，缺口 {len(maint_errors)} 项" + ("" if maint_errors else "，通过"))
     for e in maint_errors:
+        print(f"   ✗ {e}")
+    print(f"== 自动采矿（固定式采掘机组）：核查结构、备件与 mining_targets 标签，缺口 {len(mining_errors)} 项" + ("" if mining_errors else "，通过"))
+    for e in mining_errors:
         print(f"   ✗ {e}")
     manual, hand = [], 0
     for r in recipes:
@@ -182,7 +212,7 @@ def main():
     print("\n".join(manual))
     if hand:
         print(f"   （另有 {hand} 条手摇破碎配方，产物都能在颚式破碎机里做，不列）")
-    sys.exit(1 if (gap or maint_errors) else 0)
+    sys.exit(1 if (gap or maint_errors or mining_errors) else 0)
 
 
 def why(w, target, recipes):

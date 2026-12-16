@@ -19,7 +19,17 @@
    1
   ],
   [
+   2,
+   2,
+   3
+  ],
+  [
    3,
+   2,
+   3
+  ],
+  [
+   4,
    2,
    3
   ]
@@ -40,7 +50,7 @@
    "at": "controller"
   },
   {
-   "en": "Casing in the green frames may be swapped for ports: Item 0–2, Shaft 1",
+   "en": "Casing in the green frames may be swapped for ports: Item 0–2, Shaft 1, Maintenance 0–1",
    "at": "ports"
   },
   {

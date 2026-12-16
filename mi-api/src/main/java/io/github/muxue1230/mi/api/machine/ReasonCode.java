@@ -30,6 +30,8 @@ public record ReasonCode(ResourceLocation id) {
     public static final ReasonCode CHUNK_UNLOADED = of("chunk_unloaded");
     /** 正在通过维护口或人工更换易损件（0.7.0 新增）。 */
     public static final ReasonCode MAINTENANCE = of("maintenance");
+    /** 采掘范围遇到流体源方块（0.7.0 新增）。 */
+    public static final ReasonCode FLOODED = of("flooded");
 
     public static ReasonCode of(String path) {
         return new ReasonCode(MiConstants.id(path));

@@ -226,6 +226,10 @@ public final class MiItems {
     public static final RegistryRef<Item> WORN_DRAWING_DIE = simple("worn_drawing_die");
     public static final RegistryRef<Item> WORN_ROLL = simple("worn_roll");
     public static final RegistryRef<Item> WORN_TURBINE_BLADE = simple("worn_turbine_blade");
+    /** 固定式采掘机组截齿及废件（M3）。 */
+    public static final RegistryRef<Item> CUTTER_PICK = simple("cutter_pick");
+    public static final RegistryRef<Item> CARBIDE_CUTTER_PICK = simple("carbide_cutter_pick");
+    public static final RegistryRef<Item> WORN_CUTTER_PICK = simple("worn_cutter_pick");
 
     private MiItems() {}
 

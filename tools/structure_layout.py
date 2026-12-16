@@ -24,11 +24,11 @@ FACILITIES = ["brick_furnace", "coke_oven", "blast_furnace", "hot_stove", "conve
               "rectifier_station", "inverter_station", "grid_forming_inverter", "dcdc_converter", "hvdc_converter_station",
               "heat_treatment_furnace", "forge_press", "drawing_bench",
               "flue_gas_scrubber", "water_treatment_plant", "tailings_pond", "cubic_press", "seawater_intake", "reverse_engineering_lab",
-              "steam_engine", "steam_hammer"]
+              "steam_engine", "steam_hammer", "mining_rig"]
 
 PORT_NAMES = {"item": ("Item", "物品"), "fluid": ("Fluid", "流体"), "energy": ("Energy", "能源"),
               "shaft": ("Shaft", "机械轴"), "link": ("Line link", "产线连接"), "data": ("Data", "数据"),
-              "heat": ("Heat", "热量")}
+              "heat": ("Heat", "热量"), "maintenance": ("Maintenance", "维护")}
 
 
 def load(name):

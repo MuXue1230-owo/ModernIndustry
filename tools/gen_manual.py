@@ -23,7 +23,7 @@ ORDER = ["brick_furnace", "coke_oven", "blast_furnace", "hot_stove", "converter"
               "rectifier_station", "inverter_station", "grid_forming_inverter", "dcdc_converter", "hvdc_converter_station",
               "heat_treatment_furnace", "forge_press", "drawing_bench",
               "flue_gas_scrubber", "water_treatment_plant", "tailings_pond", "cubic_press", "seawater_intake", "reverse_engineering_lab",
-              "steam_engine", "steam_hammer"]
+              "steam_engine", "steam_hammer", "mining_rig"]
 
 
 def load_lang(code):

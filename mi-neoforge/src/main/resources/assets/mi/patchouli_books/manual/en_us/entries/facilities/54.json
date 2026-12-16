@@ -1,39 +1,57 @@
 {
-  "name": "Hand Crusher",
-  "icon": "mi:hand_crusher",
+  "name": "Stationary Mining Rig",
+  "icon": "mi:mining_rig_controller",
   "category": "mi:facilities",
   "sortnum": 54,
   "pages": [
     {
       "type": "patchouli:spotlight",
-      "item": "mi:hand_crusher",
-      "title": "Hand Crusher",
+      "item": "mi:mining_rig_controller",
+      "title": "Stationary Mining Rig",
       "link_recipe": false,
-      "text": "Your first machine: put ore on it and right-click the crank until it produces crushed ore. Crushed ore smelts into more ingots than raw ore, so it is worth cranking even by hand."
+      "text": "A modular multiblock miner positioned beside an ore deposit."
     },
     {
       "type": "patchouli:text",
-      "text": "Automate it later with the jaw crusher."
+      "text": "Configure its box via PLC ($(2).x0$()/$(2).x1$()/$(2).z0$()/$(2).z1$() up to ±16 blocks, $(2).ymin$()/$(2).ymax$() down to bedrock) and mode ($(2).mode = 0$() selective mining of $(2)#c:ores$() and limestone; $(2).mode = 1$() full excavation routing waste rock to the byproduct output port). Installing 1–4 drill segments sets the break rate (1–4 blocks/tick). Draws electric or mechanical energy by block hardness, wears cutter picks replaced through a maintenance port, "
     },
     {
       "type": "patchouli:text",
-      "text": "$(l)Recipes$()$(li)Alloy Steel Ingot ×1 → Alloy Steel Dust ×1 (16)$(li)Aluminum Ingot ×1 → Aluminum Dust ×1 (16)$(li)Bauxite ×1 → Crushed Bauxite ×1 + Crushed Bauxite ×1 (50%%) (8)$(li)Brass Ingot ×1 → Brass Dust ×1 (16)$(li)Bronze Ingot ×1 → Bronze Dust ×1 (16)$(li)Cassiterite ×1 → Crushed Tin Ore ×1 + Crushed Tin Ore ×1 (50%%) (8)"
+      "text": "and halts with a flooded alert on fluid sources until drained.$(li)Structure: Modular: head + drill 1–4 + tail, cross-section 3×3; controller: Stationary Mining Rig Controller$(li)Ports: Item 1–3, Energy 0–1, Shaft 0–1, Maintenance 0–1, Data 0–1$(li)Wear part: Cutter Pick ×4, lasts 1000 batches"
     },
     {
-      "type": "patchouli:text",
-      "text": "$(li)Chalcopyrite ×1 → Crushed Copper Ore ×1 + Crushed Copper Ore ×1 (50%%) (8)$(li)Cobblestone ×1 → Gravel ×1 (4)$(li)Coke ×1 → Coke Dust ×2 (16)$(li)Copper Ingot ×1 → Copper Dust ×1 (16)$(li)Gravel ×1 → Sand ×1 (4)$(li)Hematite ×1 → Crushed Iron Ore ×1 + Crushed Iron Ore ×1 (50%%) (8)$(li)Iridium Ingot ×1 → Iridium Dust ×1 (16)"
-    },
-    {
-      "type": "patchouli:text",
-      "text": "$(li)Iron Ingot ×1 → Iron Dust ×1 (16)$(li)Magnetite ×1 → Crushed Iron Ore ×1 + Crushed Iron Ore ×1 (50%%) (8)$(li)Nickel Ingot ×1 → Nickel Dust ×1 (16)$(li)Platinum Ingot ×1 → Platinum Dust ×1 (16)$(li)Raw Copper ×1 → Crushed Copper Ore ×1 + Crushed Copper Ore ×1 (50%%) (8)$(li)Raw Iron ×1 → Crushed Iron Ore ×1 + Crushed Iron Ore ×1 (50%%) (8)"
-    },
-    {
-      "type": "patchouli:text",
-      "text": "$(li)Rhodium Ingot ×1 → Rhodium Dust ×1 (16)$(li)Sphalerite ×1 → Crushed Zinc Ore ×1 + Crushed Zinc Ore ×1 (50%%) (8)$(li)Stainless Steel Ingot ×1 → Stainless Steel Dust ×1 (16)$(li)Steel Ingot ×1 → Steel Dust ×1 (16)$(li)Superalloy Ingot ×1 → Superalloy Dust ×1 (16)$(li)Tin Ingot ×1 → Tin Dust ×1 (16)$(li)Tungsten Ingot ×1 → Tungsten Dust ×1 (16)"
-    },
-    {
-      "type": "patchouli:text",
-      "text": "$(li)Zinc Ingot ×1 → Zinc Dust ×1 (16)"
+      "type": "patchouli:multiblock",
+      "name": "Stationary Mining Rig",
+      "enable_visualize": true,
+      "multiblock": {
+        "mapping": {
+          "A": "mi:machine_casing",
+          "0": "mi:mining_rig_controller[facing=south]",
+          "B": "mi:steel_frame",
+          "C": "mi:mining_drill_module"
+        },
+        "pattern": [
+          [
+            "BBB",
+            "BCB",
+            "BBB",
+            "BBB"
+          ],
+          [
+            "AAA",
+            "B B",
+            "A A",
+            "A0A"
+          ],
+          [
+            "AAA",
+            "ACA",
+            "AAA",
+            "AAA"
+          ]
+        ]
+      },
+      "text": "Port cells are drawn as casing; swap in ports as needed; 1 middle section drawn, up to 4 allowed."
     }
   ]
 }

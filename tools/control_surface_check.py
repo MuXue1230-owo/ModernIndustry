@@ -85,6 +85,8 @@ USE_ITEM_REGISTRY = {
         ("networked", "MaintenanceTarget", ["requestMaintenance"]),
     "mi-machines/src/main/java/io/github/muxue1230/mi/machines/line/LineStationLogic.java":
         ("networked", "MaintenanceTarget", ["requestMaintenance", "ROLL"]),
+    "mi-machines/src/main/java/io/github/muxue1230/mi/machines/logic/MiningRigLogic.java":
+        ("networked", "MaintenanceTarget", ["requestMaintenance", "X0", "MODE"]),
 
     # 非配置交互（命名牌、装料、书/程序卡、早期手动设施、通用转发）
     "mi-machines/src/main/java/io/github/muxue1230/mi/machines/transport/HandCrusherBlock.java":

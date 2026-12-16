@@ -273,6 +273,10 @@ public final class MiBlocks {
     public static final RegistryRef<io.github.muxue1230.mi.machines.module.MachineModuleBlock> FIVE_AXIS_SPINDLE =
             module("five_axis_spindle", Map.of(StructureCapability.operation(io.github.muxue1230.mi.api.MiConstants.id("milling")), 2L));
 
+    /** 固定式采掘机组（M3）：控制器与模块化钻杆/截割头段。 */
+    public static final RegistryRef<ControllerBlock> MINING_RIG_CONTROLLER = controller("mining_rig_controller");
+    public static final RegistryRef<CasingBlock> MINING_DRILL_MODULE = casing("mining_drill_module", MapColor.COLOR_GRAY, SoundType.METAL, 5f);
+
     private MiBlocks() {}
 
     private static RegistryRef<ControllerBlock> controller(String name) {

@@ -102,6 +102,7 @@ public final class MachineEffects {
             Map.entry("machining_center_controller", Kind.MECHANICAL),
             Map.entry("assembly_station_controller", Kind.MECHANICAL),
             Map.entry("oil_pump_controller", Kind.MECHANICAL),
+            Map.entry("mining_rig_controller", Kind.MECHANICAL),
             Map.entry("crystal_puller_controller", Kind.CLEAN),
             Map.entry("wafer_fab_controller", Kind.CLEAN));
 

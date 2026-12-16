@@ -100,6 +100,24 @@ public interface MiPlatform {
     /** 流体的显示名。 */
     net.minecraft.network.chat.Component fluidName(net.minecraft.world.level.material.Fluid fluid);
 
+    /** 机器（假玩家）破坏方块的结果。 */
+    enum BreakStatus { BROKEN, DENIED, SKIPPED }
+
+    record BreakResult(BreakStatus status, java.util.List<net.minecraft.world.item.ItemStack> drops) {
+        public static final BreakResult DENIED = new BreakResult(BreakStatus.DENIED, java.util.List.of());
+        public static final BreakResult SKIPPED = new BreakResult(BreakStatus.SKIPPED, java.util.List.of());
+    }
+
+    /**
+     * 以指定假玩家身份触发破坏事件并采集方块掉落（不生成世界掉落物实体，避免实体卡顿）。
+     * 若被领地/权限模组取消事件则返回 {@link BreakResult#DENIED}；不可破坏或有方块实体返回 {@link BreakResult#SKIPPED}。
+     */
+    default BreakResult breakBlockAsMachine(net.minecraft.server.level.ServerLevel level, BlockPos pos,
+                                            com.mojang.authlib.GameProfile profile,
+                                            net.minecraft.world.item.ItemStack simulatedTool) {
+        return BreakResult.SKIPPED;
+    }
+
     final class Holder {
         private static final MiPlatform INSTANCE = ServiceLoader.load(MiPlatform.class, MiPlatform.class.getClassLoader())
                 .findFirst()

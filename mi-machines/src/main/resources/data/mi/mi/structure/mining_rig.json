@@ -1,0 +1,112 @@
+{
+  "kind": "modular",
+  "controller": "mi:mining_rig_controller",
+  "keys": {
+    "C": "mi:machine_casing",
+    "F": "mi:steel_frame",
+    "D": "mi:mining_drill_module",
+    "P": {
+      "port": [
+        "item",
+        "energy",
+        "shaft",
+        "maintenance",
+        "data"
+      ],
+      "else": "mi:machine_casing"
+    }
+  },
+  "head": [
+    [
+      "CCC",
+      "CCC"
+    ],
+    [
+      "P@P",
+      "P.P"
+    ],
+    [
+      "FFF",
+      "FFF"
+    ]
+  ],
+  "segments": [
+    {
+      "name": "drill",
+      "layers": [
+        [
+          "CDC"
+        ],
+        [
+          "F.F"
+        ],
+        [
+          "FDF"
+        ]
+      ],
+      "min": 1,
+      "max": 4
+    }
+  ],
+  "tail": [
+    [
+      "CCC"
+    ],
+    [
+      "PPP"
+    ],
+    [
+      "FFF"
+    ]
+  ],
+  "ports": {
+    "item": {
+      "min": 1,
+      "max": 3
+    },
+    "energy": {
+      "min": 0,
+      "max": 1
+    },
+    "shaft": {
+      "min": 0,
+      "max": 1
+    },
+    "maintenance": {
+      "min": 0,
+      "max": 1
+    },
+    "data": {
+      "min": 0,
+      "max": 1
+    }
+  },
+  "logic": "mi:mining_rig",
+  "parameters": {
+    "radius": 16,
+    "base_energy": 4000,
+    "wear": [
+      {
+        "part": "cutter_pick",
+        "life": 1000,
+        "per": "batch",
+        "replace": {
+          "item": "mi:cutter_pick",
+          "count": 4,
+          "alternatives": [
+            {
+              "item": "mi:carbide_cutter_pick",
+              "life": 3.0
+            }
+          ]
+        },
+        "swap": {
+          "hot": false,
+          "seconds": 20,
+          "scrap": "mi:worn_cutter_pick",
+          "scrap_count": 4
+        }
+      }
+    ]
+  }
+}

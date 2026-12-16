@@ -1,0 +1,27 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "FBF",
+    "PMP",
+    "FBF"
+  ],
+  "key": {
+    "F": {
+      "item": "mi:steel_frame"
+    },
+    "B": {
+      "item": "mi:shaft"
+    },
+    "P": {
+      "item": "mi:cutter_pick"
+    },
+    "M": {
+      "item": "mi:machine_casing"
+    }
+  },
+  "result": {
+    "id": "mi:mining_drill_module",
+    "count": 1
+  }
+}

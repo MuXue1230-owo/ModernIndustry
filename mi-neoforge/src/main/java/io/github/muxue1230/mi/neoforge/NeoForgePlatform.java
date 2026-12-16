@@ -181,6 +181,23 @@ public final class NeoForgePlatform implements MiPlatform {
         return fluid.getFluidType().getDescription();
     }
 
+    @Override
+    public BreakResult breakBlockAsMachine(net.minecraft.server.level.ServerLevel level, BlockPos pos,
+                                           com.mojang.authlib.GameProfile profile,
+                                           net.minecraft.world.item.ItemStack simulatedTool) {
+        BlockState state = level.getBlockState(pos);
+        if (state.isAir() || !state.getFluidState().isEmpty() || state.getDestroySpeed(level, pos) < 0 || level.getBlockEntity(pos) != null) {
+            return BreakResult.SKIPPED;
+        }
+        var fp = net.neoforged.neoforge.common.util.FakePlayerFactory.get(level, profile);
+        var event = new net.neoforged.neoforge.event.level.BlockEvent.BreakEvent(level, pos, state, fp);
+        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.post(event);
+        if (event.isCanceled()) return BreakResult.DENIED;
+        List<net.minecraft.world.item.ItemStack> drops = Block.getDrops(state, level, pos, null, fp, simulatedTool);
+        level.setBlock(pos, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+        return new BreakResult(BreakStatus.BROKEN, drops);
+    }
+
     private static final class NeoRegistrar<T> implements Registrar<T> {
         private final DeferredRegister<T> register;
         private final List<Ref<T, ? extends T>> entries = new ArrayList<>();
