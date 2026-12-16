@@ -75,6 +75,8 @@ public final class PlcVm {
 
     private PlcProgram program = PlcProgram.EMPTY;
     private PlcBytecode bytecode = PlcBytecode.EMPTY;
+    /** 声明式大数组扁平格存储（规格 §3.6.5：按格编号寻址，避免数千元素拼接字符串键）。 */
+    private final Map<String, double[]> declaredArrayBuffers = new LinkedHashMap<>();
 
     // 显式字节码执行状态（可暂停/序列化骨架）
     private double[] stack = new double[INITIAL_STACK];
@@ -207,13 +209,23 @@ public final class PlcVm {
         }
     }
 
-    /** 换程序：编译字节码，保留同名变量的值，补上初值，顺序功能图没有活动步时激活初始步。 */
+    /** 换程序：编译字节码，保留同名变量的值，分配声明式数组缓冲区，补上初值，顺序功能图没有活动步时激活初始步。 */
     public void load(PlcProgram p) {
         program = p == null ? PlcProgram.EMPTY : p;
         bytecode = PlcCompiler.compile(program);
         if (locals.length < bytecode.localCount() + 16) {
             locals = new double[Math.max(32, bytecode.localCount() + 16)];
         }
+        // 分配或保留声明式数组（长度 > ARRAY_SIZE 或显式声明）
+        Map<String, double[]> nextArrays = new LinkedHashMap<>();
+        for (var e : program.arrays().entrySet()) {
+            double[] prev = declaredArrayBuffers.get(e.getKey());
+            int sz = e.getValue().size();
+            if (prev != null && prev.length == sz) nextArrays.put(e.getKey(), prev);
+            else nextArrays.put(e.getKey(), new double[sz]);
+        }
+        declaredArrayBuffers.clear();
+        declaredArrayBuffers.putAll(nextArrays);
         program.initialValues().forEach(mem::putIfAbsent);
         if (!program.steps().isEmpty() && program.steps().stream().noneMatch(s -> truth(mem.getOrDefault(s.name() + ".X", 0.0)))) {
             for (Step s : program.steps()) {
@@ -227,8 +239,70 @@ public final class PlcVm {
 
     public void reset() {
         mem.clear();
+        declaredArrayBuffers.clear();
         callStates.clear();
         load(program);
+    }
+
+    /** 持久化扁平数组缓冲区（大数组只写非零元素以节省 NBT 空间）。 */
+    public CompoundTag saveArrays() {
+        CompoundTag root = new CompoundTag();
+        for (var e : declaredArrayBuffers.entrySet()) {
+            double[] arr = e.getValue();
+            boolean any = false;
+            for (double v : arr) if (v != 0.0) { any = true; break; }
+            if (!any) continue;
+            CompoundTag sub = new CompoundTag();
+            sub.putInt("len", arr.length);
+            net.minecraft.nbt.ListTag entries = new net.minecraft.nbt.ListTag();
+            for (int i = 0; i < arr.length; i++) {
+                if (arr[i] != 0.0) {
+                    CompoundTag cell = new CompoundTag();
+                    cell.putInt("i", i);
+                    cell.putDouble("v", arr[i]);
+                    entries.add(cell);
+                }
+            }
+            sub.put("nz", entries);
+            root.put(e.getKey(), sub);
+        }
+        return root;
+    }
+
+    public void loadArrays(CompoundTag root) {
+        if (root == null) return;
+        for (String name : root.getAllKeys()) {
+            double[] buf = declaredArrayBuffers.get(name);
+            if (buf == null) continue;
+            CompoundTag sub = root.getCompound(name);
+            net.minecraft.nbt.ListTag entries = sub.getList("nz", net.minecraft.nbt.Tag.TAG_COMPOUND);
+            for (int k = 0; k < entries.size(); k++) {
+                CompoundTag cell = entries.getCompound(k);
+                int idx = cell.getInt("i");
+                if (idx >= 0 && idx < buf.length) buf[idx] = cell.getDouble("v");
+            }
+        }
+    }
+
+    /** 读取指定数组在逻辑下标 idx 处的值（供测试与调试查看）。 */
+    public double readArrayValue(String name, int idx) {
+        PlcProgram.ArrayDecl decl = program.arrays().get(name);
+        if (decl != null) {
+            int off = idx - decl.lo();
+            double[] buf = declaredArrayBuffers.get(name);
+            if (buf != null && off >= 0 && off < buf.length) return buf[off];
+        }
+        return mem.getOrDefault(name + "[" + idx + "]", 0.0);
+    }
+
+    /** 当前 RAM 占用格数（声明式数组总长 + 标量/隐式数组变量格数，不含内部 $ 辅助键）。 */
+    public int usedRamCells() {
+        int cells = 0;
+        for (double[] buf : declaredArrayBuffers.values()) cells += buf.length;
+        for (String k : mem.keySet()) {
+            if (!k.contains("$")) cells++;
+        }
+        return Math.max(cells, program.staticRamCells());
     }
 
     /** 执行一次扫描。dtSeconds：距上次扫描的时间。 */
@@ -426,21 +500,39 @@ public final class PlcVm {
 
     // ---------------- 读写变量与数组 ----------------
 
-    private String arrSlot(String name, double rawIdx) {
-        double d = Math.rint(rawIdx);
-        if (Double.isNaN(d) || d < 0 || d >= PlcProgram.ARRAY_SIZE) throw INDEX_FAULT;
-        return name + "[" + (int) d + "]";
-    }
-
     private double readArr(String name, double rawIdx) {
-        String k = arrSlot(name, rawIdx);
+        double d = Math.rint(rawIdx);
+        PlcProgram.ArrayDecl decl = program.arrays().get(name);
+        int lo = decl != null ? decl.lo() : 0;
+        int hi = decl != null ? decl.hi() : PlcProgram.ARRAY_SIZE - 1;
+        if (Double.isNaN(d) || d < lo || d > hi) throw INDEX_FAULT;
+        int idx = (int) d;
+        String k = name + "[" + idx + "]";
         Double f = forced.get(k);
-        return f != null ? f : mem.getOrDefault(k, 0.0);
+        if (f != null) return f;
+        // 大数组走扁平 double[] 避免数千条字符串键污染 mem；≤64 格且无声明的小数组仍保持 mem 同步兼容旧单测
+        if (decl != null && decl.size() > PlcProgram.ARRAY_SIZE) {
+            double[] buf = declaredArrayBuffers.get(name);
+            return buf != null ? buf[idx - lo] : 0.0;
+        }
+        return mem.getOrDefault(k, 0.0);
     }
 
     private void writeArr(String name, double rawIdx, double v) {
-        String k = arrSlot(name, rawIdx);
-        mem.put(k, forced.getOrDefault(k, v));
+        double d = Math.rint(rawIdx);
+        PlcProgram.ArrayDecl decl = program.arrays().get(name);
+        int lo = decl != null ? decl.lo() : 0;
+        int hi = decl != null ? decl.hi() : PlcProgram.ARRAY_SIZE - 1;
+        if (Double.isNaN(d) || d < lo || d > hi) throw INDEX_FAULT;
+        int idx = (int) d;
+        String k = name + "[" + idx + "]";
+        double val = forced.getOrDefault(k, v);
+        if (decl != null && decl.size() > PlcProgram.ARRAY_SIZE) {
+            double[] buf = declaredArrayBuffers.get(name);
+            if (buf != null) buf[idx - lo] = val;
+            return;
+        }
+        mem.put(k, val);
     }
 
     private static String refKey(String name, @Nullable String field) {

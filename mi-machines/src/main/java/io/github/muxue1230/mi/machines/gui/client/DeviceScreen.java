@@ -82,8 +82,9 @@ public class DeviceScreen extends net.minecraft.client.gui.screens.inventory.Abs
         diagramShown = diagram() != null;
         // 有程序图的设备（PLC）：编辑器按钮旁边放「程序图」按钮，打开全屏的图
         if (diagramShown) {
+            int btnY = menu.deviceSlots() > 0 ? topPos + 96 : topPos + 77;
             addRenderableWidget(Button.builder(Component.translatable("mi.plc.diagram_button"),
-                    b -> minecraft.setScreen(new PlcDiagramScreen(this))).bounds(leftPos + 106, topPos + 77, 55, 14).build());
+                    b -> minecraft.setScreen(new PlcDiagramScreen(this))).bounds(leftPos + 106, btnY, 55, 14).build());
         }
         buttonKey = "";
         buttons.clear();
@@ -105,18 +106,22 @@ public class DeviceScreen extends net.minecraft.client.gui.screens.inventory.Abs
         }
         Component hint = parse(w.getString("hint"));
         if (multi) {
-            var box = new net.minecraft.client.gui.components.MultiLineEditBox(font, leftPos + 7, topPos + 17, 162, 56, hint, hint);
+            boolean slotted = menu.deviceSlots() > 0;
+            int boxY = slotted ? topPos + 41 : topPos + 17;
+            int boxH = slotted ? 52 : 56;
+            int btnY = slotted ? topPos + 96 : topPos + 77;
+            var box = new net.minecraft.client.gui.components.MultiLineEditBox(font, leftPos + 7, boxY, 162, boxH, hint, hint);
             box.setCharacterLimit(io.github.muxue1230.mi.machines.gui.DeviceTextPayload.MAX);
             box.setValue(w.getString("text"));
             editors.put(id, addRenderableWidget(box));
             boolean hasPlcMeta = menu.data().contains("plc_meta");
             int saveW = diagram() != null ? 44 : (hasPlcMeta ? 64 : 80);
             addRenderableWidget(Button.builder(Component.translatable("mi.gui.save"), b -> sendText(id, box.getValue()))
-                    .bounds(leftPos + 7, topPos + 77, saveW, 14).build());
+                    .bounds(leftPos + 7, btnY, saveW, 14).build());
             if (hasPlcMeta) {
                 addRenderableWidget(Button.builder(Component.translatable("mi.plc.editor_button"),
                                 b -> minecraft.setScreen(new PlcEditorScreen(this)))
-                        .bounds(leftPos + 7 + saveW + 2, topPos + 77, 50, 14).build());
+                        .bounds(leftPos + 7 + saveW + 2, btnY, 50, 14).build());
             }
         } else {
             var box = new net.minecraft.client.gui.components.EditBox(font, sideX + 7, cy, contentW() - 14, 14, hint) {
@@ -233,6 +238,16 @@ public class DeviceScreen extends net.minecraft.client.gui.screens.inventory.Abs
         int x = leftPos, y = topPos;
         GuiDraw.panel(g, x, y, imageWidth, imageHeight);
         for (var s : menu.slots) GuiDraw.slot(g, x + s.x, y + s.y);
+        if (menu.deviceSlots() > 0 && menu.data().contains("plc_meta")) {
+            String[] tags = menu.deviceSlots() >= 5
+                    ? new String[]{"ROM", "LIB", "RAM", "RAM", "CPU"}
+                    : new String[]{"ROM", "RAM", "CPU"};
+            for (int i = 0; i < Math.min(tags.length, menu.deviceSlots()); i++) {
+                var s = menu.slots.get(i);
+                int tw = font.width(tags[i]);
+                g.drawString(font, tags[i], x + s.x + (16 - tw) / 2, y + s.y - 8, 0xFF5A5A5A, false);
+            }
+        }
         double p = menu.data().contains("progress") ? menu.data().getDouble("progress") : -1;
         if (p >= 0) GuiDraw.arrow(g, x + 77, y + 44, p, 0xFFFFFFFF);
         renderSide(g, areaX(), areaY());

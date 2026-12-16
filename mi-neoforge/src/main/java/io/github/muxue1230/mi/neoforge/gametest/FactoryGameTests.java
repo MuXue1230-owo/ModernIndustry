@@ -63,6 +63,7 @@ public final class FactoryGameTests {
         check(h, board.sampleTicks() == 5, "采样间隔应为 5 tick");
         put(h, h.absolutePos(new BlockPos(1, 1, 2)), MiControl.PLC.get().defaultBlockState());
         var p = (PlcBlock.PlcBlockEntity) level.getBlockEntity(h.absolutePos(new BlockPos(1, 1, 2)));
+        PlcGameTests.equipStandard(p);
         p.setProgram("SCAN 2\n[redstone] -> (带1.run := 1)\n[/redstone] -> (带1.run := 0)");
         check(h, p.program().errors().isEmpty(), "程序应无错误：" + p.program().errors());
         h.runAfterDelay(20, () -> {
@@ -108,6 +109,7 @@ public final class FactoryGameTests {
         BlockPos hub = c.west().above();
         put(h, hub, MiControl.FACTORY_CONTROLLER.get().defaultBlockState());
         var p = (PlcBlock.PlcBlockEntity) level.getBlockEntity(hub);
+        PlcGameTests.equipStandard(p);
         check(h, p.orders() != null, "工厂中控应带订单簿");
         p.addOrder("minecraft:gold_ingot 64 1");
         p.addOrder("minecraft:iron_ingot 10 5 30");

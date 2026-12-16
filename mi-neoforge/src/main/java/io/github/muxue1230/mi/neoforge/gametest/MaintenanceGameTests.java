@@ -213,6 +213,7 @@ public final class MaintenanceGameTests {
                 tool.applyNormal(495);
                 put(h, bcPos, MiControl.FACTORY_CONTROLLER.get().defaultBlockState());
                 var fc = (PlcBlock.PlcBlockEntity) h.getLevel().getBlockEntity(bcPos);
+                PlcGameTests.equipStandard(fc);
                 fc.setProgram("""
                         SCAN 4
                         [mc.tool.remaining < 0.1] -> {CALL m CMD := "mi:maintain" DEVICE := "mc" PART := "tool"}

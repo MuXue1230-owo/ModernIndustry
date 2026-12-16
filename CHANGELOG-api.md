@@ -9,7 +9,7 @@
 
 **新增**
 - `machine.MaintenanceTarget`（`@ApiStatus.Experimental`）：多方块设施接入维护口（`mi:maintenance`）与自动换件（PLC `<部件>.replace := 1`、基础控制器 `REPLACE`、工厂中控 `CALL("mi:maintain")`）的统一扩展接口。
-- `multiblock.PortType.MAINTENANCE`（`mi:maintenance`）与 `machine.ReasonCode.MAINTENANCE`（`mi:maintenance`） / `ReasonCode.FLOODED`（`mi:flooded`）。
+- `multiblock.PortType.MAINTENANCE`（`mi:maintenance`）与 `machine.ReasonCode.MAINTENANCE` / `FLOODED` / `HARDWARE` / `POWER`。
 - `machine.WearView` 默认方法：`hotSwap()`、`swapSeconds()`、`lifeFactor()`。
 - `multiblock.StructureLogic.tickWhenStopped(StructureContext, int)` 与 `StructureContext.turnOff(ReasonCode)` / `turnOn()`（`@ApiStatus.Experimental`），支持停机/故障态下的自然冷却、转子惰转与换件倒计时推进。
 

@@ -70,7 +70,7 @@ public record GuiLayout(boolean inMain, int invY, int rows) {
             CompoundTag w = (CompoundTag) t;
             if (w.getString("w").equals("editor") && w.getBoolean("multi")) multi = true;
         }
-        if (multi) return new GuiLayout(false, 104, 0);
+        if (multi) return new GuiLayout(false, specs.isEmpty() ? 104 : 122, 0);
         if (specs.isEmpty()) {
             // 没有物品槽：信息直接排在主面板标题下面
             return new GuiLayout(true, Math.max(40, 18 + deviceContentHeight(widgets, true) + 15), 0);

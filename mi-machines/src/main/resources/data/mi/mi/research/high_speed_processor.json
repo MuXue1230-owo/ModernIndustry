@@ -2,6 +2,9 @@
   "field": "automation",
   "icon": "mi:high_speed_processor",
   "unlocks": [
-    "mi:high_speed_processor"
+    "mi:high_speed_processor",
+    "mi:risc_cpu_2",
+    "mi:cisc_cpu_3",
+    "mi:risc_cpu_3"
   ]
 }

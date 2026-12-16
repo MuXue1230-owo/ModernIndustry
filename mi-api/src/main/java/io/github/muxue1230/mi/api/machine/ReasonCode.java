@@ -32,6 +32,10 @@ public record ReasonCode(ResourceLocation id) {
     public static final ReasonCode MAINTENANCE = of("maintenance");
     /** 采掘范围遇到流体源方块（0.7.0 新增）。 */
     public static final ReasonCode FLOODED = of("flooded");
+    /** PLC 缺少必要硬件部件或容量不足（0.7.0 新增）。 */
+    public static final ReasonCode HARDWARE = of("hardware");
+    /** PLC 欠电或断电（0.7.0 新增）。 */
+    public static final ReasonCode POWER = of("power");
 
     public static ReasonCode of(String path) {
         return new ReasonCode(MiConstants.id(path));

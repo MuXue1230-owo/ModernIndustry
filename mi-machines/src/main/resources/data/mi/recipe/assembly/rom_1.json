@@ -1,0 +1,48 @@
+{
+  "type": "mi:process",
+  "process": "mi:assembly",
+  "item_inputs": [
+    {
+      "ingredient": {
+        "item": "mi:circuit_board"
+      },
+      "count": 1
+    },
+    {
+      "ingredient": {
+        "item": "mi:electronic_component"
+      },
+      "count": 2
+    }
+  ],
+  "item_outputs": [
+    {
+      "result": {
+        "id": "mi:rom_1",
+        "count": 1
+      },
+      "byproduct": false
+    }
+  ],
+  "duration": 60,
+  "energy": {
+    "medium": "mi:electric",
+    "power": 3000
+  },
+  "operations": [
+    {
+      "operation": "mi:soldering",
+      "duration": 60,
+      "part": {
+        "ingredient": {
+          "item": "mi:electronic_component"
+        },
+        "count": 2
+      }
+    },
+    {
+      "operation": "mi:testing",
+      "duration": 60
+    }
+  ]
+}

@@ -118,6 +118,12 @@ public final class MiControl {
                     EHV_BREAKER.get(), UHV_BREAKER.get(), LV_DC_BREAKER.get(), MV_DC_BREAKER.get(),
                     HV_DC_BREAKER.get(), EHV_DC_BREAKER.get(), UHV_DC_BREAKER.get()));
 
+    /** 工作台 ROM 复制特殊配方序列化器（D31）。 */
+    public static final RegistryRef<net.minecraft.world.item.crafting.RecipeSerializer<io.github.muxue1230.mi.machines.control.plc.RomCopyRecipe>>
+            ROM_COPY_SERIALIZER = MiRegistries.RECIPE_SERIALIZERS.register("rom_copy",
+            () -> new net.minecraft.world.item.crafting.SimpleCraftingRecipeSerializer<>(
+                    io.github.muxue1230.mi.machines.control.plc.RomCopyRecipe::new));
+
     private MiControl() {}
 
     static BlockBehaviour.Properties props() {

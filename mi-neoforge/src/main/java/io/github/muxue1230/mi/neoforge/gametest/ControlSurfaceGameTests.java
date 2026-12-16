@@ -174,6 +174,7 @@ public final class ControlSurfaceGameTests {
         arm.setLabel("arm");
 
         var fc = (PlcBlock.PlcBlockEntity) level.getBlockEntity(fcPos);
+        PlcGameTests.equipStandard(fc);
         fc.setProgram("""
                 SCAN 2
                 item := CALL("mi:item_id", ITEM := "minecraft:iron_ingot")

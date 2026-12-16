@@ -24,6 +24,7 @@ public final class MiNeoForgeConfig {
     private static final ModConfigSpec.DoubleValue WEAR_MULTIPLIER;
     private static final ModConfigSpec.IntValue PLC_SCAN_PERIOD;
     private static final ModConfigSpec.IntValue PLC_BUDGET;
+    private static final ModConfigSpec.BooleanValue PLC_REQUIRE_POWER;
     private static final ModConfigSpec.IntValue PORT_ITEMS;
     private static final ModConfigSpec.IntValue PORT_FLUID;
     private static final ModConfigSpec.IntValue DROP_STACKS;
@@ -67,6 +68,8 @@ public final class MiNeoForgeConfig {
                 "instructions past the budget return PENDING and continue next scan.",
                 "每台 PLC 每扫描周期的预算单位：普通指令 1 单位，库存查询按扫描槽位数 ÷ 64 向上取整；",
                 "预算耗尽的指令返回 PENDING，下一周期继续。").defineInRange("budgetPerScan", 1024, 16, 1_048_576);
+        PLC_REQUIRE_POWER = b.comment("Whether PLCs and Factory Controllers require LV electric power to run (default true).",
+                "PLC 与工厂中控是否需要接 LV 电网供电才能运行（默认开启）。").define("requirePower", true);
         b.pop();
         b.comment("Ports", "端口").push("ports");
         PORT_ITEMS = b.comment("Item port external throughput limit: items per tick.", "物品口对外吞吐上限：每 tick 个数。").defineInRange("itemsPerTick", 64, 1, 4_096);
@@ -109,6 +112,7 @@ public final class MiNeoForgeConfig {
         MiServerConfig.wearMultiplier = WEAR_MULTIPLIER.get();
         MiServerConfig.plcScanPeriodTicks = PLC_SCAN_PERIOD.get();
         MiServerConfig.plcBudgetPerScan = PLC_BUDGET.get();
+        MiServerConfig.plcRequirePower = PLC_REQUIRE_POWER.get();
         MiServerConfig.portItemsPerTick = PORT_ITEMS.get();
         MiServerConfig.portFluidPerTick = PORT_FLUID.get();
         MiServerConfig.dropStacksPerTick = DROP_STACKS.get();

@@ -231,7 +231,49 @@ public final class MiItems {
     public static final RegistryRef<Item> CARBIDE_CUTTER_PICK = simple("carbide_cutter_pick");
     public static final RegistryRef<Item> WORN_CUTTER_PICK = simple("worn_cutter_pick");
 
+    /** PLC 硬件部件体系（M5b / D17–D20 / D27–D29）：ROM I–IV、RAM I–III、通用/RISC/CISC CPU。 */
+    public static final RegistryRef<Item> ROM_1 = register("rom_1", () -> new io.github.muxue1230.mi.machines.control.plc.PlcRomItem(
+            io.github.muxue1230.mi.machines.control.plc.PlcHardware.ROM_1, new Item.Properties()));
+    public static final RegistryRef<Item> ROM_2 = register("rom_2", () -> new io.github.muxue1230.mi.machines.control.plc.PlcRomItem(
+            io.github.muxue1230.mi.machines.control.plc.PlcHardware.ROM_2, new Item.Properties()));
+    public static final RegistryRef<Item> ROM_3 = register("rom_3", () -> new io.github.muxue1230.mi.machines.control.plc.PlcRomItem(
+            io.github.muxue1230.mi.machines.control.plc.PlcHardware.ROM_3, new Item.Properties()));
+    public static final RegistryRef<Item> ROM_4 = register("rom_4", () -> new io.github.muxue1230.mi.machines.control.plc.PlcRomItem(
+            io.github.muxue1230.mi.machines.control.plc.PlcHardware.ROM_4, new Item.Properties()));
+
+    public static final RegistryRef<Item> RAM_1 = ram("ram_1", io.github.muxue1230.mi.machines.control.plc.PlcHardware.RAM_1);
+    public static final RegistryRef<Item> RAM_2 = ram("ram_2", io.github.muxue1230.mi.machines.control.plc.PlcHardware.RAM_2);
+    public static final RegistryRef<Item> RAM_3 = ram("ram_3", io.github.muxue1230.mi.machines.control.plc.PlcHardware.RAM_3);
+
+    public static final RegistryRef<Item> CPU_1 = cpu("cpu_1", io.github.muxue1230.mi.machines.control.plc.PlcHardware.CPU_GENERIC_1);
+    public static final RegistryRef<Item> RISC_CPU_2 = cpu("risc_cpu_2", io.github.muxue1230.mi.machines.control.plc.PlcHardware.CPU_RISC_2);
+    public static final RegistryRef<Item> CISC_CPU_3 = cpu("cisc_cpu_3", io.github.muxue1230.mi.machines.control.plc.PlcHardware.CPU_CISC_3);
+    public static final RegistryRef<Item> RISC_CPU_3 = cpu("risc_cpu_3", io.github.muxue1230.mi.machines.control.plc.PlcHardware.CPU_RISC_3);
+
     private MiItems() {}
+
+    private static RegistryRef<Item> ram(String name, io.github.muxue1230.mi.machines.control.plc.PlcHardware.RamSpec spec) {
+        return register(name, () -> new Item(new Item.Properties().stacksTo(16)) {
+            @Override
+            public void appendHoverText(net.minecraft.world.item.ItemStack stack, TooltipContext ctx, java.util.List<net.minecraft.network.chat.Component> tip, net.minecraft.world.item.TooltipFlag flag) {
+                tip.add(net.minecraft.network.chat.Component.translatable("mi.plc.ram.tip", spec.cells(), spec.maxCallDepth(), spec.maxTasks())
+                        .withStyle(net.minecraft.ChatFormatting.GRAY));
+            }
+        });
+    }
+
+    private static RegistryRef<Item> cpu(String name, io.github.muxue1230.mi.machines.control.plc.PlcHardware.CpuSpec spec) {
+        return register(name, () -> new Item(new Item.Properties().stacksTo(16)) {
+            @Override
+            public void appendHoverText(net.minecraft.world.item.ItemStack stack, TooltipContext ctx, java.util.List<net.minecraft.network.chat.Component> tip, net.minecraft.world.item.TooltipFlag flag) {
+                tip.add(net.minecraft.network.chat.Component.translatable("mi.plc.cpu.tip",
+                        spec.isa().id.toUpperCase(java.util.Locale.ROOT), spec.plcBudget(), spec.centralBudget(),
+                        String.format(java.util.Locale.ROOT, "%.1f", spec.idleWatts() / 1000.0),
+                        String.format(java.util.Locale.ROOT, "%.1f", spec.fullWatts() / 1000.0))
+                        .withStyle(net.minecraft.ChatFormatting.GRAY));
+            }
+        });
+    }
 
     private static RegistryRef<Item> register(String name, java.util.function.Supplier<Item> factory) {
         RegistryRef<Item> ref = MiRegistries.ITEMS.register(name, factory);

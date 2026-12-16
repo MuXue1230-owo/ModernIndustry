@@ -49,6 +49,7 @@ public final class ProgramSharingGameTests {
         BlockPos plcPos = h.absolutePos(new BlockPos(4, 2, 1));
         put(h, plcPos, MiControl.FACTORY_CONTROLLER.get().defaultBlockState());
         var plc = (PlcBlock.PlcBlockEntity) h.getLevel().getBlockEntity(plcPos);
+        PlcGameTests.equipStandard(plc);
         plc.setProgram("""
                 #!MI-PLC 1
                 #@name 绑定双路径测试
@@ -87,6 +88,7 @@ public final class ProgramSharingGameTests {
         BlockPos plcPos = h.absolutePos(new BlockPos(4, 2, 1));
         put(h, plcPos, MiControl.PLC.get().defaultBlockState());
         var plc = (PlcBlock.PlcBlockEntity) h.getLevel().getBlockEntity(plcPos);
+        PlcGameTests.equipStandard(plc);
         plc.setProgram("""
                 #!MI-PLC 1
                 #@name 类型校验测试
@@ -120,6 +122,7 @@ public final class ProgramSharingGameTests {
         BlockPos plcPos = h.absolutePos(new BlockPos(4, 2, 2));
         put(h, plcPos, MiControl.PLC.get().defaultBlockState());
         var plc = (PlcBlock.PlcBlockEntity) h.getLevel().getBlockEntity(plcPos);
+        PlcGameTests.equipStandard(plc);
         plc.setProgram(big);
 
         ItemStack card = new ItemStack(io.github.muxue1230.mi.machines.MiItems.PROGRAM_CARD.get());

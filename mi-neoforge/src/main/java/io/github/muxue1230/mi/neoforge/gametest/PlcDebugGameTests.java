@@ -36,6 +36,7 @@ public final class PlcDebugGameTests {
         BlockPos plcPos = h.absolutePos(new BlockPos(1, 1, 2));
         put(h, plcPos, MiControl.PLC.get().defaultBlockState());
         var p = (PlcBlock.PlcBlockEntity) level.getBlockEntity(plcPos);
+        PlcGameTests.equipStandard(p);
         p.setProgram("SCAN 2\n[redstone] -> (带1.run := 1)\n[/redstone] -> (带1.run := 0)\n计数 := 计数 + 1");
         check(h, p.program().errors().isEmpty(), "程序应无错误：" + p.program().errors());
         p.setRunning(false);

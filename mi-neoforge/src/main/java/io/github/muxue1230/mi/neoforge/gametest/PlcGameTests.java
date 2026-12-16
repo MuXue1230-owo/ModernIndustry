@@ -7,12 +7,14 @@ import io.github.muxue1230.mi.api.unit.Temperature;
 import io.github.muxue1230.mi.logistics.MiLogistics;
 import io.github.muxue1230.mi.logistics.port.FluidPortBlockEntity;
 import io.github.muxue1230.mi.machines.MiControl;
+import io.github.muxue1230.mi.machines.MiItems;
 import io.github.muxue1230.mi.machines.control.plc.PlcBlock;
 import io.github.muxue1230.mi.multiblock.block.ControllerBlockEntity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.material.Fluids;
@@ -37,9 +39,18 @@ import static io.github.muxue1230.mi.neoforge.gametest.ProcessGameTests.put;
 public final class PlcGameTests {
     private PlcGameTests() {}
 
+    /** 为测试 PLC / 工厂中控装入标准 ROM/RAM/CPU 并预充 LV 缓冲电量。 */
+    static void equipStandard(PlcBlock.PlcBlockEntity p) {
+        p.setItem(p.mainRomSlot(), new ItemStack(p.central() ? MiItems.ROM_2.get() : MiItems.ROM_1.get()));
+        p.setItem(p.ramSlot1(), new ItemStack(p.central() ? MiItems.RAM_2.get() : MiItems.RAM_1.get()));
+        p.setItem(p.cpuSlot(), new ItemStack(MiItems.CPU_1.get()));
+        p.accept(20_000, 0);
+    }
+
     static PlcBlock.PlcBlockEntity plc(GameTestHelper h, BlockPos rel, String program) {
         put(h, h.absolutePos(rel), MiControl.PLC.get().defaultBlockState());
         var p = (PlcBlock.PlcBlockEntity) h.getLevel().getBlockEntity(h.absolutePos(rel));
+        equipStandard(p);
         p.setProgram(program);
         check(h, p.program().errors().isEmpty(), "程序应无错误：" + p.program().errors());
         return p;

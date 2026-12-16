@@ -2,26 +2,35 @@ package io.github.muxue1230.mi.machines.control.plc;
 
 import io.github.muxue1230.mi.api.MiApi;
 import io.github.muxue1230.mi.api.control.DataLabeled;
+import io.github.muxue1230.mi.api.energy.CurrentType;
+import io.github.muxue1230.mi.api.energy.EnergyMedium;
+import io.github.muxue1230.mi.api.energy.VoltageTier;
 import io.github.muxue1230.mi.api.machine.DataPointSink;
 import io.github.muxue1230.mi.api.machine.MachineStatus;
+import io.github.muxue1230.mi.api.machine.ReasonCode;
 import io.github.muxue1230.mi.api.plc.PlcCommand;
 import io.github.muxue1230.mi.api.plc.PlcContext;
 import io.github.muxue1230.mi.core.config.MiServerConfig;
 import io.github.muxue1230.mi.core.gui.GuiDevice;
 import io.github.muxue1230.mi.core.gui.GuiWriter;
+import io.github.muxue1230.mi.energy.EnergyBuffer;
 import io.github.muxue1230.mi.logistics.pipe.ValveBlock;
 import io.github.muxue1230.mi.machines.MiControl;
+import io.github.muxue1230.mi.machines.MiItems;
 import io.github.muxue1230.mi.machines.control.BasicControllerBlock;
 import io.github.muxue1230.mi.machines.control.ControlReadable;
 import io.github.muxue1230.mi.machines.control.DataNetwork;
+import io.github.muxue1230.mi.machines.control.ProgramCardItem;
 import io.github.muxue1230.mi.machines.control.RecipeSelectable;
 import io.github.muxue1230.mi.machines.control.SensorBlock;
 import io.github.muxue1230.mi.machines.control.ValveControlled;
+import io.github.muxue1230.mi.machines.power.EnergyEndpoint;
 import io.github.muxue1230.mi.multiblock.block.ControllerBlockEntity;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
+import net.minecraft.core.NonNullList;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NumericTag;
 import net.minecraft.nbt.Tag;
@@ -29,6 +38,9 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Container;
+import net.minecraft.world.ContainerHelper;
+import net.minecraft.world.Containers;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.ItemInteractionResult;
@@ -94,8 +106,12 @@ public class PlcBlock extends Block implements EntityBlock {
     @Override
     protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean moving) {
         if (!newState.is(state.getBlock())) DataNetwork.changed();
-        if (!newState.is(state.getBlock()) && level.getBlockEntity(pos) instanceof PlcBlockEntity p && p.fastCpu) {
-            Block.popResource(level, pos, new ItemStack(io.github.muxue1230.mi.machines.MiItems.HIGH_SPEED_PROCESSOR.get()));
+        if (!newState.is(state.getBlock()) && level.getBlockEntity(pos) instanceof PlcBlockEntity p) {
+            Containers.dropContents(level, pos, p);
+            if (p.pendingDropFastCpu) {
+                p.pendingDropFastCpu = false;
+                Block.popResource(level, pos, new ItemStack(MiItems.HIGH_SPEED_PROCESSOR.get()));
+            }
         }
         super.onRemove(state, level, pos, newState, moving);
     }
@@ -113,26 +129,35 @@ public class PlcBlock extends Block implements EntityBlock {
     @Override
     protected ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player,
                                               InteractionHand hand, BlockHitResult hit) {
-        if (stack.is(io.github.muxue1230.mi.machines.MiItems.HIGH_SPEED_PROCESSOR.get())) {
+        if (PlcHardware.isHardware(stack)) {
             if (!level.isClientSide && level.getBlockEntity(pos) instanceof PlcBlockEntity p) {
-                if (p.installProcessor()) {
+                if (p.insertHardware(stack)) {
                     stack.consume(1, player);
-                    player.displayClientMessage(Component.translatable("mi.plc.processor_installed", p.instructionLimit()), true);
+                    player.displayClientMessage(Component.translatable("mi.plc.hardware_installed"), true);
                 } else {
-                    player.displayClientMessage(Component.translatable("mi.plc.processor_present"), true);
+                    player.displayClientMessage(Component.translatable("mi.plc.hardware_slot_full"), true);
                 }
             }
             return ItemInteractionResult.sidedSuccess(level.isClientSide);
         }
-        if (stack.getItem() instanceof io.github.muxue1230.mi.machines.control.ProgramCardItem) {
-            String card = io.github.muxue1230.mi.machines.control.ProgramCardItem.text(stack);
+        if (stack.getItem() instanceof ProgramCardItem) {
+            String card = ProgramCardItem.text(stack);
             if (!level.isClientSide && level.getBlockEntity(pos) instanceof PlcBlockEntity p) {
                 if (player.isShiftKeyDown() || card == null) {
-                    io.github.muxue1230.mi.machines.control.ProgramCardItem.store(stack, p.label().isEmpty() ? "PLC" : p.label(), p.source);
-                    player.displayClientMessage(Component.translatable("mi.program_card.saved", p.source.lines().filter(l -> !l.isBlank()).count()), true);
+                    if (p.romSpec() == null) {
+                        player.displayClientMessage(Component.translatable("mi.plc.rom.missing"), true);
+                    } else {
+                        ProgramCardItem.store(stack, p.label().isEmpty() ? "PLC" : p.label(), p.source);
+                        player.displayClientMessage(Component.translatable("mi.program_card.saved", p.source.lines().filter(l -> !l.isBlank()).count()), true);
+                    }
                 } else {
-                    p.setProgram(card);
-                    player.displayClientMessage(Component.translatable("mi.plc.loaded", p.program.networks().size(), p.program.errors().size()), true);
+                    if (p.writeProgramToRom(card)) {
+                        player.displayClientMessage(Component.translatable("mi.plc.loaded", p.program.networks().size(), p.program.errors().size()), true);
+                    } else {
+                        player.displayClientMessage(p.romSpec() == null
+                                ? Component.translatable("mi.plc.rom.missing")
+                                : Component.translatable("mi.plc.rom.too_big", p.romOverflowCost, p.romCapacity()), true);
+                    }
                 }
             }
             return ItemInteractionResult.sidedSuccess(level.isClientSide);
@@ -140,8 +165,13 @@ public class PlcBlock extends Block implements EntityBlock {
         String text = BasicControllerBlock.bookText(stack);
         if (text == null) return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
         if (!level.isClientSide && level.getBlockEntity(pos) instanceof PlcBlockEntity p) {
-            p.setProgram(text);
-            player.displayClientMessage(Component.translatable("mi.plc.loaded", p.program.networks().size(), p.program.errors().size()), true);
+            if (p.writeProgramToRom(text)) {
+                player.displayClientMessage(Component.translatable("mi.plc.loaded", p.program.networks().size(), p.program.errors().size()), true);
+            } else {
+                player.displayClientMessage(p.romSpec() == null
+                        ? Component.translatable("mi.plc.rom.missing")
+                        : Component.translatable("mi.plc.rom.too_big", p.romOverflowCost, p.romCapacity()), true);
+            }
         }
         return ItemInteractionResult.sidedSuccess(level.isClientSide);
     }
@@ -152,8 +182,21 @@ public class PlcBlock extends Block implements EntityBlock {
         return InteractionResult.sidedSuccess(level.isClientSide);
     }
 
-    public static class PlcBlockEntity extends BlockEntity implements GuiDevice, DataLabeled, ProgramHost {
+    public static class PlcBlockEntity extends BlockEntity implements GuiDevice, DataLabeled, ProgramHost, Container, EnergyEndpoint {
         private static final int INLINE_PREVIEW_MAX = 2048;
+        private static final int HW_SCHEMA_VERSION = 1;
+        /** 硬件插槽：PLC = [0:ROM, 1:RAM, 2:CPU]；工厂中控 = [0:主ROM, 1:库ROM, 2:RAM1, 3:RAM2, 4:CPU]。 */
+        private final NonNullList<ItemStack> hw = NonNullList.withSize(5, ItemStack.EMPTY);
+        private final EnergyBuffer electric = new EnergyBuffer(EnergyMedium.ELECTRIC, VoltageTier.LV, 20_000, 20_000, 20_000);
+        private boolean powerFault;
+        private boolean poweredLastTick;
+        private double currentWatts;
+        private int romOverflowCost;
+        /** 老存档迁移待写入程序（D30）：升级后插槽留空，装齐部件并供电后自动写入主 ROM。 */
+        private String pendingProgram = "";
+        /** 老存档装过高速处理器：加载后首次 tick 在方块位置掉出 1 个（归类 CISC II，D30）。 */
+        boolean pendingDropFastCpu;
+
         private String source = "";
         private ProgramPackage pkg = ProgramPackage.EMPTY;
         private final Map<String, String> bindings = new java.util.LinkedHashMap<>();
@@ -186,24 +229,318 @@ public class PlcBlock extends Block implements EntityBlock {
             return getBlockState().getBlock() instanceof PlcBlock b && b.central;
         }
 
-        public int instructionLimit() {
-            return (central() ? PlcProgram.MAX_INSTRUCTIONS_CENTRAL : PlcProgram.MAX_INSTRUCTIONS) * (fastCpu ? 2 : 1);
+        public int mainRomSlot() { return 0; }
+        public int libRomSlot() { return central() ? 1 : -1; }
+        public int ramSlot1() { return central() ? 2 : 1; }
+        public int ramSlot2() { return central() ? 3 : -1; }
+        public int cpuSlot() { return central() ? 4 : 2; }
+
+        public @Nullable PlcHardware.RomSpec romSpec() {
+            return PlcHardware.romOf(hw.get(mainRomSlot()));
         }
 
-        /** 装了高速数据处理器（研究主题）：指令上限和每周期预算翻倍。 */
-        private boolean fastCpu;
+        public @Nullable PlcHardware.RomSpec libRomSpec() {
+            int s = libRomSlot();
+            return s < 0 ? null : PlcHardware.romOf(hw.get(s));
+        }
+
+        public int romCapacity() {
+            PlcHardware.RomSpec r = romSpec();
+            return r == null ? 0 : r.capacity();
+        }
+
+        public int ramCapacity() {
+            int cap = 0;
+            PlcHardware.RamSpec r1 = PlcHardware.ramOf(hw.get(ramSlot1()));
+            if (r1 != null) cap += r1.cells();
+            int s2 = ramSlot2();
+            if (s2 >= 0) {
+                PlcHardware.RamSpec r2 = PlcHardware.ramOf(hw.get(s2));
+                if (r2 != null) cap += r2.cells();
+            }
+            return cap;
+        }
+
+        public int maxCallDepth() {
+            int depth = 0;
+            PlcHardware.RamSpec r1 = PlcHardware.ramOf(hw.get(ramSlot1()));
+            if (r1 != null) depth = Math.max(depth, r1.maxCallDepth());
+            int s2 = ramSlot2();
+            if (s2 >= 0) {
+                PlcHardware.RamSpec r2 = PlcHardware.ramOf(hw.get(s2));
+                if (r2 != null) depth = Math.max(depth, r2.maxCallDepth());
+            }
+            return depth;
+        }
+
+        public int maxTasks() {
+            int t = 0;
+            PlcHardware.RamSpec r1 = PlcHardware.ramOf(hw.get(ramSlot1()));
+            if (r1 != null) t += r1.maxTasks();
+            int s2 = ramSlot2();
+            if (s2 >= 0) {
+                PlcHardware.RamSpec r2 = PlcHardware.ramOf(hw.get(s2));
+                if (r2 != null) t += r2.maxTasks();
+            }
+            return t;
+        }
+
+        public @Nullable PlcHardware.CpuSpec cpuSpec() {
+            return PlcHardware.cpuOf(hw.get(cpuSlot()));
+        }
+
+        public boolean hasAllHardware() {
+            return romSpec() != null && ramCapacity() > 0 && cpuSpec() != null;
+        }
+
+        public List<String> missingHardwareParts() {
+            List<String> list = new ArrayList<>(3);
+            if (romSpec() == null) list.add("ROM");
+            if (ramCapacity() <= 0) list.add("RAM");
+            if (cpuSpec() == null) list.add("CPU");
+            return list;
+        }
+
+        public int ramUsed() {
+            return vm.usedRamCells();
+        }
+
+        public double currentWatts() {
+            return currentWatts;
+        }
+
+        public String pendingProgram() {
+            return pendingProgram;
+        }
+
+        public int instructionLimit() {
+            PlcHardware.CpuSpec c = cpuSpec();
+            return c == null ? 0 : c.budget(central());
+        }
 
         public boolean fastCpu() {
-            return fastCpu;
+            PlcHardware.CpuSpec c = cpuSpec();
+            return c != null && c.tier() >= 2;
         }
 
-        /** 装高速数据处理器；已经装了返回 false。 */
+        /** 装入一个硬件部件到首个匹配的空插槽；返回是否装入成功。 */
+        public boolean insertHardware(ItemStack stack) {
+            if (stack.isEmpty()) return false;
+            int n = getContainerSize();
+            for (int i = 0; i < n; i++) {
+                if (hw.get(i).isEmpty() && canPlaceItem(i, stack)) {
+                    setItem(i, stack.copyWithCount(1));
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        /** 兼容便捷方法：尝试往空 CPU 槽装高速处理器（CISC II）。 */
         public boolean installProcessor() {
-            if (fastCpu) return false;
-            fastCpu = true;
-            vm.setInstructionLimit(instructionLimit());
-            setChanged();
+            return insertHardware(new ItemStack(MiItems.HIGH_SPEED_PROCESSOR.get()));
+        }
+
+        // ---------------- Container (硬件插槽) ----------------
+
+        @Override
+        public int getContainerSize() {
+            return central() ? 5 : 3;
+        }
+
+        @Override
+        public int getMaxStackSize() {
+            return 1;
+        }
+
+        @Override
+        public boolean isEmpty() {
+            for (int i = 0; i < getContainerSize(); i++) {
+                if (!hw.get(i).isEmpty()) return false;
+            }
             return true;
+        }
+
+        @Override
+        public ItemStack getItem(int slot) {
+            return slot >= 0 && slot < getContainerSize() ? hw.get(slot) : ItemStack.EMPTY;
+        }
+
+        @Override
+        public ItemStack removeItem(int slot, int amount) {
+            if (slot < 0 || slot >= getContainerSize() || amount <= 0 || hw.get(slot).isEmpty()) return ItemStack.EMPTY;
+            ItemStack prev = hw.get(slot).copy();
+            ItemStack split = ContainerHelper.removeItem(hw, slot, amount);
+            if (!split.isEmpty()) onHardwareSlotChanged(slot, prev, hw.get(slot));
+            return split;
+        }
+
+        @Override
+        public ItemStack removeItemNoUpdate(int slot) {
+            if (slot < 0 || slot >= getContainerSize()) return ItemStack.EMPTY;
+            ItemStack prev = hw.get(slot);
+            hw.set(slot, ItemStack.EMPTY);
+            return prev;
+        }
+
+        @Override
+        public void setItem(int slot, ItemStack stack) {
+            if (slot < 0 || slot >= getContainerSize()) return;
+            ItemStack prev = hw.get(slot).copy();
+            ItemStack next = stack.isEmpty() ? ItemStack.EMPTY : stack.copyWithCount(Math.min(1, stack.getCount()));
+            hw.set(slot, next);
+            onHardwareSlotChanged(slot, prev, next);
+        }
+
+        @Override
+        public boolean canPlaceItem(int slot, ItemStack stack) {
+            if (stack.isEmpty() || slot < 0 || slot >= getContainerSize()) return false;
+            if (slot == mainRomSlot() || slot == libRomSlot()) return PlcHardware.romOf(stack) != null;
+            if (slot == ramSlot1() || slot == ramSlot2()) return PlcHardware.ramOf(stack) != null;
+            if (slot == cpuSlot()) return PlcHardware.cpuOf(stack) != null;
+            return false;
+        }
+
+        @Override
+        public boolean stillValid(Player player) {
+            return !isRemoved() && level != null && level.getBlockEntity(worldPosition) == this
+                    && player.distanceToSqr(worldPosition.getX() + 0.5, worldPosition.getY() + 0.5, worldPosition.getZ() + 0.5) <= 64.0;
+        }
+
+        @Override
+        public void clearContent() {
+            for (int i = 0; i < getContainerSize(); i++) hw.set(i, ItemStack.EMPTY);
+            source = "";
+            pkg = ProgramPackage.EMPTY;
+            program = PlcProgram.EMPTY;
+            vm.reset();
+            running = false;
+            setChanged();
+        }
+
+        private void onHardwareSlotChanged(int slot, ItemStack prev, ItemStack next) {
+            if (slot == mainRomSlot()) {
+                romOverflowCost = 0;
+                if (next.isEmpty()) {
+                    // 拔下 ROM：程序随之离开并停机（D20）
+                    source = "";
+                    pkg = ProgramPackage.EMPTY;
+                    program = PlcProgram.EMPTY;
+                    vm.load(PlcProgram.EMPTY);
+                    running = false;
+                    watchdog = false;
+                    indexFault = false;
+                    programRevision++;
+                } else {
+                    loadFromRomStack(next);
+                }
+            } else if (slot == ramSlot1() || slot == ramSlot2()) {
+                if (!prev.isEmpty() && next.isEmpty()) {
+                    // 拔下 RAM：数据区清空并停机（D26）
+                    vm.reset();
+                    running = false;
+                    watchdog = false;
+                    indexFault = false;
+                }
+            } else if (slot == cpuSlot()) {
+                if (next.isEmpty()) {
+                    running = false;
+                    currentWatts = 0;
+                    powerFault = false;
+                    poweredLastTick = false;
+                } else {
+                    vm.setInstructionLimit(instructionLimit());
+                }
+            }
+            tryFlushPendingProgram();
+            setChanged();
+        }
+
+        private void loadFromRomStack(ItemStack romStack) {
+            String text = PlcRomItem.readProgram(romStack);
+            source = text;
+            pkg = ProgramPackage.parse(source);
+            program = PlcProgram.parse(source);
+            vm.load(program);
+            applyPackageParams();
+            validateBindings();
+            programRevision++;
+            watchdog = false;
+            indexFault = false;
+        }
+
+        private void tryFlushPendingProgram() {
+            if (pendingProgram.isEmpty() || !hasAllHardware()) return;
+            if (MiServerConfig.plcRequirePower && isPowerStarvedNow()) return;
+            ItemStack rom = hw.get(mainRomSlot());
+            if (!PlcRomItem.readProgram(rom).isEmpty()) return;
+            PlcProgram parsed = PlcProgram.parse(pendingProgram);
+            if (parsed.cost() > romCapacity()) {
+                romOverflowCost = parsed.cost();
+                return;
+            }
+            if (writeProgramToRom(pendingProgram)) {
+                pendingProgram = "";
+                running = true;
+                setChanged();
+            }
+        }
+
+        // ---------------- EnergyEndpoint (LV 供电，D29 / D33) ----------------
+
+        @Override public EnergyMedium medium() { return EnergyMedium.ELECTRIC; }
+        @Override public VoltageTier tier() { return VoltageTier.LV; }
+        @Override public CurrentType currentType() { return CurrentType.ANY; }
+        @Override public boolean isProducer() { return false; }
+        @Override public long available() { return 0; }
+        @Override public long extract(long joules) { return 0; }
+
+        @Override
+        public long demand() {
+            if (!MiServerConfig.plcRequirePower || cpuSpec() == null) return 0;
+            return electric.capacity() - electric.stored();
+        }
+
+        @Override
+        public long accept(long joules, double rpm) {
+            electric.resetTick();
+            long n = electric.insert(joules, false);
+            if (n > 0) {
+                if (powerFault && electric.stored() > 0) powerFault = false;
+                setChanged();
+            }
+            return n;
+        }
+
+        @Override
+        public void overvoltage() {
+            if (level instanceof ServerLevel sl) sl.destroyBlock(worldPosition, false);
+        }
+
+        private boolean isPowerStarvedNow() {
+            if (!MiServerConfig.plcRequirePower || cpuSpec() == null) return false;
+            return powerFault || (!poweredLastTick && electric.stored() <= 0);
+        }
+
+        @Override
+        public @Nullable Container guiContainer() {
+            return this;
+        }
+
+        @Override
+        public List<SlotSpec> guiSlots() {
+            if (central()) {
+                return List.of(
+                        new SlotSpec(0, 16, 22, true),
+                        new SlotSpec(1, 48, 22, true),
+                        new SlotSpec(2, 80, 22, true),
+                        new SlotSpec(3, 112, 22, true),
+                        new SlotSpec(4, 144, 22, true));
+            }
+            return List.of(
+                    new SlotSpec(0, 34, 22, true),
+                    new SlotSpec(1, 80, 22, true),
+                    new SlotSpec(2, 126, 22, true));
         }
 
         public PlcBlockEntity(BlockPos pos, BlockState state) {
@@ -281,10 +618,32 @@ public class PlcBlock extends Block implements EntityBlock {
 
         @Override
         public void setProgram(String text) {
-            source = text == null ? "" : (text.length() > io.github.muxue1230.mi.machines.control.ProgramCardItem.MAX_LENGTH
-                    ? text.substring(0, io.github.muxue1230.mi.machines.control.ProgramCardItem.MAX_LENGTH) : text);
+            writeProgramToRom(text);
+        }
+
+        /** 把程序写入主 ROM（D20）；无主 ROM 或超出容量返回 false 且保留原 ROM 内容。 */
+        public boolean writeProgramToRom(String text) {
+            String clipped = text == null ? "" : (text.length() > ProgramCardItem.MAX_LENGTH
+                    ? text.substring(0, ProgramCardItem.MAX_LENGTH) : text);
+            ItemStack rom = hw.get(mainRomSlot());
+            PlcHardware.RomSpec spec = PlcHardware.romOf(rom);
+            if (spec == null) return false;
+            PlcProgram parsed = PlcProgram.parse(clipped);
+            if (!clipped.isEmpty() && parsed.cost() > spec.capacity()) {
+                romOverflowCost = parsed.cost();
+                setChanged();
+                return false;
+            }
+            if (!PlcRomItem.writeProgram(rom, clipped, parsed.cost())) {
+                romOverflowCost = parsed.cost();
+                setChanged();
+                return false;
+            }
+            romOverflowCost = 0;
+            pendingProgram = "";
+            source = clipped;
             pkg = ProgramPackage.parse(source);
-            program = PlcProgram.parse(source);
+            program = parsed;
             vm.load(program);
             applyPackageParams();
             validateBindings();
@@ -292,6 +651,7 @@ public class PlcBlock extends Block implements EntityBlock {
             watchdog = false;
             indexFault = false;
             setChanged();
+            return true;
         }
 
         public PlcProgram program() {
@@ -321,11 +681,22 @@ public class PlcBlock extends Block implements EntityBlock {
 
         /** 不能运行的原因（语言键）；能运行返回 null。 */
         public @Nullable String fault() {
+            if (!hasAllHardware()) return "mi.plc.fault.hardware";
+            if (isPowerStarvedNow()) return "mi.plc.fault.power";
             if (!program.errors().isEmpty()) return "mi.plc.fault.errors";
+            if (program.cost() > romCapacity()) return "mi.plc.fault.hardware";
+            if (ramUsed() > ramCapacity()) return "mi.plc.fault.ram";
             if (!bindFault.isEmpty()) return "mi.plc.fault.bind_type";
             if (watchdog) return "mi.plc.fault.watchdog";
             if (indexFault) return "mi.plc.fault.index";
             if (program.cost() > instructionLimit()) return "mi.plc.fault.budget";
+            return null;
+        }
+
+        /** 停机原因码（对应 ReasonCode 常量）。 */
+        public @Nullable ReasonCode reasonCode() {
+            if (!hasAllHardware() || program.cost() > romCapacity() || ramUsed() > ramCapacity()) return ReasonCode.HARDWARE;
+            if (isPowerStarvedNow()) return ReasonCode.POWER;
             return null;
         }
 
@@ -342,6 +713,38 @@ public class PlcBlock extends Block implements EntityBlock {
         }
 
         void tick(ServerLevel level) {
+            if (pendingDropFastCpu) {
+                pendingDropFastCpu = false;
+                Block.popResource(level, worldPosition, new ItemStack(MiItems.HIGH_SPEED_PROCESSOR.get()));
+                setChanged();
+            }
+            electric.resetTick();
+            PlcHardware.CpuSpec cpu = cpuSpec();
+            if (!MiServerConfig.plcRequirePower) {
+                powerFault = false;
+                poweredLastTick = true;
+                currentWatts = 0;
+            } else if (cpu == null) {
+                powerFault = false;
+                poweredLastTick = false;
+                currentWatts = 0;
+            } else {
+                double w = running && hasAllHardware() && !program.isEmpty()
+                        ? cpu.watts(central(), vm.lastUsed())
+                        : cpu.idleWatts();
+                long perTick = Math.max(1L, Math.round(w / 20.0));
+                if (electric.stored() >= perTick) {
+                    electric.extract(perTick, false);
+                    powerFault = false;
+                    poweredLastTick = true;
+                    currentWatts = w;
+                } else {
+                    powerFault = true;
+                    poweredLastTick = false;
+                    currentWatts = 0;
+                }
+            }
+            tryFlushPendingProgram();
             long now = level.getGameTime();
             int period = program.scanTicks();
             if (now - lastScan < period) return;
@@ -438,6 +841,22 @@ public class PlcBlock extends Block implements EntityBlock {
             if (d instanceof ValveBlock.ValveBlockEntity v) return v.opening();
             if (d instanceof PlcBlockEntity other) {
                 if (f.isEmpty()) return other.signal;
+                switch (f) {
+                    case "ROM_USED" -> { return other.program.cost(); }
+                    case "ROM_CAP" -> { return other.romCapacity(); }
+                    case "RAM_USED" -> { return other.ramUsed(); }
+                    case "RAM_CAP" -> { return other.ramCapacity(); }
+                    case "SCAN_USED" -> { return other.vm.lastUsed(); }
+                    case "SCAN_CAP" -> { return other.instructionLimit(); }
+                    case "TASKS_USED" -> { return 0; }
+                    case "TASKS_CAP" -> { return other.maxTasks(); }
+                    case "POWER" -> { return other.currentWatts(); }
+                    case "ISA" -> {
+                        PlcHardware.CpuSpec c = other.cpuSpec();
+                        return c == null ? -1 : c.isa().code;
+                    }
+                    default -> {}
+                }
                 for (Map.Entry<String, Double> e : other.vm.memory().entrySet()) {
                     if (e.getKey().equalsIgnoreCase(field)) return e.getValue();
                 }
@@ -462,7 +881,8 @@ public class PlcBlock extends Block implements EntityBlock {
         private final class WorldIo implements PlcVm.Io {
             final ServerLevel level;
             final long now;
-            int budget = MiServerConfig.plcBudgetPerScan * (central() ? 4 : 1) * (fastCpu ? 2 : 1);
+            int budget = MiServerConfig.plcBudgetPerScan * (central() ? 4 : 1)
+                    * Math.max(1, instructionLimit() / (central() ? PlcHardware.CPU_GENERIC_1.centralBudget() : PlcHardware.CPU_GENERIC_1.plcBudget()));
 
             WorldIo(ServerLevel level, long now) {
                 this.level = level;
@@ -610,6 +1030,15 @@ public class PlcBlock extends Block implements EntityBlock {
             meta.putString("bind_fault", bindFault);
             meta.putInt("cost", program.cost());
             meta.putInt("limit", instructionLimit());
+            meta.putInt("rom_used", program.cost());
+            meta.putInt("rom_cap", romCapacity());
+            meta.putInt("ram_used", ramUsed());
+            meta.putInt("ram_cap", ramCapacity());
+            meta.putInt("scan_used", vm.lastUsed());
+            meta.putInt("scan_cap", instructionLimit());
+            meta.putDouble("power", currentWatts);
+            PlcHardware.CpuSpec curCpu = cpuSpec();
+            meta.putString("isa", curCpu == null ? "none" : curCpu.isa().id);
             net.minecraft.nbt.ListTag devList = new net.minecraft.nbt.ListTag();
             for (DataLabeled d : devices) {
                 CompoundTag dt = new CompoundTag();
@@ -638,16 +1067,37 @@ public class PlcBlock extends Block implements EntityBlock {
                     : running ? Component.translatable("mi.plc.state.run").withStyle(ChatFormatting.DARK_GREEN)
                     : Component.translatable("mi.plc.state.stop").withStyle(ChatFormatting.GOLD);
             out.value(Component.translatable("mi.gui.state"), state);
-            out.value(Component.translatable("mi.gui.cost"), program.cost() + " / " + instructionLimit());
+            out.value(Component.literal("ROM"), program.cost() + " / " + romCapacity());
+            out.value(Component.literal("RAM"), ramUsed() + " / " + ramCapacity());
+            out.value(Component.literal("CPU"), vm.lastUsed() + " / " + instructionLimit());
+            if (MiServerConfig.plcRequirePower) {
+                out.value(Component.translatable("mi.gui.power"), String.format(Locale.ROOT, "%.0f W", currentWatts));
+            }
             out.value(Component.translatable("mi.plc.scan"), program.scanTicks() + " tick");
             out.value(Component.translatable("mi.gui.signal"), Integer.toString(signal));
             out.button(1, Component.translatable(running ? "mi.plc.stop" : "mi.plc.run"));
             out.button(2, Component.translatable("mi.plc.reset"));
+            out.button(8, Component.translatable("mi.plc.rom_to_card"));
+            out.button(9, Component.translatable("mi.plc.card_to_rom"));
             if (!running) {
                 out.button(5, Component.translatable("mi.plc.step"));
                 out.value(Component.translatable("mi.plc.scans"), Long.toString(scans));
             }
-            if (fault != null) out.line(Component.translatable(fault).withStyle(ChatFormatting.RED));
+            if (fault != null) {
+                if ("mi.plc.fault.hardware".equals(fault) && !missingHardwareParts().isEmpty()) {
+                    out.line(Component.translatable("mi.plc.fault.hardware_missing", String.join(" / ", missingHardwareParts())).withStyle(ChatFormatting.RED));
+                } else if ("mi.plc.fault.ram".equals(fault)) {
+                    out.line(Component.translatable("mi.plc.fault.ram", ramUsed(), ramCapacity()).withStyle(ChatFormatting.RED));
+                } else {
+                    out.line(Component.translatable(fault).withStyle(ChatFormatting.RED));
+                }
+            }
+            if (romOverflowCost > 0) {
+                out.line(Component.translatable("mi.plc.rom.too_big", romOverflowCost, romCapacity()).withStyle(ChatFormatting.RED));
+            }
+            if (!pendingProgram.isEmpty()) {
+                out.line(Component.translatable("mi.plc.pending_migration").withStyle(ChatFormatting.GOLD));
+            }
             int n = 0;
             for (PlcProgram.Error e : program.errors()) {
                 if (n++ >= 4) break;
@@ -778,6 +1228,30 @@ public class PlcBlock extends Block implements EntityBlock {
                     orders.purgeDone();
                     setChanged();
                 }
+                case 8 -> {
+                    ItemStack card = findProgramCard(player);
+                    if (card.isEmpty()) {
+                        player.displayClientMessage(Component.translatable("mi.plc.card_missing"), true);
+                    } else if (romSpec() == null) {
+                        player.displayClientMessage(Component.translatable("mi.plc.rom.missing"), true);
+                    } else {
+                        ProgramCardItem.store(card, label.isEmpty() ? "PLC" : label, source);
+                        player.displayClientMessage(Component.translatable("mi.program_card.saved", source.lines().filter(l -> !l.isBlank()).count()), true);
+                    }
+                }
+                case 9 -> {
+                    ItemStack card = findProgramCard(player);
+                    String cardText = card.isEmpty() ? null : ProgramCardItem.text(card);
+                    if (card.isEmpty() || cardText == null) {
+                        player.displayClientMessage(Component.translatable("mi.plc.card_missing"), true);
+                    } else if (writeProgramToRom(cardText)) {
+                        player.displayClientMessage(Component.translatable("mi.plc.loaded", program.networks().size(), program.errors().size()), true);
+                    } else {
+                        player.displayClientMessage(romSpec() == null
+                                ? Component.translatable("mi.plc.rom.missing")
+                                : Component.translatable("mi.plc.rom.too_big", romOverflowCost, romCapacity()), true);
+                    }
+                }
                 default -> {
                     return false;
                 }
@@ -785,15 +1259,28 @@ public class PlcBlock extends Block implements EntityBlock {
             return true;
         }
 
+        private static ItemStack findProgramCard(ServerPlayer player) {
+            if (player.getMainHandItem().getItem() instanceof ProgramCardItem) return player.getMainHandItem();
+            if (player.getOffhandItem().getItem() instanceof ProgramCardItem) return player.getOffhandItem();
+            for (int i = 0; i < player.getInventory().getContainerSize(); i++) {
+                ItemStack s = player.getInventory().getItem(i);
+                if (s.getItem() instanceof ProgramCardItem) return s;
+            }
+            return ItemStack.EMPTY;
+        }
+
         // ---------------- 存盘 ----------------
 
         @Override
         protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
             super.saveAdditional(tag, registries);
-            io.github.muxue1230.mi.core.nbt.LongTextNbt.write(tag, "program", source);
+            tag.putInt("hw_v", HW_SCHEMA_VERSION);
+            ContainerHelper.saveAllItems(tag, hw, registries);
+            electric.save(tag);
             tag.putBoolean("running", running);
             tag.putInt("signal", signal);
-            if (fastCpu) tag.putBoolean("fast_cpu", true);
+            if (!pendingProgram.isEmpty()) io.github.muxue1230.mi.core.nbt.LongTextNbt.write(tag, "pending_program", pendingProgram);
+            if (pendingDropFastCpu) tag.putBoolean("pending_drop_fast_cpu", true);
             if (!label.isEmpty()) tag.putString("label", label);
             if (!bindings.isEmpty()) {
                 CompoundTag b = new CompoundTag();
@@ -808,6 +1295,8 @@ public class PlcBlock extends Block implements EntityBlock {
             CompoundTag mem = new CompoundTag();
             vm.memory().forEach(mem::putDouble);
             tag.put("memory", mem);
+            CompoundTag arr = vm.saveArrays();
+            if (!arr.isEmpty()) tag.put("arrays", arr);
             if (!vm.forced().isEmpty()) {
                 CompoundTag f = new CompoundTag();
                 vm.forced().forEach(f::putDouble);
@@ -821,10 +1310,24 @@ public class PlcBlock extends Block implements EntityBlock {
         @Override
         protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
             super.loadAdditional(tag, registries);
-            source = io.github.muxue1230.mi.core.nbt.LongTextNbt.read(tag, "program");
-            running = !tag.contains("running") || tag.getBoolean("running");
+            for (int i = 0; i < hw.size(); i++) hw.set(i, ItemStack.EMPTY);
+            boolean legacy = !tag.contains("hw_v");
+            if (legacy) {
+                // 老存档迁移（D22 / D30）：插槽留空、停机，程序保底暂存，高速处理器掉出为 CISC II
+                String oldProgram = io.github.muxue1230.mi.core.nbt.LongTextNbt.read(tag, "program");
+                pendingProgram = oldProgram == null ? "" : oldProgram;
+                pendingDropFastCpu = tag.getBoolean("fast_cpu");
+                source = "";
+                running = false;
+            } else {
+                ContainerHelper.loadAllItems(tag, hw, registries);
+                electric.load(tag);
+                pendingProgram = io.github.muxue1230.mi.core.nbt.LongTextNbt.read(tag, "pending_program");
+                pendingDropFastCpu = tag.getBoolean("pending_drop_fast_cpu");
+                source = PlcRomItem.readProgram(hw.get(mainRomSlot()));
+                running = !tag.contains("running") || tag.getBoolean("running");
+            }
             signal = tag.getInt("signal");
-            fastCpu = tag.getBoolean("fast_cpu");
             label = tag.getString("label");
             bindings.clear();
             CompoundTag b = tag.getCompound("bindings");
@@ -842,6 +1345,7 @@ public class PlcBlock extends Block implements EntityBlock {
             pkg = ProgramPackage.parse(source);
             program = PlcProgram.parse(source);
             vm.load(program);
+            vm.loadArrays(tag.getCompound("arrays"));
             applyPackageParams();
             vm.releaseAll();
             CompoundTag f = tag.getCompound("forced");

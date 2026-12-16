@@ -29,6 +29,8 @@ public final class MiServerConfig {
     public static volatile int plcScanPeriodTicks = 10;
     /** 每台 PLC 每扫描周期的预算单位：普通指令 1 单位，库存查询按扫描槽位数 ÷ 64 向上取整。 */
     public static volatile int plcBudgetPerScan = 1024;
+    /** PLC 是否需要接 LV 电网供电（设计规格 §3.6.2 / D33，默认开启）。 */
+    public static volatile boolean plcRequirePower = true;
     /** 端口对外吞吐上限：物品口每 tick 个数、流体口每 tick mB（设施逻辑在内部读写端口不受限）。 */
     public static volatile int portItemsPerTick = 64;
     public static volatile int portFluidPerTick = 1000;

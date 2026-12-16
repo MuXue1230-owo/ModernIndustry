@@ -147,28 +147,38 @@ public final class PlcProgram {
     /** 一个网络：一条语句（含它在源码里的行号，图形显示用）。 */
     public record Network(int line, Stmt stmt) {}
 
+    /** 声明式数组规格（规格 §3.6.5 / D25）：lo..hi 闭区间，占 hi - lo + 1 格 RAM。 */
+    public record ArrayDecl(int lo, int hi) {
+        public int size() { return hi - lo + 1; }
+    }
+
     private final List<Network> networks;
     private final List<Step> steps;
     private final List<Transition> transitions;
     private final Map<String, Double> initial;
     private final Set<String> written;
+    private final Map<String, ArrayDecl> arrays;
+    private final int staticRamCells;
     private final List<Error> errors;
     private final int scanTicks;
     private final int cost;
 
     private PlcProgram(List<Network> networks, List<Step> steps, List<Transition> transitions, Map<String, Double> initial,
-                       Set<String> written, List<Error> errors, int scanTicks, int cost) {
+                       Set<String> written, Map<String, ArrayDecl> arrays, int staticRamCells,
+                       List<Error> errors, int scanTicks, int cost) {
         this.networks = List.copyOf(networks);
         this.steps = List.copyOf(steps);
         this.transitions = List.copyOf(transitions);
         this.initial = Map.copyOf(initial);
         this.written = Set.copyOf(written);
+        this.arrays = Map.copyOf(arrays);
+        this.staticRamCells = staticRamCells;
         this.errors = List.copyOf(errors);
         this.scanTicks = scanTicks;
         this.cost = cost;
     }
 
-    public static final PlcProgram EMPTY = new PlcProgram(List.of(), List.of(), List.of(), Map.of(), Set.of(), List.of(), DEFAULT_SCAN, 0);
+    public static final PlcProgram EMPTY = new PlcProgram(List.of(), List.of(), List.of(), Map.of(), Set.of(), Map.of(), 0, List.of(), DEFAULT_SCAN, 0);
 
     public List<Network> networks() { return networks; }
     public List<Step> steps() { return steps; }
@@ -176,6 +186,10 @@ public final class PlcProgram {
     public Map<String, Double> initialValues() { return initial; }
     /** 程序里写过的名字（PLC 自己的变量、功能块实例、步）：读它们不去找设备。 */
     public Set<String> written() { return written; }
+    /** 所有数组（含声明式数组与未声明但访问过的 64 格老式数组）。 */
+    public Map<String, ArrayDecl> arrays() { return arrays; }
+    /** 静态占用的 RAM 格数（标量变量 + 全部数组元素）。 */
+    public int staticRamCells() { return staticRamCells; }
     public List<Error> errors() { return errors; }
     public int scanTicks() { return scanTicks; }
     /** 每次扫描的指令数（静态估计：每个表达式节点、每条语句、每个功能块各 1–2 条）。 */
@@ -232,7 +246,10 @@ public final class PlcProgram {
         final List<Transition> transitions = new ArrayList<>();
         final Map<String, Double> initial = new LinkedHashMap<>();
         final Set<String> written = new LinkedHashSet<>();
+        final Map<String, ArrayDecl> declaredArrays = new LinkedHashMap<>();
+        final Set<String> accessedArrays = new LinkedHashSet<>();
         final List<Error> errors = new ArrayList<>();
+        boolean inVarBlock;
         int scan = DEFAULT_SCAN;
         int edges;
         int cost;
@@ -243,6 +260,10 @@ public final class PlcProgram {
         void line(int no, String line) {
             Parser p = new Parser(PlcLexer.lex(line), this);
             Token t = p.peek();
+            if (inVarBlock) {
+                parseVarDecls(p);
+                return;
+            }
             if (!blocks.isEmpty() || t.kind() == Kind.ID && ST_OPENERS.contains(t.text().toUpperCase(Locale.ROOT))) {
                 st(no, p);
             } else if (t.is("SCAN")) {
@@ -253,6 +274,16 @@ public final class PlcProgram {
                 scan = (int) v;
             } else if (t.is("VAR")) {
                 p.next();
+                if (p.peek().kind() == Kind.END) {
+                    inVarBlock = true;
+                    return;
+                }
+                // 识别 IEC 风格 VAR x : TYPE ... END_VAR（单行或多行）与旧单行 VAR a := 1, b := 2
+                if (looksLikeTypedVar(p)) {
+                    inVarBlock = true;
+                    parseVarDecls(p);
+                    return;
+                }
                 do {
                     String name = p.ident();
                     double v = 0;
@@ -508,14 +539,79 @@ public final class PlcProgram {
             }
         }
 
+        private static boolean looksLikeTypedVar(Parser p) {
+            for (int k = 0; ; k++) {
+                Token tk = p.peek(k);
+                if (tk.kind() == Kind.END) return false;
+                if (tk.sym(":")) return true;
+                if (tk.is("END_VAR")) return true;
+                if (tk.sym(":=")) return false;
+            }
+        }
+
+        private void parseVarDecls(Parser p) {
+            while (true) {
+                while (p.accept(";")) {}
+                Token k = p.peek();
+                if (k.kind() == Kind.END) return;
+                if (k.is("END_VAR")) {
+                    p.next();
+                    while (p.accept(";")) {}
+                    inVarBlock = false;
+                    p.end();
+                    return;
+                }
+                List<String> names = new ArrayList<>();
+                do {
+                    names.add(p.ident());
+                } while (p.accept(","));
+                p.expect(":");
+                if (p.acceptWord("ARRAY")) {
+                    p.expect("[");
+                    int lo = (int) Math.round(p.signedNumber());
+                    p.expect("..");
+                    int hi = (int) Math.round(p.signedNumber());
+                    p.expect("]");
+                    p.expectWord("OF");
+                    p.ident(); // REAL / INT 等，统一双精度格
+                    if (hi < lo || (long) hi - lo + 1 > 65_536) {
+                        throw new IllegalArgumentException("Invalid array bounds: " + lo + ".." + hi);
+                    }
+                    ArrayDecl decl = new ArrayDecl(lo, hi);
+                    for (String nm : names) {
+                        declaredArrays.put(nm, decl);
+                        written.add(nm);
+                    }
+                } else {
+                    p.ident(); // REAL / BOOL / 类型名
+                    double init = p.accept(":=") ? p.signedNumber() : 0.0;
+                    for (String nm : names) {
+                        initial.put(nm, init);
+                        written.add(nm);
+                    }
+                }
+                p.accept(";");
+            }
+        }
+
         PlcProgram build() {
             for (Frame f : blocks) errors.add(new Error(f.line, io.github.muxue1230.mi.core.gui.MiText.key("mi.error.st_unclosed", f.kind, f.endWord())));
             for (Transition t : transitions) {
                 if (steps.stream().noneMatch(s -> s.name().equals(t.from()))) errors.add(new Error(0, io.github.muxue1230.mi.core.gui.MiText.key("mi.error.no_from_step", t.from())));
                 if (steps.stream().noneMatch(s -> s.name().equals(t.to()))) errors.add(new Error(0, io.github.muxue1230.mi.core.gui.MiText.key("mi.error.no_to_step", t.to())));
             }
+            if (inVarBlock) errors.add(new Error(0, "Unclosed VAR block (missing END_VAR)"));
             if (!steps.isEmpty() && steps.stream().noneMatch(Step::initial)) errors.add(new Error(0, io.github.muxue1230.mi.core.gui.MiText.key("mi.error.need_initial")));
-            return new PlcProgram(networks, steps, transitions, initial, written, errors, scan, cost);
+            Map<String, ArrayDecl> allArrays = new LinkedHashMap<>(declaredArrays);
+            for (String acc : accessedArrays) {
+                allArrays.putIfAbsent(acc, new ArrayDecl(0, ARRAY_SIZE - 1));
+            }
+            int ramCells = 0;
+            for (ArrayDecl d : allArrays.values()) ramCells += d.size();
+            for (String w : written) {
+                if (!allArrays.containsKey(w)) ramCells += 1;
+            }
+            return new PlcProgram(networks, steps, transitions, initial, written, allArrays, ramCells, errors, scan, cost);
         }
     }
 
@@ -589,6 +685,7 @@ public final class PlcProgram {
                 Expr index = expr();
                 expect("]");
                 if (peek().sym(".")) throw new IllegalArgumentException(io.github.muxue1230.mi.core.gui.MiText.key("mi.error.array_field", name));
+                b.accessedArrays.add(name);
                 return new Ref(name, null, index);
             }
             String field = null;

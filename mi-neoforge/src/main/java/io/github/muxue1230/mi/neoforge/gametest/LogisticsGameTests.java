@@ -112,6 +112,8 @@ public final class LogisticsGameTests {
         put(h, b, MiControl.PLC.get().defaultBlockState());
         var plcA = (io.github.muxue1230.mi.machines.control.plc.PlcBlock.PlcBlockEntity) h.getLevel().getBlockEntity(a);
         var plcB = (io.github.muxue1230.mi.machines.control.plc.PlcBlock.PlcBlockEntity) h.getLevel().getBlockEntity(b);
+        PlcGameTests.equipStandard(plcA);
+        PlcGameTests.equipStandard(plcB);
         plcA.setProgram("x := 0\nFOR i := 1 TO 3 DO x := x + i; END_FOR");
         check(h, plcA.program().errors().isEmpty(), "ST 程序应能解析：" + plcA.program().errors());
         var player = h.makeMockPlayer(net.minecraft.world.level.GameType.SURVIVAL);

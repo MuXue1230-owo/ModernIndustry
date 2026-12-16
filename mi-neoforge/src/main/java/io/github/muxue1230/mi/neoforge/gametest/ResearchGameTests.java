@@ -173,16 +173,18 @@ public final class ResearchGameTests {
         });
     }
 
-    /** PLC 装高速数据处理器：指令上限翻倍，再装一次不吃物品。 */
+    /** PLC 装高速数据处理器（CISC II）：对比 CPU I 指令上限翻倍，槽满后再装不吃物品。 */
     @GameTest(template = TEMPLATE)
     public static void highSpeedProcessorDoublesPlcBudget(GameTestHelper h) {
         BlockPos pos = h.absolutePos(new BlockPos(2, 1, 2));
         put(h, pos, io.github.muxue1230.mi.machines.MiControl.PLC.get().defaultBlockState());
         var plc = (PlcBlock.PlcBlockEntity) h.getLevel().getBlockEntity(pos);
-        int before = plc.instructionLimit();
-        check(h, plc.installProcessor(), "第一次应能装上");
+        plc.setItem(plc.cpuSlot(), new ItemStack(MiItems.CPU_1.get()));
+        int cpu1Budget = plc.instructionLimit();
+        plc.setItem(plc.cpuSlot(), ItemStack.EMPTY);
+        check(h, plc.installProcessor(), "空 CPU 槽第一次应能装上高速处理器（CISC II）");
         check(h, !plc.installProcessor(), "已经装了不应再装");
-        check(h, plc.instructionLimit() == before * 2, "指令上限应翻倍：" + before + " → " + plc.instructionLimit());
+        check(h, plc.instructionLimit() == cpu1Budget * 2, "CISC II 预算应为 CPU I 的两倍：" + cpu1Budget + " → " + plc.instructionLimit());
         h.succeed();
     }
 

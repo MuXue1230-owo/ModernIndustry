@@ -1,0 +1,41 @@
+{
+  "type": "mi:process",
+  "process": "mi:wafer_fab",
+  "item_inputs": [
+    {
+      "ingredient": {
+        "item": "mi:silicon_wafer"
+      },
+      "count": 1
+    },
+    {
+      "ingredient": {
+        "item": "mi:integrated_circuit"
+      },
+      "count": 2
+    },
+    {
+      "ingredient": {
+        "item": "mi:gold_bonding_wire"
+      },
+      "count": 1
+    }
+  ],
+  "item_outputs": [
+    {
+      "result": {
+        "id": "mi:ram_2",
+        "count": 1
+      },
+      "byproduct": false
+    }
+  ],
+  "conditions": {
+    "cleanliness": 3
+  },
+  "duration": 500,
+  "energy": {
+    "medium": "mi:electric",
+    "power": 24000
+  }
+}
