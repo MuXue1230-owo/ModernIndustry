@@ -6,9 +6,14 @@
 #   bash tools/local-compat-ci.sh --only unit     # 只跑单测与静态/套利检查
 #   bash tools/local-compat-ci.sh --only matrix   # 只跑兼容 GameTest 矩阵
 #   bash tools/local-compat-ci.sh --only smoke    # 只跑打包与开服冒烟（含四模组组合）
-#   bash tools/local-compat-ci.sh --with-fe       # 额外跑阶段 4 FE 验证组
-#   bash tools/local-compat-ci.sh --with-rs       # 额外跑阶段 4 Refined Storage 组
-#   bash tools/local-compat-ci.sh --with-oil      # 额外跑石油/天然气衍生模组兼容组（IP/CDG/TFMG/PNC/CLF）
+#   bash tools/local-compat-ci.sh --with-fe         # 额外跑阶段 4 FE 验证组
+#   bash tools/local-compat-ci.sh --with-rs         # 额外跑阶段 4 Refined Storage 组
+#   bash tools/local-compat-ci.sh --with-oil        # 额外跑石油/天然气衍生模组兼容组（IP/CDG/TFMG/PNC/CLF）
+#   bash tools/local-compat-ci.sh --with-protection # 额外跑非油气第一批（Carry On/BG2/ATO/FTB Materials）
+#   bash tools/local-compat-ci.sh --with-tech       # 额外跑非油气第二批（Create: Metallurgy/Ender IO/IF/Oritech）
+#   bash tools/local-compat-ci.sh --with-logistics  # 额外跑非油气第三批物流与高容存储 C3 组
+#   bash tools/local-compat-ci.sh --with-nuclear    # 额外跑非油气第三批核电与蒸汽发电 C3 组
+#   bash tools/local-compat-ci.sh --all-extended    # 跑全部扩展兼容组
 
 set -euo pipefail
 
@@ -20,6 +25,10 @@ COMBO=""
 WITH_FE=0
 WITH_RS=0
 WITH_OIL=0
+WITH_PROTECTION=0
+WITH_TECH=0
+WITH_LOGISTICS=0
+WITH_NUCLEAR=0
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --only) ONLY="${2:-}"; shift 2 ;;
@@ -27,7 +36,15 @@ while [[ $# -gt 0 ]]; do
     --with-fe) WITH_FE=1; shift ;;
     --with-rs) WITH_RS=1; shift ;;
     --with-oil) WITH_OIL=1; shift ;;
-    -h|--help) sed -n '2,13p' "$0"; exit 0 ;;
+    --with-protection) WITH_PROTECTION=1; shift ;;
+    --with-tech) WITH_TECH=1; shift ;;
+    --with-logistics) WITH_LOGISTICS=1; shift ;;
+    --with-nuclear) WITH_NUCLEAR=1; shift ;;
+    --all-extended)
+      WITH_FE=1; WITH_RS=1; WITH_OIL=1
+      WITH_PROTECTION=1; WITH_TECH=1; WITH_LOGISTICS=1; WITH_NUCLEAR=1
+      shift ;;
+    -h|--help) sed -n '2,18p' "$0"; exit 0 ;;
     *) echo "未知参数: $1" >&2; exit 2 ;;
   esac
 done
@@ -103,6 +120,14 @@ run_unit_and_checks() {
     for m in create mekanism immersiveengineering ae2; do
       PYTHONIOENCODING=utf-8 "$PY" tools/arbitrage_check.py --mods "$m" --tier native
     done
+    # 若已缓存第二批非油气科技模组 jar，一并纳入套利检测
+    if find "$HOME/.gradle/caches/modules-2/files-2.1/maven.modrinth/create-metallurgy" -name "*.jar" 2>/dev/null | grep -q . \
+       && find "$HOME/.gradle/caches/modules-2/files-2.1/maven.modrinth/enderio" -name "*.jar" 2>/dev/null | grep -q . \
+       && find "$HOME/.gradle/caches/modules-2/files-2.1/maven.modrinth/industrial-foregoing" -name "*.jar" 2>/dev/null | grep -q . \
+       && find "$HOME/.gradle/caches/modules-2/files-2.1/maven.modrinth/oritech" -name "*.jar" 2>/dev/null | grep -q .; then
+      echo "=== [2a/4] 套利检测（非油气第二批：Create + CM + Ender IO + IF + Oritech） ==="
+      PYTHONIOENCODING=utf-8 "$PY" tools/arbitrage_check.py --mods create createmetallurgy enderio industrialforegoing oritech --tier balanced
+    fi
   else
     echo "WARN: 未找到带 numpy+scipy 的 python3，跳过套利检测" >&2
     return 1
@@ -122,11 +147,15 @@ run_matrix() {
       create) run_gametest_combo "create" 6 -Pwith_create ;;
       mekanism) run_gametest_combo "mekanism" 4 -Pwith_mekanism ;;
       ie) run_gametest_combo "ie" 2 -Pwith_ie ;;
-      ae2) run_gametest_combo "ae2" 1 -Pwith_ae2 ;;
-      all-compat) run_gametest_combo "all-compat" 13 -Pwith_compat ;;
+      ae2) run_gametest_combo "ae2" 2 -Pwith_ae2 ;;
+      all-compat) run_gametest_combo "all-compat" 14 -Pwith_compat ;;
       rs) run_gametest_combo "rs" 1 -Pwith_rs ;;
-      fe-compat) run_gametest_combo "fe-compat" 11 -Pwith_fe_compat ;;
+      fe-compat) run_gametest_combo "fe-compat" 12 -Pwith_fe_compat ;;
       oil-compat) run_gametest_combo "oil-compat" 13 -Pwith_oil_compat ;;
+      protection-compat) run_gametest_combo "protection-compat" 4 -Pwith_protection_compat ;;
+      tech-compat) run_gametest_combo "tech-compat" 11 -Pwith_tech_compat ;;
+      logistics-compat) run_gametest_combo "logistics-compat" 9 -Pwith_logistics_compat ;;
+      nuclear-compat) run_gametest_combo "nuclear-compat" 7 -Pwith_nuclear_compat ;;
       *) echo "未知组合: $COMBO" >&2; return 2 ;;
     esac
     return 0
@@ -135,16 +164,28 @@ run_matrix() {
   run_gametest_combo "create" 6 -Pwith_create
   run_gametest_combo "mekanism" 4 -Pwith_mekanism
   run_gametest_combo "ie" 2 -Pwith_ie
-  run_gametest_combo "ae2" 1 -Pwith_ae2
-  run_gametest_combo "all-compat" 13 -Pwith_compat
+  run_gametest_combo "ae2" 2 -Pwith_ae2
+  run_gametest_combo "all-compat" 14 -Pwith_compat
   if [[ "$WITH_RS" -eq 1 ]]; then
     run_gametest_combo "rs" 1 -Pwith_rs
   fi
   if [[ "$WITH_FE" -eq 1 ]]; then
-    run_gametest_combo "fe-compat" 11 -Pwith_fe_compat
+    run_gametest_combo "fe-compat" 12 -Pwith_fe_compat
   fi
   if [[ "$WITH_OIL" -eq 1 ]]; then
     run_gametest_combo "oil-compat" 13 -Pwith_oil_compat
+  fi
+  if [[ "$WITH_PROTECTION" -eq 1 ]]; then
+    run_gametest_combo "protection-compat" 4 -Pwith_protection_compat
+  fi
+  if [[ "$WITH_TECH" -eq 1 ]]; then
+    run_gametest_combo "tech-compat" 11 -Pwith_tech_compat
+  fi
+  if [[ "$WITH_LOGISTICS" -eq 1 ]]; then
+    run_gametest_combo "logistics-compat" 9 -Pwith_logistics_compat
+  fi
+  if [[ "$WITH_NUCLEAR" -eq 1 ]]; then
+    run_gametest_combo "nuclear-compat" 7 -Pwith_nuclear_compat
   fi
 }
 

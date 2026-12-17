@@ -58,6 +58,7 @@ public final class GasTurbineLogic implements StructureLogic, io.github.muxue123
         FUEL_TAGS.put(fluidTag("c:kerosene"), 40_000L);
         FUEL_TAGS.put(fluidTag("c:fuel_oil"), 40_000L);
         FUEL_TAGS.put(fluidTag("c:biodiesel"), 36_000L);
+        FUEL_TAGS.put(fluidTag("c:biofuel"), 32_000L);
         FUEL_TAGS.put(fluidTag("c:lpg"), 24_000L);
         FUEL_TAGS.put(fluidTag("c:natural_gas"), 8_000L);
         FUEL_TAGS.put(fluidTag("c:petroleum_gas"), 6_000L);

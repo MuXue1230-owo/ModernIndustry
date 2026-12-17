@@ -1,0 +1,19 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "oritech"
+    }
+  ],
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "mi:platinum_ingot"
+    }
+  ],
+  "result": {
+    "id": "oritech:platinum_ingot",
+    "count": 1
+  }
+}

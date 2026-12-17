@@ -4,6 +4,10 @@
     "create",
     "mekanism",
     "immersiveengineering",
+    "createmetallurgy",
+    "oritech",
+    "alltheores",
+    "ftbmaterials",
     "mi"
   ],
   "priorityOverrides": {
@@ -14,7 +18,9 @@
     "c:ingots/tin": "mekanism",
     "c:ingots/bronze": "mekanism",
     "c:ingots/zinc": "create",
-    "c:ingots/brass": "create"
+    "c:ingots/brass": "create",
+    "c:ingots/platinum": "oritech",
+    "c:ingots/tungsten": "createmetallurgy"
   },
   "stoneStrata": [
     "stone",
@@ -37,8 +43,10 @@
     "bronze",
     "lead",
     "nickel",
+    "platinum",
     "steel",
     "tin",
+    "tungsten",
     "zinc"
   ],
   "ignoredTags": [

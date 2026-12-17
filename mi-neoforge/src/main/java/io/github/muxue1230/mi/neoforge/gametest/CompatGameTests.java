@@ -89,21 +89,27 @@ public final class CompatGameTests {
         h.succeed();
     }
 
-    /** 阶段 1 / D3 验收：按当前已激活的兼容模组核对全部 8 种重名金属锭的主产物统一和隐藏列表。 */
+    /** 阶段 1 / D3 + 非油气扩展验收：按当前已加载的兼容模组核对全部 10 种重名金属锭的主产物统一和隐藏列表。 */
     @GameTest(template = TEMPLATE)
     public static void unificationCoversAllOverlappingMetals(GameTestHelper h) {
         boolean create = io.github.muxue1230.mi.neoforge.compat.MiCompat.active("create");
         boolean mek = io.github.muxue1230.mi.neoforge.compat.MiCompat.active("mekanism");
         boolean ie = io.github.muxue1230.mi.neoforge.compat.MiCompat.active("immersiveengineering");
+        boolean cm = io.github.muxue1230.mi.neoforge.compat.MiCompat.loaded("createmetallurgy");
+        boolean oritech = io.github.muxue1230.mi.neoforge.compat.MiCompat.loaded("oritech");
+        boolean ato = io.github.muxue1230.mi.neoforge.compat.MiCompat.loaded("alltheores");
+        boolean ftb = io.github.muxue1230.mi.neoforge.compat.MiCompat.loaded("ftbmaterials");
 
-        assertUnified(h, "mi:zinc_ingot", create ? "create:zinc_ingot" : "mi:zinc_ingot");
-        assertUnified(h, "mi:brass_ingot", create ? "create:brass_ingot" : "mi:brass_ingot");
-        assertUnified(h, "mi:steel_ingot", ie ? "immersiveengineering:ingot_steel" : mek ? "mekanism:ingot_steel" : "mi:steel_ingot");
-        assertUnified(h, "mi:lead_ingot", mek ? "mekanism:ingot_lead" : ie ? "immersiveengineering:ingot_lead" : "mi:lead_ingot");
-        assertUnified(h, "mi:tin_ingot", mek ? "mekanism:ingot_tin" : "mi:tin_ingot");
-        assertUnified(h, "mi:bronze_ingot", mek ? "mekanism:ingot_bronze" : "mi:bronze_ingot");
-        assertUnified(h, "mi:aluminum_ingot", ie ? "immersiveengineering:ingot_aluminum" : "mi:aluminum_ingot");
-        assertUnified(h, "mi:nickel_ingot", ie ? "immersiveengineering:ingot_nickel" : "mi:nickel_ingot");
+        assertUnified(h, "mi:zinc_ingot", create ? "create:zinc_ingot" : ato ? "alltheores:zinc_ingot" : ftb ? "ftbmaterials:zinc_ingot" : "mi:zinc_ingot");
+        assertUnified(h, "mi:brass_ingot", create ? "create:brass_ingot" : ato ? "alltheores:brass_ingot" : ftb ? "ftbmaterials:brass_ingot" : "mi:brass_ingot");
+        assertUnified(h, "mi:steel_ingot", ie ? "immersiveengineering:ingot_steel" : mek ? "mekanism:ingot_steel" : cm ? "createmetallurgy:steel_ingot" : oritech ? "oritech:steel_ingot" : ato ? "alltheores:steel_ingot" : ftb ? "ftbmaterials:steel_ingot" : "mi:steel_ingot");
+        assertUnified(h, "mi:lead_ingot", mek ? "mekanism:ingot_lead" : ie ? "immersiveengineering:ingot_lead" : ato ? "alltheores:lead_ingot" : ftb ? "ftbmaterials:lead_ingot" : "mi:lead_ingot");
+        assertUnified(h, "mi:tin_ingot", mek ? "mekanism:ingot_tin" : ato ? "alltheores:tin_ingot" : ftb ? "ftbmaterials:tin_ingot" : "mi:tin_ingot");
+        assertUnified(h, "mi:bronze_ingot", mek ? "mekanism:ingot_bronze" : ato ? "alltheores:bronze_ingot" : ftb ? "ftbmaterials:bronze_ingot" : "mi:bronze_ingot");
+        assertUnified(h, "mi:aluminum_ingot", ie ? "immersiveengineering:ingot_aluminum" : ato ? "alltheores:aluminum_ingot" : ftb ? "ftbmaterials:aluminum_ingot" : "mi:aluminum_ingot");
+        assertUnified(h, "mi:nickel_ingot", ie ? "immersiveengineering:ingot_nickel" : oritech ? "oritech:nickel_ingot" : ato ? "alltheores:nickel_ingot" : ftb ? "ftbmaterials:nickel_ingot" : "mi:nickel_ingot");
+        assertUnified(h, "mi:platinum_ingot", oritech ? "oritech:platinum_ingot" : ato ? "alltheores:platinum_ingot" : ftb ? "ftbmaterials:platinum_ingot" : "mi:platinum_ingot");
+        assertUnified(h, "mi:tungsten_ingot", cm ? "createmetallurgy:tungsten_ingot" : ftb ? "ftbmaterials:tungsten_ingot" : "mi:tungsten_ingot");
         h.succeed();
     }
 

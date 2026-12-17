@@ -37,6 +37,10 @@ JARS = {
     "createdieselgenerators": "modules-2/files-2.1/maven.modrinth/create-diesel-generators/*/*/create-diesel-generators-*.jar",
     "tfmg": "modules-2/files-2.1/maven.modrinth/create-tfmg/*/*/create-tfmg-*.jar",
     "pneumaticcraft": "modules-2/files-2.1/maven.modrinth/pneumaticcraft-repressurized/*/*/pneumaticcraft-repressurized-*.jar",
+    "createmetallurgy": "modules-2/files-2.1/maven.modrinth/create-metallurgy/*/*/create-metallurgy-*.jar",
+    "enderio": "modules-2/files-2.1/maven.modrinth/enderio/*/*/enderio-*.jar",
+    "industrialforegoing": "modules-2/files-2.1/maven.modrinth/industrial-foregoing/*/*/industrial-foregoing-*.jar",
+    "oritech": "modules-2/files-2.1/maven.modrinth/oritech/*/*/oritech-*.jar",
 }
 RECIPE = re.compile(r"^data/([^/]+)/recipes?/(.+)\.json$")
 TAG = re.compile(r"^data/([^/]+)/tags/(items?|fluids?)/(.+)\.json$")
@@ -143,6 +147,8 @@ def stack(obj, default_count=1.0):
         return [(k, v * chance) for k, v in stack(obj["result"], default_count)]
     if "output" in obj and isinstance(obj["output"], dict):  # 沉浸工程的概率副产 {chance, output}
         return [(k, v * chance) for k, v in stack(obj["output"], default_count)]
+    if "item" in obj and isinstance(obj["item"], dict):  # Ender IO SAG / Create: Metallurgy 铸造 {chance?, item: {id, count}}
+        return [(k, v * chance) for k, v in stack(obj["item"], default_count)]
     if "fluid_tag" in obj:
         return [(f"#fluid:{obj['fluid_tag']}", obj.get("amount", 1000) / FLUID_UNIT * chance)]
     if "fluid" in obj or ("tag" in obj and "amount" in obj and "count" not in obj):
@@ -169,8 +175,19 @@ IN_KEYS = ("ingredients", "ingredient", "item_inputs", "fluid_inputs", "input", 
 OUT_KEYS = ("result", "results", "item_outputs", "fluid_outputs", "output", "outputs", "itemOutput", "fluidOutput",
             "item_output", "chemical_output", "fluid_output", "main_output", "secondary_output",
             "mainOutput", "secondaryOutput", "secondary", "slag", "secondaries", "byproducts")
-# 种植类：种子 / 树苗不消耗，相当于农场，本来就是可再生来源，不算循环
-SKIP_TYPES = ("immersiveengineering:cloche", "immersiveengineering:fertilizer", "minecraft:crafting_special", "minecraft:crafting_decorated_pot", "minecraft:smithing_trim")
+# 种植/开采/刷石/生物熔炼类：可再生来源而非材料转换，不算循环
+SKIP_TYPES = (
+    "immersiveengineering:cloche",
+    "immersiveengineering:fertilizer",
+    "industrialforegoing:laser_drill_ore",
+    "industrialforegoing:laser_drill_fluid",
+    "industrialforegoing:fluid_extractor",
+    "industrialforegoing:stonework_generate",
+    "createmetallurgy:entity_melting",
+    "minecraft:crafting_special",
+    "minecraft:crafting_decorated_pot",
+    "minecraft:smithing_trim",
+)
 
 
 def parse(rid, data):
@@ -201,6 +218,10 @@ def parse(rid, data):
             for item in (val if isinstance(val, list) else [val]):
                 for k, v in stack(item):
                     outs[k] += v * scale
+    # Create: Metallurgy 铸造模具不消耗（催化剂），去掉模具输入以校验真实金属守恒
+    if t == "createmetallurgy:casting_in_table":
+        for k in [x for x in ins if x.startswith("item:createmetallurgy:graphite_") and x.endswith("_mold")]:
+            ins.pop(k, None)
     # 不消耗的东西：Create 的手持物品、催化剂之类
     if t.endswith("sequenced_assembly"):
         outs = defaultdict(float)
