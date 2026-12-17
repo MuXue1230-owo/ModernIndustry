@@ -2,7 +2,7 @@
 
 Minecraft 1.21.1 · NeoForge 21.1.268 · Java 21 · Mojmap + Parchment 2024.11.17 · ModDevGradle 2.0.149 · Gradle 9.2.1（Wrapper）
 
-当前版本 0.3.1（更新记录见 [CHANGELOG.md](CHANGELOG.md)）。从徒手开局（手摇破碎台、砖砌熔炉）到钢铁、发电、有色冶金、机加工与自动装配、石化塑料，外加基础控制、物流和矿床世界生成。
+当前版本 0.4.0（更新记录见 [CHANGELOG.md](CHANGELOG.md)）。从徒手开局（手摇破碎台、砖砌熔炉）到钢铁、发电、有色冶金、机加工与自动装配、石化塑料，外加基础控制、物流和矿床世界生成。
 
 玩法见 [玩家手册](docs/manual.md)（[English](docs/manual.en.md)）；每台设施的尺寸、端口和配方见 [设施参考](docs/manual-reference.md)（自动生成）；产线配比核对见 [平衡核对](docs/balance.md)。
 

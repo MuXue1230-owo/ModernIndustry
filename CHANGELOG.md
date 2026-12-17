@@ -1,5 +1,30 @@
 # 更新记录 / Changelog
 
+## 0.4.0（2026-12-17）
+
+Minecraft 1.21.1，NeoForge 21.1.268 及以上。`mi-api` 仍是 0.6.0（可从 0.3.x 直接升级）。全面补齐 1.21.1 NeoForge 科技生态兼容、产物统一、防搬动保护与兼容自动化测试。
+
+Minecraft 1.21.1, NeoForge 21.1.268 or newer. `mi-api` remains at 0.6.0 (direct upgrade from 0.3.x). Full 1.21.1 NeoForge tech-pack compatibility, data-driven output unification, multiblock relocation protection, and automated compat verification.
+
+### 配方查看器与整合包工具 / Recipe viewers and pack tools
+
+- **原生 EMI 插件**：新增独立 [`MiEmiPlugin`](mi-neoforge/src/main/java/io/github/muxue1230/mi/neoforge/compat/emi/MiEmiPlugin.java)，完整支持全部工艺分类、3D 多方块结构、工作站绑定、界面排除区域与统一物品隐藏；与 JEI 共装时自动去重。 / **Native EMI plugin**: standalone EMI integration with all process categories, 3D multiblock structures, workstation links, exclusion areas and unified item hiding; deduplicates cleanly alongside JEI.
+- **KubeJS 2101 原生结构定义**：通过 `kubejs.plugins.txt` 注册 `mi:process` 类型化 `ProcessRecipeSchema`，提供完整字段提示与 Codec 值域校验。 / **KubeJS 2101 recipe schema**: typed `mi:process` recipe schema with field hints and codec validation.
+- **数据驱动产物统一**：`data/mi/compat/unification.json` 支持整合包覆写与 `/reload` 双端同步，覆盖 10 种重名金属锭（锌、黄铜、钢、铅、锡、青铜、铝、镍、铂、钨），并支持 Create、Mekanism、Immersive Engineering、Create: Metallurgy、Oritech、All The Ores 与 FTB Materials 候选，附 34 条互斥 1:1 旧锭工作台转换配方与 Almost Unified 推荐配置（`docs/examples/almostunified-unify.json`）。 / **Data-driven output unification**: reloadable and synced `unification.json` covering 10 overlapping ingots (zinc, brass, steel, lead, tin, bronze, aluminum, nickel, platinum, tungsten) across Create, Mekanism, IE, Create: Metallurgy, Oritech, All The Ores and FTB Materials, plus 34 mutually-exclusive 1:1 conversion recipes and an Almost Unified example config.
+
+### 模组互通与防搬动 / Mod interoperability and relocation protection
+
+- **Refined Storage 2 只读库存**：传感器与 PLC 可经 `InventoryApi` 读取整座 RS2 存储网络库存（与 AE2 对称，仓储深度对接仍归 MI: Storage）。 / **Refined Storage 2 read-only inventory**: sensors and PLCs can read RS2 network contents via `InventoryApi` (parallel to AE2).
+- **Mekanism 公开 API 与流体状态过滤**：彻底移除 `mekanism.common` 内部引用改用纯公开 `mekanism:chemical_handler` 能力，化学品对照表数据化（`data/mi/compat/mekanism_chemicals.json`）；仅放行默认温压纯度流体，防止经化学品管道绕过热力学/提纯工序。 / **Mekanism public API & fluid-state filter**: uses public `mekanism:chemical_handler` with data-driven `mekanism_chemicals.json`; non-default temperature/pressure/purity fluids are hidden from Mekanism to prevent thermal/purity bypasses.
+- **五大油气衍生模组（C2）**：`ProcessRecipe.FluidInput` 支持 `fluid_tag`（JEI/EMI 多流体轮播），补齐 14 个标准 `c:` 油气流体标签与 19 条标签化石化配方，双向互通 **Immersive Petroleum**、**Create: Diesel Generators**、**Create: TFMG**、**PneumaticCraft: Repressurized** 与 **Create: Liquid Fuel**（条件内置数据包）。 / **Five petroleum & gas add-ons (C2)**: `fluid_tag` recipe support, 14 `c:` petroleum fluid tags and bidirectional interop for Immersive Petroleum, Create: Diesel Generators, Create: TFMG, PneumaticCraft: Repressurized and Create: Liquid Fuel.
+- **非油气科技与冶金（C2）**：新增 **Create: Metallurgy**（160 mB 含冒口损耗铸造 ↔ 90 mB 连铸精确防套利互通、`c:coal_coke` / `slag`）、**Ender IO**（8 种矿物 SAG 磨粉、基础合金炉、石英砂、电容库 FE 与储罐组件保留）、**Industrial Foregoing**（单向 `c:plastics`/`c:rubbers` 与 `c:biofuel` 燃气轮机/锅炉）及 **Oritech** 材料/化工互通；补齐 25 个通用工业 `c:` 物品/流体标签（含 `c:coal_coke`、`c:plastics`、`c:rubbers`、`c:sulfuric_acid`、`c:steam`、`c:molten_*` 等）。 / **Non-oil tech & metallurgy (C2)**: Create: Metallurgy (160 mB casting ↔ 90 mB rolling line arbitrage-free interop), Ender IO (SAG milling, basic alloys, quartz sand), Industrial Foregoing (one-way `c:plastics` & `c:biofuel`) and Oritech material/chemical interop, backed by 25 common industrial `c:` tags.
+- **多方块防搬动保护**：113 个 `#mi:multiblock_members` 同步加入 `PushReaction.BLOCK`、`#create:non_movable`、`#c:relocation_not_supported`（AE2 空间塔与 Mekanism 纸箱）、`#carryon:block_blacklist`（Carry On 2.2.6）与 `#buildinggadgets2:deny`（Building Gadgets 2）。 / **Multiblock relocation protection**: all 113 `#mi:multiblock_members` are protected against vanilla pistons, Create contraptions, AE2 Spatial IO, Mekanism Cardboard Box, Carry On and Building Gadgets 2.
+- **C3 通用接口实测**：完成 Powah、Flux Networks、Create C&A、Create: New Age、Mekanism Generators、Extreme Reactors 2、NuclearCraft: Neoteric、Pipez（实测完整保留 450 °C / 10 bar / 电子级三项流体组件）、LaserIO、Integrated Dynamics/Tunnels、XNet、Modular Routers、Super Factory Manager、Functional Storage 与 Sophisticated Storage 的端到端 GameTest 实测（详见 [docs/compat.md](docs/compat.md)）。 / **C3 ecosystem verification**: end-to-end GameTests across FE mods, nuclear/steam generators, 6 logistics pipe mods (verifying Pipez preserves temperature/pressure/purity `DataComponent`s) and high-capacity storage read-only counting.
+
+### 稳定性与工程质量 / Stability and engineering
+
+- **适配器异常隔离与版本收紧**：`MiCompat` 区分 `C0–C3` 等级并包裹 `LinkageError` / `RuntimeException` 隔离；`CreateCompat` 方块注册与配置开关脱钩防止双端注册表不一致；移除空壳 `ae2_balanced`；修复 `native_sulfur_ore` 粉碎产物掉落与 3 处跨模组线性规划套利循环。 / **Adapter isolation & stability**: `MiCompat` isolates adapter failures with `C0–C3` levels, decouples `CreateCompat` block registration from config toggles, drops empty `ae2_balanced`, fixes `native_sulfur_ore` crushed output and closes 3 cross-mod arbitrage loops verified by linear programming.
+
 ## 0.3.1（2026-12-15）
 
 Minecraft 1.21.1，NeoForge 21.1.268 及以上。`mi-api` 不变，仍是 0.6.0。只换外观、声音和说明文字，玩法、配方和存档都不变。
