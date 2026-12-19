@@ -338,6 +338,40 @@ public class ParsedProgram {
         return b.build();
     }
 
+    /** Directly adapt the basic controller's left-associative rules, keeping the original line numbers. */
+    public static ParsedProgram basic(String source, int ticks) {
+        if (ticks < 1 || ticks > 20) throw new IllegalArgumentException("scan period");
+        var basic = BasicProgram.parse(source);
+        var builder = new Builder(List.of(), false, hash64(source));
+        builder.scan = ticks;
+        builder.diagnostics.addAll(basic.diagnostics());
+        for (var rule : basic.rules()) {
+            Expr result = null;
+            for (var clause : rule.condition()) {
+                var term = clause.term();
+                int dot = term.sensor().indexOf('.');
+                Ref ref = dot <= 0 ? new Ref(term.sensor(), null)
+                        : new Ref(term.sensor().substring(0, dot), term.sensor().substring(dot + 1).toUpperCase(Locale.ROOT));
+                Expr test = new Binary(term.op() == BasicProgram.Op.NE ? "<>" : term.op().symbol,
+                        ref, new Num(term.value()));
+                result = result == null ? test : new Binary(clause.and() ? "AND" : "OR", result, test);
+            }
+            var conditional = new If(List.of(result), List.of(rule.then().stream().map(ParsedProgram::basicAction).toList()),
+                    rule.otherwise().stream().map(ParsedProgram::basicAction).toList());
+            builder.locations.put(conditional, basic.at(rule.line()));
+            builder.networks.add(new Network(rule.line(), conditional));
+        }
+        return builder.build();
+    }
+
+    private static Stmt basicAction(BasicProgram.Action action) {
+        if (action.verb() == BasicProgram.Verb.REPLACE) {
+            return new Assign(new Ref(action.target(), action.arg().toUpperCase(Locale.ROOT) + ".REPLACE"),
+                    new Num(1), AssignKind.NORMAL);
+        }
+        return new Act(action.verb().name(), action.target(), new Num(action.value()));
+    }
+
     private static String hash64(String s) {
         long h = 0xcbf29ce484222325L;
         for (int i = 0; i < s.length(); i++) {
