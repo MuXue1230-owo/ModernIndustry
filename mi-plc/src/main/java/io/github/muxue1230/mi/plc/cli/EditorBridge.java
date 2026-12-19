@@ -75,6 +75,11 @@ final class EditorBridge {
         return String.join("\0", fieldsOut).getBytes(UTF_8);
     }
 
+    String read(Path path) throws IOException {
+        String overlay = overlays.get(path.toAbsolutePath().normalize());
+        return overlay != null ? overlay : Options.source(path);
+    }
+
     String source(Options options) {
         options.headers.paths.forEach((name, path) -> {
             if (path.getFileSystem() != java.nio.file.FileSystems.getDefault()) return;

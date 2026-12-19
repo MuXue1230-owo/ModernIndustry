@@ -85,7 +85,7 @@ public final class PlcCli {
         var cli = new PlcCli(out, err);
         cli.editor = bridge;
         try {
-            cli.options.parse(args);
+            cli.options.parse(args, bridge);
             if (bridge != null && (cli.options.scans > 16 || extension(cli.options.input()).equals("mirm")))
                 throw new IllegalArgumentException("The editor accepts source and up to 16 preview scans");
             if (bridge != null && args[0].equals("headers")) {
@@ -171,8 +171,11 @@ public final class PlcCli {
             List<ObjectFile> modules = new ArrayList<>();
             for (Path path : options.modules) {
                 var asm = SourceLanguage.fromFile(path.toString());
-                if (!asm.assembly() || !asm.accepts(model.hardware)) throw new IllegalArgumentException("Wrong assembly target " + path);
-                modules.add(Assembler.assemble(model.hardware, path.getFileName().toString(), Options.source(path)));
+                if (!asm.assembly() || options.models.stream().noneMatch(m -> asm.accepts(m.hardware)))
+                    throw new IllegalArgumentException("Wrong assembly target " + path);
+                if (!asm.accepts(model.hardware)) continue;
+                modules.add(Assembler.assemble(model.hardware, path.getFileName().toString(),
+                        editor == null ? Options.source(path) : editor.read(path)));
             }
             var build = PlcToolchain.compile(model.hardware, language, source,
                     IoCatalog.offline(), options.parameters, options.libraries::get, options.headers.sources, modules);

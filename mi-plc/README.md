@@ -13,7 +13,16 @@ java -jar build/libs/mi-plc-cli.jar test drain.mirm --input rig.FLOODED=1 --expe
 java -jar build/libs/mi-plc-cli.jar test drain.mirm --input rig.FLOODED=0 --expect drain.RUN=0
 ```
 
-`drain.mirm` 是可以独立执行的二进制镜像。这里同时装入了两套机器码，每次测试都会分别执行两套。只用一款处理器时，把 `--cpu` 的值换成[对应型号](../docs/plc.md)。编译失败时原镜像保留。
+`drain.mirm` 是可以独立执行的二进制镜像。上面的命令把两份不同的机器码放进一个文件，RISC II 启动时选 `TEXT_RISC`，CISC II 选 `TEXT_CISC`。`test` 会在两边分别检查水泵输出。编译失败时原镜像保留。
+
+只用一种[处理器](../docs/plc.md)时，单独指定它的型号可省下另一架构占用的 ROM 空间。若要给两条产线分别备片，可用不同的输出名。
+
+```sh
+java -jar build/libs/mi-plc-cli.jar build examples/drain.c --cpu risc_2 -o pump-risc.mirm
+java -jar build/libs/mi-plc-cli.jar build examples/drain.c --cpu cisc_2 -o pump-cisc.mirm
+```
+
+把单架构镜像插到另一架构的控制器，开机自检会报 `POST_04_ARCH_MISMATCH`。要比较两套程序的周期和功率，运行 `simulate examples/drain.c --cpu risc_2,cisc_2 --input rig.FLOODED=1`。
 
 ## 看编译结果
 

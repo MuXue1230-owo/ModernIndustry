@@ -21,7 +21,7 @@ final class Options {
     boolean central;
     int scans = 1, rom = 262144, ram = 65536, nvram = 8192;
 
-    void parse(String[] args) throws IOException {
+    void parse(String[] args, EditorBridge editor) throws IOException {
         for (int i = 1; i < args.length; i++) {
             String option = args[i];
             if ((args[0].equals("world-check") || args[0].equals("migrate")) && option.startsWith("-")
@@ -65,7 +65,9 @@ final class Options {
                     String name = value.substring(0, eq), data = value.substring(eq + 1);
                     if (option.equals("--header")) headers.add(name, Path.of(data));
                     else if (option.equals("--lib") || option.equals("--external")) {
-                        var lib = new ParsedProgram.LibrarySource(source(Path.of(data)), option.equals("--external"));
+                        Path path = Path.of(data);
+                        var lib = new ParsedProgram.LibrarySource(editor == null ? source(path) : editor.read(path),
+                                option.equals("--external"));
                         if (libraries.put(name, lib) != null) throw new IllegalArgumentException("Duplicate library " + name);
                     } else {
                         var table = option.equals("--param") ? parameters : option.equals("--input") ? readings : expected;
@@ -79,8 +81,8 @@ final class Options {
         if (scans < 1 || scans > 1_000_000) throw new IllegalArgumentException("Scans must be in 1..1000000");
         if (inputs.isEmpty()) throw new IllegalArgumentException("Missing input file");
         if (inputs.size() > 1 && !args[0].equals("link")) throw new IllegalArgumentException("Expected one input");
-        if (models.size() > 1 && !Set.of("build", "check").contains(args[0])) {
-            throw new IllegalArgumentException("Multiple CPUs only supported by build/check");
+        if (models.size() > 1 && !Set.of("build", "check", "simulate", "test", "analyze", "verify").contains(args[0])) {
+            throw new IllegalArgumentException("Choose one CPU for this operation");
         }
         if (models.size() > 1 && (listing != null || map != null)) {
             throw new IllegalArgumentException("Request each ASM listing and map in a single-target build");

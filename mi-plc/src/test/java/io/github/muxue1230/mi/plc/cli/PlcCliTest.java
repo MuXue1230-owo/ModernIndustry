@@ -55,6 +55,35 @@ class PlcCliTest {
     }
 
     @Test
+    void combinedSimulationAndAssertionsMatchBothSegmentsOfTheBuiltImage() throws IOException {
+        Path src = dir.resolve("input.st");
+        Files.writeString(src, "VAR x : INT; END_VAR\nx := x + 1;");
+        String both = "risc_2,cisc_2";
+        run(0, "build", src.toString(), "--cpu", both);
+        var image = Mirm.read(Files.readAllBytes(dir.resolve("input.mirm")));
+        var risc = io.github.muxue1230.mi.plc.Target.Isa.RISC;
+        var cisc = io.github.muxue1230.mi.plc.Target.Isa.CISC;
+        assertFalse(java.util.Arrays.equals(image.text(risc).bytes(), image.text(cisc).bytes()));
+        for (String cpu : both.split(",")) {
+            var single = dir.resolve(cpu + ".mirm");
+            run(0, "build", src.toString(), "--cpu", cpu, "-o", single.toString());
+            var selected = cpu.startsWith("risc") ? risc : cisc;
+            var standalone = Mirm.read(Files.readAllBytes(single));
+            assertArrayEquals(standalone.text(selected).bytes(), image.text(selected).bytes());
+            assertNull(standalone.text(selected == risc ? cisc : risc));
+        }
+        for (String cmd : List.of("simulate", "test", "analyze")) {
+            String report = run(0, cmd, src.toString(), "--cpu", both, "--scans", "3", "--expect", "x=3");
+            assertTrue(report.contains("risc_2 MIRM=") && report.contains("cisc_2 MIRM="));
+            assertEquals(2, report.lines().filter(l -> l.startsWith("scans=3 ")).count());
+            assertEquals(report, run(0, cmd, dir.resolve("input.mirm").toString(), "--cpu", both,
+                    "--scans", "3", "--expect", "x=3"));
+        }
+        run(2, "test", src.toString(), "--cpu", both, "--expect", "x=0");
+        run(1, "asm", src.toString(), "--cpu", both);
+    }
+
+    @Test
     void singleTargetAssemblersLinkAndExecuteImagesWithoutAnySource() throws IOException {
         for (var isa : List.of("r", "c")) {
             boolean risc = isa.equals("r");

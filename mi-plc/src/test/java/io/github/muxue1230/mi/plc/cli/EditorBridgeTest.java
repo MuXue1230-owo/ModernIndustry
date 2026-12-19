@@ -29,6 +29,27 @@ class EditorBridgeTest {
         return new String(stream.readNBytes(stream.readInt()), UTF_8).split("\0", -1);
     }
 
+    @Test void usesTheMatchingModuleOverlayForEachArchitectureInAFatImage() throws IOException {
+        var requests = new ByteArrayOutputStream();
+        var replies = new ByteArrayOutputStream();
+        var out = new DataOutputStream(requests);
+        String program = "extern int value(void);\nint x;\nvoid scan(void) { x = value(); }";
+        Path r = dir.resolve("fn.mrasm"), c = dir.resolve("fn.mcasm");
+        Files.writeString(r, "not yet saved");
+        Files.writeString(c, "not yet saved");
+        request(out, "mi-editor-1", program, "2",
+                r.toString(), ".global value\nvalue:\nPUSH {LR}\nMOV R0, #7\nPOP {PC}\n",
+                c.toString(), ".global value\nvalue:\nMOV AX, 7\nMOV DX, 0\nRET\n",
+                "simulate", dir.resolve("plant.c").toString(), "--cpu", "risc_2,cisc_2",
+                "--module", r.toString(), "--module", c.toString(), "--expect", "x=7");
+        EditorBridge.serve(new ByteArrayInputStream(requests.toByteArray()), replies);
+        var answer = answer(new DataInputStream(new ByteArrayInputStream(replies.toByteArray())));
+        assertEquals("0", answer[1], answer[3]);
+        assertEquals(2, answer[2].lines().filter(s -> s.startsWith("scan=1 ")).count());
+        assertEquals("not yet saved", Files.readString(r));
+        assertEquals("not yet saved", Files.readString(c));
+    }
+
     @Test void headerIndexUsesCompilerPacksAndUnsavedFilesWithoutExtractingAnything() throws IOException {
         var pack = dir.resolve("plant.zip");
         try (var zip = new java.util.zip.ZipOutputStream(Files.newOutputStream(pack))) {
