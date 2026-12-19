@@ -53,7 +53,7 @@ SHORT = {"新手路线（开局到第一块钢）": "从开局到第一块钢", 
          "Materials & Metallurgy Additions": "More Metallurgy",
          "Grinding & Flotation Plant": "Flotation Plant", "Aluminum Reduction Potline": "Aluminum Potline",
          "Basic Petrochemical Plant": "Petrochemical Plant", "Precision Casting Furnace": "Precision Casting",
-         "Hand Crusher (single block)": "Hand Crusher"}
+         "Hand Crusher (single block)": "Hand Crusher", "Programmable Logic (T4)": "Your First PLC (T4)"}
 
 # 页面大小（按游戏内截图校准）：每行约 12 个汉字，正文页 16 行（留 1 行余量），带标题的首页 12 行，物品展示页 7 行
 LINE_UNITS = 12.0

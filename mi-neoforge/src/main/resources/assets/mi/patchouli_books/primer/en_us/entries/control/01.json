@@ -1,12 +1,16 @@
 {
-  "name": "Programmable Logic (T4)",
+  "name": "Your First PLC (T4)",
   "icon": "mi:programmable_controller",
   "category": "mi:control",
   "sortnum": 1,
   "pages": [
     {
       "type": "patchouli:text",
-      "text": "For live diagnostics, place the $(l)Dot Matrix Display$() with its back against a powered PLC or factory controller. Start with a 64 KiB SRAM chip. Right-click to zoom in. Sneak and right-click with an empty hand to release the 28,800 bytes of shared display memory. Extra panels mirror the same frame."
+      "text": "To watch program output, place the $(l)Dot Matrix Display$() with its back against a powered PLC or factory controller. Start with a 64 KiB SRAM chip. Right-click to zoom in. Sneak and right-click with an empty hand to release the 28,800 bytes of shared display memory. Extra panels mirror the same frame."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "The built-in BIOS shows boot status and 20 scrolling log rows. To see registers, memory use and fault addresses, fit a blank ROM in slot B on a factory controller. Choose BIOS, Diagnostics and Burn BIOS. Run scroll.c on the main chip. After Z, look for S through Z and a blank line. Stop the controller and remove B to return to the built-in console."
     },
     {
       "type": "patchouli:text",
