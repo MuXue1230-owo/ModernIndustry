@@ -1,0 +1,6 @@
+STEP 进料 INITIAL : 阀.open := 80; mode := 1
+STEP 加热 : 泵.run := 1; mode := 2
+STEP 冷却 : 风机.run := 1; mode := 3
+TRANS 进料 -> 加热 : level >= 50
+TRANS 加热 -> 冷却 : level >= 50
+TRANS 冷却 -> 进料 : level < 50

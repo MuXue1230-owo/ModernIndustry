@@ -1,0 +1,5 @@
+FUNCTION bom : REAL
+  VAR_INPUT lv : REAL; END_VAR
+  IF lv <= 1 THEN bom := 3; ELSE bom := 2 + bom(lv - 1); END_IF
+END_FUNCTION
+out := bom(6) + bom(5) + bom(4);

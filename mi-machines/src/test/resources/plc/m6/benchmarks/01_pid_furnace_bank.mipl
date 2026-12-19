@@ -1,0 +1,7 @@
+p1 := PID(PV := 480, SP := 500, KP := 1.2, KI := 0.1)
+p2 := PID(PV := 890, SP := 900, KP := 1.5, KI := 0.08)
+p3 := PID(PV := 1180, SP := 1200, KP := 0.9, KI := 0.05)
+p4 := PID(PV := 310, SP := 300, KP := 2.0, KI := 0.2)
+p5 := PID(PV := 640, SP := 650, KP := 1.1, KI := 0.1)
+p6 := PID(PV := 1420, SP := 1450, KP := 0.8, KI := 0.04)
+out := p1.OUT + p2.OUT + p3.OUT + p4.OUT + p5.OUT + p6.OUT;

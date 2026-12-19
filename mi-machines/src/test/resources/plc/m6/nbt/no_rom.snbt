@@ -1,0 +1,7 @@
+{Items:[],bindings:{"泵":"循环泵","炉":"砖炉1"},energy:0L,hw_v:1,id:"mi:programmable_controller",label:"温控",memory:{},params:{SP:700.0d},pending_program:'#!MI-PLC 1
+#@bind 炉 : * "工艺炉"
+#@bind 泵 : pump "冷却水"
+#@param SP := 650 "目标温度"
+SCAN 2
+泵.run := 炉.temp > SP;
+',running:0b,signal:0}

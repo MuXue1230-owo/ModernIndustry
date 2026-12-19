@@ -1,0 +1,7 @@
+{Items:[{Slot:0b,components:{"minecraft:custom_data":{mi_rom_cost:8,mi_rom_program:"SCAN 1
+TASK 盘点 : BACKGROUND ON go
+  sum := 10;
+  YIELD;
+  sum := sum + 7;
+END_TASK
+"}},count:1,id:"mi:rom_1"},{Slot:1b,count:1,id:"mi:ram_1"},{Slot:2b,count:1,id:"mi:cpu_1"}],energy:20000L,hw_v:1,id:"mi:programmable_controller",memory:{sum:10.0d,"盘点.BUSY":1.0d,"盘点.DONE":0.0d,"盘点.FAULT":0.0d,"盘点.SCANS":1.0d},running:1b,signal:0,task_states:{hash:"3b794d697bb60e1f",rr:0,tasks:[{baseLocal:0,busy:1b,done:0b,fault:0b,fp:0,frames:[],localTop:0,locals:[L;],name:"盘点",pc:6,prevTrig:1b,scans:1,sp:0,stack:[L;],stopped:0b}]}}

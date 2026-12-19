@@ -1,0 +1,14 @@
+#!MI-PLC 1
+#@name     工艺炉恒温器（默认控制器等价程序）
+#@author   Modern Industry
+#@license  CC0-1.0
+#@target   plc
+#@requires mi >= 0.3
+#@bind furnace : * "带热工模型的炉类设施"
+#@param SP := 1500 "目标温度 °C"
+#@param BAND := 40 "比例带 °C"
+
+SCAN 10
+err := SP - furnace.temp;
+heat_cmd := LIMIT(0, (err / BAND) * 100, 100);
+furnace.heat := heat_cmd;

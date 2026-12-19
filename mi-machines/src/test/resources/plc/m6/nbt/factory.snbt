@@ -1,0 +1,11 @@
+{Items:[{Slot:0b,components:{"minecraft:custom_data":{mi_rom_cost:5,mi_rom_program:"#!MI-PLC 1
+#@use 温控库
+SCAN 2
+y := 限幅(150, 0, 100);
+"}},count:1,id:"mi:rom_2"},{Slot:1b,components:{"minecraft:custom_data":{mi_rom_cost:6,mi_rom_name:"温控库",mi_rom_program:"#!MI-PLC 1
+#@name 温控库
+FUNCTION 限幅 : REAL
+  VAR_INPUT x, lo, hi : REAL; END_VAR
+  限幅 := MIN(MAX(x, lo), hi);
+END_FUNCTION
+"}},count:1,id:"mi:rom_1"},{Slot:2b,count:1,id:"mi:ram_2"},{Slot:4b,count:1,id:"mi:cpu_1"}],energy:20000L,hw_v:1,id:"mi:programmable_controller",memory:{},running:1b,signal:0}

@@ -1,0 +1,14 @@
+#!MI-PLC 1
+#@name     汽轮机调速阀（默认控制器等价程序）
+#@author   Modern Industry
+#@license  CC0-1.0
+#@target   plc
+#@requires mi >= 0.3
+#@bind turbine : mi:steam_turbine "汽轮发电机组"
+#@param SP := 3000 "额定转速 rpm"
+#@param KP := 0.2 "比例增益"
+
+SCAN 4
+err := SP - turbine.rpm;
+valve_cmd := LIMIT(0, 50 + err * KP, 100);
+turbine.open := valve_cmd;

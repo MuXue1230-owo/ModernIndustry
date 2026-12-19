@@ -3,3 +3,15 @@ dependencies {
     api project(':mi-energy')
     api project(':mi-logistics')
 }
+
+tasks.named('processTestResources') {
+    from(rootProject.file('mi-neoforge/src/main/resources/packs/mi_examples/data/mi/mi/plc_library')) {
+        into 'plc/bundled'
+    }
+}
+
+tasks.named('test') {
+    if (project.hasProperty('record_m6')) {
+        systemProperty 'mi.recordM6', layout.buildDirectory.dir('m6-capture').get().asFile.absolutePath
+    }
+}

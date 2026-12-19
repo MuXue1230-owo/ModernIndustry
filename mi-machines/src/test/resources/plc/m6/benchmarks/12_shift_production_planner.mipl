@@ -1,0 +1,12 @@
+lineA := 0; lineB := 0; lineC := 0;
+FOR job := 1 TO 24 DO
+  w := (job * 13 + 7) % 19;
+  IF lineA <= lineB AND lineA <= lineC THEN
+    lineA := lineA + w;
+  ELSIF lineB <= lineC THEN
+    lineB := lineB + w;
+  ELSE
+    lineC := lineC + w;
+  END_IF
+END_FOR
+out := lineA + lineB + lineC;

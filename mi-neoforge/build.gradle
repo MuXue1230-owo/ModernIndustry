@@ -39,6 +39,10 @@ neoForge {
         gameTestServer {
             type = 'gameTestServer'
             systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
+            systemProperty 'mi.m6Fixtures', rootProject.file('mi-machines/src/test/resources/plc/m6').absolutePath
+            if (project.hasProperty('record_m6')) {
+                systemProperty 'mi.recordM6', layout.buildDirectory.dir('m6-capture').get().asFile.absolutePath
+            }
             // 性能基准：gradlew :mi-neoforge:runGameTestServer -Pmi_bench=1000
             if (project.hasProperty('mi_bench')) systemProperty 'mi.bench', project.property('mi_bench')
             if (project.hasProperty('mi_bench_grid')) systemProperty 'mi.bench.grid', project.property('mi_bench_grid')

@@ -1,0 +1,1 @@
+{definition_hash:0,id:"mi:controller",instance_id:0,label:"主储罐",machine:{reason:"mi:none",since:0L,status:"idle"},mi_data_version:1,mirror:0b,pending_config:{heater_sp:4082,manual_heat:-1.0d,relief_setting:1600000L},segments:[I;],state:"unformed"}

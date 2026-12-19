@@ -1,0 +1,1 @@
+{id:"mi:basic_controller",program:"IF temperature > 80 THEN VALVE inlet 0; SIGNAL 15 ELSE VALVE inlet 100; SIGNAL 0",signal:0}

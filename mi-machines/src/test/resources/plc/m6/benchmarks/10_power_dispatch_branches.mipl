@@ -1,0 +1,14 @@
+total := 0;
+FOR k := 1 TO 25 DO
+  load := (k * 37) % 100;
+  IF load > 85 THEN
+    total := total + load * 3;
+  ELSIF load > 60 THEN
+    total := total + load * 2;
+  ELSIF load > 30 THEN
+    total := total + load + 10;
+  ELSE
+    total := total + 5;
+  END_IF
+END_FOR
+out := total;

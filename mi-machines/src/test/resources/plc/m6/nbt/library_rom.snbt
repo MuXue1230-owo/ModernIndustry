@@ -1,0 +1,7 @@
+{components:{"minecraft:custom_data":{mi_rom_cost:6,mi_rom_name:"温控库",mi_rom_program:"#!MI-PLC 1
+#@name 温控库
+FUNCTION 限幅 : REAL
+  VAR_INPUT x, lo, hi : REAL; END_VAR
+  限幅 := MIN(MAX(x, lo), hi);
+END_FUNCTION
+"}},count:1,id:"mi:rom_1"}

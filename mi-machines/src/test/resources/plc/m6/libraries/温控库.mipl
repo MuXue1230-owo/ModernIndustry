@@ -1,0 +1,6 @@
+#!MI-PLC 1
+#@name 温控库
+FUNCTION 限幅 : REAL
+  VAR_INPUT x, lo, hi : REAL; END_VAR
+  限幅 := MIN(MAX(x, lo), hi);
+END_FUNCTION

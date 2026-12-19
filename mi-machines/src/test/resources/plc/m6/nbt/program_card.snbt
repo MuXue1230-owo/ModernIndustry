@@ -1,0 +1,21 @@
+{components:{"minecraft:custom_data":{mi_program:'#!MI-PLC 1
+#@name     固定式采掘机组涌水联动排水
+#@author   Modern Industry
+#@license  CC0-1.0
+#@target   plc
+#@requires mi >= 0.3
+#@bind rig : mi:mining_rig "固定式采掘机组"
+#@bind drain : pump "矿坑排水泵"
+#@param PICK_MIN := 0.05 "截齿更换阈值"
+
+SCAN 10
+IF rig.flooded > 0 THEN
+    drain.run := 1;
+ELSE
+    drain.run := 0;
+END_IF;
+IF rig.cutter_pick.remaining < PICK_MIN AND rig.cutter_pick.spares >= 4 THEN
+    rig.run := 0;
+    rig.cutter_pick.replace := 1;
+END_IF;
+',mi_source:"plc"}},count:1,id:"mi:program_card"}

@@ -1,0 +1,6 @@
+SCAN 1
+TASK 盘点 : BACKGROUND ON go
+  sum := 10;
+  YIELD;
+  sum := sum + 7;
+END_TASK

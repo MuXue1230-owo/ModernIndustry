@@ -1,0 +1,13 @@
+ore := 120; coke := 40; flux := 18;
+FOR iter := 1 TO 20 DO
+  need := ore * 0.35 + flux * 0.2;
+  err := need - coke;
+  IF err > 0.5 THEN
+    coke := coke + err * 0.4;
+  ELSIF err < -0.5 THEN
+    coke := coke + err * 0.25;
+  ELSE
+    flux := flux + 0.1;
+  END_IF
+END_FOR
+out := ROUND(coke * 10);

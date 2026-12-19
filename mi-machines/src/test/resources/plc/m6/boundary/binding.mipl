@@ -1,0 +1,6 @@
+#!MI-PLC 1
+#@bind 炉 : * "工艺炉"
+#@bind 泵 : pump "冷却水"
+#@param SP := 650 "目标温度"
+SCAN 2
+泵.run := 炉.temp > SP;

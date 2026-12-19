@@ -1,0 +1,52 @@
+{
+  "baseline": "c229b109c10d25c709d2d662cb8c5e84dc44de2c328c2aa4831de9520bd504a5",
+  "mod": "0.3.1",
+  "minecraft": "1.21.1",
+  "neoforge": "21.1.268",
+  "dataVersion": 1,
+  "hwVersion": 1,
+  "scanLimits": {
+    "instructionLimit": 10000,
+    "ramCells": 4096,
+    "callDepth": 32
+  },
+  "samples": {
+    "nbt/basic.snbt": {
+      "items": 0,
+      "sha256": "1c4341d014f470024d2ce3e6443ed283d48655550e239affef1b23f5fa968dd9"
+    },
+    "nbt/factory.snbt": {
+      "items": 4,
+      "sha256": "985d6a3407572e840f4c03d44cd22d43b5db2f03e4a987c677d4435213d818ed"
+    },
+    "nbt/library_rom.snbt": {
+      "items": 1,
+      "sha256": "efadb41813ee1b0c10f426901201e582c57e9eb5adac3ac8ad3c871da4fcdaa9"
+    },
+    "nbt/no_rom.snbt": {
+      "items": 0,
+      "sha256": "84e2969f50277570275400cd57008c5a5a48f4c914b38628df919e1b22cbc993"
+    },
+    "nbt/plc_task.snbt": {
+      "items": 3,
+      "sha256": "c86b8ad59982ae66b219109556479274f944157143a04c87a596695efbbd6609"
+    },
+    "nbt/program_card.snbt": {
+      "items": 1,
+      "sha256": "8ed926895d421c4dc3b7029436999e45857711c41dbb7f71a1431ebf610a22be"
+    },
+    "nbt/template.snbt": {
+      "items": 0,
+      "sha256": "7a6d029b81ce561c16f3cb0ba4e42edda88e01d3b671e889059dff57fd1ae963"
+    },
+    "nbt/unformed.snbt": {
+      "items": 0,
+      "sha256": "05d0eea1f1f4adb682e8735c6e7de2d2cf4000a20a0d78ae03ba94870f2e4b54"
+    },
+    "scans.jsonl": {
+      "programs": 29,
+      "scans": 177,
+      "sha256": "f296669e1f6f9ffe3908bcd0f25ebfb7a1a74188145c2f6e3b7f86d5daf5ed41"
+    }
+  }
+}

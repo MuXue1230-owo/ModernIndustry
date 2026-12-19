@@ -1,0 +1,2 @@
+VAR 表 : ARRAY[3..5] OF REAL; END_VAR
+表[2] := 7;

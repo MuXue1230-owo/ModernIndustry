@@ -1,0 +1,12 @@
+01_pid_furnace_bank
+02_batch_dosing_timers
+03_ladder_safety_interlock
+04_array_inventory_rollup
+05_recursive_bom_cost
+06_fb_cascade_controllers
+07_order_scheduler_sort
+08_grid_path_search
+09_material_balance_solver
+10_power_dispatch_branches
+11_recipe_yield_estimator
+12_shift_production_planner

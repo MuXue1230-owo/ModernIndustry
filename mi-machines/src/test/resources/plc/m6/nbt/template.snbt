@@ -1,0 +1,7 @@
+{DataVersion:3955,blocks:[{nbt:{bindings:{"泵":"循环泵","炉":"砖炉1"},id:"mi:programmable_controller",label:"温控",mi_config_only:1b,params:{SP:700.0d},program:'#!MI-PLC 1
+#@bind 炉 : * "工艺炉"
+#@bind 泵 : pump "冷却水"
+#@param SP := 650 "目标温度"
+SCAN 2
+泵.run := 炉.temp > SP;
+'},pos:[0,0,0],state:0}],entities:[],palette:[{Name:"mi:programmable_controller"}],size:[1,1,1]}

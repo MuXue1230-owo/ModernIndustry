@@ -1,0 +1,3 @@
+t := TON(IN := en, PT := 0.4s)
+[en] -> {TON 延时 PT := 0.4s}
+out := t.Q + 延时.Q;

@@ -1,0 +1,9 @@
+t1 := TON(IN := 1, PT := 5s)
+t2 := TON(IN := 1, PT := 10s)
+t3 := TOF(IN := 1, PT := 3s)
+c1 := CTU(CU := 1, PV := 10)
+a1 := ALARM(IN := 0, ACK := 0)
+a2 := ALARM(IN := 1, ACK := 0)
+r1 := RAMP(IN := 100, RATE := 5)
+v1 := AVG(IN := 42)
+out := t1.Q + c1.CV + a2.Q + r1.OUT + v1.OUT;

@@ -1,0 +1,10 @@
+FUNCTION clamp : REAL
+  VAR_INPUT x, lo, hi : REAL; END_VAR
+  clamp := MIN(MAX(x, lo), hi);
+END_FUNCTION
+p1 := PID(PV := 90, SP := 100, KP := 1, KI := 0.1)
+p2 := PID(PV := 210, SP := 200, KP := 1, KI := 0.1)
+t1 := TON(IN := 1, PT := 2s)
+t2 := TON(IN := 1, PT := 4s)
+([t1.Q] | [p1.OUT > 0]) [p2.OUT >= 0] -> (run1)
+out := clamp(p1.OUT + p2.OUT, 0, 100) + run1;

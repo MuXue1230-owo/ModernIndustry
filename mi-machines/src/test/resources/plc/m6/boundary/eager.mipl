@@ -1,0 +1,4 @@
+a := 0 AND probe.one;
+b := 1 OR probe.two;
+[0] [probe.three] -> (c)
+([1] | [probe.four]) -> (d)

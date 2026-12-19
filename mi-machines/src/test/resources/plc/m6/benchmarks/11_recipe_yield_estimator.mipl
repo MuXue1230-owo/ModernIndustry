@@ -1,0 +1,12 @@
+acc := 1;
+FOR k := 1 TO 30 DO
+  r := (k * 1.15 + 3.2) / (k + 2.0);
+  loss := r * 0.08 + 0.01 * k;
+  net := r - loss;
+  IF net > 0.5 THEN
+    acc := acc + net * 2.0;
+  ELSE
+    acc := acc + net;
+  END_IF
+END_FOR
+out := ROUND(acc * 100);
