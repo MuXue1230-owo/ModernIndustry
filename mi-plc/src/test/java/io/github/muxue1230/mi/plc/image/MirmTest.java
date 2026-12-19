@@ -2,6 +2,7 @@ package io.github.muxue1230.mi.plc.image;
 
 import io.github.muxue1230.mi.plc.Target;
 import io.github.muxue1230.mi.plc.bus.MemoryBus;
+import io.github.muxue1230.mi.plc.ir.Scalar;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
@@ -62,6 +63,32 @@ class MirmTest {
         return ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN);
     }
 
+    @Test
+    void conversionRequiresAnExplicitOldLayoutAndPreservesTheOriginal() throws IOException {
+        var current = fixture("risc");
+        for (var layout : OfflineImageConverter.Layout.values()) {
+            boolean insert = layout == OfflineImageConverter.Layout.WITHOUT_LENGTH;
+            byte[] legacy = Arrays.copyOf(current, insert ? 40 : 44);
+            if (insert) {
+                System.arraycopy(current, 40, legacy, 36, 4);
+                little(legacy).putInt(24, 36);
+            }
+            byte[] original = change(legacy, 6, 2, 0);
+            byte[] media = Arrays.copyOf(original, 16384);
+            Arrays.fill(media, original.length, media.length, (byte) -1);
+            reject(UNMARKED_IMAGE, original);
+            assertArrayEquals(current, OfflineImageConverter.convert(media, layout, original.length));
+            assertArrayEquals(original, Arrays.copyOf(media, original.length));
+            byte[] obsolete = change(original, 6, 2, 16);
+            assertThrows(ImageException.class, () -> OfflineImageConverter.convert(obsolete, layout, obsolete.length));
+            media[original.length - 1] ^= 1;
+            assertEquals(POST_07_CRC_FAIL, assertThrows(ImageException.class,
+                    () -> OfflineImageConverter.convert(media, layout, original.length)).code);
+        }
+        assertThrows(ImageException.class, () -> OfflineImageConverter.convert(
+                current, OfflineImageConverter.Layout.WITH_LENGTH, current.length));
+    }
+
     private static byte[] change(byte[] original, int offset, int width, int value) {
         var out = little(original.clone());
         for (int i = 0; i < width; i++) out.put(offset + i, (byte) (value >>> (8 * i)));
@@ -105,11 +132,11 @@ class MirmTest {
 
     @Test
     void validatesBssMetadataAndInternalPadding() {
-        var fw = Firmware.of(0, 17, List.of(C, Section.data(IO_MAP, 0, new byte[]{1, 2}),
-                Section.bss(0x8000, 4000)));
+        var map = metadata().sections().getFirst();
+        var fw = Firmware.of(0, 17, List.of(C, map, Section.bss(0x8000, 4000)));
         var bytes = Mirm.write(fw);
         assertEquals(2, fw.minRam16());
-        assertEquals(78, bytes.length);
+        assertEquals(76 + map.size(), bytes.length);
         assertEquals(0, little(bytes).getInt(56));
         assertEquals(4000, little(bytes).getInt(64));
         assertEquals(fw, Mirm.read(bytes));
@@ -168,18 +195,27 @@ class MirmTest {
                 () -> Loader.load(Hardware.minimum(new Target(CISC, 32, false)), Mirm.write(capable))).code);
     }
 
+    private static Metadata metadata() {
+        return new Metadata(List.of(new Metadata.Io("泵.heat", 511, true, Scalar.Type.INT, -1, 100, -1)),
+                List.of(new Metadata.Mailbox("order", 7)),
+                List.of(new Metadata.Field("程序.值", "BOOL[2]", 1, 2, 1, false)),
+                List.of(new Metadata.Probe(CISC, 5, 0x1000, "程序.st", 1, 1, 5)));
+    }
+
     @Test
     void coldBootInitializesAllTenSectionKindsAndOnlyDeclaredStateSurvives() {
-        var fw = Firmware.of(PERSIST_ALL, 16, List.of(R, C, Section.data(RODATA, 0x1010, new byte[]{1}),
+        var sections = new ArrayList<>(List.of(R, C, Section.data(RODATA, 0x1010, new byte[]{1}),
                 Section.data(DATA_INIT, 0x8000, new byte[]{1, 2}), Section.bss(0x8010, 3),
-                new Section(RETAIN_INIT, 1, 0xc001, 2, new byte[]{3, 4}),
-                Section.data(IO_MAP, 0, new byte[]{10}), Section.data(MBOX_SYMTAB, 0, new byte[]{20}),
-                Section.data(RETAIN_SYMTAB, 0, new byte[]{30}), Section.data(DEBUG_PROBES, 0, new byte[]{40})));
+                new Section(RETAIN_INIT, 1, 0xc001, 2, new byte[]{3, 4})));
+        sections.addAll(metadata().sections());
+        var fw = Firmware.of(PERSIST_ALL, 16, sections);
         assertEquals(8, fw.retainBytes());
         assertEquals(64 | PERSIST_ALL | PROBES | MAILBOX | NEED_NVRAM, fw.flags());
         byte[] file = Mirm.write(fw);
         var boot = Loader.load(INSTALLED, file, null, f -> f.equals(fw), f -> true);
         assertEquals(C2, boot.target());
+        assertEquals(metadata(), boot.metadata());
+        assertEquals(-1, boot.bus().read(0xeffc, 4));
         assertEquals(0x8014, boot.stackBottom());
         assertEquals(0xc000, boot.stackTop());
         assertEquals(0x201, boot.bus().read(0x8000, 2));

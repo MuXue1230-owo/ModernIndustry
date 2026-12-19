@@ -256,17 +256,25 @@ public final class Linker {
         var r = risc.firmware();
         var c = cisc.firmware();
         if (r.arch() != 1 || c.arch() != 2) throw new BuildException("link.cross_isa");
-        var sharedR = r.sections().stream().filter(s -> !s.type().text()).toList();
-        var sharedC = c.sections().stream().filter(s -> !s.type().text()).toList();
-        if (!sharedR.equals(sharedC) || ((r.flags() ^ c.flags()) & ~NEED_FPU) != 0) {
+        var sharedR = shared(r);
+        var sharedC = shared(c);
+        if (!sharedR.equals(sharedC) || ((r.flags() ^ c.flags()) & ~(NEED_FPU | Firmware.PROBES)) != 0) {
             throw new BuildException("link.fat_layout_mismatch");
         }
         var sections = new ArrayList<Section>();
         sections.add(r.text(Target.Isa.RISC));
         sections.add(c.text(Target.Isa.CISC));
         sections.addAll(sharedR);
-        Firmware fat = Firmware.of(r.flags() & ~NEED_FPU, Math.max(r.minRamBytes(), c.minRamBytes()), sections);
+        for (var single : List.of(r, c)) {
+            single.sections().stream().filter(s -> s.type() == Section.Type.DEBUG_PROBES).forEach(sections::add);
+        }
+        Firmware fat = Firmware.of((r.flags() | c.flags()) & ~NEED_FPU,
+                Math.max(r.minRamBytes(), c.minRamBytes()), sections);
         Mirm.write(fat);
         return new Fat(risc, cisc, fat);
+    }
+
+    private static List<Section> shared(Firmware fw) {
+        return fw.sections().stream().filter(s -> !s.type().text() && s.type() != Section.Type.DEBUG_PROBES).toList();
     }
 }

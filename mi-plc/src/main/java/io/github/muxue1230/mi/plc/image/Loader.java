@@ -17,7 +17,7 @@ public final class Loader {
     private Loader() {}
 
     public record Boot(Firmware firmware, Hardware hardware, MemoryBus bus, int entry, int stackBottom,
-                       int imageBytes) {
+                       int imageBytes, Metadata metadata) {
         public Target target() { return bus.target(); }
         public int stackTop() { return LOW_RAM.end; }
     }
@@ -49,7 +49,7 @@ public final class Loader {
                 || (committed != null && committed.length != firmware.retainBytes())) {
             throw new ImageException(POST_08_RETAIN_INSUFFICIENT, "NVRAM layout");
         }
-        Mirm.validateLayout(firmware);
+        Metadata metadata = Mirm.validateLayout(firmware);
         int bottom = LOW_RAM.base;
         for (Section s : firmware.sections()) {
             if (!s.type().ram()) continue;
@@ -64,6 +64,7 @@ public final class Loader {
         if (!libraries.test(firmware)) throw new ImageException(MISSING_LIBRARY, "Library ROM");
 
         var bus = new MemoryBus(target, layout);
+        bus.initialize(IO_OUT.base, metadata.safeOutputs());
         bus.mapRom(text.address(), text.bytes(), true);
         int mirror = Firmware.requiredRetain(firmware.sections(), 0);
         for (Section s : firmware.sections()) {
@@ -83,7 +84,7 @@ public final class Loader {
                 default -> { } // 非活动 TEXT 与元数据无客户地址映射。
             }
         }
-        return new Boot(firmware, hardware, bus, text.address(), bottom, parsed.length());
+        return new Boot(firmware, hardware, bus, text.address(), bottom, parsed.length(), metadata);
     }
 
     private static byte[] restored(Section section, byte[] committed, int offset) {

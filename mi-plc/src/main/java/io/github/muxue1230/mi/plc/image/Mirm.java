@@ -146,7 +146,7 @@ public final class Mirm {
         return new Parsed(firmware, length);
     }
 
-    static void validateLayout(Firmware firmware) {
+    static Metadata validateLayout(Firmware firmware) {
         for (Target.Isa isa : Target.Isa.values()) {
             Section active = firmware.text(isa);
             if (active == null) continue;
@@ -175,5 +175,6 @@ public final class Mirm {
                 visible.add(s);
             }
         }
+        return Metadata.read(firmware);
     }
 }
