@@ -41,3 +41,11 @@
 - [三份手制镜像](../mi-plc/src/test/resources/image) 都只执行 HLT，最低内存填 1 单位。不含库、符号或额外数据。RISC II 的 44 B 样本 CRC 为 0x66F5，CISC II 的 41 B 样本为 0x3D45，FAT 的 61 B 样本为 0x6658。校验值来自 Python 标准库 `binascii.crc_hqx`，初值 65535。两种 TEXT 的物理地址均为 0x1000，FAT 的文件偏移分别为 56 和 60。FormatContractTest 直接读取这些原始字段。
 
 主操作码按合并技术表逐项冻结。原稿未定义的编码、重定位及费用在 IC-2 单列开发约定和正反例。ISA 表变化必须通过解码唯一性、保留位、字节往返和费用覆盖检查。
+
+## IC-2 镜像约定
+
+[Mirm](../mi-plc/src/main/java/io/github/muxue1230/mi/plc/image/Mirm.java) 按段表顺序打包，各段起点补齐到 4 B。最后一个载荷按实际长度结束。读入时允许段表和载荷顺序不同，逐字节验证内部零填充及介质尾部的 FF。BSS 必须有正长度，空段统一省略。旧无标记镜像报 `UNMARKED_IMAGE`，只能显式离线转换。FAT 中两份 TEXT 分别和所有共享段核对物理地址。
+
+[Loader](../mi-plc/src/main/java/io/github/muxue1230/mi/plc/image/Loader.java) 用已安装的芯片预检容量。低区 DATA 和 BSS 的最高结束地址向上对齐到栈槽宽度作为栈底，栈顶为 0xC000。每次成功装载产生独立总线，失败不改当前实例。绑定与库检查接收冻结的配置，安全输出由机箱提交。BIOS、IRQ 和运行时保持提交另见 IC-3、IC-5。
+
+两稿没有给出 retainBytes 与非连续保持段的换算。开发约定从 0xC000 计到最后一段 RETAIN_INIT 的排他结束地址，段间空洞占用容量。PersistAll 继续按段表顺序紧排声明的 DATA_INIT 和 BSS，禁止包含栈、I/O、指令和寄存器。总长度写入 retainBytes，有保持数据须置 NeedNVRAM。恢复只读取实际声明的字段，保留区间的空洞不从旧快照导入。
