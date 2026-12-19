@@ -121,18 +121,31 @@ public final class RetainedMemory {
 
     /** Call on each successful scan for FRAM and every 20 powered ticks for EEPROM. */
     public BitSet commit(MemoryBus bus, boolean scan, boolean check) {
+        return commit(bus, scan, check, true);
+    }
+
+    /** Initial programming of a migrated declaration must not silently round a small REAL change to zero. */
+    public BitSet program(MemoryBus bus) {
+        return commit(bus, true, true, false);
+    }
+
+    private BitSet commit(MemoryBus bus, boolean scan, boolean check, boolean sampling) {
         if (committed.length == 0) return new BitSet();
         byte[] live = committed.clone();
         for (var r : ranges) System.arraycopy(bus.snapshot(r.address, r.length), 0, live, r.offset, r.length);
-        return commit(live, scan, check);
+        return commit(live, scan, check, sampling);
     }
 
     BitSet commit(byte[] live, boolean scan, boolean check) {
+        return commit(live, scan, check, true);
+    }
+
+    private BitSet commit(byte[] live, boolean scan, boolean check, boolean sampling) {
         if (live.length != committed.length) throw new IllegalArgumentException("NVRAM shadow size");
         if (readOnly()) throw new IllegalStateException("FAULT_NVRAM_WORN");
         changed.clear();
         byte[] next = live.clone();
-        if (check && !deadband.isEmpty()) {
+        if (sampling && check && !deadband.isEmpty()) {
             var prior = ByteBuffer.wrap(committed).order(ByteOrder.LITTLE_ENDIAN);
             var sample = ByteBuffer.wrap(live).order(ByteOrder.LITTLE_ENDIAN);
             for (var field : deadband) {

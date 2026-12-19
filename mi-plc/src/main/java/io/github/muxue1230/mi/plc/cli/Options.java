@@ -23,6 +23,10 @@ final class Options {
     void parse(String[] args) throws IOException {
         for (int i = 1; i < args.length; i++) {
             String option = args[i];
+            if ((args[0].equals("world-check") || args[0].equals("migrate")) && option.startsWith("-")
+                    && !Set.of("--cpu", "--lib", "-o", "--output").contains(option)) {
+                throw new IllegalArgumentException("Unsupported world option " + option);
+            }
             if (!option.startsWith("-")) {
                 inputs.add(Path.of(option));
                 continue;
@@ -76,7 +80,7 @@ final class Options {
         if (models.size() > 1 && (listing != null || map != null)) {
             throw new IllegalArgumentException("Request each ASM listing and map in a single-target build");
         }
-        if (output != null && !Set.of("build", "assemble", "link").contains(args[0])) {
+        if (output != null && !Set.of("build", "assemble", "link", "migrate").contains(args[0])) {
             throw new IllegalArgumentException("This command does not produce a binary file");
         }
         if ((listing != null || map != null) && !args[0].equals("build")) {

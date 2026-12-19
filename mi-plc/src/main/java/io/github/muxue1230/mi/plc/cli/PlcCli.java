@@ -5,6 +5,7 @@ import io.github.muxue1230.mi.plc.Target;
 import io.github.muxue1230.mi.plc.bios.Bios;
 import io.github.muxue1230.mi.plc.bios.MaskRom;
 import io.github.muxue1230.mi.plc.cisc.CiscInstruction;
+import io.github.muxue1230.mi.plc.cli.migration.WorldUpgrade;
 import io.github.muxue1230.mi.plc.codegen.NativeProgram;
 import io.github.muxue1230.mi.plc.codegen.PlcToolchain;
 import io.github.muxue1230.mi.plc.frontend.ProgramText;
@@ -41,6 +42,8 @@ public final class PlcCli {
               verify FILE.mirm | disasm FILE.mirm  Check firmware or list active TEXT
               analyze FILE | simulate FILE         Execute with the selected scan budget
               test FILE --expect NAME=VALUE        Assert final symbol or output values
+              world-check WORLD [--cpu MODEL]      Preview conversion of a closed world
+              migrate WORLD -o NEW_WORLD           Upgrade a separate copy, never overwrite
             CPUs    risc_1  cisc_2  risc_2  cisc_3  risc_3
             Inputs  --lang mixed|ld|fbd|sfc|st|basic|risc_asm|cisc_asm  --param NAME=VALUE
                     --lib NAME=PATH  --external NAME=PATH  --input NAME=VALUE  --scans N
@@ -56,7 +59,10 @@ public final class PlcCli {
     }
 
     public static void main(String[] args) {
-        int rc = run(args, System.out, System.err);
+        // Keep redirected diagnostics and migration reports readable on non-UTF-8 Windows hosts.
+        boolean redirected = System.console() == null;
+        int rc = run(args, redirected ? new PrintStream(System.out, true, UTF_8) : System.out,
+                redirected ? new PrintStream(System.err, true, UTF_8) : System.err);
         if (rc != 0) System.exit(rc);
     }
 
@@ -98,6 +104,12 @@ public final class PlcCli {
     }
 
     private int execute(String action) throws IOException {
+        if (action.equals("world-check") || action.equals("migrate")) {
+            if (action.equals("migrate") && options.output == null) throw new IllegalArgumentException("Missing -o NEW_WORLD");
+            WorldUpgrade.run(options.input(), options.output, options.models.isEmpty() ? null : options.models.getFirst(),
+                    options.libraries, out);
+            return 0;
+        }
         if (action.equals("link")) return link();
         if (extension(options.input()).equals("mirm")) {
             if (!Set.of("verify", "disasm", "simulate", "test", "analyze").contains(action)) {

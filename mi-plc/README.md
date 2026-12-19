@@ -30,3 +30,17 @@ java -jar build/libs/mi-plc-cli.jar simulate pump-r.mirm --scans 2 --input rig.F
 - `check` 只做检查。`verify` 校验镜像。`--help` 列出链接、参数、库和容量选项。
 
 支持混合源码 `.mipl`、梯形图 `.ld`、功能块图 `.fbd`、顺序功能图 `.sfc`、结构化文本 `.st`、基础控制器规则 `.rules`、[两种汇编](../docs/plc-asm.md)。C 语言在后续规划中，当前编译器不接受 `.c` 文件。
+
+## 升级旧世界
+
+先退出游戏或停服，保留一份完整备份。下面用 `Factory` 做只读预检，再把结果写到新目录 `Factory-v2`。第二条命令需要足够容纳整个世界的磁盘空间。
+
+```sh
+java -jar build/libs/mi-plc-cli.jar world-check "../saves/Factory"
+java -jar build/libs/mi-plc-cli.jar migrate "../saves/Factory" -o "../saves/Factory-v2"
+```
+
+- 预检会列出机箱坐标、缺件、暂存程序和不能自动处理的 ROM。单独存放的旧程序片默认保留。确认它们都用同一型号时，才给两条命令加上例如 `--cpu risc_2`。机箱始终按实际 CPU 编译。数据包库可用 `--lib mi:math=math.mipl` 提供。
+- 在新世界的 `.mi-upgrade/run-1/report.tsv` 里查找 `REVIEW`。同目录的 `original-*.nbt` 保留对应原件。程序冲突、缺库或容量不足时先解决问题，再手动烧录。
+- 转换过的机箱停机等待检查。核对标签、单位、安全输出、库存预留和订单，再分区开机。旧任务从头开始。基础控制器需在规则编辑器重新编译。
+- **回退请恢复完整备份。** 不要用旧版打开升级后的世界。新产量无法自动合并回旧存档。

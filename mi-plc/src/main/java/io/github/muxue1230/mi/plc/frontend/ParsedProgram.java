@@ -120,6 +120,24 @@ public class ParsedProgram {
     /** {@code #@use} 解析结果：source 为库源码，externalRom 为真表示来自中控库 ROM（不重复计入主 ROM 容量，D32）。 */
     public record LibrarySource(String source, boolean externalRom) {}
 
+    /** The external ROM can be selected by slot, package name or exported symbol. */
+    public static boolean matchesLibrary(String source, String reference) {
+        if (source.isEmpty() || reference == null || reference.isBlank()) return false;
+        String ref = reference.strip();
+        if (ref.equalsIgnoreCase("rom") || ref.equalsIgnoreCase("lib") || ref.equalsIgnoreCase("library")) return true;
+        String name = ProgramText.parse(source).name();
+        String prefix = ref.contains("/") ? ref.substring(0, ref.indexOf('/')) : ref;
+        if (!name.isEmpty() && (ref.equalsIgnoreCase(name) || prefix.equalsIgnoreCase(name))) return true;
+        String symbol = ref.substring(ref.lastIndexOf('/') + 1);
+        if (symbol.isEmpty()) return false;
+        for (String raw : source.lines().toList()) {
+            String[] parts = stripComment(raw).strip().split("\\s+");
+            if (parts.length >= 2 && (parts[0].equalsIgnoreCase("FUNCTION") || parts[0].equalsIgnoreCase("FUNCTION_BLOCK"))
+                    && parts[1].replace(":", "").replace(";", "").equalsIgnoreCase(symbol)) return true;
+        }
+        return false;
+    }
+
     // ---- 结构化文本（ST）：跨行的块语句 ----
 
     /** IF … THEN … ELSIF … ELSE … END_IF：conditions 与 bodies 一一对应。 */

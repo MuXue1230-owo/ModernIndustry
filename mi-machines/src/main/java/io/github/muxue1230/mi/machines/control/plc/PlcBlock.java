@@ -568,16 +568,8 @@ public class PlcBlock extends Block implements EntityBlock {
             if (central() && !recoveryRom) {
                 ItemStack libStack = hw.get(libRomSlot());
                 String libText = PlcRomItem.readProgram(libStack);
-                if (!libText.isEmpty()) {
-                    ProgramPackage libPkg = ProgramPackage.parse(libText);
-                    String libName = libPkg.name();
-                    String prefix = ref.contains("/") ? ref.substring(0, ref.indexOf('/')) : ref;
-                    String sym = ref.contains("/") ? ref.substring(ref.lastIndexOf('/') + 1) : ref;
-                    if (ref.equalsIgnoreCase("rom") || ref.equalsIgnoreCase("lib") || ref.equalsIgnoreCase("library")
-                            || (!libName.isEmpty() && (ref.equalsIgnoreCase(libName) || prefix.equalsIgnoreCase(libName)))
-                            || definesSymbol(libText, sym)) {
-                        return new PlcProgram.LibrarySource(libText, true);
-                    }
+                if (io.github.muxue1230.mi.plc.frontend.ParsedProgram.matchesLibrary(libText, ref)) {
+                    return new PlcProgram.LibrarySource(libText, true);
                 }
             }
             ResourceLocation id = ResourceLocation.tryParse(ref);
@@ -589,21 +581,6 @@ public class PlcBlock extends Block implements EntityBlock {
             }
             if (entry != null) return new PlcProgram.LibrarySource(entry.source(), false);
             return null;
-        }
-
-        private static boolean definesSymbol(String src, String sym) {
-            if (sym.isEmpty()) return false;
-            String up = sym.toUpperCase(Locale.ROOT);
-            for (String raw : src.replace("\r", "").split("\n")) {
-                String line = PlcProgram.stripComment(raw).strip();
-                if (line.isEmpty()) continue;
-                String[] parts = line.split("\\s+");
-                if (parts.length >= 2 && (parts[0].equalsIgnoreCase("FUNCTION") || parts[0].equalsIgnoreCase("FUNCTION_BLOCK"))
-                        && parts[1].replace(":", "").replace(";", "").toUpperCase(Locale.ROOT).equals(up)) {
-                    return true;
-                }
-            }
-            return false;
         }
 
         private void reloadRom() {

@@ -1,6 +1,7 @@
 package io.github.muxue1230.mi.neoforge.gametest;
 
 import io.github.muxue1230.mi.api.MiConstants;
+import io.github.muxue1230.mi.plc.cli.migration.WorldUpgrade;
 import io.github.muxue1230.mi.core.config.MiConfigurable;
 import io.github.muxue1230.mi.machines.MiControl;
 import io.github.muxue1230.mi.machines.MiItems;
@@ -62,6 +63,62 @@ public final class M6FixtureGameTests {
         int count = 0;
         for (int i = 0; i < plc.getContainerSize(); i++) count += plc.getItem(i).getCount();
         return count;
+    }
+
+    private static CompoundTag upgraded(Path world, String name) throws IOException {
+        return net.minecraft.nbt.NbtIo.readCompressed(world.resolve("data/" + name + ".dat"),
+                net.minecraft.nbt.NbtAccounter.create(1 << 20));
+    }
+
+    @GameTest(template = TEMPLATE)
+    public static void m6OfflineUpgradeColdStartsExactlyOnce(GameTestHelper h) throws Exception {
+        var level = h.getLevel();
+        var regs = level.registryAccess();
+        var directory = Files.createTempDirectory("mi-m6-");
+        try (var sink = new java.io.PrintStream(java.io.OutputStream.nullOutputStream())) {
+            var world = Files.createDirectory(directory.resolve("original"));
+            var once = directory.resolve("v2");
+            var twice = directory.resolve("retry");
+            Files.createDirectory(world.resolve("data"));
+            net.minecraft.nbt.NbtIo.writeCompressed(new CompoundTag(), world.resolve("level.dat"));
+            var names = java.util.List.of("basic", "factory", "plc_task", "library_rom", "no_rom", "program_card", "template", "unformed");
+            for (var name : names) net.minecraft.nbt.NbtIo.writeCompressed(legacy(name), world.resolve("data/" + name + ".dat"));
+            WorldUpgrade.run(world, null, null, Map.of(), sink);
+            WorldUpgrade.run(world, once, null, Map.of(), sink);
+            WorldUpgrade.run(once, twice, null, Map.of(), sink);
+            for (var name : names) {
+                check(h, upgraded(world, name).equals(legacy(name)), "不得改动旧世界 " + name);
+                check(h, upgraded(once, name).equals(upgraded(twice, name)), "重复迁移须幂等 " + name);
+            }
+            for (var name : java.util.List.of("library_rom", "program_card", "template", "unformed")) {
+                check(h, upgraded(twice, name).equals(legacy(name)), "保留库片、程序卡及配置引用 " + name);
+            }
+
+            var plc = placePlc(h, 1, 1, false);
+            plc.loadWithComponents(upgraded(twice, "plc_task"), regs);
+            check(h, !plc.running() && plc.runtime() != null && plc.activeTaskCount() == 0 && items(plc) == 3
+                    && plc.variables().get("sum") == 0 && PlcRomItem.readImage(plc.getItem(0)).length > 0,
+                    "迁移旧任务必须冷启停机，硬件守恒 " + plc.buildError());
+            check(h, plc.force("go", 1) && plc.step(level) && plc.step(level) && plc.variables().get("sum") == 17,
+                    "迁移后二进制任务可从头单步完成");
+            var central = placePlc(h, 2, 1, true);
+            central.loadWithComponents(upgraded(twice, "factory"), regs);
+            check(h, items(central) == 4 && !central.running() && central.runtime() != null && central.step(level)
+                    && central.variables().get("y") == 100, "工厂中控要能从旧的外部库编译并重新校验");
+            var empty = placePlc(h, 3, 1, false);
+            empty.loadWithComponents(upgraded(twice, "no_rom"), regs);
+            check(h, !empty.running() && items(empty) == 0 && empty.pendingProgram().equals(read("boundary/binding.mipl")),
+                    "缺件机箱保留暂存内容");
+            var basic = controller(h, new BlockPos(4, 1, 1), "");
+            basic.loadWithComponents(upgraded(twice, "basic"), regs);
+            check(h, basic.installedImage().length > 0 && basic.signal() == 0
+                    && basic.saveWithId(regs).getString("basic_fault").equals("MIGRATION_STOP"), "基础规则迁移后等待确认");
+        } finally {
+            try (var walk = Files.walk(directory)) {
+                for (Path path : walk.sorted(java.util.Comparator.reverseOrder()).toList()) Files.deleteIfExists(path);
+            }
+        }
+        h.succeed();
     }
 
     @GameTest(template = TEMPLATE)
