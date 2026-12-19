@@ -9,7 +9,7 @@ final class RiscFloat {
     private RiscFloat() {}
 
     static String instruction(Target target, SoftFloat.Op op, Set<SoftFloat.Op> library) {
-        if (target.fpu()) {
+        if (target.fpu() && op != SoftFloat.Op.FMOD) {
             if (op == SoftFloat.Op.FCMP) return "FCMP R0, R1";
             return op.name() + (op.binary ? " R0, R0, R1" : " R0, R0");
         }

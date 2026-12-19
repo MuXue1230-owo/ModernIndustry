@@ -41,13 +41,14 @@ class SoftFloatTest {
     private static Result expected(Op op, int x, int y) {
         float a = intBitsToFloat(x), b = intBitsToFloat(y);
         if (op == I2F) return Result.real(x);
-        if (op == FDIV && b == 0) return Result.error(FAULT_DIVIDE_BY_ZERO);
+        if ((op == FDIV || op == FMOD) && b == 0) return Result.error(FAULT_DIVIDE_BY_ZERO);
         if (!isFinite(a) || op.binary && !isFinite(b)) return Result.error(FAULT_NON_FINITE);
         return switch (op) {
             case FADD -> Result.real(a + b);
             case FSUB -> Result.real(a - b);
             case FMUL -> Result.real(a * b);
             case FDIV -> Result.real(a / b);
+            case FMOD -> Result.real(a % b);
             case FCMP -> new Result(a < b ? -1 : a == b ? 0 : 1, null);
             case F2I -> a < -0x1p31f || a >= 0x1p31f ? Result.error(FAULT_CONVERSION) : new Result((int) a, null);
             case FROUND -> Result.real((float) StrictMath.rint(a));
@@ -132,7 +133,10 @@ class SoftFloatTest {
             for (int i = 0; i < values.length; i++) {
                 for (Op op : Op.values()) runner.check(op, values[i], values[(i * 7 + 1) % values.length]);
             }
-            for (Op op : List.of(FADD, FSUB, FMUL, FDIV, FCMP)) {
+            runner.check(FMOD, 0x7f7fffff, 3);
+            runner.check(FMOD, 0xff7fffff, 0x00800001);
+            runner.check(FMOD, 0x80000001, 0x80000001);
+            for (Op op : List.of(FADD, FSUB, FMUL, FDIV, FMOD, FCMP)) {
                 runner.check(op, 0x80000000, 0);
                 runner.check(op, 0x80000000, 0x80000000);
                 runner.check(op, 0x7f7fffff, 0x7f7fffff);

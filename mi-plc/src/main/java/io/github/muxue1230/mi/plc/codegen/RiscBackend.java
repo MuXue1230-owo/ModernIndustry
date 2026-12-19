@@ -1,0 +1,252 @@
+package io.github.muxue1230.mi.plc.codegen;
+
+import io.github.muxue1230.mi.plc.Target;
+import io.github.muxue1230.mi.plc.bus.Region;
+import io.github.muxue1230.mi.plc.ir.MiIr;
+import io.github.muxue1230.mi.plc.ir.MiIr.*;
+
+import java.util.Locale;
+
+import static io.github.muxue1230.mi.plc.ir.MiIr.Op.*;
+import static io.github.muxue1230.mi.plc.ir.Scalar.Type.REAL;
+
+/** R0/R1 are operands. R11 is the base of a private stack frame, R8–R10 hold bank bases. */
+final class RiscBackend extends AssemblyBackend {
+    private int bytes;
+    private final boolean lowBank, ioBank, keepBank;
+
+    RiscBackend(Target target, MiIr ir) {
+        super(target);
+        lowBank = ir.ramBytes() != 0;
+        keepBank = ir.retainBytes() != 0;
+        ioBank = !ir.metadata().io().isEmpty();
+    }
+
+    @Override void enter(Routine routine, int frame) {
+        bytes = frame;
+        if (root(routine)) {
+            line("MOV R7, #0");
+            if (keepBank) line("MOV R8, #" + (Region.NVRAM.base + 4096));
+            if (ioBank) line("MOV R9, #" + Region.IO_OUT.base);
+            if (lowBank) line("MOV R10, #" + (Region.LOW_RAM.base + 4096));
+        } else line("PUSH {R4, R11, LR}");
+        if (bytes > 0) {
+            line("MOV R12, #" + bytes);
+            line("SUBA SP, SP, R12");
+        }
+        line("MOV R11, SP");
+        var args = routine.arguments();
+        for (int i = 0; i < args.size(); i++) {
+            if (i < 4) store(args.get(i), "R" + i);
+            else {
+                line("LDR R0, " + frame(bytes + 12 + (i - 4) * 4));
+                store(args.get(i), "R0");
+            }
+        }
+    }
+
+    @Override void leave(Routine routine) {
+        if (routine.result() != null) load("R0", routine.result());
+        if (bytes > 0) {
+            line("MOV R12, #" + bytes);
+            line("ADDA SP, SP, R12");
+        }
+        line(root(routine) ? "HLT" : "POP {R4, R11, PC}");
+    }
+
+    @Override void invoke(Invoke call, String symbol) {
+        var args = call.arguments();
+        for (int i = args.size() - 1; i >= 4; i--) {
+            load("R0", args.get(i));
+            line("PUSH {R0}");
+        }
+        for (int i = 0; i < Math.min(4, args.size()); i++) load("R" + i, args.get(i));
+        line("BL " + symbol);
+        if (args.size() > 4) {
+            line("MOV R12, #" + ((args.size() - 4) * 4));
+            line("ADDA SP, SP, R12");
+        }
+        if (call.result() != null) store(call.result(), "R0");
+    }
+
+    private String frame(int offset) {
+        if (offset <= 4095) return "[R11, #" + offset + "]";
+        line("MOV R12, #" + offset);
+        line("ADDA R12, R11, R12");
+        return "[R12]";
+    }
+
+    private String address(Slot s) {
+        int offset = s.offset();
+        if (s.space() == Space.FRAME) return frame(offset);
+        if (s.space() == Space.INPUT || s.space() == Space.OUTPUT) {
+            return "[R9, #" + (offset - Region.IO_OUT.base) + "]";
+        }
+        if (s.space() == Space.RETAIN) return "[R8, #" + (offset - Region.NVRAM.base - 4096) + "]";
+        if (offset < Region.LOW_RAM.base + 8192) return "[R10, #" + (offset - Region.LOW_RAM.base - 4096) + "]";
+        line("MOV R12, #" + offset);
+        return "[R12]";
+    }
+
+    private void load(String reg, Value value) {
+        if (value instanceof Literal l) line("MOV " + reg + ", " + (l.bits() == 0 ? "R7" : "#" + l.bits()));
+        else {
+            Slot slot = (Slot) value;
+            line((slot.bytes() == 1 ? "LDRB " : "LDR ") + reg + ", " + address(slot));
+        }
+    }
+
+    private void store(Slot slot, String reg) {
+        line((slot.bytes() == 1 ? "STRB " : "STR ") + reg + ", " + address(slot));
+    }
+
+    @Override void jump(String label) { line("B " + label); }
+
+    @Override void branch(Value test, boolean when, String destination) {
+        if (test instanceof Literal l) {
+            if ((l.bits() != 0) == when) jump(destination);
+        } else {
+            load("R0", test);
+            line("MOV.S R0, R0");
+            line((when ? "BNE " : "BEQ ") + destination);
+        }
+    }
+
+    @Override void faultIndex() { line("SVC #243"); }
+
+    @Override void indexed(Array a, Value index, Slot destination, Value source) {
+        load("R0", index);
+        if (a.lower() != 0) {
+            line("MOV R1, #" + a.lower());
+            arithmetic(SUB);
+        }
+        if (Integer.bitCount(a.count()) == 1) {
+            line("MOV.S R4, R0, LSR #" + Integer.numberOfTrailingZeros(a.count()));
+            line("SVC.NE #243");
+            line("MOV R4, R0");
+        } else {
+            line("MOV R4, R0");
+            line("MOV R1, #" + a.count());
+            if (target.bits() == 32) {
+                line("CMP R0, R1");
+                line("SVC.CS #243");
+            } else {
+                line("BL mi_ucmp32");
+                line("MOV.S R0, R0");
+                line("SVC.PL #243");
+            }
+        }
+        Slot base = a.first();
+        if (base.bytes() == 4) line("MOV R4, R4, LSL #2");
+        line("MOV R12, #" + base.offset());
+        if (base.space() == Space.FRAME) line("ADDA R12, R11, R12");
+        line("ADDA R4, R12, R4");
+        if (destination == null) {
+            load("R0", source);
+            line((base.bytes() == 4 ? "STR " : "STRB ") + "R0, [R4]");
+        } else {
+            line((base.bytes() == 4 ? "LDR " : "LDRB ") + "R0, [R4]");
+            store(destination, "R0");
+        }
+    }
+
+    private void floating(SoftFloat.Op op) { line(RiscFloat.instruction(target, op, floating)); }
+
+    @Override void industrial(Industrial op) {
+        line("MOV R0, #" + op.address());
+        switch (op.type()) {
+            case "PID", "RAMP", "AVG", "SCALE" -> analogue.add(RiscAnalog.Block.valueOf(op.type()));
+            default -> { }
+        }
+        line("BL mi_" + op.type().toLowerCase(Locale.ROOT));
+    }
+
+    private void arithmetic(Op op) {
+        if (target.bits() == 32) {
+            if (op == MOD) {
+                line("SDIV R2, R0, R1");
+                line("MUL R2, R2, R1");
+                line("SUB R0, R0, R2");
+            } else line((op == DIV ? "SDIV" : op.name()) + " R0, R0, R1");
+        } else if (op == ADD || op == SUB) {
+            line(op == ADD ? "BL mi_add32" : "BL mi_sub32");
+        } else {
+            wide.add(op);
+            line("BL " + WideInteger.symbol(op));
+        }
+    }
+
+    private void predicate(String condition) {
+        line("MOV R0, R7");
+        line("MOVW." + condition + " R0, #1");
+    }
+
+    @Override void compute(Compute op) {
+        boolean real = op.a().type() == REAL;
+        boolean reverse = op.op() == GT || op.op() == LE;
+        load("R0", reverse ? op.b() : op.a());
+        if (op.b() != null) load("R1", reverse ? op.a() : op.b());
+        switch (op.op()) {
+            case MOVE -> { }
+            case TRUTH, NOT -> {
+                line("MOV.S R0, R0" + (real ? ", LSL #1" : ""));
+                predicate(op.op() == NOT ? "EQ" : "NE");
+            }
+            case AND, OR, XOR -> line(switch (op.op()) {
+                case AND -> "AND R0, R0, R1";
+                case OR -> "ORR R0, R0, R1";
+                default -> "EOR R0, R0, R1";
+            });
+            case ADD, SUB, MUL, DIV, MOD -> {
+                if (real) floating(SoftFloat.Op.valueOf("F" + op.op()));
+                else arithmetic(op.op());
+            }
+            case NEG, ABS -> {
+                if (real) {
+                    if (op.op() == ABS) {
+                        line("MOV R0, R0, LSL #1");
+                        line("MOV R0, R0, LSR #1");
+                    } else {
+                        // A rotate exposes the sign bit. A narrow EOR would lose the other bytes.
+                        line("MOV R0, R0, ROR #31");
+                        line("PUSH {R0}");
+                        line("MOV R1, #1");
+                        line("EOR R0, R0, R1");
+                        line("STRB R0, [SP]");
+                        line("POP {R0}");
+                        line("MOV R0, R0, ROR #1");
+                    }
+                } else {
+                    String done = fresh();
+                    if (op.op() == ABS) {
+                        line("MOV.S R0, R0");
+                        line("BPL " + done);
+                    }
+                    line("MOV R1, R0");
+                    line("MOV R0, R7");
+                    arithmetic(SUB);
+                    if (op.op() == ABS) mark(done);
+                }
+            }
+            case LT, LE, GT, GE, EQ, NE -> {
+                if (real) floating(SoftFloat.Op.FCMP);
+                else if (target.bits() == 32) line("CMP R0, R1");
+                else {
+                    line("BL mi_cmp32");
+                    line("MOV.S R0, R0");
+                }
+                boolean signOnly = real || target.bits() != 32;
+                predicate(switch (op.op()) {
+                    case EQ, NE -> op.op().name();
+                    case LT, GT -> signOnly ? "MI" : "LT";
+                    default -> signOnly ? "PL" : "GE";
+                });
+            }
+            case TO_INT -> floating(SoftFloat.Op.F2I);
+            case TO_REAL -> floating(SoftFloat.Op.I2F);
+            case SQRT -> floating(SoftFloat.Op.FSQRT);
+            case ROUND -> floating(SoftFloat.Op.FROUND);
+        }
+        store(op.dst(), "R0");
+    }
+}

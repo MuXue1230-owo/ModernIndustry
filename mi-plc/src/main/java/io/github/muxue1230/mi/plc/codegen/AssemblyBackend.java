@@ -1,0 +1,300 @@
+package io.github.muxue1230.mi.plc.codegen;
+
+import io.github.muxue1230.mi.plc.Target;
+import io.github.muxue1230.mi.plc.bios.MaskRom;
+import io.github.muxue1230.mi.plc.bus.Region;
+import io.github.muxue1230.mi.plc.frontend.SourceInfo.Span;
+import io.github.muxue1230.mi.plc.image.Firmware;
+import io.github.muxue1230.mi.plc.image.Section;
+import io.github.muxue1230.mi.plc.ir.MiIr;
+import io.github.muxue1230.mi.plc.ir.MiIr.*;
+import io.github.muxue1230.mi.plc.ir.Scalar;
+import io.github.muxue1230.mi.plc.ir.Scalar.Type;
+import io.github.muxue1230.mi.plc.link.*;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.EnumSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+import static io.github.muxue1230.mi.plc.ir.MiIr.Op.*;
+import static io.github.muxue1230.mi.plc.ir.Scalar.Type.*;
+
+/** Emit ordinary assembler source and pass it through exactly the same assembler as hand-written code. */
+abstract class AssemblyBackend {
+    final Target target;
+    final Set<SoftFloat.Op> floating = EnumSet.noneOf(SoftFloat.Op.class);
+    final Set<Op> wide = EnumSet.noneOf(Op.class);
+    final Set<RiscAnalog.Block> analogue = EnumSet.noneOf(RiscAnalog.Block.class);
+    private final StringBuilder assembly = new StringBuilder();
+    private final List<Span> positions = new ArrayList<>();
+    private final Map<String, String> symbols = new LinkedHashMap<>();
+    private final List<Gate> gates = new ArrayList<>();
+    private record Gate(String symbol, Reason reason, Span at) {}
+    private Span origin = Span.UNKNOWN;
+    private int sequence, scope;
+    private int scratch;
+    private int stack;
+
+    AssemblyBackend(Target target) { this.target = target; }
+
+    abstract void enter(Routine routine, int bytes);
+    abstract void leave(Routine routine);
+    abstract void compute(Compute op);
+    abstract void indexed(Array array, Value index, Slot destination, Value source);
+    abstract void industrial(Industrial op);
+    abstract void invoke(Invoke call, String label);
+    abstract void jump(String label);
+    abstract void branch(Value test, boolean when, String destination);
+    abstract void faultIndex();
+    boolean nativeBlock(Block block, Slot descriptor) { return false; }
+
+    final void line(String line) {
+        assembly.append(line).append('\n');
+        positions.add(origin);
+        for (int i = line.indexOf('\n'); i >= 0; i = line.indexOf('\n', i + 1)) positions.add(origin);
+    }
+
+    final String fresh() { return "aux_" + sequence++; }
+    final void mark(String name) { line(name + ":"); }
+    private void export(String name) { line(".global " + name); mark(name); }
+    private String label(int id) { return "b" + scope + "_" + id; }
+    static boolean root(Routine r) { return r.kind() == Kind.SCAN || r.kind() == Kind.BACKGROUND; }
+
+    private void gate(Reason reason) {
+        String name = "gate_" + gates.size();
+        gates.add(new Gate(name, reason, origin));
+        export(name);
+    }
+
+    static Map<String, Integer> runtime(Target target) {
+        return target.isa() == Target.Isa.RISC ? MaskRom.code(target).exports() : Map.of();
+    }
+
+    final NativeProgram build(MiIr ir) {
+        for (var r : ir.routines()) symbols.put(r.name(), r.kind() == Kind.SCAN ? "main" : "sub_" + symbols.size());
+        for (var r : ir.routines()) routine(r);
+        data(ir);
+        String source = assembly.toString(), unit = "generated." + target.isa().sourceExtension;
+        var object = Assembler.assemble(target, unit, source);
+        var objects = new ArrayList<ObjectFile>();
+        objects.add(object);
+        if (!analogue.isEmpty()) {
+            var lib = RiscAnalog.build(target, analogue);
+            floating.addAll(lib.required());
+            objects.add(lib.object());
+        }
+        if (!floating.isEmpty()) objects.add(SoftFloat.object(target, floating));
+        if (!wide.isEmpty()) objects.add(WideInteger.build(target, wide));
+        var script = new LinkScript(0, 0, Region.LOW_RAM.base, 0, 0, stack, 0,
+                runtime(target), ir.metadata().sections());
+        var linked = Linker.link(objects, "main", script);
+        Map<String, Integer> entries = new LinkedHashMap<>();
+        symbols.forEach((name, symbol) -> entries.put(name, linked.exports().get(symbol)));
+        var checkpoints = gates.stream().map(g -> new NativeProgram.Checkpoint(
+                linked.exports().get(g.symbol), g.reason, g.at)).toList();
+        var locations = new ArrayList<LinkedProgram.Location>();
+        for (var where : linked.locations()) {
+            if (!where.source().equals(unit)) {
+                locations.add(where);
+                continue;
+            }
+            var span = positions.get(where.line().number() - 1);
+            locations.add(new LinkedProgram.Location(where.address(), where.end(), span.source(),
+                    new ObjectFile.Line(where.line().offset(), span.line(), span.column(), span.endColumn())));
+        }
+        var program = new LinkedProgram(target, extended(ir, linked.firmware()), linked.exports(), locations, linked.stackBottom());
+        return new NativeProgram(program, source, object.size(ObjectFile.Segment.TEXT), entries, checkpoints, ir);
+    }
+
+    private void routine(Routine r) {
+        ++scope;
+        origin = r.code().isEmpty() ? Span.UNKNOWN : r.code().getFirst().at();
+        export(symbols.get(r.name()));
+        scratch = r.frameBytes();
+        int extra = 0;
+        for (Line row : r.code()) {
+            if (row.instruction() instanceof Block b) extra = Math.max(extra, b.op() == BlockOp.COPY ? 1056 : 32);
+        }
+        int bytes = scratch + extra;
+        stack = Math.max(stack, bytes + 128);
+        if (stack > Region.LOW_RAM.size()) throw issue("codegen.stack", r.name());
+        enter(r, bytes);
+        for (Line row : r.code()) {
+            origin = row.at();
+            switch (row.instruction()) {
+                case Compute op -> compute(op);
+                case Load load -> access(load.array(), load.index(), load.dst(), null);
+                case Store store -> access(store.array(), store.index(), null, store.value());
+                case Industrial block -> industrial(block);
+                case Invoke call -> {
+                    String name = symbols.get(call.callee());
+                    if (name == null) throw issue("codegen.callee", call.callee());
+                    invoke(call, name);
+                }
+                case Jump j -> jump(label(j.target()));
+                case Branch br -> branch(br.condition(), br.when(), label(br.target()));
+                case Label l -> mark(label(l.id()));
+                case Boundary boundary -> gate(boundary.reason());
+                case Block block -> block(block);
+            }
+        }
+        leave(r);
+    }
+
+    final BuildException issue(String code, String detail) {
+        return new BuildException(code, origin.source(), origin.line(), origin.column(), origin.endColumn(), detail);
+    }
+
+    private void access(Array a, Value index, Slot dst, Value src) {
+        if (index instanceof Literal n) {
+            if (Integer.compareUnsigned(n.bits() - a.lower(), a.count()) >= 0) {
+                faultIndex();
+                return;
+            }
+            Slot element = a.element(n.bits());
+            if (dst == null) move(element, src);
+            else move(dst, element);
+        } else indexed(a, index, dst, src);
+    }
+
+    final void move(Slot dst, Value src) { compute(new Compute(MOVE, dst, src, null)); }
+    final Slot work(int word, Type type) { return new Slot(Space.FRAME, scratch + 4 * word, type, 4); }
+    static Literal integer(int n) { return new Literal(Scalar.integer(INT, n)); }
+
+    private void reject(Op op, Value a, Value b) {
+        Slot test = work(0, BOOL);
+        String ok = fresh();
+        compute(new Compute(op, test, a, b));
+        branch(test, false, ok);
+        faultIndex();
+        mark(ok);
+    }
+
+    private void range(Array a, Value start, Value count) {
+        if (start instanceof Literal i && count instanceof Literal n) {
+            long delta = (long) i.bits() - a.lower();
+            if (delta < 0 || delta + n.bits() > a.count()) faultIndex();
+            return;
+        }
+        reject(LT, start, integer(a.lower()));
+        reject(GT, start, integer(a.lower() + a.count() - 1));
+        Slot remaining = work(1, INT);
+        compute(new Compute(SUB, remaining, start, integer(a.lower())));
+        compute(new Compute(SUB, remaining, integer(a.count()), remaining));
+        reject(GT, count, remaining);
+    }
+
+    private void block(Block b) {
+        if (b.count() instanceof Literal n) {
+            if (n.bits() < 0 || n.bits() > 256) {
+                faultIndex();
+                return;
+            }
+        } else {
+            reject(LT, b.count(), integer(0));
+            reject(GT, b.count(), integer(256));
+        }
+        Slot test = work(0, BOOL), i = work(1, INT), index = work(2, INT);
+        Slot word = work(3, b.array().first().type());
+        boolean copy = b.op() == BlockOp.COPY, find = b.op() == BlockOp.FIND;
+        String done = fresh();
+        move(b.dst(), find ? integer(-1) : integer(0));
+        branch(b.count(), false, done);
+        range(b.array(), b.start(), b.count());
+        if (copy) range(b.destination(), b.argument(), b.count());
+        if (!nativeBlock(b, work(4, INT))) {
+            var staged = new Array(work(8, word.type()), 0, 256);
+            move(i, integer(0));
+            String head = fresh();
+            mark(head);
+            compute(new Compute(ADD, index, b.start(), i));
+            indexed(b.array(), index, word, null);
+            if (copy) indexed(staged, i, null, word);
+            else if (find) {
+                String next = fresh();
+                compute(new Compute(EQ, test, word, b.argument()));
+                branch(test, false, next);
+                move(b.dst(), index);
+                jump(done);
+                mark(next);
+            } else compute(new Compute(ADD, b.dst(), b.dst(), word));
+            again(i, test, b.count(), head, true);
+            if (copy) {
+                // Destination is untouched until both ranges and the complete source have been read.
+                move(i, integer(0));
+                String publish = fresh();
+                mark(publish);
+                indexed(staged, i, word, null);
+                compute(new Compute(ADD, index, b.argument(), i));
+                indexed(b.destination(), index, null, word);
+                again(i, test, b.count(), publish, false);
+                move(b.dst(), b.count());
+            }
+        }
+        mark(done);
+    }
+
+    private void again(Slot i, Slot test, Value count, String head, boolean resumable) {
+        compute(new Compute(ADD, i, i, integer(1)));
+        compute(new Compute(LT, test, i, count));
+        if (resumable) gate(Reason.LOOP);
+        branch(test, true, head);
+    }
+
+    private void data(MiIr ir) {
+        int low = ir.ramBytes() > Region.LOW_RAM.size() ? Region.LOW_RAM.size() - 2048 : ir.ramBytes();
+        byte[] ram = initial(ir, Region.LOW_RAM, low);
+        int data = prefix(ram);
+        if (data > 0) bytes(".data", ram, data);
+        if (data < low) {
+            line(".bss");
+            line(".space " + (low - data));
+        }
+        if (ir.retainBytes() > 0) bytes(".retain", initial(ir, Region.NVRAM, ir.retainBytes()), ir.retainBytes());
+    }
+
+    private static int prefix(byte[] bytes) {
+        int n = bytes.length;
+        while (n > 0 && bytes[n - 1] == 0) n--;
+        return (n + 3) & ~3;
+    }
+
+    private static byte[] initial(MiIr ir, Region region, int size) {
+        byte[] bytes = new byte[size];
+        for (var init : ir.initial()) {
+            var slot = init.slot();
+            if (!region.contains(slot.offset(), slot.bytes())) continue;
+            int start = slot.offset() - region.base;
+            for (int i = 0; i < slot.bytes(); i++) bytes[start + i] = (byte) (init.bits() >>> (i * 8));
+        }
+        return bytes;
+    }
+
+    private void bytes(String segment, byte[] data, int count) {
+        line(segment);
+        for (int i = 0; i < count; i += 32) {
+            StringBuilder text = new StringBuilder(".byte ");
+            for (int j = i; j < Math.min(i + 32, count); j++) {
+                if (j != i) text.append(", ");
+                text.append(data[j] & 255);
+            }
+            line(text.toString());
+        }
+    }
+
+    private Firmware extended(MiIr ir, Firmware fw) {
+        if (ir.ramBytes() <= Region.LOW_RAM.size()) return fw;
+        if (target.addressLimit() < Region.EXT_RAM.base) throw issue("link.unreachable", "Ext RAM");
+        int n = ir.ramBytes() - Region.LOW_RAM.size();
+        byte[] ext = initial(ir, Region.EXT_RAM, n);
+        int data = prefix(ext);
+        List<Section> sections = new ArrayList<>(fw.sections());
+        if (data > 0) sections.add(Section.data(Section.Type.DATA_INIT, Region.EXT_RAM.base, Arrays.copyOf(ext, data)));
+        if (data < n) sections.add(Section.bss(Region.EXT_RAM.base + data, n - data));
+        return Firmware.of(fw.flags(), ir.ramBytes(), sections);
+    }
+}

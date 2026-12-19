@@ -20,7 +20,7 @@ import static io.github.muxue1230.mi.plc.codegen.WordAssembly.Word;
 public final class SoftFloat {
     public enum Op {
         FADD(true), FSUB(true), FMUL(true), FDIV(true), FCMP(true),
-        FSQRT(false), I2F(false), F2I(false), FROUND(false);
+        FSQRT(false), I2F(false), F2I(false), FROUND(false), FMOD(true);
 
         public final boolean binary;
 
@@ -67,7 +67,12 @@ public final class SoftFloat {
             unpack(B, T, F, N);
             if (ops.contains(FDIV)) {
                 // 与硬件同序，先校验除数并检查正负零。
-                w.byteBranch(P, NE, FDIV.ordinal(), "sf_left");
+                w.byteBranch(P, NE, FDIV.ordinal(), "sf_modcheck");
+                w.branch(N, EQ, 0, DIV_ZERO);
+            }
+            w.mark("sf_modcheck");
+            if (ops.contains(FMOD)) {
+                w.byteBranch(P, NE, FMOD.ordinal(), "sf_left");
                 w.branch(N, EQ, 0, DIV_ZERO);
             }
         }
@@ -88,6 +93,7 @@ public final class SoftFloat {
                     }
                     case FMUL, FDIV -> w.jump("sf_product");
                     case FCMP -> compare();
+                    case FMOD -> remainder();
                     case FSQRT -> sqrt();
                     case F2I -> toInt();
                     case FROUND -> round();
@@ -100,7 +106,7 @@ public final class SoftFloat {
         if (ops.contains(FADD) || ops.contains(FSUB)) sum();
         if (ops.contains(FMUL) || ops.contains(FDIV)) product();
         if (realResult) pack();
-        if (ops.contains(FDIV)) {
+        if (ops.contains(FDIV) || ops.contains(FMOD)) {
             w.mark(DIV_ZERO);
             w.fault(0xf1);
         }
@@ -129,6 +135,30 @@ public final class SoftFloat {
         w.mark(normal);
         w.add(mantissa, HIDDEN);
         w.mark(done);
+    }
+
+    /** 直接在尾数上做长除。商可能超过 i32，甚至超过最大有限浮点值。 */
+    private void remainder() {
+        String align = w.label(), reduce = w.label(), shift = w.label(), end = w.label();
+        w.byteBranch(E, LT, F, DONE);
+        // 次正规除数最多左移 23 位。之后的每轮相减前都有 0 <= M < 2N。
+        w.mark(align);
+        w.branch(N, HS, HIDDEN, reduce);
+        w.shift(N, N, 1);
+        w.add(F, -1);
+        w.jump(align);
+        w.mark(reduce);
+        w.branch(M, LO, N, shift);
+        w.sub(M, N);
+        w.mark(shift);
+        w.branch(M, EQ, 0, ZERO);
+        w.branch(E, EQ, F, end);
+        w.shift(M, M, 1);
+        w.add(E, -1);
+        w.jump(reduce);
+        w.mark(end);
+        w.shift(M, M, 3);
+        w.jump(PACK);
     }
 
     private void compare() {
