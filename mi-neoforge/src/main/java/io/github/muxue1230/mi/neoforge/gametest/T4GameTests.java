@@ -107,12 +107,28 @@ public final class T4GameTests {
         ItemPortBlockEntity in = itemIn(h, ctrl, -2, 0, 0);
         ItemPortBlockEntity out = itemOut(h, ctrl, -1, 0, 0);
         FluidPortBlockEntity acid = fluidIn(h, ctrl, 1, 0, 0);
-        power(h, ctrl, MiPower.LV_ENERGY_PORT.get(), -1, 1, 0, -1, 1, -1);
+        EnergyPortBlockEntity port = place(h, at(h, ctrl, F, -1, 1, 0),
+                MiPower.LV_ENERGY_PORT.get(), EnergyPortBlockEntity.class);
         form(h, be, "电解车间");
         in.setItem(0, graded(Items.COPPER_INGOT, 1, PurityGrade.HIGH));
         acid.tank().fill(new TemperedFluid(MiFluids.SULFURIC_ACID.get(), 100, Temperature.ofCelsius(25)), false);
-        h.succeedWhen(() -> check(h, out.count(s -> s.is(Items.COPPER_INGOT) && isGrade(s, PurityGrade.ELECTRONIC)) == 1,
-                "应得 1 个电子级铜锭，状态 " + reason(be)));
+        // Supply the real LV port directly. An adjacent generator's chunk can stop ticking in a shared batch.
+        long batchJoules = 16_000L * 600 / 20;
+        long[] supplied = {0};
+        h.onEachTick(() -> {
+            if (supplied[0] < batchJoules) {
+                supplied[0] += port.supply(Math.min(8_000, batchJoules - supplied[0]), 0);
+            }
+        });
+        h.runAfterDelay(780, () -> {
+            check(h, out.count(s -> s.is(Items.COPPER_INGOT) && isGrade(s, PurityGrade.ELECTRONIC)) == 1,
+                    "应得 1 个电子级铜锭，状态 " + reason(be) + "，已供 " + supplied[0] + " J，口存 "
+                            + port.buffer().stored() + " J，余酸 " + acid.tank().amount() + " mB");
+            check(h, supplied[0] - port.buffer().stored() == batchJoules, "一批电解应消耗 480 kJ");
+            check(h, acid.tank().amount() == 90 && in.count(s -> s.is(Items.COPPER_INGOT)) == 0,
+                    "一批电解应消耗 10 mB 硫酸和 1 个高纯铜锭");
+            h.succeed();
+        });
     }
 
     /** 储能站：MV 进线充电，同时向 MV 出线放电。 */
