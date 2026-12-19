@@ -3,6 +3,8 @@ package io.github.muxue1230.mi.plc.cpu;
 import io.github.muxue1230.mi.plc.Target;
 import io.github.muxue1230.mi.plc.bus.MemoryBus;
 import io.github.muxue1230.mi.plc.cisc.CiscInstruction;
+import io.github.muxue1230.mi.plc.image.Firmware;
+import io.github.muxue1230.mi.plc.image.Hardware;
 import io.github.muxue1230.mi.plc.image.Loader;
 import io.github.muxue1230.mi.plc.isa.EncodingException;
 import io.github.muxue1230.mi.plc.isa.InstructionSpec;
@@ -110,6 +112,76 @@ public final class Processor {
         int[] result = r.clone();
         if (risc) result[15] = pc;
         return result;
+    }
+
+    /** 指令边界快照。只保留客户机数据，调度器、探针和取消回调由恢复端持有。 */
+    public static final class State {
+        private final Firmware firmware;
+        private final Hardware hardware;
+        private final MemoryBus.State memory;
+        private final int[] registers;
+        private final int pc, flags, depth, lowestSp, dtMs;
+        private final long ticks, scan, sequence;
+        private final Frame frame;
+        private final boolean checkpoint;
+        private final Request request;
+        private final Status status;
+        private final CpuFault fault;
+        private final Map<Integer, Integer> commandCosts;
+
+        private State(Processor cpu) {
+            firmware = cpu.boot.firmware();
+            hardware = cpu.boot.hardware();
+            memory = cpu.bus.save();
+            registers = cpu.r.clone();
+            pc = cpu.pc;
+            flags = cpu.flags;
+            depth = cpu.depth;
+            lowestSp = cpu.lowestSp;
+            dtMs = cpu.dtMs;
+            ticks = cpu.ticks;
+            scan = cpu.scan;
+            sequence = cpu.sequence;
+            frame = cpu.frame;
+            checkpoint = cpu.checkpoint;
+            request = cpu.request;
+            status = cpu.status;
+            fault = cpu.fault;
+            commandCosts = cpu.commandCosts;
+        }
+
+        public MemoryBus.State memory() { return memory; }
+        public Request request() { return request; }
+        public long scan() { return scan; }
+        public long ticks() { return ticks; }
+        public int pc() { return pc; }
+
+        public boolean compatible(Loader.Boot boot) {
+            return hardware.equals(boot.hardware()) && firmware.equals(boot.firmware());
+        }
+    }
+
+    /** IRQ 锁存器和外设快照由 Bios 统一持有，直接保存处理器只含核心和内存。 */
+    public State save() { return new State(this); }
+
+    public void restore(State state) {
+        if (!state.compatible(boot)) throw new IllegalArgumentException("Hardware or firmware changed");
+        bus.restore(state.memory);
+        System.arraycopy(state.registers, 0, r, 0, r.length);
+        pc = next = state.pc;
+        flags = state.flags;
+        depth = state.depth;
+        lowestSp = state.lowestSp;
+        dtMs = state.dtMs;
+        ticks = state.ticks;
+        scan = state.scan;
+        sequence = state.sequence;
+        frame = state.frame;
+        checkpoint = state.checkpoint;
+        request = state.request;
+        status = state.status;
+        fault = state.fault;
+        commandCosts = state.commandCosts;
     }
 
     public void schedule(Schedule schedule) { this.schedule = Objects.requireNonNull(schedule); }

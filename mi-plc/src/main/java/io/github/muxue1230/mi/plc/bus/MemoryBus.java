@@ -50,6 +50,47 @@ public final class MemoryBus {
     private long waitCycles;
     private Observer observer;
 
+    /** 主机快照覆盖物理芯片、影子表和中断向量。客机当前模式和 CR_LIMIT 不截断物理存储。 */
+    public static final class State {
+        private static final Region[] BANKS = {IVT, LOW_RAM, EXT_RAM, NVRAM, IO_IN, IO_OUT};
+        private final byte[][] data = new byte[BANKS.length][];
+        private final MemoryLayout layout;
+        private final Target configured, target;
+        private final int limit;
+
+        private State(MemoryBus bus) {
+            layout = bus.layout;
+            configured = bus.configured;
+            target = bus.target;
+            limit = bus.addressLimit;
+            for (int i = 0; i < BANKS.length; i++) {
+                var segment = bus.memory.get(BANKS[i].base);
+                if (segment != null) data[i] = segment.data.clone();
+            }
+        }
+
+        public byte[] bank(Region region) {
+            for (int i = 0; i < BANKS.length; i++) {
+                if (region == BANKS[i]) return data[i] == null ? new byte[0] : data[i].clone();
+            }
+            throw new IllegalArgumentException("Not a saved bank " + region);
+        }
+    }
+
+    public State save() { return new State(this); }
+
+    public void restore(State state) {
+        if (!configured.equals(state.configured) || !layout.equals(state.layout)) {
+            throw new IllegalArgumentException("Incompatible memory layout");
+        }
+        for (int i = 0; i < State.BANKS.length; i++) {
+            if (state.data[i] != null) initialize(State.BANKS[i].base, state.data[i]);
+        }
+        target = state.target;
+        addressLimit = state.limit;
+        beginInstruction(0);
+    }
+
     public MemoryBus(Target target, MemoryLayout layout) {
         this.configured = this.target = Objects.requireNonNull(target);
         this.layout = Objects.requireNonNull(layout);

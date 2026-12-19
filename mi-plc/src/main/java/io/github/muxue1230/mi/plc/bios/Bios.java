@@ -10,6 +10,7 @@ import io.github.muxue1230.mi.plc.image.Section;
 import io.github.muxue1230.mi.plc.peripheral.Peripherals;
 
 import java.util.ArrayDeque;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
 import java.util.function.Predicate;
@@ -94,6 +95,39 @@ public final class Bios {
     public Processor cpu() { return cpu; }
     public Peripherals devices() { return devices; }
     public List<Processor.Step> resetTrace() { return resetTrace; }
+
+    public static final class State {
+        private final Processor.State processor;
+        private final Peripherals.State devices;
+        private final byte[] rescue;
+        private final int worldTick;
+        private final List<Event> events;
+
+        private State(Bios machine) {
+            processor = machine.cpu.save();
+            devices = machine.devices.save();
+            rescue = machine.rescue;
+            worldTick = machine.worldTick;
+            events = List.copyOf(machine.events);
+        }
+
+        public Processor.State processor() { return processor; }
+        public Peripherals.State devices() { return devices; }
+    }
+
+    public State save() { return new State(this); }
+
+    /** 必须先在目标机器上通过 POST。硬件、固件、备用片或卡声明变化时不修改任何现场。 */
+    public void restore(State state) {
+        if (!state.processor.compatible(cpu.boot()) || !Arrays.equals(state.rescue, rescue)) {
+            throw new IllegalArgumentException("Incompatible machine snapshot");
+        }
+        devices.restore(state.devices);
+        cpu.restore(state.processor);
+        events.clear();
+        events.addAll(state.events);
+        worldTick = state.worldTick;
+    }
 
     public void beginScan(long scan, long tick, int dtMs) {
         cpu.scanEntry(scan, dtMs);
