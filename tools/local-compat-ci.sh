@@ -87,7 +87,7 @@ run_gametest_combo() {
   echo "=== [GameTest] 组合: ${name} (args: $*) ==="
   rm -rf "$ROOT/mi-neoforge/run/world"
   set +e
-  ./gradlew :mi-neoforge:runGameTestServer --no-daemon --console=plain "$@" 2>&1 | tee "$log"
+  ./gradlew :mi-neoforge:runGameTestServer --console=plain "$@" 2>&1 | tee "$log"
   local rc=${PIPESTATUS[0]}
   set -e
   if [[ $rc -ne 0 ]]; then
@@ -109,17 +109,12 @@ run_gametest_combo() {
 }
 
 run_unit_and_checks() {
-  echo "=== [1/4] 单元测试（逐模块运行，规避 Gradle 9.2.1 多模块测试退出卡死） ==="
-  for mod in mi-plc mi-core mi-material mi-multiblock mi-process mi-energy mi-logistics mi-machines mi-neoforge; do
-    ./gradlew ":${mod}:test" --no-daemon --console=plain
-  done
+  echo "=== [1/4] 全部模块的单元测试 ==="
+  ./gradlew unitTest --continue --console=plain
 
   echo "=== [2/4] 套利检测（全 4 模组 balanced + 各单模组 native） ==="
   if "$PY" -c "import numpy, scipy" >/dev/null 2>&1; then
-    PYTHONIOENCODING=utf-8 "$PY" tools/arbitrage_check.py --mods create mekanism immersiveengineering ae2 --tier balanced
-    for m in create mekanism immersiveengineering ae2; do
-      PYTHONIOENCODING=utf-8 "$PY" tools/arbitrage_check.py --mods "$m" --tier native
-    done
+    PYTHONIOENCODING=utf-8 "$PY" tools/arbitrage_check.py --matrix
     # 若已缓存第二批非油气科技模组 jar，一并纳入套利检测
     if find "$HOME/.gradle/caches/modules-2/files-2.1/maven.modrinth/create-metallurgy" -name "*.jar" 2>/dev/null | grep -q . \
        && find "$HOME/.gradle/caches/modules-2/files-2.1/maven.modrinth/enderio" -name "*.jar" 2>/dev/null | grep -q . \
@@ -282,16 +277,16 @@ run_smoke_instance() {
 
 run_smoke() {
   echo "=== [4/4] 构建发布 jar、链接检查与开服冒烟 ==="
-  ./gradlew :mi-neoforge:jar --no-daemon --console=plain
+  ./gradlew :mi-neoforge:jar --console=plain
   local mi_jar
-  mi_jar=$(ls "$ROOT"/mi-neoforge/build/libs/modern-industry-neoforge-*.jar | head -n1)
+  mi_jar="$ROOT/mi-neoforge/build/libs/modern-industry-neoforge-$(prop mod_version).jar"
   PYTHONIOENCODING=utf-8 "$PY" tools/jar_link_check.py "$mi_jar"
 
   # 仅 MI 冒烟
   run_smoke_instance "mi-only" "$mi_jar"
 
   # 确保四个兼容模组已在 Gradle 缓存中
-  ./gradlew :mi-neoforge:compileJava -Pwith_compat --no-daemon --console=plain >/dev/null
+  ./gradlew :mi-neoforge:compileJava -Pwith_compat --console=plain >/dev/null
   local mc create_v mek_v ie_v ae2_v guideme_v
   mc="$(prop minecraft_version)"
   create_v="$(prop create_version)"

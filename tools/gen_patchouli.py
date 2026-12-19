@@ -143,26 +143,6 @@ def blocks(md):
     return [b for b in out if re.sub(r"\$\([^)]*\)", "", b).strip()]
 
 
-def split_long(block, budget):
-    """单块超过一页时按句号、分号、逗号切开。"""
-    if lines(block) <= budget:
-        return [block]
-    prefix = ""
-    m = re.match(r"^(\$\(li2?\))", block)
-    if m:
-        prefix, block = m.group(1), block[len(m.group(1)):]
-    pieces, cur = [], ""
-    for seg in re.split(r"(?<=[。；，])|(?<=[.;,] )", block):
-        if cur and lines(cur + seg) > budget:
-            pieces.append(cur)
-            cur = seg
-        else:
-            cur += seg
-    if cur:
-        pieces.append(cur)
-    return [prefix + pieces[0]] + pieces[1:]
-
-
 def fit(block, room):
     """把块切成「能放进 room 行的头」和「剩下的尾」；切不出像样的头时返回 (None, block)。"""
     if room < 2:
@@ -291,10 +271,6 @@ def multiblock_page(name, title):
     return {"type": "patchouli:multiblock", "name": title, "enable_visualize": True,
             "multiblock": {"mapping": mapping, "pattern": pattern},
             "text": T["semi"].join(extra) + (T["end"] if extra else "")}
-
-
-def slug(i, title):
-    return f"{i:02d}"
 
 
 def main():

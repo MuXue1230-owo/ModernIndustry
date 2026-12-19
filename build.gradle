@@ -29,10 +29,31 @@ subprojects {
         testImplementation platform('org.junit:junit-bom:5.11.4')
         testImplementation 'org.junit.jupiter:junit-jupiter'
         testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+        testRuntimeOnly 'org.junit.platform:junit-platform-console'
     }
 
     tasks.named('test', Test) {
         useJUnitPlatform()
+    }
+
+    // Gradle 9.2.1 在 Windows 上多次启动 Test worker 可能卡在消息通道关闭。
+    // 用同一套 JUnit 和各模块自己的测试类路径独立执行，Gradle 只负责调度、增量检查和收集退出码。
+    tasks.register('unitTest', JavaExec) {
+        group = 'verification'
+        description = '运行本模块全部 JUnit 测试并写入 XML 报告'
+        dependsOn tasks.named('testClasses')
+        def classes = sourceSets.test.java.classesDirectory
+        def reports = layout.buildDirectory.dir('test-results/unitTest')
+        inputs.files(classes).skipWhenEmpty()
+        outputs.dir(reports)
+        javaLauncher = javaToolchains.launcherFor(java.toolchain)
+        classpath = sourceSets.test.runtimeClasspath
+        mainClass = 'org.junit.platform.console.ConsoleLauncher'
+        args 'execute', '--disable-banner', '--disable-ansi-colors', '--details=summary',
+                '--fail-if-no-tests', '--include-classname=.*',
+                '--config=junit.platform.output.capture.stdout=true',
+                '--config=junit.platform.output.capture.stderr=true',
+                "--scan-class-path=${classes.get().asFile}", "--reports-dir=${reports.get().asFile}"
     }
 
     // 通用模块：只编译原版 Minecraft（Mojmap + Parchment），不含任何加载器代码

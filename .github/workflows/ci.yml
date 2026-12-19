@@ -17,15 +17,11 @@ env:
   GRADLE_OPTS: -Dorg.gradle.daemon=false
 
 jobs:
-  # Gradle 9.2.1 一次跑多个模块的 test 会在测试进程收尾时卡死，所以每个模块一个 job（同 tools/test-modules.ps1）。
+  # 一次构建复用编译产物，JUnit 仍按模块隔离。--continue 收集所有失败模块的报告。
   unit-test:
-    name: test (${{ matrix.module }})
+    name: Unit tests
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        module: [mi-plc, mi-core, mi-material, mi-multiblock, mi-process, mi-energy, mi-logistics, mi-machines, mi-neoforge]
     steps:
       # 本仓库是 SHA-256 对象格式，actions/checkout 只建 SHA-1 仓库、取不到提交，所以手动浅取。
       - name: Checkout (SHA-256)
@@ -45,13 +41,13 @@ jobs:
       - uses: gradle/actions/setup-gradle@v5
       - run: chmod +x gradlew
       - name: Unit tests
-        run: ./gradlew :${{ matrix.module }}:test --no-daemon --console=plain
+        run: ./gradlew unitTest --continue --no-daemon --console=plain
       - name: Test reports
         if: failure()
         uses: actions/upload-artifact@v5
         with:
-          name: test-report-${{ matrix.module }}
-          path: ${{ matrix.module }}/build/reports/tests
+          name: test-reports
+          path: mi-*/build/test-results/unitTest/*.xml
 
   balance-check:
     runs-on: ubuntu-latest
@@ -201,10 +197,7 @@ jobs:
           PYTHONIOENCODING: utf-8
         run: |
           pip install -q numpy scipy
-          python3 tools/arbitrage_check.py --mods create mekanism immersiveengineering ae2 --tier balanced
-          for m in create mekanism immersiveengineering ae2; do
-            python3 tools/arbitrage_check.py --mods "$m" --tier native
-          done
+          python3 tools/arbitrage_check.py --matrix
       - name: Balance pack override ID check
         env:
           PYTHONIOENCODING: utf-8

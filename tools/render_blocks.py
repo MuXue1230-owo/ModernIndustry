@@ -71,17 +71,6 @@ def draw_face(canvas, origin, tex, corners, uv, shade):
     canvas.alpha_composite(patch, (bx0, by0))
 
 
-def render(canvas, origin, elements, offset=(0, 0, 0)):
-    els = []
-    for e in elements:
-        e2 = dict(e, uv=dict(e["uv"]))
-        e2["uv"]["local"] = face_quads(e)
-        e2["from"] = [e["from"][k] + offset[k] for k in range(3)]
-        e2["to"] = [e["to"][k] + offset[k] for k in range(3)]
-        els.append(e2)
-    render_scene(canvas, origin, els)
-
-
 def render_scene(canvas, origin, elements):
     faces = []
     for e in elements:

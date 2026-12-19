@@ -18,6 +18,7 @@ tasks.register('checkPlcClasspath') {
     }
 }
 tasks.named('test') { dependsOn 'checkPlcClasspath' }
+tasks.named('unitTest') { dependsOn 'checkPlcClasspath' }
 
 // 只复用经过审查的文本样本，不把游戏、NBT 或 mi-machines 代码放入测试进程。
 tasks.named('processTestResources') {

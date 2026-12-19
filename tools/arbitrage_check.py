@@ -8,6 +8,7 @@
 产出的概率按期望值计；没有投入的配方（水泵、采集之类）跳过。
 
 用法：
+  python tools/arbitrage_check.py --matrix            # 四模组平衡包及各单模组原版数值
   python tools/arbitrage_check.py                     # 原版 + 现代工业
   python tools/arbitrage_check.py --mods create mekanism immersiveengineering ae2
   python tools/arbitrage_check.py --mods create --tier native   # 不叠加现代工业的平衡包
@@ -21,9 +22,12 @@ import re
 import sys
 import zipfile
 from collections import defaultdict
+from functools import cache
+from pathlib import Path
 
 import numpy as np
 from scipy.optimize import linprog
+from scipy.sparse import coo_matrix
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 GRADLE = os.path.expanduser("~/.gradle/caches")
@@ -47,23 +51,39 @@ TAG = re.compile(r"^data/([^/]+)/tags/(items?|fluids?)/(.+)\.json$")
 FLUID_UNIT = 1000.0  # 1000 mB 算 1 份
 
 
-class Source:
-    """一个数据来源：目录或 jar。"""
+def entries(path):
+    """只打开配方和标签。每个 jar 在遍历后立即关闭。"""
+    if path.endswith(".jar"):
+        with zipfile.ZipFile(path) as jar:
+            for name in jar.namelist():
+                if RECIPE.match(name) or TAG.match(name):
+                    yield name, jar.read(name)
+    else:
+        root = Path(path)
+        for file in (root / "data").rglob("*.json"):
+            name = file.relative_to(root).as_posix()
+            if RECIPE.match(name) or TAG.match(name):
+                yield name, file.read_bytes()
 
-    def __init__(self, path):
-        self.path = path
-        self.zip = zipfile.ZipFile(path) if path.endswith(".jar") else None
 
-    def files(self):
-        if self.zip:
-            for n in self.zip.namelist():
-                yield n, lambda n=n: self.zip.read(n)
+@cache
+def documents(path):
+    """矩阵内只复用同一来源的原始文档。加载条件、覆盖顺序和标签集由每组独立处理。"""
+    result = []
+    for name, raw in entries(path):
+        try:
+            data = json.loads(raw)
+        except ValueError:
+            continue
+        recipe = RECIPE.match(name)
+        if recipe:
+            key = f"{recipe[1]}:{recipe[2]}"
         else:
-            for dirpath, _, names in os.walk(self.path):
-                for name in names:
-                    full = os.path.join(dirpath, name)
-                    rel = os.path.relpath(full, self.path).replace(os.sep, "/")
-                    yield rel, lambda full=full: open(full, "rb").read()
+            tag = TAG.match(name)
+            kind = "fluid" if tag[2].startswith("fluid") else "item"
+            key = f"#{kind}:{tag[1]}:{tag[3]}"
+        result.append((key, data))
+    return result
 
 
 def find_jar(mod):
@@ -77,32 +97,20 @@ def load(sources, loaded):
     """读入配方（后来的来源按 id 覆盖前面的，同数据包规则）和标签。"""
     recipes, tags = {}, defaultdict(set)
     for src in sources:
-        for name, read in src.files():
-            m = RECIPE.match(name)
-            if m:
-                try:
-                    data = json.loads(read())
-                except ValueError:
-                    continue
+        for key, data in documents(src):
+            if not key.startswith("#"):
                 if conditions_ok(data, loaded):
-                    recipes[f"{m.group(1)}:{m.group(2)}"] = data
+                    recipes[key] = data
                 else:
-                    recipes.pop(f"{m.group(1)}:{m.group(2)}", None)
+                    recipes.pop(key, None)
                 continue
-            m = TAG.match(name)
-            if m:
-                try:
-                    data = json.loads(read())
-                except ValueError:
-                    continue
-                kind = "fluid" if m.group(2).startswith("fluid") else "item"
-                key = f"#{kind}:{m.group(1)}:{m.group(3)}"
-                if data.get("replace"):
-                    tags[key] = set()
-                for v in data.get("values", []):
-                    if isinstance(v, dict):
-                        v = v.get("id", "")
-                    tags[key].add(f"#{kind}:{v[1:]}" if v.startswith("#") else f"{kind}:{v}")
+            kind = key[1:key.index(":")]
+            if data.get("replace"):
+                tags[key] = set()
+            for v in data.get("values", []):
+                if isinstance(v, dict):
+                    v = v.get("id", "")
+                tags[key].add(f"#{kind}:{v[1:]}" if v.startswith("#") else f"{kind}:{v}")
     return recipes, tags
 
 
@@ -310,13 +318,20 @@ def check(recipes, tags, mods=()):
     index = {k: i for i, k in enumerate(nodes)}
     n, m = len(nodes), len(rows)
     # 变量：v（n 个，≥1）+ 松弛 s（m 个，≥0）。约束：产出 - 投入 - s ≤ 0
-    A = np.zeros((m, n + m))
+    # 每条配方只占少数非零列。COO 转 CSC 时自动合并同一物品的多项系数。
+    if not m:
+        return [], 0
+    row, col, values = [], [], []
     for j, (_, ins, outs) in enumerate(rows):
-        for k, v in outs.items():
-            A[j, index[k]] += v
-        for k, v in ins.items():
-            A[j, index[k]] -= v
-        A[j, n + j] = -1
+        for direction, amounts in ((1, outs), (-1, ins)):
+            for key, amount in amounts.items():
+                row.append(j)
+                col.append(index[key])
+                values.append(direction * amount)
+        row.append(j)
+        col.append(n + j)
+        values.append(-1.0)
+    A = coo_matrix((values, (row, col)), shape=(m, n + m)).tocsc()
     c = np.concatenate([np.zeros(n), np.ones(m)])
     bounds = [(1, 1e6)] * n + [(0, None)] * m
     res = linprog(c, A_ub=A, b_ub=np.zeros(m), bounds=bounds, method="highs")
@@ -329,33 +344,45 @@ def check(recipes, tags, mods=()):
     return bad, len(rows)
 
 
-def main():
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--mods", nargs="*", default=[], choices=[k for k in JARS if k != "minecraft"])
-    ap.add_argument("--tier", choices=["balanced", "native"], default="balanced",
-                    help="balanced：叠加现代工业的平衡包（默认）；native：外部模组原始数值")
-    args = ap.parse_args()
-    loaded = {"minecraft", "neoforge", "c", "mi", *args.mods}
-    sources = [Source(find_jar("minecraft"))]
-    sources += [Source(find_jar(mod)) for mod in args.mods]
-    sources += [Source(p) for p in sorted(glob.glob(os.path.join(ROOT, "mi-*", "src", "main", "resources")))]
-    if args.tier == "balanced":
-        sources += [Source(os.path.join(ROOT, "mi-neoforge/src/main/resources/compat", f"{mod}_balanced")) for mod in args.mods]
+def run(mods, tier):
+    loaded = {"minecraft", "neoforge", "c", "mi", *mods}
+    sources = [find_jar("minecraft"), *(find_jar(mod) for mod in mods)]
+    sources += sorted(glob.glob(os.path.join(ROOT, "mi-*", "src", "main", "resources")))
+    if tier == "balanced":
+        sources += [os.path.join(ROOT, "mi-neoforge/src/main/resources/compat", f"{mod}_balanced") for mod in mods]
     recipes, tags = load(sources, loaded)
-    bad, count = check(recipes, tags, args.mods)
-    label = " + ".join(["原版", "现代工业", *args.mods])
+    bad, count = check(recipes, tags, mods)
+    label = " + ".join(["原版", "现代工业", *mods])
     if bad == 2:
-        sys.exit(2)
-    print(f"{label}（{args.tier}）：{len(recipes)} 个配方，参与检测 {count} 条转换")
+        return 2
+    print(f"{label}（{tier}）：{len(recipes)} 个配方，参与检测 {count} 条转换")
     if not bad:
         print("没有发现正收益循环")
-        return
+        return 0
     print(f"发现正收益循环，涉及 {len(bad)} 个配方（左边是一轮循环里各配方的相对运行次数）：")
     fmt = lambda d: " + ".join(f"{v:g} {k.split(':', 1)[1]}" for k, v in d.items())
     for rid, s, ins, outs in sorted(bad, key=lambda x: -x[1])[:60]:
         print(f"  {s:8.3f}  {rid}: {fmt(ins)} → {fmt(outs)}")
-    sys.exit(1)
+    return 1
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--matrix", action="store_true", help="运行 CI 的五组兼容配方检测")
+    ap.add_argument("--mods", nargs="*", choices=[k for k in JARS if k != "minecraft"])
+    ap.add_argument("--tier", choices=["balanced", "native"],
+                    help="balanced：叠加现代工业的平衡包（默认）；native：外部模组原始数值")
+    args = ap.parse_args()
+    if not args.matrix:
+        return run(args.mods or [], args.tier or "balanced")
+    if args.mods is not None or args.tier is not None:
+        ap.error("--matrix 与 --mods、--tier 不能同时使用")
+    mods = ["create", "mekanism", "immersiveengineering", "ae2"]
+    status = run(mods, "balanced")
+    for mod in mods:
+        status = max(status, run([mod], "native"))
+    return status
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

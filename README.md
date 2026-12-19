@@ -13,7 +13,7 @@ Minecraft 1.21.1 · NeoForge 21.1.268 · Java 21 · Mojmap + Parchment 2024.11.1
 ```powershell
 $env:JAVA_HOME = "D:\Program Files\Java\jdk-21.0.10"
 .\gradlew :mi-neoforge:build                 # 编译打包，产物在 mi-neoforge/build/libs
-.\tools\test-modules.ps1                      # 逐个模块跑单元测试（见下方说明）
+.\gradlew unitTest --continue                 # 一次构建运行全部模块单测
 .\gradlew :mi-neoforge:runClient             # 开发客户端
 .\gradlew :mi-neoforge:runGameTestServer     # 跑全部 GameTest 后退出
 .\gradlew :mi-neoforge:runGuiCheck           # 进 run/saves/mi_guicheck（先放一个存档），自动打开各界面截图到 run/screenshots 后退出
@@ -21,10 +21,9 @@ $env:JAVA_HOME = "D:\Program Files\Java\jdk-21.0.10"
 
 IntelliJ IDEA：直接打开根目录，Gradle JVM 选 JDK 21。
 
-已知问题：一次 `gradlew test` 跑全部模块时，Gradle 9.2.1 会卡在测试进程收尾（守护进程与测试 worker 互相等待），
-单个模块的 `:mi-xxx:test` 正常。原因查清之前用 `tools/test-modules.ps1` 逐个模块跑。
+全量单测用 `./gradlew unitTest --continue`。各模块用自己的类路径启动 JUnit Console，避开 Windows 上 Gradle 9.2.1 多个测试进程关闭连接时的等待。增量构建会复用未变的结果，强制重跑用 `./gradlew unitTest --rerun --continue`。报告在每个模块的 `build/test-results/unitTest/` 下。单个用例仍可用 `./gradlew :mi-plc:test --tests '*ProcessorTest'` 调试。
 
-CI（`.github/workflows/ci.yml`，JDK 21）：每个模块一个单元测试 job、平衡核对、GameTest 服务器和打包 jar，推送 main 与 PR 时运行。
+推送 main 与提交 PR 时，CI 在 JDK 21 上运行单测、平衡核对、GameTest 兼容矩阵、打包与独立服务器冒烟。性能基准只在 `-Pmi_bench=N` 且 N 为正数时注册。
 
 ## 模块（主规格 7.1）
 
@@ -343,7 +342,7 @@ S0 提供端口契约与限速、带压力和纯度的流体状态、统一库�
 
 - **平衡方式**：创建世界的「更多」页有「现代工业兼容…」按钮，每个模组选「原始数值 / MI 平衡（默认）/ 自定义」。实现上是内置数据包 `mi-neoforge/src/main/resources/compat/<模组>_balanced`（MI 平衡）和 `<模组>_custom`（标记包；世界启动时把平衡包复制到存档 `datapacks/mi_custom_<模组>` 供编辑，删掉就恢复）。开世界后也能 `/datapack` 切换。平衡数值只放数据包，不改对方文件。
 - **并网变流器**：现代工业电网 ↔ FE 的唯一通道，双向、有损（默认 1 FE = 2.5 J、损耗 5%，服务端配置 `compat.joulesPerFe` / `compat.converterLoss`）。外部能量不直接进入现代工业的电压体系。
-- **套利检测**：`python tools/arbitrage_check.py --mods create mekanism immersiveengineering ae2 [--tier native]` 把原版、现代工业和对方模组 jar 里的配方图合并，用线性规划找「转一圈东西变多」的循环，找到就列出循环里的配方和运行次数。目前四个模组合并、两档数值都没有循环。
+- **套利检测**　`python tools/arbitrage_check.py --matrix` 一次检查四模组平衡包和四个单模组的原始配方。用 `--mods create --tier native` 可单查 Create。需要 NumPy、SciPy 和 Gradle 缓存里的对应模组。每组独立合并配方、标签和加载条件，发现正收益循环时列出配方与相对运行次数并返回失败。
 - **材料统一**：`tools/unify.py` 给现代工业的材料物品写 `c:` 标签（79 个），`gen_mvp.py` / `gen_recipes.py` 生成配方时原料改用这些标签。矿石方块按矿物名挂 `c:ores/sphalerite` 等，不挂金属名，免得别的模组把它们直接熔成锭；颚式破碎机另有配方接收别的模组的锌、铝、镍粗矿和矿石。
 - **机械动力**：动力耦合器（`compat/create/`，Create 应力 ↔ 现代工业轴功，默认 1 SU = 4 W，配置 `compat.wattsPerSu` 等）；互通配方和 MI 平衡包由 `tools/gen_compat.py` 生成（粉碎轮处理现代工业矿石 / 矿物、辊压机压现代工业的板；平衡档把矿石粉碎额外产量 75% → 50%、黄铜改成 2 铜 + 1 锌 = 3）。
 

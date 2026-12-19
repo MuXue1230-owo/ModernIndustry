@@ -13,12 +13,12 @@ import io.github.muxue1230.mi.machines.MiPower;
 import io.github.muxue1230.mi.multiblock.block.ControllerBlockEntity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestGenerator;
+import net.minecraft.gametest.framework.TestFunction;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.gametest.GameTestHolder;
-import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -30,12 +30,11 @@ import static io.github.muxue1230.mi.neoforge.gametest.ProcessGameTests.place;
 import static io.github.muxue1230.mi.neoforge.gametest.ProcessGameTests.put;
 
 /**
- * 性能基准（主规格 M7：1000 座结构下 MSPT 增量 ≤ 5 ms）。只在 -Pmi_bench=N 时真正运行，平时直接通过。
+ * 性能基准（主规格 M7：1000 座结构下 MSPT 增量 ≤ 5 ms）。仅在 -Pmi_bench=N 时注册。
  * 在测试区域外搭 N 座两槽电解车间，每座自带创造模式发电机、阳极板和硫酸，全部开工；
  * 先量空载的每 tick 耗时，再量开工后的，打印增量。
  */
 @GameTestHolder(MiConstants.MOD_ID)
-@PrefixGameTestTemplate(false)
 public final class BenchGameTests {
     private static final Direction F = Direction.NORTH;
     private static final int SPACING = 10;
@@ -46,15 +45,17 @@ public final class BenchGameTests {
         return level.getServer().getAverageTickTimeNanos() / 1e6;
     }
 
-    @GameTest(template = MvpGameTests.TEMPLATE, batch = "mi_bench", timeoutTicks = 4000)
-    public static void benchmarkStructures(GameTestHelper h) {
+    @GameTestGenerator
+    public static List<TestFunction> benchmarks() {
         int n = Integer.getInteger("mi.bench", 0);
-        // -Pmi_bench_grid=true：所有发电机用低压电缆连成一张网（1000 个用电端同一张网，考验电网求解）
+        if (n <= 0) return List.of();
+        return List.of(new TestFunction("mi_bench", "benchgametests.benchmarkstructures",
+                MiConstants.MOD_ID + ":" + MvpGameTests.TEMPLATE, 4000, 0, true, h -> benchmarkStructures(h, n)));
+    }
+
+    private static void benchmarkStructures(GameTestHelper h, int n) {
+        // -Pmi_bench_grid=true 将发电机接到同一张低压电网。
         boolean grid = Boolean.getBoolean("mi.bench.grid");
-        if (n <= 0) {
-            h.succeed();
-            return;
-        }
         ServerLevel level = h.getLevel();
         int side = (int) Math.ceil(Math.sqrt(n));
         BlockPos origin = new BlockPos(64, 60, 64);

@@ -45,13 +45,6 @@ def t_coupling():
     return img
 
 
-def t_crank():
-    img = new()
-    brushed(img, (0, 0, 15, 15), (190, 60, 50), 94, var=3)
-    bevel(img, (0, 0, 15, 15), hi=24, lo=-34)
-    return img
-
-
 def t_grip():
     img = new()
     brushed(img, (0, 0, 15, 15), (110, 76, 46), 95, var=4)

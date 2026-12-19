@@ -198,13 +198,14 @@ EEPROM 保留字段按 16 B 页提交，每 20 tick 检查一次。先按字段�
 
 ## 7. 开工时怎样复核基线
 
-本地 M6 提交 `74322a8`。Java 21，Minecraft 1.21.1，NeoForge 21.1.268，Create 6.0.11。M6 基线的模组版本为 0.3.1，mi-api 0.7.0。IC-1B 起新增实验性诊断类型，mi-api 开发版本为 0.8.0。Windows 下单模块独立运行测试，避免 Gradle 9.2.1 的测试进程退出等待。两套 GameTest 共用运行目录，顺序执行。
+本地 M6 提交 `74322a8`。Java 21，Minecraft 1.21.1，NeoForge 21.1.268，Create 6.0.11。M6 基线的模组版本为 0.3.1，mi-api 0.7.0。IC-1B 起新增实验性诊断类型，mi-api 开发版本为 0.8.0。当前分支用 unitTest 一次调度各模块的 JUnit，回到历史提交时可按模块运行 `:模块名:test`。两套 GameTest 共用运行目录，顺序执行。
 
 ```powershell
-.\tools\test-modules.ps1
+.\gradlew.bat unitTest --continue
 .\gradlew.bat :mi-neoforge:jar :mi-neoforge:runGameTestServer --console=plain
 .\gradlew.bat :mi-neoforge:runGameTestServer -Pwith_create --console=plain
-python tools/jar_link_check.py mi-neoforge/build/libs/modern-industry-neoforge-0.3.1.jar
+$version = ((Get-Content gradle.properties | Select-String '^mod_version=').Line -split '=', 2)[1]
+python tools/jar_link_check.py "mi-neoforge/build/libs/modern-industry-neoforge-$version.jar"
 ```
 
 两次日志分别核对 required tests 通过总数，第二次还要确认 Create 已初始化且 `mi-common.toml` 启用适配器。JAR 检查使用本次版本的确切文件名，避免混入旧构建。六项静态检查按 [CI 工作流](../.github/workflows/ci.yml) 执行。

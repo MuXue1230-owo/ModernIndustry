@@ -11,7 +11,7 @@ tasks.named('processTestResources') {
     }
 }
 
-tasks.named('test') {
+tasks.matching { it.name == 'test' || it.name == 'unitTest' }.configureEach {
     if (project.hasProperty('record_m6')) {
         systemProperty 'mi.recordM6', layout.buildDirectory.dir('m6-capture').get().asFile.absolutePath
     }
