@@ -3,7 +3,13 @@
 版本按 semver，以 `MiConstants.API_VERSION` 为准，独立于模组版本。1.0 之前次版本号可以有破坏性变更，在这里单列。
 新接口统一标 `@ApiStatus.Experimental`，评审冻结后去掉；准备移除的标 `@Deprecated(forRemoval = true)` 并至少保留一个次版本。实现包（`mi-core`、`mi-logistics` 等）不承诺兼容。
 
-## 0.8.0（开发中）
+## 0.8.0（2026-12-19）
+
+坐标为 `io.github.muxue1230.mi:mi-api:0.8.0`。请使用[公开 Maven 仓库](README.md#开发衍生模组)。
+
+- `PlcApi.registerCall` 和 `PlcCommand.schema` 支持用 `PlcCall` 声明参数类型、周期费用和对世界的影响。旧指令仍可用 `registerCommand` 注册。
+- 指令在主线程提交，控制程序在后续扫描读取回执。`PlcContext.requestId()` 可用于区分机箱、启动代次和请求序号。
+- `PlcExpansionItem` 可为扩展槽提供寄存器描述。
 
 新增实验性 `plc.PlcDiagnostic`。离线编译器和游戏共享诊断码、来源、行列及文本参数，无需加载游戏类型。原有 PLC 扩展注册接口保持兼容。
 
@@ -57,7 +63,7 @@
 
 ## 0.3.0（2026-12-11）
 
-首个正式发布的版本：`io.github.muxue1230.mi:mi-api:0.3.0`，maven 仓库 `https://raw.githubusercontent.com/Nexa-MC/ModernIndustry/maven`。从 0.2.0（抽自 Core jar）升级时注意下面的破坏性变更。
+首个正式发布的版本：`io.github.muxue1230.mi:mi-api:0.3.0`。从 0.2.0（抽自 Core jar）升级时注意下面的破坏性变更。
 
 **破坏性变更**
 - `StructureCapability.register` 对同一 ID 用不同合并规则重复注册时抛出 `IllegalStateException`（以前静默返回先注册的一方）。

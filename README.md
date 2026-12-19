@@ -311,20 +311,23 @@ SCAN 4
 - **产线定义**（组合式结构）：结构 JSON 里 `"kind": "composite"` 的定义（自带 `hot_rolling.json`）规定成员顺序与次数，旧写法 `data/<ns>/mi/line/*.json` 仍然可用；`CompositeInstance.solve` 沿连接口识别整条线，连铸机按定义检查热轧线顺序。
 - **房间框架**（mi-api `room` 包，issue #3 P2）：结构 JSON 写 `"kind": "spatial"`（`controller`、`walls` 墙体匹配器、`max_volume`、`max_edge`、`cells_per_tick`、静态 `properties`）或代码 `MiApi.rooms().registerType` 登记房间类型；控制器用 `RoomScanner` 分帧泛洪，封闭后 `publish`，房间里的设施用 `MiApi.rooms().property(level, pos, key)` 读环境（洁净度 `mi:cleanliness`、室温 `mi:temperature`）。
 
-## 给衍生模组的接口（S0）
+## 开发衍生模组
 
-衍生模组只依赖 `mi-api`，接口变更见 [CHANGELOG-api.md](CHANGELOG-api.md)。正式制品发布在本仓库的 `maven` 分支（推送 `api-v<版本>` 标签时由 CI 写入，已发布的版本不覆盖）：
+在已有的 Minecraft 1.21.1、NeoForge 和 Java 21 项目中加入下列依赖。公开 Maven 仓库可匿名下载。运行时请安装提供对应 API 的 Modern Industry，避免把接口类打进自己的模组。
 
 ```groovy
 repositories {
-    maven { url = 'https://raw.githubusercontent.com/Nexa-MC/ModernIndustry/maven' }
+    maven {
+        url = uri('https://raw.githubusercontent.com/MuXue1230-owo/ModernIndustry/maven')
+        content { includeModule 'io.github.muxue1230.mi', 'mi-api' }
+    }
 }
 dependencies {
-    compileOnly 'io.github.muxue1230.mi:mi-api:0.6.0'
+    compileOnly 'io.github.muxue1230.mi:mi-api:0.8.0'
 }
 ```
 
-S0 提供端口契约与限速、带压力和纯度的流体状态、统一库存读取与预留、PLC 指令扩展点、仓储公共接口、排队掉落，全部标 `@ApiStatus.Experimental`。PLC 本体（梯形图与语句表、数据线缆、PLC 扩展指令）已经接上这些扩展点。
+[API 变更记录](CHANGELOG-api.md)列出了版本兼容性。要给 PLC 增加指令，请先看 [PlcCommand](mi-api/src/main/java/io/github/muxue1230/mi/api/plc/PlcCommand.java) 和 [PlcCall](mi-api/src/main/java/io/github/muxue1230/mi/api/plc/PlcCall.java)。
 
 ## 游戏内手册（帕秋莉）
 

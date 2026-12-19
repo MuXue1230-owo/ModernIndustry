@@ -5,11 +5,10 @@ import net.minecraft.resources.ResourceLocation;
 import org.jetbrains.annotations.ApiStatus;
 
 /**
- * PLC 指令扩展点（主规格 5.4）。衍生模组在自己的命名空间注册指令（如 {@code mi_storage:loc_query}），不改 Core 代码。
- * <p>
- * 语义（S0 冻结）：指令在服务端主线程、PLC 扫描时执行，按预算分帧；一次执行做不完就把进度写进
- * {@link PlcContext#state()} 并返回 {@link Status#PENDING}，下一扫描周期以同一份 state 继续。
- * 不开线程，「异步查询」就是这种跨周期执行。
+ * 衍生模组在自己的命名空间注册指令。固件提交请求后，由服务端主线程在扫描结束时调用。
+ * 返回 {@link Status#DONE} 或 {@link Status#FAILED} 后，固件在后续扫描读取回执。
+ * 跨扫描操作将进度写入 {@link PlcContext#state()} 后返回 {@link Status#PENDING}。
+ * 有物品或订单变更的指令可用 {@link PlcContext#requestId()} 识别同一次请求。
  */
 @ApiStatus.Experimental
 public interface PlcCommand {

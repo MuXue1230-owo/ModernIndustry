@@ -32,7 +32,7 @@ publishing {
         }
     }
     repositories {
-        // 发布源未定之前：publishToMavenLocal，或发布到仓库内 build/repo 供 composite build / CI 使用
+        // publish-api 工作流在 build/repo 准备 maven 分支，保留之前发布的版本与元数据。
         maven {
             name = 'buildRepo'
             url = rootProject.layout.buildDirectory.dir('repo')
