@@ -8,14 +8,18 @@
 #@param LIMIT := 0.05 "检修阈值"
 
 SCAN 10
-IF drive.maint = 1 THEN
+IF drive.maint THEN
     drive.run := 0;
-ELSIF drive.blades.remaining < LIMIT AND drive.blades.spares >= 16 THEN
+ELSIF drive.blades.remaining < LIMIT THEN
     drive.run := 0;
-    drive.blades.replace := 1;
-ELSIF drive.generator.remaining < LIMIT AND drive.generator.spares >= 8 THEN
+    IF drive.blades.spares >= 16 THEN
+        drive.blades.replace := 1;
+    END_IF;
+ELSIF drive.generator.remaining < LIMIT THEN
     drive.run := 0;
-    drive.generator.replace := 1;
+    IF drive.generator.spares >= 8 THEN
+        drive.generator.replace := 1;
+    END_IF;
 ELSE
     drive.run := 1;
 END_IF;

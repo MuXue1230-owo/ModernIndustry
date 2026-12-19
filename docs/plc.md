@@ -31,7 +31,7 @@ drain.RUN := rig.FLOODED <> 0
 |---|---|---|
 | `mining_pit_interlock` | PLC | `rig` 采掘机组、`drain` 排水泵。授权后再启动，维护口放 4 个截齿。 |
 | `auto_maintenance` | PLC | `crusher` 颚式破碎机。维护口放 2 块耐磨钢颚板。 |
-| `turbine_service` | PLC | `drive` 燃气轮机。备好 16 片高温合金透平叶片和 8 块铜线圈。两次检修合计 4 分钟，储能要能维持控制器和区块加载器供电。 |
+| `turbine_service` | PLC | `drive` 燃气轮机。备好 16 片高温合金透平叶片和 8 块铜线圈。缺件会停机等待。两次检修合计 4 分钟，储能要能维持控制器和区块加载器供电。 |
 | `steel_orders` | 工厂中控 | `furnace` 电弧炉、`stand` 轧机机架、`dock` 库存传感器。维护口分别放 3 根碳电极和 1 个平辊。 |
 
 在工厂中控的订单页输入 `mi:steel_plate 9 1 12`，即以优先级 1 在 12 分钟内交付 9 张钢板。默认在交期前 220 秒开炉，可按产线速度调整 `LEAD`。示例只接钢板订单，其他产品请单独排产。

@@ -9,10 +9,12 @@
 #@param PICK_MIN := 0.05 "截齿更换阈值"
 
 SCAN 5
-IF drain.drain_armed > 0 AND rig.formed > 0 THEN
-    IF drain.dry > 0 AND rig.flooded = 0 THEN
+VAR pick_ok : BOOL; END_VAR
+pick_ok := rig.cutter_pick.remaining >= PICK_MIN;
+IF drain.drain_armed AND rig.formed THEN
+    IF drain.dry AND NOT rig.flooded THEN
         drain.run := 0;
-        rig.run := rig.cutter_pick.remaining >= PICK_MIN;
+        rig.run := pick_ok;
     ELSE
         rig.run := 0;
         drain.run := 1;
@@ -21,6 +23,8 @@ ELSE
     rig.run := 0;
     drain.run := 0;
 END_IF;
-IF rig.cutter_pick.remaining < PICK_MIN AND rig.cutter_pick.spares >= 4 THEN
-    rig.cutter_pick.replace := 1;
+IF NOT pick_ok THEN
+    IF rig.cutter_pick.spares >= 4 THEN
+        rig.cutter_pick.replace := 1;
+    END_IF;
 END_IF;
