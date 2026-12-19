@@ -76,14 +76,16 @@ final class Arithmetic {
     }
 
     static float finite(int bits) {
-        float value = Float.intBitsToFloat(bits);
+        return checked(Float.intBitsToFloat(bits));
+    }
+
+    static float checked(float value) {
         if (!Float.isFinite(value)) throw new CpuFault.Stop(FAULT_NON_FINITE);
         return value;
     }
 
     static int bits(float value) {
-        if (!Float.isFinite(value)) throw new CpuFault.Stop(FAULT_NON_FINITE);
-        return Float.floatToRawIntBits(value);
+        return Float.floatToRawIntBits(checked(value));
     }
 
     static int floating(String op, int left, int right) {

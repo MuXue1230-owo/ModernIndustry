@@ -54,9 +54,9 @@ public final class FunctionBlocks {
             }
             case 0x0f99 -> {
                 float target = finite(x[2]), change = Math.abs(finite(x[3])) * dt, out = finite(x[4]);
-                if (in) out = out < target ? Math.min(target, out + change) : Math.max(target, out - change);
+                if (in) out = out < target ? Math.min(target, checked(out + change)) : Math.max(target, checked(out - change));
                 x[4] = bits(out);
-                x[1] = bit(Math.abs(out - target) < 1e-9f);
+                x[1] = bit(Math.abs(checked(out - target)) < 1e-9f);
             }
             case 0x0f9a -> {
                 float value = finite(x[2]), t = Math.max(dt, finite(x[3])), out = x[5] == 0 ? value : finite(x[4]);
@@ -67,7 +67,7 @@ public final class FunctionBlocks {
             }
             case 0x0f9b -> {
                 float lo = finite(x[2]), hi = finite(x[3]), outLo = finite(x[4]), outHi = finite(x[5]);
-                float t = hi == lo ? 0 : (finite(x[0]) - lo) / (hi - lo);
+                float t = hi == lo ? 0 : checked(finite(x[0]) - lo) / checked(hi - lo);
                 x[6] = bits(outLo + t * (outHi - outLo));
                 x[1] = 1;
             }
@@ -123,10 +123,13 @@ public final class FunctionBlocks {
             x[11] = 0;
             x[14] = bits(min);
         } else {
-            float sum = Math.max(min, Math.min(max, finite(x[11]) + finite(x[7]) * e * dt));
+            // 逐次校验和 RISC 展开的算术一致，禁止限幅把中间溢出掩盖成有限结果。
+            float increment = checked(finite(x[7]) * e) * dt;
+            float sum = Math.max(min, Math.min(max, checked(finite(x[11]) + increment)));
             float derivative = x[13] != 0 ? (e - finite(x[12])) / dt : 0;
             x[11] = bits(sum);
-            x[14] = bits(Math.max(min, Math.min(max, finite(x[6]) * e + sum + finite(x[8]) * derivative)));
+            float out = checked(finite(x[6]) * e + sum + finite(x[8]) * derivative);
+            x[14] = bits(Math.max(min, Math.min(max, out)));
         }
         x[1] = bit(x[0] != 0);
         x[12] = x[10];

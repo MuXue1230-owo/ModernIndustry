@@ -90,6 +90,12 @@ SYS 的 +0x00 为冻结的世界 tick 低 32 位，+0x04 为 DT_MS，+0x08、+0x
 
 这些样本不能作为最坏费用上限。RISC I 普通机箱的 4,096 周期已容不下本例除法和开方。IC-4 下装检查要区分周期程序与可切分的后台任务。[对照测试](../mi-plc/src/test/java/io/github/muxue1230/mi/plc/codegen/SoftFloatTest.java) 默认每种模式 32 对固定种子输入，另测边界和单独链接。设置环境变量 `MI_PLC_FLOAT_CASES=4096` 后运行 `.\gradlew.bat :mi-plc:unitTest --rerun` 可复查 221,184 组随机运算。
 
+## RISC 模拟量功能块
+
+[RiscAnalog.build](../mi-plc/src/main/java/io/github/muxue1230/mi/plc/codegen/RiscAnalog.java) 按需在用户 TEXT 中生成 `mi_pid`、`mi_ramp`、`mi_avg` 和 `mi_scale`。R0 指向实例，返回 Q。实例槽和上面的 CISC 表相同。调用者把库要求的浮点操作与自身需要的操作合并，只链接一份软件库。有 FPU 时直接生成相应的硬件指令。
+
+逻辑时间从 SYS+4 的毫秒数转为 f32 后乘以 0.001。两核在限幅之前检查算术溢出，数值故障不写入新的积分、输出或历史值。[对照测试](../mi-plc/src/test/java/io/github/muxue1230/mi/plc/codegen/RiscAnalogTest.java)涵盖 50–1,000 ms 的扫描间隔、启停、反向控制、限幅、初始化、零量程和溢出。RISC 多条存储指令的整批发布仍由扫描提交边界保证。
+
 ## 离线回放
 
 在两条指令之间调用 `Bios.save()` 可取得可重复使用的内存快照。恢复前须用相同硬件、固件、备用片和扩展卡声明重新通过 POST，再调用 `restore(state)`。任一项不匹配都在写入前拒绝。快照包括处理器、栈和可写存储、输入输出映像、中断现场、外设时序、待处理的邮箱请求和未取走的终端事件。总线与指令观察器沿用目标机的设置。
