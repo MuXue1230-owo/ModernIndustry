@@ -411,7 +411,7 @@ schema=2 的 profile 须覆盖所有合法指令。RISC 0x31–33、CISC 工业�
 | 3 | NeedFPU |
 | 4～7 | 保留，置零 |
 
-非 TEXT 段 bit0 为 DeadbandEligible，其余清零。count 为 1–64，元数据长 `24 + 16 × count` B，物理地址高八位清零。minRam16 的单位待补。
+非 TEXT 段 bit0 为 DeadbandEligible，其余清零。count 为 1–64，元数据长 `24 + 16 × count` B，物理地址高八位清零。minRam16 暂按每单位 16 B 向上取整，依据见[格式开发约定](plc-compatibility.md)。
 
 | type | 段 | 装载约定 |
 |---|---|---|
