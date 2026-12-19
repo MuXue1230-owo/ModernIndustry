@@ -1,0 +1,73 @@
+package io.github.muxue1230.mi.plc.cli;
+
+import io.github.muxue1230.mi.plc.codegen.PlcToolchain;
+import io.github.muxue1230.mi.plc.frontend.SourceLanguage;
+import io.github.muxue1230.mi.plc.ir.IoCatalog;
+import io.github.muxue1230.mi.plc.runtime.Binary;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.io.*;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Map;
+
+import static io.github.muxue1230.mi.plc.profile.CpuModel.RISC_2;
+import static java.nio.charset.StandardCharsets.UTF_8;
+import static org.junit.jupiter.api.Assertions.*;
+
+class EditorBridgeTest {
+    @TempDir Path dir;
+
+    private static void request(DataOutputStream stream, String... fields) throws IOException {
+        byte[] payload = String.join("\0", fields).getBytes(UTF_8);
+        stream.writeInt(payload.length);
+        stream.write(payload);
+    }
+
+    private static String[] answer(DataInputStream stream) throws IOException {
+        return new String(stream.readNBytes(stream.readInt()), UTF_8).split("\0", -1);
+    }
+
+    @Test void overlaysAndFaultsHaveExactPositionsAcrossBuildsWithoutWritingFiles() throws IOException {
+        var requests = new ByteArrayOutputStream();
+        var replies = new ByteArrayOutputStream();
+        var out = new DataOutputStream(requests);
+        String app = dir.resolve("plant.c").toString();
+        Path header = dir.resolve("x.h");
+        Files.writeString(header, "#define RATE 0");
+        String text = "#include \"x.h\"\nint n;\nvoid scan(void) { n = RATE; }\n";
+        String overlay = "#define RATE 123";
+        request(out, "mi-editor-1", text, "1", header.toString(), overlay, "check", app, "-I", dir.toString());
+        request(out, "mi-editor-1", text, "1", header.toString(), "\n#error no", "check", app, "-I", dir.toString());
+        request(out, "mi-editor-1", text, "0", "build", app);
+        request(out, "mi-editor-1", "int data[3], index = 9;\nvoid scan(void) { data[index] = 1; }", "0", "simulate", app);
+        request(out, "mi-editor-1", "int n;\nvoid scan(void) { n = 2; }", "0", "simulate", app);
+        EditorBridge.serve(new ByteArrayInputStream(requests.toByteArray()), replies);
+        var in = new DataInputStream(new ByteArrayInputStream(replies.toByteArray()));
+        var good = answer(in);
+        assertEquals("0", good[1], good[3]);
+        var game = PlcToolchain.compile(RISC_2.hardware, SourceLanguage.C, text, IoCatalog.offline(),
+                Map.of(), k -> null, Map.of("x.h", overlay));
+        assertTrue(good[2].contains("MIRM_SHA256=" + Binary.digest(game.image())));
+        var broken = answer(in);
+        assertEquals("error", broken[4]);
+        assertEquals(header.toString(), broken[5]);
+        assertEquals("2", broken[6]);
+        assertEquals("8", broken[7]);
+        assertEquals("10", broken[8]);
+        assertEquals("c.error", broken[9]);
+        assertEquals("1", answer(in)[1]);
+        assertFalse(Files.exists(dir.resolve("plant.mirm")));
+        assertEquals("#define RATE 0", Files.readString(header));
+        var fault = answer(in);
+        assertEquals("2", fault[1]);
+        assertEquals(app, fault[5]);
+        assertEquals("2", fault[6]);
+        assertTrue(fault[10].contains("PC="));
+        var last = answer(in);
+        assertEquals("0", last[1]);
+        assertTrue(last[2].contains("peakStack="));
+        assertEquals(0, in.available());
+    }
+}

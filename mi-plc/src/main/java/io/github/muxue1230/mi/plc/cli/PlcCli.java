@@ -53,13 +53,19 @@ public final class PlcCli {
     private final Options options = new Options();
     private final CpuProfiles profiles = CpuProfiles.defaults();
     private final PrintStream out, err;
+    private EditorBridge editor;
+    private NativeProgram active;
 
     private PlcCli(PrintStream out, PrintStream err) {
         this.out = out;
         this.err = err;
     }
 
-    public static void main(String[] args) {
+    public static void main(String[] args) throws IOException {
+        if (args.length == 1 && args[0].equals("editor")) {
+            EditorBridge.serve(System.in, System.out);
+            return;
+        }
         // Keep redirected diagnostics and migration reports readable on non-UTF-8 Windows hosts.
         boolean redirected = System.console() == null;
         int rc = run(args, redirected ? new PrintStream(System.out, true, UTF_8) : System.out,
@@ -68,13 +74,20 @@ public final class PlcCli {
     }
 
     public static int run(String[] args, PrintStream out, PrintStream err) {
+        return run(args, out, err, null);
+    }
+
+    static int run(String[] args, PrintStream out, PrintStream err, EditorBridge bridge) {
         if (args.length == 0 || args[0].equals("--help") || args[0].equals("help")) {
             out.print(HELP);
             return 0;
         }
         var cli = new PlcCli(out, err);
+        cli.editor = bridge;
         try {
             cli.options.parse(args);
+            if (bridge != null && (cli.options.scans > 16 || extension(cli.options.input()).equals("mirm")))
+                throw new IllegalArgumentException("The editor accepts source and up to 16 preview scans");
             return cli.execute(args[0]);
         } catch (BuildException ex) {
             cli.diagnostic(ex.diagnostic);
@@ -86,9 +99,12 @@ public final class PlcCli {
         return 1;
     }
 
-    private void diagnostic(PlcDiagnostic d) {
+    private void diagnostic(PlcDiagnostic d) { diagnostic(d, false); }
+
+    private void diagnostic(PlcDiagnostic d, boolean warning) {
         String file = d.source().isEmpty() || d.source().startsWith("program.") ? options.input().toString() : d.source();
         if (options.headers.paths.containsKey(file)) file = options.headers.paths.get(file).toString();
+        if (editor != null) editor.diagnostic(d, file, warning);
         err.printf("%s:%d:%d: %s %s%n", file, d.line(), d.column(), d.code(), String.join(" ", d.arguments()));
     }
 
@@ -139,7 +155,7 @@ public final class PlcCli {
         if (!Set.of("build", "check", "ir", "asm", "assemble", "simulate", "test", "analyze").contains(action)) {
             throw new IllegalArgumentException("Expected build/check/ir/asm/assemble/simulate/analyze/test or a .mirm file");
         }
-        String source = Options.source(options.input());
+        String source = editor == null ? Options.source(options.input()) : editor.source(options);
         var language = language(source);
         if (options.models.isEmpty()) {
             boolean cisc = language == SourceLanguage.CISC_ASM || ProgramText.parse(source).isa().equals("cisc");
@@ -156,7 +172,7 @@ public final class PlcCli {
             }
             var build = PlcToolchain.compile(model.hardware, language, source,
                     IoCatalog.offline(), options.parameters, options.libraries::get, options.headers.sources, modules);
-            if (build.ir() != null) build.ir().warnings().forEach(this::diagnostic);
+            if (build.ir() != null) build.ir().warnings().forEach(d -> diagnostic(d, true));
             programs.put(model.hardware.isa(), build);
             if (action.equals("ir")) {
                 if (build.ir() == null) throw new IllegalArgumentException("Hand-written assembly has no MI-IR");
@@ -174,7 +190,9 @@ public final class PlcCli {
         var first = programs.values().iterator().next();
         byte[] image = programs.size() == 1 ? first.image()
                 : PlcToolchain.pack(programs.get(Target.Isa.RISC), programs.get(Target.Isa.CISC)).image();
+        if (editor != null) editor.report(out, image);
         for (var model : options.models) {
+            active = programs.get(model.hardware.isa());
             var plc = boot(model, image);
             summary(model, plc, image.length);
             if (!action.equals("build") && !action.equals("check") && !simulate(action, plc)) return 2;
@@ -294,6 +312,14 @@ public final class PlcCli {
                         s.missing(), s.requests().size());
             }
             if (!s.success()) {
+                if (active != null) {
+                    var where = active.linked().locate(s.fault().pc());
+                    if (where != null) {
+                        var row = where.line();
+                        diagnostic(new PlcDiagnostic(where.source(), row.number(), row.column(), row.endColumn(),
+                                s.fault().code().name(), List.of(String.format(Locale.ROOT, "PC=%06X", s.fault().pc()))));
+                    }
+                }
                 err.printf("%s PC=%06X address=%d detail=%d%n", s.fault().code(), s.fault().pc(),
                         s.fault().address(), s.fault().detail());
                 return false;
