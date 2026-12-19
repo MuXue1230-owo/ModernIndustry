@@ -168,6 +168,20 @@ public final class Bios {
         return next;
     }
 
+    public String rescueDigest() { return io.github.muxue1230.mi.plc.runtime.Binary.digest(rescue); }
+    public int worldTick() { return worldTick; }
+    public List<Event> events() { return List.copyOf(events); }
+
+    public void restoreBoundary(int tick, List<Event> pending) {
+        if (pending.size() > 256 || pending.stream().anyMatch(e -> e.service != 0x10 && e.service != 0x11
+                || (e.value & ~255) != 0)) throw new IllegalArgumentException("Invalid BIOS events");
+        worldTick = tick;
+        events.clear();
+        events.addAll(pending);
+        selection = null;
+        cpu.schedule(Processor.STANDARD);
+    }
+
     public List<Event> drainEvents() {
         var result = List.copyOf(events);
         events.clear();

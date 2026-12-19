@@ -262,6 +262,26 @@ public final class MemoryBus {
         if (observer != null) observer.transferred(pc, access, address, width, value & mask(width));
     }
 
+    /** Host-side access to ordinary banks. Never touches MMIO, notifies observers or charges a guest instruction. */
+    public int inspect(int address, int width) {
+        if (!validWidth(width)) throw new IllegalArgumentException("Invalid width");
+        var entry = segment(checkedAddress(address, width, Access.READ), width, Access.READ);
+        return load(entry.getValue().data, address - entry.getKey(), width);
+    }
+
+    public void supply(int address, int width, int value) {
+        if (!validWidth(width) || address < 0 || address > 0xffffff) {
+            throw new IllegalArgumentException("Invalid host write");
+        }
+        Region region = Region.at(address);
+        var bank = memory.get(region.base);
+        int offset = address - region.base;
+        if (bank == null || !bank.writable && region != IO_IN || offset > bank.data.length - width) {
+            throw new IllegalArgumentException("Invalid host bank");
+        }
+        for (int i = 0; i < width; i++) bank.data[offset + i] = (byte) (value >>> (i * 8));
+    }
+
     public int read(long address, int width) {
         if (!validWidth(width)) throw new Fault(pc, address, width, Access.READ);
         int a = checkedAddress(address, width, Access.READ);

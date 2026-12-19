@@ -1,0 +1,204 @@
+package io.github.muxue1230.mi.plc.runtime;
+
+import io.github.muxue1230.mi.plc.bios.Bios;
+import io.github.muxue1230.mi.plc.bus.MemoryBus;
+import io.github.muxue1230.mi.plc.cpu.CpuFault;
+import io.github.muxue1230.mi.plc.cpu.Processor;
+import io.github.muxue1230.mi.plc.cpu.Processor.Request;
+import io.github.muxue1230.mi.plc.image.*;
+import io.github.muxue1230.mi.plc.ir.MiIr.Command;
+import io.github.muxue1230.mi.plc.ir.MiIr.Slot;
+import io.github.muxue1230.mi.plc.profile.CpuProfile;
+import io.github.muxue1230.mi.plc.profile.CpuProfiles;
+
+import java.util.*;
+
+import static io.github.muxue1230.mi.plc.cpu.Processor.Status.*;
+
+/** A chassis owns a single processor. No world callbacks, source parser or language VM in a scan. */
+public final class PlcMachine {
+    public record Call(Request request, String command, String instance, Map<String, String> strings,
+                       Map<String, Double> numbers) {}
+    public record Receipt(Request request, boolean success, int value, Map<String, Double> results) {
+        public Receipt {
+            Objects.requireNonNull(request);
+            results = Map.copyOf(results);
+        }
+    }
+    public record Scan(long number, long profileVersion, long cycles, int budget, int stackPeak, double watts,
+                       Map<String, Double> outputs, List<String> reads, Set<String> missing,
+                       List<Call> requests, CpuFault fault) {
+        public boolean success() { return fault == null; }
+    }
+
+    private final Bios bios;
+    final Processor cpu;
+    final MemoryBus bus;
+    final ProgramLayout layout;
+    private final ScanIo io;
+    private TaskScheduler background;
+    private final boolean central;
+    private final Map<Integer, Command> commands = new HashMap<>();
+    private final List<Call> calls = new ArrayList<>();
+    private final String identity;
+    private CpuFault fault;
+    private CpuProfile priced;
+    private SegmentPlan plan;
+    private int maxFee = 8;
+    private int stackPeak;
+
+    public PlcMachine(Bios bios, CpuProfiles profiles, boolean central) {
+        this.bios = Objects.requireNonNull(bios);
+        this.central = central;
+        cpu = bios.cpu();
+        bus = cpu.bus();
+        layout = bios.layout();
+        io = new ScanIo(bus, cpu.boot().metadata());
+        background = new TaskScheduler(this);
+        for (var command : layout.commands()) commands.put(command.address(), command);
+        identity = Binary.digest(Mirm.write(cpu.boot().firmware()));
+        price(profiles.select(cpu.boot().hardware().cpu()).profile());
+    }
+
+    private void price(CpuProfile profile) {
+        if (priced == profile) return;
+        var next = SegmentPlan.compile(cpu.boot().firmware(), layout, profile, maxFee);
+        next.requireFits(profile.budget(central));
+        priced = profile;
+        plan = next;
+    }
+
+    public void commandCosts(Map<Integer, Integer> costs) {
+        int maximum = costs.values().stream().mapToInt(Integer::intValue).max().orElse(8);
+        if (maximum != maxFee) {
+            var next = SegmentPlan.compile(cpu.boot().firmware(), layout, priced, maximum);
+            next.requireFits(priced.budget(central));
+            cpu.commandCosts(costs);
+            plan = next;
+            maxFee = maximum;
+        } else cpu.commandCosts(costs);
+    }
+
+    public byte[] save() {
+        if (fault != null) throw new IllegalStateException("Faulted scan is not a committed boundary");
+        return MachineSnapshot.write(this, background, central);
+    }
+
+    /** A bad save, including a bad record at the tail, leaves this machine unchanged. */
+    public void restore(byte[] bytes) {
+        if (fault != null) throw new IllegalStateException("POST required");
+        var before = bios.save();
+        var next = new TaskScheduler(this);
+        try {
+            stackPeak = MachineSnapshot.read(this, next, central, bytes);
+            background = next;
+        } catch (RuntimeException ex) {
+            bios.restore(before);
+            throw new IllegalArgumentException("Rejected machine state", ex);
+        }
+    }
+
+    public Bios bios() { return bios; }
+    public ProgramLayout layout() { return layout; }
+    public String identity() { return identity; }
+    public SegmentPlan segments() { return plan; }
+    public CpuFault fault() { return fault; }
+    public int activeTasks() { return background.active(); }
+    public int stackPeak() { return stackPeak; }
+    public int ramUsed() {
+        int declared = cpu.boot().firmware().sections().stream().filter(s -> s.type().ram()).mapToInt(Section::size).sum();
+        return declared + stackPeak + background.savedBytes();
+    }
+
+    public Map<String, Double> safeOutputs() { return io.safe(); }
+
+    public double inspect(Slot s) {
+        return ScanIo.number(s.type(), bus.inspect(s.offset(), s.bytes()));
+    }
+
+    public double symbol(String name) {
+        var slot = layout.symbols().get(name);
+        if (slot == null) throw new IllegalArgumentException("Unknown symbol " + name);
+        return inspect(slot);
+    }
+
+    void supply(Slot s, double value) { bus.supply(s.offset(), s.bytes(), ScanIo.encode(s.type(), value)); }
+    void peak() { stackPeak = Math.max(stackPeak, cpu.stackUsed()); }
+
+    public Scan scan(long tick, Map<String, Double> inputs, CpuProfiles profiles) {
+        return scan(tick, inputs, profiles, 0, List.of());
+    }
+
+    /** Zero selects the SKU budget. A host may apply a thermal limit or run a measured offline test. */
+    public Scan scan(long tick, Map<String, Double> inputs, CpuProfiles profiles, int limit, List<Receipt> receipts) {
+        if (fault != null) throw new IllegalStateException("Reset required");
+        if (limit < 0) throw new IllegalArgumentException("Negative budget");
+        var profile = profiles.select(cpu.boot().hardware().cpu()).profile();
+        price(profile);
+        int budget = limit > 0 ? limit : profile.budget(central);
+        long start = cpu.ticks();
+        calls.clear();
+        io.begin(inputs);
+        bios.beginScan(cpu.scan() + 1, tick, layout.scanTicks() * 50, profiles);
+        if (cpu.status() == HALTED) cpu.startAt(cpu.boot().entry());
+        if (accept(receipts)) {
+            cpu.run(budget);
+            peak();
+            collect();
+        }
+        if (cpu.fault() == null && !layout.tasks().isEmpty()) {
+            background.run(start + budget, receipts);
+        }
+        fault = cpu.fault();
+        Map<String, Double> outputs = null;
+        if (fault == null) {
+            try {
+                outputs = io.finish();
+            } catch (IllegalArgumentException ex) {
+                fault = new CpuFault(CpuFault.Code.FAULT_CONVERSION, cpu.pc(), -1, 0);
+            }
+        }
+        if (fault != null) {
+            outputs = io.reset();
+            calls.clear();
+        }
+        long used = cpu.ticks() - start;
+        return new Scan(cpu.scan(), profiles.version(), used, budget, stackPeak, profile.watts(used, budget),
+                outputs, io.reads(), io.missing(), List.copyOf(calls), fault);
+    }
+
+    boolean accept(List<Receipt> receipts) {
+        Request waiting = cpu.request();
+        if (waiting == null) return true;
+        for (var receipt : receipts) {
+            if (!waiting.equals(receipt.request())) continue;
+            var spec = commands.get(waiting.instance());
+            if (spec != null) {
+                for (var e : spec.outputs().entrySet()) {
+                    double n = receipt.results().getOrDefault(e.getKey(), 0d);
+                    ScanIo.encode(e.getValue().type(), n);
+                }
+            }
+            if (!cpu.complete(waiting, receipt.success(), receipt.value())) return false;
+            if (spec != null) spec.outputs().forEach((key, slot) -> supply(slot, receipt.results().getOrDefault(key, 0d)));
+            return true;
+        }
+        return false;
+    }
+
+    void collect() {
+        var r = cpu.request();
+        if (r == null || r.scan() != cpu.scan()) return;
+        var spec = commands.get(r.instance());
+        if (spec != null && spec.id() == r.command()) {
+            var args = new LinkedHashMap<String, Double>();
+            spec.inputs().forEach((key, slot) -> args.put(key, inspect(slot)));
+            calls.add(new Call(r, spec.name(), spec.instance(), spec.strings(), Collections.unmodifiableMap(args)));
+        } else {
+            String name = cpu.boot().metadata().mailboxes().stream().filter(m -> m.id() == r.command())
+                    .findFirst().orElseThrow().name();
+            calls.add(new Call(r, name, "@" + r.instance(), Map.of(),
+                    Map.of("ARG0", (double) r.arg0(), "ARG1", (double) r.arg1())));
+        }
+    }
+}

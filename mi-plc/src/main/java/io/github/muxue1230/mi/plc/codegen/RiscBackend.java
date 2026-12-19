@@ -150,6 +150,53 @@ final class RiscBackend extends AssemblyBackend {
         }
     }
 
+    /** An acyclic publish tail keeps the destination atomic across task resumptions. */
+    @Override void publish(Block block, Array staged) {
+        var dest = block.destination();
+        load("R0", block.argument());
+        if (dest.lower() != 0) {
+            line("MOV R1, #" + dest.lower());
+            arithmetic(SUB);
+        }
+        int width = dest.first().bytes();
+        if (width == 4) line("MOV R0, R0, LSL #2");
+        line("MOV R3, #" + dest.first().offset());
+        line("ADDA R3, R3, R0");
+        line("MOV R2, #" + staged.first().offset());
+        line("ADDA R2, R11, R2");
+        if (block.count() instanceof Literal count) {
+            chunk(Math.clamp(count.bits(), 0, 256), width, false);
+            return;
+        }
+        // Zero was handled at entry. N-1 now fits even on an 8-bit ALU.
+        load("R0", block.count());
+        line("MOV R1, #1");
+        line("SUB R0, R0, R1");
+        chunk(1, width, true);
+        int max = Math.min(256, Math.min(block.array().count(), dest.count()));
+        for (int bit = 7; bit >= 0; bit--) {
+            if ((1 << bit) >= max) continue;
+            String skip = fresh();
+            line("MOV.S R1, R0, LSL #" + (31 - bit));
+            line("BPL " + skip);
+            chunk(1 << bit, width, bit != 0);
+            mark(skip);
+        }
+    }
+
+    private void chunk(int count, int width, boolean advance) {
+        for (int i = 0; i < count; i++) {
+            line("LDR R1, [R2, #" + (i * 4) + "]");
+            line((width == 4 ? "STR" : "STRB") + " R1, [R3, #" + (i * width) + "]");
+        }
+        if (advance) {
+            line("MOV R1, #" + (count * 4));
+            line("ADDA R2, R2, R1");
+            if (width != 4) line("MOV R1, #" + (count * width));
+            line("ADDA R3, R3, R1");
+        }
+    }
+
     private void floating(SoftFloat.Op op) { line(RiscFloat.instruction(target, op, floating)); }
 
     @Override void industrial(Industrial op) {

@@ -53,6 +53,7 @@ abstract class AssemblyBackend {
     abstract void branch(Value test, boolean when, String destination);
     abstract void faultIndex();
     boolean nativeBlock(Block block, Slot descriptor) { return false; }
+    void publish(Block block, Array staged) { throw new AssertionError("No staged COPY backend"); }
 
     final void line(String line) {
         assembly.append(line).append('\n');
@@ -237,26 +238,20 @@ abstract class AssemblyBackend {
                 jump(done);
                 mark(next);
             } else compute(new Compute(ADD, b.dst(), b.dst(), word));
-            again(i, test, b.count(), head, true);
+            again(i, test, b.count(), head);
             if (copy) {
                 // Destination is untouched until both ranges and the complete source have been read.
-                move(i, integer(0));
-                String publish = fresh();
-                mark(publish);
-                indexed(staged, i, word, null);
-                compute(new Compute(ADD, index, b.argument(), i));
-                indexed(b.destination(), index, null, word);
-                again(i, test, b.count(), publish, false);
+                publish(b, staged);
                 move(b.dst(), b.count());
             }
         }
         mark(done);
     }
 
-    private void again(Slot i, Slot test, Value count, String head, boolean resumable) {
+    private void again(Slot i, Slot test, Value count, String head) {
         compute(new Compute(ADD, i, i, integer(1)));
         compute(new Compute(LT, test, i, count));
-        if (resumable) gate(Reason.LOOP);
+        gate(Reason.LOOP);
         branch(test, true, head);
     }
 

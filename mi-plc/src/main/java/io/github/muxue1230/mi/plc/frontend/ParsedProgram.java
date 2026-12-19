@@ -670,7 +670,7 @@ public class ParsedProgram {
                 if (p.peek().kind() != Kind.END) parseVarDecls(p);
                 return;
             }
-            if (!blocks.isEmpty() || t.kind() == Kind.ID && ST_OPENERS.contains(t.text().toUpperCase(Locale.ROOT))) {
+            if (!blocks.isEmpty() || structuredLine(p)) {
                 int before = cost;
                 st(no, p);
                 if (activeDef == null && activeTask == null) mainCost += (cost - before);
@@ -773,6 +773,19 @@ public class ParsedProgram {
 
         static final Set<String> ST_OPENERS = Set.of("IF", "CASE", "FOR", "WHILE", "REPEAT",
                 "ELSIF", "ELSE", "END_IF", "END_CASE", "END_FOR", "END_WHILE", "UNTIL", "END_REPEAT", "EXIT", "YIELD");
+
+        /** A block may start after an ordinary assignment on the same ST line. */
+        private static boolean structuredLine(Parser p) {
+            Token first = p.peek();
+            if (first.kind() != Kind.ID || first.is("VAR") || first.is("VAR_RETAIN")
+                    || first.is("STEP") || first.is("TRANS")) return false;
+            for (int i = 0; i < p.t.size(); i++) {
+                if (i > 0 && !p.t.get(i - 1).sym(";")) continue;
+                Token token = p.t.get(i);
+                if (token.kind() == Kind.ID && ST_OPENERS.contains(token.text().toUpperCase(Locale.ROOT))) return true;
+            }
+            return false;
+        }
 
         /** 一个没写完的块；current 指向正在往里写语句的那一段。 */
         final class Frame {

@@ -103,6 +103,21 @@ public final class Processor {
     public long scan() { return scan; }
     public int dtMs() { return dtMs; }
     public Request request() { return request; }
+    public long commandSequence() { return sequence; }
+
+    /** Restore clocks only when loading a complete committed boundary, never on a task switch. */
+    public void restoreBoundary(long scan, int dtMs, long ticks, long sequence, Continuation main) {
+        if (scan < 0 || scan >= Long.MAX_VALUE - 1 || dtMs < 50 || dtMs > 1000 || dtMs % 50 != 0
+                || ticks < 0 || ticks > Long.MAX_VALUE - Integer.MAX_VALUE
+                || sequence < 0 || sequence > Long.MAX_VALUE - 32) {
+            throw new IllegalArgumentException("Invalid saved counters");
+        }
+        this.scan = scan;
+        this.dtMs = dtMs;
+        this.ticks = ticks;
+        this.sequence = sequence;
+        resume(main);
+    }
     public int callDepth() { return depth; }
     public int stackUsed() { return boot.stackTop() - lowestSp; }
     public int bits() { return bus.target().bits(); }
@@ -182,6 +197,79 @@ public final class Processor {
         status = state.status;
         fault = state.fault;
         commandCosts = state.commandCosts;
+    }
+
+    /**
+     * A suspended computation. The clock, command sequence, IRQ lines, SRAM globals and devices belong
+     * to the chassis. Only bytes at and above the live SP are private to this invocation.
+     */
+    public record Continuation(int pc, int flags, int depth, int lowestSp, boolean checkpoint,
+                               Status status, Request request, int[] registers, byte[] stack) {
+        public Continuation {
+            registers = registers.clone();
+            stack = stack.clone();
+        }
+
+        public int[] registers() { return registers.clone(); }
+        public byte[] stack() { return stack.clone(); }
+        public int stackBytes() { return stack.length; }
+    }
+
+    public Continuation suspend() {
+        if (frame != null || status == Status.FAULTED) throw new IllegalStateException("Not at a task boundary");
+        int bytes = boot.stackTop() - r[sp];
+        return new Continuation(pc, flags, depth, lowestSp, checkpoint, status, request,
+                r, bytes == 0 ? new byte[0] : bus.snapshot(r[sp], bytes));
+    }
+
+    public void validate(Continuation state) {
+        int[] registers = state.registers;
+        if (registers.length != r.length || state.stack.length != boot.stackTop() - registers[sp]
+                || state.lowestSp < boot.stackBottom() || state.lowestSp > registers[sp]
+                || state.lowestSp % bus.target().stackBytes() != 0 || (state.flags & ~127) != 0
+                || state.depth < 0 || state.depth > boot.hardware().callLimit() || state.status == null
+                || state.status == Status.FAULTED || state.request != null && state.status != Status.WAITING) {
+            throw new IllegalArgumentException("Invalid task context");
+        }
+        try {
+            checkStack(registers[sp]);
+            if (risc) validateRegister(14, registers[14]);
+            if (state.status == Status.RUNNING || state.request != null) checkPc(state.pc);
+            else if (state.pc < 0 || state.pc > 0x1000000) throw new IllegalArgumentException("Invalid saved PC");
+        } catch (MemoryBus.Fault | CpuFault.Stop ex) {
+            throw new IllegalArgumentException("Invalid task PC or SP", ex);
+        }
+        var req = state.request;
+        if (req != null && ((req.instance & 3) != 0 || !bus.layout().inRam(req.instance, 28)
+                || req.sequence <= 0 || req.sequence > sequence || req.scan < 0 || req.scan > scan
+                || boot.metadata().mailboxes().stream().noneMatch(box -> box.id() == req.command))) {
+            throw new IllegalArgumentException("Invalid pending request");
+        }
+    }
+
+    public void resume(Continuation state) {
+        if (frame != null || status == Status.FAULTED) throw new IllegalStateException("Reset required");
+        validate(state);
+        if (state.stack.length > 0) bus.initialize(state.registers[sp], state.stack);
+        System.arraycopy(state.registers, 0, r, 0, r.length);
+        pc = next = state.pc;
+        flags = state.flags;
+        depth = state.depth;
+        lowestSp = state.lowestSp;
+        checkpoint = state.checkpoint;
+        status = state.status;
+        request = state.request;
+    }
+
+    /** Begin a newly triggered task without resetting the shared machine. */
+    public void enterTask(int address) {
+        if (frame != null || status == Status.FAULTED) throw new IllegalStateException("Reset required");
+        checkPc(address);
+        java.util.Arrays.fill(r, 0);
+        r[sp] = lowestSp = boot.stackTop();
+        flags = depth = 0;
+        request = null;
+        startAt(address);
     }
 
     public void schedule(Schedule schedule) { this.schedule = Objects.requireNonNull(schedule); }

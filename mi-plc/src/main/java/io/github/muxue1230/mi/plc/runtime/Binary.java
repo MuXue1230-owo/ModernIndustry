@@ -21,6 +21,25 @@ public final class Binary {
         }
     }
 
+    /** CRC covers the complete versioned payload, excluding the checksum itself. */
+    public static byte[] checked(byte[] body) {
+        var crc = new java.util.zip.CRC32C();
+        crc.update(body);
+        return ByteBuffer.allocate(body.length + 4).order(ByteOrder.LITTLE_ENDIAN)
+                .put(body).putInt((int) crc.getValue()).array();
+    }
+
+    public static Reader verify(byte[] bytes, int max) {
+        if (bytes.length < 4 || bytes.length > max) throw new IllegalArgumentException("Invalid record length");
+        int n = bytes.length - 4;
+        var crc = new java.util.zip.CRC32C();
+        crc.update(bytes, 0, n);
+        if ((int) crc.getValue() != ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN).getInt(n)) {
+            throw new IllegalArgumentException("Record CRC mismatch");
+        }
+        return new Reader(java.util.Arrays.copyOf(bytes, n), max);
+    }
+
     public static final class Writer {
         private final ByteArrayOutputStream out = new ByteArrayOutputStream();
         private final int limit;

@@ -1,0 +1,245 @@
+package io.github.muxue1230.mi.plc.runtime;
+
+import io.github.muxue1230.mi.plc.bios.Bios;
+import io.github.muxue1230.mi.plc.bus.Region;
+import io.github.muxue1230.mi.plc.cpu.Processor;
+import io.github.muxue1230.mi.plc.cpu.Processor.Continuation;
+import io.github.muxue1230.mi.plc.cpu.Processor.Request;
+import io.github.muxue1230.mi.plc.image.Hardware;
+import io.github.muxue1230.mi.plc.peripheral.*;
+import io.github.muxue1230.mi.plc.runtime.Binary.Reader;
+import io.github.muxue1230.mi.plc.runtime.Binary.Writer;
+
+import java.util.ArrayList;
+import java.util.List;
+
+import static io.github.muxue1230.mi.plc.bus.Region.*;
+
+/** World-only, versioned scan boundary. Never stored on a ROM, program card or configuration copier. */
+final class MachineSnapshot {
+    private MachineSnapshot() {}
+    private static final int MAGIC = 0x5350494d; // MIPS (MI PLC state)
+    private static final int VERSION = 1;
+    static final int LIMIT = 1 << 20;
+    private static final Region[] BANKS = {IVT, LOW_RAM, EXT_RAM, NVRAM, IO_IN, IO_OUT};
+
+    static void continuation(Writer w, Continuation state) {
+        w.i32(state.pc());
+        w.i32(state.flags());
+        w.u16(state.depth());
+        w.i32(state.lowestSp());
+        w.bool(state.checkpoint());
+        w.u8(state.status().ordinal());
+        Request request = state.request();
+        w.bool(request != null);
+        if (request != null) {
+            w.i32(request.instance());
+            w.i32(request.command());
+            w.i64(request.sequence());
+            w.i64(request.scan());
+            w.i32(request.arg0());
+            w.i32(request.arg1());
+        }
+        int[] registers = state.registers();
+        w.u8(registers.length);
+        for (int value : registers) w.i32(value);
+        w.blob(state.stack());
+    }
+
+    static Continuation continuation(Reader r) {
+        int pc = r.i32(), flags = r.i32(), depth = r.u16(), lowest = r.i32();
+        boolean checkpoint = r.bool();
+        var status = r.choice(Processor.Status.values());
+        var request = r.bool() ? new Request(r.i32(), r.i32(), r.i64(), r.i64(), r.i32(), r.i32()) : null;
+        int[] registers = new int[r.u8()];
+        for (int i = 0; i < registers.length; i++) registers[i] = r.i32();
+        return new Continuation(pc, flags, depth, lowest, checkpoint, status, request, registers,
+                r.blob(LOW_RAM.size()));
+    }
+
+    private static void values(Writer w, List<Integer> values) {
+        w.u16(values.size());
+        values.forEach(w::i32);
+    }
+
+    private static List<Integer> values(Reader r, int max) {
+        int size = r.u16();
+        if (size > max) throw new IllegalArgumentException("Too many register values");
+        var values = new ArrayList<Integer>(size);
+        for (int i = 0; i < size; i++) values.add(r.i32());
+        return values;
+    }
+
+    private static void timer(Writer w, Timers.ChannelState t) {
+        w.i32(t.count());
+        w.i32(t.reload());
+        w.i32(t.control());
+        w.bool(t.expired());
+    }
+
+    private static Timers.ChannelState timer(Reader r) {
+        return new Timers.ChannelState(r.i32(), r.i32(), r.i32(), r.bool());
+    }
+
+    private static void card(Writer w, ExpansionWindow.State slot) {
+        w.bool(slot != null);
+        if (slot == null) return;
+        w.string(slot.card().id());
+        w.u16(slot.card().registers().size());
+        for (var reg : slot.card().registers()) {
+            w.u16(reg.offset());
+            w.u8(reg.width());
+            w.i32(reg.resetValue());
+            w.i32(reg.waitCycles());
+            w.u8(reg.access().ordinal());
+        }
+        values(w, slot.values());
+        values(w, slot.dirty());
+    }
+
+    private static ExpansionWindow.State card(Reader r, ExpansionWindow slot) {
+        if (r.bool() != (slot != null)) throw new IllegalArgumentException("Expansion slot changed");
+        if (slot == null) return null;
+        var card = slot.save().card();
+        int size = card.registers().size();
+        if (!card.id().equals(r.name()) || r.u16() != size) throw new IllegalArgumentException("Expansion card changed");
+        for (var reg : card.registers()) {
+            if (r.u16() != reg.offset() || r.u8() != reg.width() || r.i32() != reg.resetValue()
+                    || r.i32() != reg.waitCycles() || r.u8() != reg.access().ordinal()) {
+                throw new IllegalArgumentException("Expansion register changed");
+            }
+        }
+        return new ExpansionWindow.State(card, values(r, size), values(r, size));
+    }
+
+    private static void devices(Writer w, Peripherals.State state) {
+        w.i32(state.irq().mask());
+        w.i32(state.irq().pending());
+        var g = state.gpio();
+        w.i32(g.direction());
+        w.i32(g.input());
+        w.i32(g.output());
+        w.i32(g.enable());
+        w.i32(g.rising());
+        w.i32(g.falling());
+        w.i32(g.pending());
+        timer(w, state.timers().first());
+        timer(w, state.timers().second());
+        var u = state.uart();
+        w.bool(u.enabled());
+        w.i32(u.divisor());
+        w.i32(u.irqEnable());
+        w.i32(u.events());
+        w.i32(u.receiving());
+        w.i64(u.rxRemaining());
+        w.i64(u.txRemaining());
+        values(w, u.rx());
+        values(w, u.tx());
+        values(w, u.sent());
+        card(w, state.first());
+        card(w, state.second());
+    }
+
+    private static Peripherals.State devices(Reader r, Peripherals onBoard) {
+        return new Peripherals.State(new InterruptController.State(r.i32(), r.i32()),
+                new Gpio.State(r.i32(), r.i32(), r.i32(), r.i32(), r.i32(), r.i32(), r.i32()),
+                new Timers.State(timer(r), timer(r)),
+                new Uart.State(r.bool(), r.i32(), r.i32(), r.i32(), r.i32(), r.i64(), r.i64(),
+                        values(r, 16), values(r, 16), values(r, 16)),
+                card(r, onBoard.slot(0)), card(r, onBoard.slot(1)));
+    }
+
+    private static void hardware(Writer w, Hardware hw) {
+        w.u8(hw.cpu().isa().id);
+        w.u8(hw.cpu().bits());
+        w.bool(hw.cpu().fpu());
+        w.i32(hw.romBytes());
+        values(w, hw.ram());
+        values(w, hw.nvram());
+    }
+
+    static byte[] write(PlcMachine machine, TaskScheduler tasks, boolean central) {
+        var w = new Writer(LIMIT - 4);
+        var bios = machine.bios();
+        var cpu = machine.cpu;
+        w.i32(MAGIC);
+        w.u16(VERSION);
+        w.string(machine.identity());
+        w.string(bios.rescueDigest());
+        w.bool(central);
+        hardware(w, cpu.boot().hardware());
+        w.i32(machine.stackPeak());
+        w.i64(cpu.scan());
+        w.i32(cpu.dtMs());
+        w.i64(cpu.ticks());
+        w.i64(cpu.commandSequence());
+        w.u8(machine.bus.target().bits());
+        w.i32(machine.bus.addressLimit());
+        continuation(w, cpu.suspend());
+        var ram = machine.bus.save();
+        for (var bank : BANKS) w.blob(ram.bank(bank));
+        devices(w, bios.devices().save());
+        w.i32(bios.worldTick());
+        var pending = bios.events();
+        w.u16(pending.size());
+        for (var event : pending) {
+            w.u8(event.service());
+            w.u8(event.value());
+        }
+        tasks.save(w);
+        return Binary.checked(w.finish());
+    }
+
+    static int read(PlcMachine machine, TaskScheduler tasks, boolean central, byte[] bytes) {
+        var r = Binary.verify(bytes, LIMIT);
+        var bios = machine.bios();
+        var cpu = machine.cpu;
+        var hw = cpu.boot().hardware();
+        if (r.i32() != MAGIC || r.u16() != VERSION || !machine.identity().equals(r.name())
+                || !bios.rescueDigest().equals(r.name()) || r.bool() != central
+                || r.u8() != hw.cpu().isa().id || r.u8() != hw.cpu().bits() || r.bool() != hw.cpu().fpu()
+                || r.i32() != hw.romBytes() || !hw.ram().equals(values(r, 4)) || !hw.nvram().equals(values(r, 4))) {
+            throw new IllegalArgumentException("PLC snapshot or hardware mismatch");
+        }
+        int peak = r.i32();
+        long scan = r.i64();
+        int dt = r.i32();
+        long ticks = r.i64(), sequence = r.i64();
+        int bits = r.u8(), limit = r.i32();
+        var bus = machine.bus;
+        if (peak < 0 || peak > cpu.boot().stackTop() - cpu.boot().stackBottom()
+                || scan > 0 && dt != machine.layout.scanTicks() * 50) {
+            throw new IllegalArgumentException("Invalid scan state");
+        }
+        if (bus.configured().isa() == io.github.muxue1230.mi.plc.Target.Isa.CISC) {
+            bus.setCiscBits(bits);
+            if (bits == 32) bus.setAddressLimit(limit);
+        }
+        if (bits != bus.target().bits() || limit != bus.addressLimit()) throw new IllegalArgumentException("Wrong CPU mode");
+        var main = continuation(r);
+        if (main.status() == Processor.Status.RUNNING && (scan != 0 || main.pc() != cpu.boot().entry())) {
+            throw new IllegalArgumentException("Not a scan boundary");
+        }
+        var layout = bus.layout();
+        for (var bank : BANKS) {
+            int count = switch (bank) {
+                case EXT_RAM -> layout.extendedRam();
+                case NVRAM -> layout.nvramBytes();
+                default -> bank.size();
+            };
+            if (r.i32() != count) throw new IllegalArgumentException("Bank size mismatch");
+            if (count > 0) bus.initialize(bank.base, r.raw(count));
+        }
+        cpu.restoreBoundary(scan, dt, ticks, sequence, main);
+        bios.devices().restore(devices(r, bios.devices()));
+        int tick = r.i32();
+        var events = new ArrayList<Bios.Event>();
+        int n = r.u16();
+        if (n > 256) throw new IllegalArgumentException("Too many BIOS events");
+        for (int i = 0; i < n; i++) events.add(new Bios.Event(r.u8(), r.u8()));
+        bios.restoreBoundary(tick, events);
+        tasks.load(r);
+        r.end();
+        return peak;
+    }
+}
