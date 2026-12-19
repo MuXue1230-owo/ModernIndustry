@@ -3,6 +3,7 @@ package io.github.muxue1230.mi.plc.cli;
 import io.github.muxue1230.mi.api.plc.PlcDiagnostic;
 import io.github.muxue1230.mi.plc.Target;
 import io.github.muxue1230.mi.plc.bios.Bios;
+import io.github.muxue1230.mi.plc.bios.BoardBios;
 import io.github.muxue1230.mi.plc.bios.MaskRom;
 import io.github.muxue1230.mi.plc.cisc.CiscInstruction;
 import io.github.muxue1230.mi.plc.cli.migration.WorldUpgrade;
@@ -34,6 +35,7 @@ import static java.nio.charset.StandardCharsets.UTF_8;
 public final class PlcCli {
     private static final String HELP = """
             MI PLC CLI | Java 21
+              bios-example MODEL                  Print editable diagnostic BIOS assembly
               build SOURCE [--cpu risc_2,cisc_2] [-o FILE.mirm] [--asm FILE] [--map FILE.map]
               check SOURCE [--cpu MODEL]          Validate without writing files
               ir SOURCE | asm SOURCE              Print IR or target assembly
@@ -48,7 +50,9 @@ public final class PlcCli {
             Inputs  --lang mixed|ld|fbd|sfc|st|c|basic|risc_asm|cisc_asm  --param NAME=VALUE
                     --lib NAME=PATH  --external NAME=PATH  --input NAME=VALUE  --scans N
             C       -I INCLUDE_DIR  --header NAME=PATH  --pack DIR_OR_ZIP  --module FILE.mrasm|FILE.mcasm
-            Machine --central  --rom BYTES  --ram BYTES  --nvram BYTES
+            Machine --central  --rom BYTES  --ram BYTES  --nvram BYTES  --rescue-rom FILE
+            B chip  #@target bios runs one POST. --main-rom FILE  --main-capacity BYTES
+                    --expect @HOLD=0 --expect @VIDEO=1 --expect @TTY_BYTES=0
             """;
     private final Options options = new Options();
     private final CpuProfiles profiles = CpuProfiles.defaults();
@@ -86,6 +90,12 @@ public final class PlcCli {
         var cli = new PlcCli(out, err);
         cli.editor = bridge;
         try {
+            if (args[0].equals("bios-example") && bridge == null) {
+                if (args.length != 2) throw new IllegalArgumentException("Expected bios-example MODEL");
+                var cpu = CpuModel.fromId(args[1].toLowerCase(Locale.ROOT).replace('-', '_'));
+                out.print(BoardBios.diagnosticSource(cpu.hardware));
+                return 0;
+            }
             cli.options.parse(args, bridge);
             if (bridge != null && (cli.options.scans > 16 || extension(cli.options.input()).equals("mirm")))
                 throw new IllegalArgumentException("The editor accepts source and up to 16 preview scans");
@@ -150,10 +160,7 @@ public final class PlcCli {
                 }
             }
             for (var model : models) {
-                var plc = boot(model, image);
-                summary(model, plc, image.length);
-                if (action.equals("disasm")) disassemble(fw.text(model.hardware.isa()));
-                else if (!action.equals("verify") && !simulate(action, plc)) return 2;
+                if (!inspect(action, model, image)) return 2;
             }
             return 0;
         }
@@ -201,9 +208,7 @@ public final class PlcCli {
         if (editor != null) editor.report(out, image);
         for (var model : options.models) {
             active = programs.get(model.hardware.isa());
-            var plc = boot(model, image);
-            summary(model, plc, image.length);
-            if (!action.equals("build") && !action.equals("check") && !simulate(action, plc)) return 2;
+            if (!inspect(action, model, image)) return 2;
         }
         if (action.equals("build")) {
             var file = options.destination("mirm");
@@ -221,18 +226,34 @@ public final class PlcCli {
         return 0;
     }
 
-    private PlcMachine boot(CpuModel model, byte[] image) {
+    private boolean inspect(String action, CpuModel model, byte[] image) throws IOException {
         var hw = new Hardware(model.hardware, options.rom, List.of(options.ram),
                 options.nvram == 0 ? List.of() : List.of(options.nvram));
-        var post = Bios.post(hw, image, null, new byte[2048], new Bios.Options(f -> true, f -> true, null, null, null));
+        var rescue = options.rescueRom == null ? null : Options.bytes(options.rescueRom, 262144);
+        var post = Bios.post(hw, image, null, new byte[2048], new Bios.Options(f -> true, f -> true, rescue, null, null));
         if (!post.ready()) throw post.failure();
+        if (action.equals("disasm")) {
+            disassemble(post.machine().cpu().boot().firmware().text(model.hardware.isa()));
+            return true;
+        }
+        if (post.machine().layout().contract().target().equals("bios")) {
+            return BiosPreview.run(action, model, image, post.machine(), options, profiles, out, err);
+        }
+        if (options.mainRom != null || options.mainCapacity != 0) {
+            throw new IllegalArgumentException("Use --main-rom and --main-capacity with #@target bios");
+        }
         for (var lib : post.machine().layout().libraries().entrySet()) {
             var actual = options.libraries.get(lib.getKey());
             if (actual == null || !actual.externalRom() || !Binary.digest(actual.source().getBytes(UTF_8)).equals(lib.getValue())) {
                 throw new ImageException(ImageException.Code.MISSING_LIBRARY, lib.getKey());
             }
         }
-        return new PlcMachine(post.machine(), profiles, options.central);
+        var plc = new PlcMachine(post.machine(), profiles, options.central);
+        summary(model, plc, image.length);
+        return switch (action) {
+            case "simulate", "test", "analyze" -> simulate(action, plc);
+            default -> true;
+        };
     }
 
     private void summary(CpuModel model, PlcMachine plc, int bytes) {
@@ -274,10 +295,9 @@ public final class PlcCli {
         var model = options.models.isEmpty() ? CpuModel.installed(target) : options.models.getFirst();
         Map<String, Integer> mask = target.isa() == Target.Isa.RISC ? MaskRom.code(target).exports() : Map.of();
         byte[] image = Linker.link(objects, "main", new LinkScript(0, 0, 0, 0, 0, 16, 0, mask, List.of())).image();
-        var plc = boot(model, image);
+        if (!inspect("link", model, image)) return 2;
         var file = options.destination("mirm");
         Options.save(file, image);
-        summary(model, plc, image.length);
         out.println(file);
         return 0;
     }

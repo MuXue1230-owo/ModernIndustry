@@ -87,6 +87,14 @@ public class PlcRomItem extends Item {
 
     /** Validate before touching the original component. Empty source is valid on a binary-only chip. */
     public static boolean writeImage(ItemStack stack, byte[] image, String source) {
+        return writeImage(stack, image, source, false);
+    }
+
+    static boolean writeBios(ItemStack stack, byte[] image, String source) {
+        return writeImage(stack, image, source, true);
+    }
+
+    private static boolean writeImage(ItemStack stack, byte[] image, String source, boolean boot) {
         var spec = PlcHardware.romOf(stack);
         if (spec == null || image.length > spec.capacity() || source.length() > ProgramText.MAX_LENGTH
                 || image.length == 0 && !source.isEmpty()) return false;
@@ -95,6 +103,8 @@ public class PlcRomItem extends Item {
             CompoundTag data = contents(stack);
             LongTextNbt.write(data, LEGACY, "");
             data.remove("mi_rom_cost");
+            if (boot && image.length > 0) data.putString(ROLE, "BIOS");
+            else if ("BIOS".equals(data.getString(ROLE))) data.remove(ROLE);
             BinaryTags.put(data, IMAGE, image, spec.capacity());
             BinaryTags.put(data, SOURCE, source.isEmpty() ? new byte[0] : ProgramText.compressSource(source),
                     ProgramText.MAX_UNCOMPRESSED_BYTES);
@@ -129,9 +139,13 @@ public class PlcRomItem extends Item {
     }
 
     public static boolean copyInto(ItemStack src, ItemStack dst) {
-        if (!canCopy(src, dst) || !writeImage(dst, readImage(src), readProgram(src))) return false;
-        setRescue(dst, rescue(src));
+        if (!canCopy(src, dst) || !writeImage(dst, readImage(src), readProgram(src), bios(src))) return false;
+        if (!bios(src)) setRescue(dst, rescue(src));
         return true;
+    }
+
+    public static boolean bios(ItemStack chip) {
+        return chip.getItem() instanceof PlcRomItem && "BIOS".equals(contents(chip).getString(ROLE));
     }
 
     public static boolean rescue(ItemStack chip) {
@@ -139,7 +153,7 @@ public class PlcRomItem extends Item {
     }
 
     public static void setRescue(ItemStack chip, boolean rescue) {
-        if (chip.getItem() instanceof PlcRomItem) {
+        if (chip.getItem() instanceof PlcRomItem && !bios(chip)) {
             CustomData.update(DataComponents.CUSTOM_DATA, chip, tag -> {
                 if (rescue) tag.putString(ROLE, "RESCUE");
                 else tag.remove(ROLE);
@@ -150,7 +164,7 @@ public class PlcRomItem extends Item {
     @Override
     public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
         var stack = player.getItemInHand(hand);
-        if (!player.isShiftKeyDown()) return InteractionResultHolder.pass(stack);
+        if (!player.isShiftKeyDown() || bios(stack)) return InteractionResultHolder.pass(stack);
         if (!level.isClientSide) {
             setRescue(stack, !rescue(stack));
             player.displayClientMessage(Component.translatable(rescue(stack) ? "mi.plc.rescue" : "mi.plc.library"), true);
@@ -160,7 +174,8 @@ public class PlcRomItem extends Item {
 
     @Override
     public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
-        tooltip.add(Component.translatable(rescue(stack) ? "mi.plc.rescue" : "mi.plc.library").withStyle(ChatFormatting.DARK_GRAY));
+        tooltip.add(Component.translatable(bios(stack) ? "mi.plc.bios.chip" : rescue(stack) ? "mi.plc.rescue" : "mi.plc.library")
+                .withStyle(bios(stack) ? ChatFormatting.GOLD : ChatFormatting.DARK_GRAY));
         if (!hasProgram(stack)) {
             tooltip.add(Component.translatable("mi.plc.rom.empty", spec.capacity()).withStyle(ChatFormatting.GRAY));
             return;

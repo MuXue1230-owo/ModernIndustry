@@ -2,7 +2,7 @@
   "name": "Read an Opcode",
   "icon": "mi:cpu_1",
   "category": "mi:native",
-  "sortnum": 4,
+  "sortnum": 5,
   "pages": [
     {
       "type": "patchouli:text",

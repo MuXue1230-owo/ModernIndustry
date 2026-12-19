@@ -4,8 +4,8 @@
 #include <stdbool.h>
 
 /* A program has one void scan(void) or int main(void) entry. The controller
- * calls it once per scan. Static storage persists until STOP/reset or power loss.
- * Use MI_RETAIN on globals backed by a fitted EEPROM/FRAM. */
+ * calls it once per scan, or once at reset for a #@target bios chip.
+ * Only applications may use MI_RETAIN with a fitted EEPROM/FRAM. */
 #define MI_RETAIN __mi_retain
 #define MI_SCAN(ticks) __mi_scan(ticks)
 
@@ -19,6 +19,26 @@ void  mi_write(const char *point, float value);
 void  mi_write_i32(const char *point, int value);
 void  mi_write_bool(const char *point, bool value);
 int   mi_scan_ticks(void);
+
+/* Basic board information. Selectors 10 and 11, Main ROM access and the boot
+ * decision are only available to a factory controller's B-bank firmware. */
+#define MI_HW_ISA 0
+#define MI_HW_BITS 1
+#define MI_HW_FPU 2
+#define MI_HW_ROM_BYTES 3
+#define MI_HW_RAM_BYTES 4
+#define MI_HW_NVRAM_BYTES 5
+#define MI_HW_RESCUE_BYTES 6
+#define MI_HW_EXPANSION_MASK 7
+#define MI_HW_INSTALLED_RAM 8
+#define MI_HW_VRAM_BYTES 9
+#define MI_HW_MAIN_CAPACITY 10
+#define MI_HW_MAIN_BYTES 11
+int mi_bios_info(int selector);
+int mi_bios_main(int offset);
+int mi_bios_rescue(int offset);
+/* Nonzero holds the board at POST. Zero hands off to the main ROM on return. */
+void mi_bios_hold(int reason);
 
 /* BIOS display. Output commits with the scan. mi_print expects a UTF-8 literal.
  * Up to 256 event bytes per scan. A text byte costs one byte, a video command eight. */

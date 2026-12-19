@@ -426,7 +426,9 @@ IF level >= 15000 THEN VALVE inlet 0 ELSE VALVE inlet 100
 
 ### Programmable Logic (T4)
 
-For live diagnostics, place the **Dot Matrix Display** with its back against a powered PLC or factory controller. Start with a 64 KiB SRAM chip. Right-click to zoom in. Sneak and right-click with an empty hand to release the 28,800 bytes of shared display memory. Extra panels mirror the same frame.
+To watch program output, place the **Dot Matrix Display** with its back against a powered PLC or factory controller. Start with a 64 KiB SRAM chip. Right-click to zoom in. Sneak and right-click with an empty hand to release the 28,800 bytes of shared display memory. Extra panels mirror the same frame.
+
+The built-in BIOS shows boot status and 20 scrolling log rows. To see registers, memory use and fault addresses, fit a blank ROM in slot B on a factory controller. Choose BIOS, Diagnostics and Burn BIOS. Run [scroll.c](../mi-plc/examples/scroll.c) on the main chip. After Z, look for S through Z and a blank line. Stop the controller and remove B to return to the built-in console.
 
 To test the screen, choose C and step through this program twice. Watch for READY below the BIOS readout, then a horizontal line with one missing dot. Change `false` to `true` to fill the gap. The origin is at the top left. Both endpoints of the line are included.
 

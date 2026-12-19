@@ -38,9 +38,16 @@ public final class FirmwareTransfer {
         @Override public Type<Download> type() { return TYPE; }
     }
 
+    /** The transfer id includes the destination bank. A continuation cannot switch banks. */
+    public static boolean isBios(int id) { return id < 0; }
+
     public static void send(ServerPlayer recipient, int container, byte[] image) {
+        send(recipient, container, image, false);
+    }
+
+    public static void send(ServerPlayer recipient, int container, byte[] image, boolean bios) {
         if (image.length < 1 || image.length > LIMIT) throw new IllegalArgumentException("IMAGE_LENGTH");
-        int id = NEXT.incrementAndGet();
+        int id = (NEXT.incrementAndGet() & Integer.MAX_VALUE) | (bios ? Integer.MIN_VALUE : 0);
         for (int offset = 0; offset < image.length; offset += CHUNK) {
             byte[] bytes = Arrays.copyOfRange(image, offset, Math.min(offset + CHUNK, image.length));
             int index = offset / CHUNK;

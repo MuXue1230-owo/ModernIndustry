@@ -10,11 +10,11 @@
     },
     {
       "type": "patchouli:text",
-      "text": "Fit a larger main ROM and burn for the same model. The central controller's $(#155A63)LIB$() slot holds a library or recovery chip. It adds no space to the main chip.$(br2)Sneak and right-click with a ROM in hand to switch its role. Check the mark before refitting it.$(br2)On a central controller, $(#155A63)B$() is reserved for a custom BIOS and stays locked. "
+      "text": "Fit a larger main ROM and burn for the same model. The central controller's $(#155A63)LIB$() slot holds a library or recovery chip. It adds no space to the main chip.$(br2)Sneak and right-click with a ROM in hand to switch its role. Check the mark before refitting it.$(br2)B takes a removable BIOS on a factory controller. Leave it empty to use built-in firmware. "
     },
     {
       "type": "patchouli:text",
-      "text": "Built-in firmware runs the self-test. A regular PLC has no BIOS socket. Check the CPU, main ROM and S1 first.$(br2)$(l)Short of data space.$() Try a larger S1. For a second chip on a PLC, fit a backplane in $(#155A63)BP$() first. A central unit needs one from S3 up. Remove the dependent chips before taking the backplane out."
+      "text": "To add a boot check, back up your work and insert a blank ROM. Choose BIOS and follow Write a BIOS in the purple guide. A regular PLC has no B slot.$(br2)$(l)Short of data space.$() Try a larger S1. For a second chip on a PLC, fit a backplane in $(#155A63)BP$() first. A central unit needs one from S3 up. Remove the dependent chips before taking the backplane out."
     },
     {
       "type": "patchouli:text",

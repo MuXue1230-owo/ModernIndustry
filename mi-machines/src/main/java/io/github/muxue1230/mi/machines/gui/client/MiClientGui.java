@@ -2,6 +2,7 @@ package io.github.muxue1230.mi.machines.gui.client;
 
 import io.github.muxue1230.mi.machines.gui.FacilitySyncPayload;
 import io.github.muxue1230.mi.machines.gui.MiMenus;
+import io.github.muxue1230.mi.machines.gui.ProgramTransferPayloads;
 import io.github.muxue1230.mi.machines.gui.SyncedMenu;
 import io.github.muxue1230.mi.platform.MiPlatform;
 import net.minecraft.client.Minecraft;
@@ -23,8 +24,8 @@ public final class MiClientGui {
         S create(M menu, net.minecraft.world.entity.player.Inventory inventory, net.minecraft.network.chat.Component title);
     }
 
-    private static final io.github.muxue1230.mi.machines.gui.ProgramTransferPayloads.Assembler S2C_ASSEMBLER =
-            new io.github.muxue1230.mi.machines.gui.ProgramTransferPayloads.Assembler();
+    private static final ProgramTransferPayloads.Assembler S2C_ASSEMBLER =
+            new ProgramTransferPayloads.Assembler();
 
     public static void init() {
         MiPlatform.get().setClientHandler(io.github.muxue1230.mi.machines.env.WaterTintPayload.TYPE, WaterTint::receive);
@@ -39,12 +40,12 @@ public final class MiClientGui {
                 m.receive(p.data());
             }
         });
-        MiPlatform.get().setClientHandler(io.github.muxue1230.mi.machines.gui.ProgramTransferPayloads.ProgramChunkS2CPayload.TYPE, p -> {
+        MiPlatform.get().setClientHandler(ProgramTransferPayloads.ProgramChunkS2CPayload.TYPE, p -> {
             var player = Minecraft.getInstance().player;
             if (player == null || player.containerMenu.containerId != p.containerId()) return;
             String full = S2C_ASSEMBLER.accept(p.containerId(), p.kind(), p.transferId(), p.index(), p.total(), p.chunk());
             if (full == null) return;
-            if (p.kind() == io.github.muxue1230.mi.machines.gui.ProgramTransferPayloads.S2C_LIBRARY_META) {
+            if (p.kind() == ProgramTransferPayloads.S2C_LIBRARY_META) {
                 try {
                     var tag = net.minecraft.nbt.TagParser.parseTag(full);
                     if (Minecraft.getInstance().screen instanceof PlcEditorScreen editor) editor.receiveLibrary(tag);
@@ -53,11 +54,13 @@ public final class MiClientGui {
             }
             var screen = Minecraft.getInstance().screen;
             if (screen instanceof PlcEditorScreen editor) {
-                if (p.kind() == io.github.muxue1230.mi.machines.gui.ProgramTransferPayloads.S2C_SOURCE) editor.receiveSource(full);
-                else if (p.kind() == io.github.muxue1230.mi.machines.gui.ProgramTransferPayloads.S2C_LIBRARY_BODY) editor.receiveLibraryBody(full);
-                else if (p.kind() == io.github.muxue1230.mi.machines.gui.ProgramTransferPayloads.S2C_HEADERS) editor.receiveHeaders(full);
-                else if (p.kind() == io.github.muxue1230.mi.machines.gui.ProgramTransferPayloads.S2C_HEADER_BODY) editor.receiveHeader(full);
-                else if (p.kind() == io.github.muxue1230.mi.machines.gui.ProgramTransferPayloads.S2C_RESULT) editor.receiveResult(full);
+                byte source = editor.bios() ? ProgramTransferPayloads.S2C_BIOS_SOURCE : ProgramTransferPayloads.S2C_SOURCE;
+                byte result = editor.bios() ? ProgramTransferPayloads.S2C_BIOS_RESULT : ProgramTransferPayloads.S2C_RESULT;
+                if (p.kind() == source) editor.receiveSource(full);
+                else if (p.kind() == ProgramTransferPayloads.S2C_LIBRARY_BODY) editor.receiveLibraryBody(full);
+                else if (p.kind() == ProgramTransferPayloads.S2C_HEADERS) editor.receiveHeaders(full);
+                else if (p.kind() == ProgramTransferPayloads.S2C_HEADER_BODY) editor.receiveHeader(full);
+                else if (p.kind() == result) editor.receiveResult(full);
             }
         });
     }

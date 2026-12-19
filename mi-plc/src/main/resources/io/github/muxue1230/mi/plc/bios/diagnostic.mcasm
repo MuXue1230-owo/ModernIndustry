@@ -1,0 +1,117 @@
+; Install the live diagnostic console, then hand off to the main ROM.
+.global main
+main:
+    MOV AX, debug_console
+    INT 24
+    HLT
+debug_console:
+    MOV AX, 13
+    MOV [0xe804], AL
+    JMP monitor
+
+dashboard:
+    MOV AL, [0xe803]
+    CMP AL, 0
+    JE status
+    MOV SI, labels
+    CALL strings
+    MOV SI, tag_risc
+    MOV AL, [0xe005]
+    CMP AL, 1
+    JE isa
+    MOV SI, tag_cisc
+isa:
+    CALL strings
+    MOV AL, [0xe006]
+    MOV SI, tag_width8
+    CMP AL, 16
+    JB width
+    MOV SI, tag_width16
+    JE width
+    MOV SI, tag_width32
+width:
+    CALL strings
+status:
+    MOV SI, tag_halted
+    MOV AL, [0xe009]
+    OR AL, [0xe00a]
+    JNE state
+    MOV SI, tag_empty
+    MOV AL, [0xe007]
+    CMP AL, 0
+    JE state
+    MOV SI, tag_missing
+    MOV AL, [0xe00b]
+    CMP AL, 0
+    JNE state
+    MOV SI, tag_run
+    MOV AL, [0xe008]
+    CMP AL, 0
+    JNE state
+    MOV SI, tag_idle
+state:
+    CALL strings
+    XOR AX, AX
+    MOV SI, traps
+    MOV AL, [0xe009]
+    CMP AL, 0
+    JNE diagnosis
+    MOV AL, [0xe00a]
+    CMP AL, 0
+    JE diagnosis
+    MOV SI, posts
+    CMP AL, 15
+    JBE diagnosis
+    XOR AX, AX
+diagnosis:
+    MOV CX, 5
+    SHL AX, CX
+    ADD SI, AX
+    CALL strings
+    MOV SI, values
+field:
+    MOV DI, [SI]
+    AND DI, 65535
+    JE done
+    XOR DX, DX
+    MOV DL, [SI+2]
+    MOV BP, DX
+    ADD BP, 0xe000
+    MOV DL, [SI+3]
+    ADD SI, 4
+number:
+    MOV DH, [BP]
+    MOV AL, [BP+2304]
+    MOV [BP+2304], DH
+    CMP AL, DH
+    JNE paint
+    MOV AL, [0xe803]
+    CMP AL, 0
+    JNE paint
+    ADD DI, 4
+    JMP advance
+paint:
+    XOR AX, AX
+    MOV AL, DH
+    MOV CX, 4
+    SHR AX, CX
+    CALL nibble
+    XOR AX, AX
+    MOV AL, DH
+    AND AL, 15
+    CALL nibble
+advance:
+    DEC BP
+    SUB DL, 1
+    JNE number
+    JMP field
+done:
+    XOR AX, AX
+    MOV [0xe803], AL
+    HLT
+
+nibble:
+    MOV BX, digits
+    ADD BX, AX
+    MOV AL, [BX]
+    JMP glyph

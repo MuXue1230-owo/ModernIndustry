@@ -1,0 +1,39 @@
+; Basic console. Only update the status word on a transition.
+.global main
+main:
+    MOV R0, #0xe804
+    MOV R1, #2
+    STRB R1, [R0]
+    B monitor
+dashboard:
+    LDRB R0, [R10, #3]
+    MOV.S R0, R0
+    BEQ state
+    MOV R8, #banner
+    BL strings
+state:
+    MOV R8, #ready
+    LDRB R0, [R12, #7]
+    MOV.S R0, R0
+    MOV.EQ R8, #empty
+    LDRB R0, [R12, #88]
+    MOV.S R0, R0
+    MOV.NE R8, #held
+    LDRB R0, [R12, #10]
+    MOV.S R0, R0
+    MOV.NE R8, #rejected
+    LDRB R0, [R12, #9]
+    MOV.S R0, R0
+    MOV.NE R8, #failed
+    LDRB R0, [R10, #3]
+    MOV.S R0, R0
+    BNE show
+    LDRH R0, [R10, #12]
+    CMP R0, R8
+    BEQ stop
+show:
+    STRH R8, [R10, #12]
+    BL strings
+    MOV R0, #0
+    STRB R0, [R10, #3]
+    HLT

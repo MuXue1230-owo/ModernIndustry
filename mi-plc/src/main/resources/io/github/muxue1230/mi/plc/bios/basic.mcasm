@@ -1,0 +1,42 @@
+; Basic console. Only update the status word on a transition.
+.global main
+main:
+    MOV AX, 2
+    MOV [0xe804], AL
+    JMP monitor
+dashboard:
+    MOV AL, [0xe803]
+    CMP AL, 0
+    JE state
+    MOV SI, banner
+    CALL strings
+state:
+    MOV SI, failed
+    MOV AL, [0xe009]
+    CMP AL, 0
+    JNE update
+    MOV SI, rejected
+    MOV AL, [0xe00a]
+    CMP AL, 0
+    JNE update
+    MOV SI, held
+    MOV AL, [0xe058]
+    CMP AL, 0
+    JNE update
+    MOV SI, empty
+    MOV AL, [0xe007]
+    CMP AL, 0
+    JE update
+    MOV SI, ready
+update:
+    MOV AL, [0xe803]
+    CMP AL, 0
+    JNE show
+    CMP SI, [0xe80c]
+    JE stop
+show:
+    MOV [0xe80c], SI
+    CALL strings
+    XOR AX, AX
+    MOV [0xe803], AL
+    HLT

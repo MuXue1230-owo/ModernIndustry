@@ -1,6 +1,7 @@
 package io.github.muxue1230.mi.plc.bios;
 
 import io.github.muxue1230.mi.api.plc.PlcExpansionCard;
+import io.github.muxue1230.mi.plc.Target;
 import io.github.muxue1230.mi.plc.cpu.Processor;
 import io.github.muxue1230.mi.plc.image.Firmware;
 import io.github.muxue1230.mi.plc.image.Hardware;
@@ -212,7 +213,23 @@ public final class Bios {
         return result;
     }
 
-    private void service(Processor processor, int number) {
+    private static boolean narrow(Processor cpu) {
+        var target = cpu.boot().target();
+        return target.isa() == Target.Isa.CISC && target.bits() == 16;
+    }
+
+    // CISC II passes full-width ROM offsets and integers in DX:AX. Selectors fit in AX.
+    static int argument(Processor cpu, boolean wide) {
+        int value = cpu.register(0);
+        return narrow(cpu) ? (value & 0xffff) | (wide ? cpu.register(2) << 16 : 0) : value;
+    }
+
+    static void result(Processor cpu, int value) {
+        cpu.setRegister(0, value);
+        if (narrow(cpu)) cpu.setRegister(2, value >>> 16);
+    }
+
+    void service(Processor processor, int number) {
         int value = processor.register(0);
         switch (number) {
             case BiosDisplay.VIDEO -> processor.setRegister(0, BiosDisplay.queue(processor, events));
@@ -224,8 +241,11 @@ public final class Bios {
                 events.addLast(new Event(number, value & 255));
                 processor.setRegister(0, 0);
             }
-            case 0x13 -> processor.setRegister(0, value < 0 || value >= rescue.length ? -1 : rescue[value] & 255);
-            case 0x15 -> processor.setRegister(0, hardware(value));
+            case 0x13 -> {
+                int offset = argument(processor, true);
+                result(processor, offset < 0 || offset >= rescue.length ? -1 : rescue[offset] & 255);
+            }
+            case BoardBios.INFO -> result(processor, hardware(argument(processor, false)));
             case 0x1a -> processor.setRegister(0, worldTick);
             case 0x21 -> processor.mailbox(value);
             case 0xf0 -> processor.trap(FAULT_CONVERSION, value);

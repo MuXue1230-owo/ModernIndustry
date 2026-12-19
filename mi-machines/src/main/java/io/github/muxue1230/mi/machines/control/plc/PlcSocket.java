@@ -31,14 +31,15 @@ public enum PlcSocket {
 
     boolean accepts(ItemStack stack) {
         return switch (this) {
-            case ROM, LIB -> stack.getItem() instanceof PlcRomItem;
+            case ROM, LIB -> stack.getItem() instanceof PlcRomItem && !PlcRomItem.bios(stack);
             case S1, S2, S3, S4 -> PlcHardware.ramOf(stack) != null;
             case N1, N2, N3, N4 -> stack.getItem() instanceof PlcNvramItem;
             case CPU -> PlcHardware.modelOf(stack) != null;
             case BP -> stack.is(MiItems.PLC_BACKPLANE.get());
             case UPS -> stack.getItem() instanceof PlcUpsItem;
             case X0, X1 -> stack.getItem() instanceof PlcExpansionItem;
-            case BIOS -> false; // Reserved for replaceable BIOS media. The mask ROM always boots first.
+            case BIOS -> stack.getItem() instanceof PlcRomItem && (PlcRomItem.bios(stack)
+                    || !PlcRomItem.hasProgram(stack) && !PlcRomItem.rescue(stack));
         };
     }
 
@@ -50,7 +51,7 @@ public enum PlcSocket {
             int count = i < split ? split : sockets.size() - split;
             int col = i < split ? i : i - split;
             int x = 8 + 144 * col / (count - 1);
-            result.add(new SlotSpec(i, x, i < split ? 23 : 51, sockets.get(i) != BIOS));
+            result.add(new SlotSpec(i, x, i < split ? 23 : 51, true));
         }
         return List.copyOf(result);
     }

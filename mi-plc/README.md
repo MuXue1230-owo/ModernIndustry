@@ -73,6 +73,28 @@ java -jar build/libs/mi-plc-cli.jar test tank.mirm --input tank.LEVEL=22 --expec
 - **CISC**　调用者从右向左压入参数并负责清栈。CISC II 的首参在入口 SP + 2，结果用 DX:AX。CISC III 的首参在 ESP + 4，结果用 EAX。保留 BP、SP 及其 32 位对应寄存器。
 - **参数**　每个槽 4 字节，窄整数先扩展，浮点传原始位。传值的结构体或联合体由调用者复制后传地址。返回聚合值时第一个参数为调用者提供的结果地址。可变实参按标量提升后放进连续槽，固定参数之后追加槽首地址和个数。`va_arg` 按提升后的类型取值，浮点仍取 `float`。
 
+## 试启动一片 BIOS
+
+工厂中控的 B 槽可装自制固件。源码头写 `#@target bios`，入口在一次开机自检中运行。下面用 [boot.c](examples/boot.c) 生成双架构镜像，分两次给它不同的 SRAM。
+
+```sh
+java -jar build/libs/mi-plc-cli.jar build examples/boot.c --cpu "risc_2,cisc_2" --rom 16384 -o boot.mirm
+java -jar build/libs/mi-plc-cli.jar test boot.mirm --ram 32768 --expect "@HOLD=64"
+java -jar build/libs/mi-plc-cli.jar test boot.mirm --ram 65536 --expect "@HOLD=0"
+```
+
+第一轮应看到 `POST=HOLD`，第二轮应看到 `POST=HANDOFF`。这里的 `--rom` 指 B 片容量。要测试读取主片、恢复片，可以加上 `--main-rom drain.mirm` 和 `--rescue-rom backup.mirm`。主片默认用装得下文件的最小规格，也可用 `--main-capacity 65536` 指定容量。只指定容量可模拟一片空白主 ROM。所有容量以字节为单位。
+
+用 `bios-example` 取得与游戏中「诊断示例」相同的源码。把型号换成实际装配的 CPU，RISC 使用 `.mrasm`，CISC 使用 `.mcasm`。用 UTF-8 保存输出。
+
+```sh
+java -jar build/libs/mi-plc-cli.jar bios-example risc_3 > console.mrasm
+java -jar build/libs/mi-plc-cli.jar build console.mrasm --cpu risc_3 --rom 16384 -o console.mirm
+java -jar build/libs/mi-plc-cli.jar test console.mirm --expect "@VIDEO=1" --expect "@HOLD=0"
+```
+
+`@VIDEO=1` 表示固件登记了自制显示入口。工具会分别试接和断开屏幕。`@TTY_BYTES` 可检查启动时输出的文本字节数。启动检查不执行主片中的控制程序。要看画面，在游戏里将 `console.mirm` 拖入[中控 BIOS 编辑器](../docs/plc.md#写自己的-bios)，在普通编辑器运行 [scroll.c](examples/scroll.c)。
+
 ## 升级旧世界
 
 先退出游戏或停服，保留一份完整备份。下面用 `Factory` 做只读预检，再把结果写到新目录 `Factory-v2`。第二条命令需要足够容纳整个世界的磁盘空间。

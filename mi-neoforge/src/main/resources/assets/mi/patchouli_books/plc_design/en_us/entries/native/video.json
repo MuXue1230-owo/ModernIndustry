@@ -30,11 +30,11 @@
     },
     {
       "type": "patchouli:text",
-      "text": "Zero in the first register means queued. A full queue returns minus one.$(br2)$(l)When the stack paints the screen$()$(br2)Pixels share SRAM with variables and the stack. Lower rows can sit just below the stack. It grows down from $(#155A63)0xC000$(). If stripes appear along the bottom, stop. Note SP, PEAK/B and V.LO. Check for unmatched PUSH and POP instructions."
+      "text": "Zero in the first register means queued. A full queue returns minus one.$(br2)$(l)When the stack paints the screen$()$(br2)Pixels share SRAM with variables and the stack. Lower rows can sit just below the stack. It grows down from $(#155A63)0xC000$(). If stripes appear along the bottom, stop. Check for unmatched PUSH and POP instructions. "
     },
     {
       "type": "patchouli:text",
-      "text": "Writes to mapped SRAM can change pixels. Continuing into unmapped memory triggers a bus fault. Check ADDR, then inspect the instruction at PC."
+      "text": "On a factory controller with Diagnostics installed, note SP, PEAK/B and V.LO.$(br2)Writes to mapped SRAM can change pixels. Continuing into unmapped memory triggers a bus fault. With Diagnostics installed, check ADDR and then inspect the instruction at PC."
     }
   ]
 }

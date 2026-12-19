@@ -93,7 +93,8 @@ public class DeviceScreen extends net.minecraft.client.gui.screens.inventory.Abs
         if (diagramShown) {
             int btnY = rack() ? topPos + 117 : menu.deviceSlots() > 0 ? topPos + 96 : topPos + 77;
             addRenderableWidget(Button.builder(Component.translatable("mi.plc.diagram_button"),
-                    b -> minecraft.setScreen(new PlcDiagramScreen(this))).bounds(leftPos + 106, btnY, 55, 14).build());
+                    b -> minecraft.setScreen(new PlcDiagramScreen(this))).bounds(leftPos + (menu.deviceSlots() == PlcSocket.MAX ? 121 : 106), btnY,
+                            menu.deviceSlots() == PlcSocket.MAX ? 48 : 55, 14).build());
         }
         buttonKey = "";
         buttons.clear();
@@ -125,7 +126,8 @@ public class DeviceScreen extends net.minecraft.client.gui.screens.inventory.Abs
             box.setValue(w.getString("text"));
             editors.put(id, addRenderableWidget(box));
             boolean hasPlcMeta = menu.data().contains("plc_meta");
-            int saveW = diagram() != null ? 44 : (hasPlcMeta ? 64 : 80);
+            boolean hub = hasPlcMeta && menu.deviceSlots() == PlcSocket.MAX;
+            int saveW = hub ? 34 : diagram() != null ? 44 : (hasPlcMeta ? 64 : 80);
             var save = addRenderableWidget(Button.builder(Component.translatable("mi.gui.save"), b -> sendText(id, box.getValue()))
                     .bounds(leftPos + 7, btnY, saveW, 14).build());
             if (hasPlcMeta) {
@@ -135,7 +137,12 @@ public class DeviceScreen extends net.minecraft.client.gui.screens.inventory.Abs
             if (hasPlcMeta) {
                 addRenderableWidget(Button.builder(Component.translatable("mi.plc.editor_button"),
                                 b -> minecraft.setScreen(new PlcEditorScreen(this)))
-                        .bounds(leftPos + 7 + saveW + 2, btnY, 50, 14).build());
+                        .bounds(leftPos + 7 + saveW + 2, btnY, hub ? 42 : 50, 14).build());
+                if (hub) {
+                    addRenderableWidget(Button.builder(Component.literal("BIOS"),
+                                    b -> minecraft.setScreen(new PlcEditorScreen(this, true)))
+                            .bounds(leftPos + 87, btnY, 32, 14).build());
+                }
             }
         } else {
             var box = new net.minecraft.client.gui.components.EditBox(font, sideX + 7, cy, contentW() - 14, 14, hint) {
@@ -375,7 +382,7 @@ public class DeviceScreen extends net.minecraft.client.gui.screens.inventory.Abs
             for (int i = 0; i < slots.size(); i++) {
                 var s = menu.slots.get(i);
                 var type = slots.get(i);
-                boolean locked = type == PlcSocket.BIOS || type.needsBackplane(central) && !meta.getBoolean("backplane");
+                boolean locked = type.needsBackplane(central) && !meta.getBoolean("backplane");
                 String label = switch (type) {
                     case BIOS -> "B";
                     case LIB -> meta.getBoolean("rescue") ? "RES" : "LIB";

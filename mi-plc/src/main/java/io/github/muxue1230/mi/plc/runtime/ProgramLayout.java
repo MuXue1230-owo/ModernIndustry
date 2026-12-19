@@ -28,7 +28,8 @@ public record ProgramLayout(int scanTicks, int programBytes, Map<String, Slot> s
 
         public Contract {
             target = target.toLowerCase(Locale.ROOT);
-            if (!(target.isEmpty() || target.equals("plc") || target.equals("central") || target.equals("basic"))) {
+            if (!(target.isEmpty() || target.equals("plc") || target.equals("central") || target.equals("basic")
+                    || target.equals("bios"))) {
                 throw invalid("Target " + target);
             }
             bindings = ordered(bindings);

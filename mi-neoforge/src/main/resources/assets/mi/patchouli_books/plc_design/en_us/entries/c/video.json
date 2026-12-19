@@ -6,7 +6,7 @@
   "pages": [
     {
       "type": "patchouli:text",
-      "text": "Place a panel on a PLC with 64 KiB of SRAM. Wait for the BIOS to light up. Select C and burn this program on a stopped test bench.$(br2)Step once. Wait a few ticks and look for READY under TTY. Step again. The status page gives way to a line with one dot missing. Right-click to zoom in."
+      "text": "Place a panel on a PLC with 64 KiB of SRAM. Wait for the BIOS to light up. Select C and burn this program on a stopped test bench.$(br2)Step once. Wait a few ticks and look for READY below the heading. Step again. The status page gives way to a line with one dot missing. Right-click to zoom in."
     },
     {
       "type": "mi:plc_code",
@@ -20,11 +20,25 @@
     },
     {
       "type": "patchouli:text",
-      "text": "A reversed line or an endpoint outside the screen discards the whole line.$(br2)$(l)Try another page$()$(br2)Call $(#155A63)mi_screen(MI_SCREEN_TEXT)$() before the first print for 40 columns and 22 rows. Use $(#155A63)MI_SCREEN_BIOS$() for status and nine log rows. $(#155A63)MI_SCREEN_CLEAR$() clears the graphics page. Clear once when switching pages to keep earlier strokes."
+      "text": "A reversed line or an endpoint outside the screen discards the whole line.$(br2)$(l)Try another page$()$(br2)Call $(#155A63)mi_screen(MI_SCREEN_TEXT)$() before the first print for 40 columns and 22 rows. Use $(#155A63)MI_SCREEN_BIOS$() to return to the built-in page with 20 log rows. $(#155A63)MI_SCREEN_CLEAR$() clears the graphics page. Clear once when switching pages to keep earlier strokes."
     },
     {
       "type": "patchouli:text",
-      "text": "Use $(#155A63)mi_print$() for a literal or $(#155A63)mi_putc(65)$() for A. The font uses ASCII and substitutes a question mark for unsupported characters.$(br2)Each scan accepts 256 bytes. Count one per text byte and eight per page change, pixel or line. For a large drawing, save the next row in a static variable and continue on the next scan."
+      "text": "Use $(#155A63)mi_print$() for a literal or $(#155A63)mi_putc(65)$() for A. The font uses ASCII and substitutes a question mark for unsupported characters.$(br2)Each scan accepts 256 bytes. Count one per text byte and eight per page change, pixel or line. For a large drawing, save the next row in a static variable and continue on the next scan.$(br2)$(l)Watch the log scroll$()"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Stop and save the line exercise. Leave the built-in BIOS in place. Run the next program on the main chip. It prints one letter and one line feed per scan."
+    },
+    {
+      "type": "mi:plc_code",
+      "language": "c",
+      "source": "#!MI-PLC 2\n#@language c\n#@name Scroll\n#include <miplcstd.h>\nstatic int row;\nvoid scan(void) {\n  if (row < 26) {\n    mi_putc(65 + row);\n    mi_putc(10);\n    row = row + 1;\n  }\n}\n",
+      "trace": ""
+    },
+    {
+      "type": "patchouli:text",
+      "text": "After Z, the heading stays put. H through Z fill 19 rows. The cursor sits on a blank row. Change 10 to 13 and burn again. Each letter overwrites the start of the same row until only Z remains. The display firmware handles line feeds and scrolling."
     }
   ]
 }

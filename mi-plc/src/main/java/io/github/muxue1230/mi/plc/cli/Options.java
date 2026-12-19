@@ -16,7 +16,8 @@ final class Options {
     final List<CpuModel> models = new ArrayList<>();
     final Map<String, ParsedProgram.LibrarySource> libraries = new LinkedHashMap<>();
     final Map<String, Double> parameters = new LinkedHashMap<>(), readings = new LinkedHashMap<>(), expected = new LinkedHashMap<>();
-    Path output, map, listing;
+    Path output, map, listing, mainRom, rescueRom;
+    int mainCapacity;
     SourceLanguage language;
     boolean central;
     int scans = 1, rom = 262144, ram = 65536, nvram = 8192;
@@ -57,6 +58,12 @@ final class Options {
                 }
                 case "--scans" -> scans = Integer.parseInt(value);
                 case "--rom" -> rom = Integer.parseInt(value);
+                case "--main-capacity" -> mainCapacity = Integer.parseInt(value);
+                case "--main-rom", "--rescue-rom" -> {
+                    if (editor != null) throw new IllegalArgumentException("No external chips in the editor preview");
+                    if (option.equals("--main-rom")) mainRom = Path.of(value);
+                    else rescueRom = Path.of(value);
+                }
                 case "--ram" -> ram = Integer.parseInt(value);
                 case "--nvram" -> nvram = Integer.parseInt(value);
                 case "--param", "--input", "--expect", "--lib", "--external", "--header" -> {
@@ -126,6 +133,8 @@ final class Options {
         }
         var sources = new ArrayList<>(inputs);
         sources.addAll(modules);
+        if (mainRom != null) sources.add(mainRom);
+        if (rescueRom != null) sources.add(rescueRom);
         for (var input : sources) if (Files.exists(dest) && Files.isSameFile(input, dest)) {
             throw new IllegalArgumentException("Output would overwrite input " + input);
         }

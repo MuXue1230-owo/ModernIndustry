@@ -49,7 +49,7 @@ abstract class AssemblyBackend {
     abstract void test(Compute op, boolean when, String destination);
     abstract void indexed(Array array, Value index, Slot destination, Value source);
     abstract void industrial(Industrial op);
-    abstract void display(Display op);
+    abstract void biosCall(BiosCall op);
     abstract void invoke(Invoke call, String label);
     abstract void jump(String label);
     abstract void branch(Value test, boolean when, String destination);
@@ -185,7 +185,7 @@ abstract class AssemblyBackend {
                 case Load load -> access(load.array(), load.index(), load.dst(), null);
                 case Store store -> access(store.array(), store.index(), null, store.value());
                 case Industrial block -> industrial(block);
-                case Display output -> display(output);
+                case BiosCall call -> biosCall(call);
                 case Invoke call -> {
                     String name = symbols.get(call.callee());
                     if (name == null) throw issue("codegen.callee", call.callee());

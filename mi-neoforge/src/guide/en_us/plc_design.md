@@ -184,7 +184,7 @@ To count rising edges give each signal a `mi_edge` and pass it to `mi_rising`. A
 
 Place a panel on a PLC with 64 KiB of SRAM. Wait for the BIOS to light up. Select C and burn this program on a stopped test bench.
 
-Step once. Wait a few ticks and look for READY under TTY. Step again. The status page gives way to a line with one dot missing. Right-click to zoom in.
+Step once. Wait a few ticks and look for READY below the heading. Step again. The status page gives way to a line with one dot missing. Right-click to zoom in.
 
 ```c
 #include <miplcstd.h>
@@ -209,11 +209,19 @@ Change false to true, burn again and step twice. The gap should close. A reverse
 
 **Try another page**
 
-Call `mi_screen(MI_SCREEN_TEXT)` before the first print for 40 columns and 22 rows. Use `MI_SCREEN_BIOS` for status and nine log rows. `MI_SCREEN_CLEAR` clears the graphics page. Clear once when switching pages to keep earlier strokes.
+Call `mi_screen(MI_SCREEN_TEXT)` before the first print for 40 columns and 22 rows. Use `MI_SCREEN_BIOS` to return to the built-in page with 20 log rows. `MI_SCREEN_CLEAR` clears the graphics page. Clear once when switching pages to keep earlier strokes.
 
 Use `mi_print` for a literal or `mi_putc(65)` for A. The font uses ASCII and substitutes a question mark for unsupported characters.
 
 Each scan accepts 256 bytes. Count one per text byte and eight per page change, pixel or line. For a large drawing, save the next row in a static variable and continue on the next scan.
+
+**Watch the log scroll**
+
+Stop and save the line exercise. Leave the built-in BIOS in place. Run the next program on the main chip. It prints one letter and one line feed per scan.
+
+@example scroll.c
+
+After Z, the heading stays put. H through Z fill 19 rows. The cursor sits on a blank row. Change 10 to 13 and burn again. Each letter overwrites the start of the same row until only Z remains. The display firmware handles line feeds and scrolling.
 
 ### include - Share a Header
 
@@ -358,9 +366,41 @@ Change 3 to 4 to erase the dot. Commands 5 and 6 draw and erase a span. The four
 
 **When the stack paints the screen**
 
-Pixels share SRAM with variables and the stack. Lower rows can sit just below the stack. It grows down from `0xC000`. If stripes appear along the bottom, stop. Note SP, PEAK/B and V.LO. Check for unmatched PUSH and POP instructions.
+Pixels share SRAM with variables and the stack. Lower rows can sit just below the stack. It grows down from `0xC000`. If stripes appear along the bottom, stop. Check for unmatched PUSH and POP instructions. On a factory controller with Diagnostics installed, note SP, PEAK/B and V.LO.
 
-Writes to mapped SRAM can change pixels. Continuing into unmapped memory triggers a bus fault. Check ADDR, then inspect the instruction at PC.
+Writes to mapped SRAM can change pixels. Continuing into unmapped memory triggers a bus fault. With Diagnostics installed, check ADDR and then inspect the instruction at PC.
+
+### bios mi:factory_controller Write a BIOS
+
+Run a simple program on a factory controller. Stop it and back up its source. Leave the main ROM in place. Fit 64 KiB of SRAM and a display. Place a blank 16 KiB ROM in B. A regular PLC has no B socket.
+
+Choose BIOS and C. Use Copy on the code page and paste the whole program. Choose Full to see the `#@target bios` line. Keep it. Press Burn BIOS. The controller stops and repeats its self-test. The entry runs once per cold boot.
+
+@example boot.c
+
+**Test the handoff**
+
+64 KiB is 65,536 bytes. Look for SRAM OK. Go back to the controller and step once. The original program should advance by one scan.
+
+Change the threshold to 131072 and burn again. Look for ADD SRAM on the panel and `BIOS_HOLD 64` on the controller. The main program cannot start. You chose 64 as the reason code. Restore the threshold or remove B while stopped. Try another step.
+
+**Replace the display routine**
+
+Save the C source first. Choose Diagnostics and confirm the draft change. The editor fills in the complete assembly for this CPU. Find main, then debug_console. Burning installs it.
+
+On RISC, load the routine address into R0 and use `SVC #24`. On CISC, use AX or EAX and `INT 24`. HLT ends the startup code and hands off to the main chip. The display routine must also return with HLT before its watchdog trips.
+
+**Move the log down**
+
+In debug_console, change the value 13 to 14. Leave the address alone. This moves the first log row down by one. Follow newline and scroll to see how the firmware makes room at the bottom while keeping the heading still.
+
+Burn the edit. In the main editor, run the scrolling exercise from the C display lesson. Expect T through Z and a blank line. Change 14 back to 13 and try again. S should now appear at the top.
+
+**Backup and recovery**
+
+Copy Pkg preserves the source. Export Image reads the installed binary. Drag it into another BIOS editor, check the CPU and capacity and confirm. An image alone has no editable source.
+
+If boot stops, read the error and reason code. Stop the controller and remove B. Leave the main ROM and LIB in place. Check that the built-in BIOS starts. Repair your firmware on a spare controller.
 
 ### table - Read an Opcode
 

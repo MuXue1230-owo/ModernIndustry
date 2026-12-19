@@ -1,5 +1,7 @@
 package io.github.muxue1230.mi.plc.cli;
 
+import io.github.muxue1230.mi.plc.bios.BoardBios;
+import io.github.muxue1230.mi.plc.profile.CpuModel;
 import io.github.muxue1230.mi.plc.codegen.PlcToolchain;
 import io.github.muxue1230.mi.plc.frontend.SourceLanguage;
 import io.github.muxue1230.mi.plc.image.Mirm;
@@ -115,6 +117,60 @@ class PlcCliTest {
         Files.writeString(src, "WHILE 1 DO x := 1; END_WHILE;");
         assertTrue(run(2, "simulate", src.toString()).contains("FAULT_WATCHDOG"));
     }
+    @Test void sourceAndBinaryRunOneBoardResetWithTheSameDecision() throws IOException {
+        var src = Path.of("examples", "boot.c");
+        var image = dir.resolve("board.mirm");
+        var both = "risc_2,cisc_2";
+        run(0, "build", src.toString(), "--cpu", both, "-o", image.toString());
+        for (var path : List.of(src, image)) {
+            var held = run(0, "test", path.toString(), "--cpu", both, "--ram", "32768",
+                    "--expect", "@HOLD=64", "--expect", "@VIDEO=0", "--expect", "@TTY_BYTES=9");
+            assertEquals(2, held.lines().filter(l -> l.equals("POST=HOLD TTY=ADD SRAM\\x0a")).count());
+            assertFalse(held.contains("scan="));
+            var pass = run(0, "test", path.toString(), "--cpu", both, "--expect", "@HOLD=0");
+            assertEquals(2, pass.lines().filter(l -> l.equals("POST=HANDOFF TTY=SRAM OK\\x0a")).count());
+            run(2, "test", path.toString(), "--expect", "@HOLD=64");
+        }
+        var policy = dir.resolve("policy.c");
+        Files.writeString(policy, """
+                #!MI-PLC 2
+                #@language c
+                #@target bios
+                #include <miplcstd.h>
+                void scan(void) {
+                    if (mi_bios_main(0) == 77 && mi_bios_rescue(1) == 73 &&
+                        mi_bios_info(MI_HW_MAIN_CAPACITY) == 65536) mi_bios_hold(65539);
+                }
+                """);
+        run(0, "test", policy.toString(), "--cpu", both, "--main-rom", image.toString(),
+                "--rescue-rom", image.toString(), "--main-capacity", "65536", "--expect", "@HOLD=65539");
+        var copy = Files.readAllBytes(image);
+        run(1, "build", policy.toString(), "--main-rom", image.toString(), "-o", image.toString());
+        assertArrayEquals(copy, Files.readAllBytes(image));
+    }
+
+    @Test void diagnosticListingIsExactlyTheInGameOneAndInvalidVectorsAreNeverWritten() throws IOException {
+        for (var model : CpuModel.values()) {
+            var source = run(0, "bios-example", model.id);
+            assertEquals(BoardBios.diagnosticSource(model.hardware), source);
+            var file = dir.resolve("console." + model.hardware.isa().sourceExtension);
+            Files.writeString(file, source);
+            run(0, "test", file.toString(), "--cpu", model.id, "--expect", "@VIDEO=1");
+        }
+        var file = dir.resolve("broken.mrasm");
+        Files.writeString(file, """
+                #!MI-PLC 2
+                #@target bios
+                .global main
+                main: MOV R0, #draw
+                SVC #24
+                HLT
+                draw: B draw
+                """);
+        assertTrue(run(1, "build", file.toString()).contains("BIOS_VIDEO"));
+        assertFalse(Files.exists(dir.resolve("broken.mirm")));
+    }
+
     @Test void cProgramImportsLocalAndServerHeadersFromDirectoryOrZip() throws IOException {
         Path main = dir.resolve("controller.c");
         Files.writeString(main, """

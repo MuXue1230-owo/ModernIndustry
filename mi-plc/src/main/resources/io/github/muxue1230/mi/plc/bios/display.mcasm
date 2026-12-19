@@ -1,7 +1,6 @@
 ; MI-CISC display BIOS. Assembled for 16 or 32 bits on the installed SKU.
 ; The service bank aliases the two ordinary SRAM runs at 4000-b07f.
-.global main
-main:
+monitor:
     MOV AL, [0xe000]
     AND AL, [0xe001]
     JE disconnect
@@ -79,35 +78,91 @@ dispatch:
     MOV AX, 1
     MOV [0xe803], AL
     JMP dashboard
-; Drop writes hidden by a later full clear. The cost of erasing the
-; display is paid once even for 256 consecutive form feeds.
+; SI walks the FIFO, DI remembers the first visible byte. Only a valid
+; plot triggers the implicit page reset on the next TTY byte. After 22
+; line feeds the log is empty regardless of the starting cursor.
 read_fifo:
     MOV SI, 0xe100
-    MOV BX, SI
+    MOV DI, SI
+    MOV AX, 3
+    MOV [0xe812], AL
+    XOR AX, AX
+    MOV [0xe80b], AL
+    MOV CL, [0xe800]
 seek:
-    MOV AL, [BX]
+    MOV AL, [SI]
     CMP AL, 0
-    JE next
+    JE begin_batch
+    INC SI
     CMP AL, 18
     JE seek_packet
+    INC SI
     CMP AL, 16
-    JNE seek_byte
-    MOV AL, [BX+1]
+    JNE seek
+    MOV AL, [SI-1]
     CMP AL, 12
-    JNE seek_byte
-    MOV SI, BX
-seek_byte:
-    ADD BX, 2
+    JE seek_formfeed
+    CMP CL, 2
+    JNE seek_line
+    MOV CX, 1
+    MOV [0xe812], CL
+    MOV DI, SI
+    SUB DI, 2
+    MOV [0xe80b], CH
+seek_line:
+    CMP AL, 10
+    JNE seek
+    MOV AL, [0xe80b]
+    CMP AL, 22
+    JAE trim
+    ADD AL, 1
+    MOV [0xe80b], AL
+    CMP AL, 22
+    JB seek
+trim:
+    MOV DI, SI
     JMP seek
 seek_packet:
-    MOV AX, [BX+1]
-    AND AX, 65535
+    CALL decode_video
+    CMP AX, 6
+    JA seek
     CMP AX, 2
-    JA seek_later
-    MOV SI, BX
-seek_later:
-    ADD BX, 9
+    JBE seek_page
+    MOV CX, 2
     JMP seek
+seek_formfeed:
+    MOV AX, 1
+seek_page:
+    MOV DI, SI
+    MOV CX, AX
+    MOV [0xe812], AL
+    MOV [0xe80b], CH
+    JMP seek
+begin_batch:
+    MOV SI, DI
+    MOV AL, [0xe812]
+    CMP AL, 3
+    JE check_trim
+    CALL select_page
+    MOV AL, [0xe80b]
+    CMP AL, 22
+    JB next
+    JMP trimmed
+check_trim:
+    MOV AL, [0xe80b]
+    CMP AL, 22
+    JB next
+    MOV BP, 22
+trim_log:
+    MOV AX, 10
+    CALL tty
+    DEC BP
+    JNE trim_log
+    XOR AX, AX
+    MOV [0xe80a], AL
+trimmed:
+    MOV AX, 21
+    MOV [0xe802], AL
 next:
     MOV AL, [SI]
     INC SI
@@ -123,110 +178,11 @@ next:
     CALL tty
     JMP next
 check_page:
+    CALL scroll
     MOV AL, [0xe800]
     CMP AL, 0
     JNE stop
-
-dashboard:
-    MOV AL, [0xe803]
-    CMP AL, 0
-    JE status
-    MOV SI, labels
-    CALL strings
-    MOV SI, tag_risc
-    MOV AL, [0xe005]
-    CMP AL, 1
-    JE isa
-    MOV SI, tag_cisc
-isa:
-    CALL strings
-    MOV AL, [0xe006]
-    MOV SI, tag_width8
-    CMP AL, 16
-    JB width
-    MOV SI, tag_width16
-    JE width
-    MOV SI, tag_width32
-width:
-    CALL strings
-status:
-    MOV SI, tag_halted
-    MOV AL, [0xe009]
-    OR AL, [0xe00a]
-    JNE state
-    MOV SI, tag_empty
-    MOV AL, [0xe007]
-    CMP AL, 0
-    JE state
-    MOV SI, tag_missing
-    MOV AL, [0xe00b]
-    CMP AL, 0
-    JNE state
-    MOV SI, tag_run
-    MOV AL, [0xe008]
-    CMP AL, 0
-    JNE state
-    MOV SI, tag_idle
-state:
-    CALL strings
-    XOR AX, AX
-    MOV SI, traps
-    MOV AL, [0xe009]
-    CMP AL, 0
-    JNE diagnosis
-    MOV AL, [0xe00a]
-    CMP AL, 0
-    JE diagnosis
-    MOV SI, posts
-    CMP AL, 15
-    JBE diagnosis
-    XOR AX, AX
-diagnosis:
-    MOV CX, 5
-    SHL AX, CX
-    ADD SI, AX
-    CALL strings
-    MOV SI, values
-field:
-    MOV DI, [SI]
-    AND DI, 65535
-    JE done
-    XOR DX, DX
-    MOV DL, [SI+2]
-    MOV BP, DX
-    ADD BP, 0xe000
-    MOV DL, [SI+3]
-    ADD SI, 4
-number:
-    MOV DH, [BP]
-    MOV AL, [BP+2304]
-    MOV [BP+2304], DH
-    CMP AL, DH
-    JNE paint
-    MOV AL, [0xe803]
-    CMP AL, 0
-    JNE paint
-    ADD DI, 4
-    JMP advance
-paint:
-    XOR AX, AX
-    MOV AL, DH
-    MOV CX, 4
-    SHR AX, CX
-    CALL nibble
-    XOR AX, AX
-    MOV AL, DH
-    AND AL, 15
-    CALL nibble
-advance:
-    DEC BP
-    SUB DL, 1
-    JNE number
-    JMP field
-done:
-    XOR AX, AX
-    MOV [0xe803], AL
-    HLT
+    JMP dashboard
 
 strings:
     MOV DI, [SI]
@@ -242,10 +198,6 @@ letters:
     JMP letters
 end_list:
     RET
-nibble:
-    MOV BX, digits
-    ADD BX, AX
-    MOV AL, [BX]
 glyph:
     AND AX, 255
     MOV CX, 4
@@ -314,16 +266,17 @@ select_page:
     RET
 home:
     XOR AX, AX
+    MOV [0xe80a], AL
     MOV [0xe801], AL
     CMP AL, [0xe800]
     JNE origin
-    MOV AX, 13
+    MOV AL, [0xe804]
 origin:
     MOV [0xe802], AL
     MOV [0xe805], AL
     RET
 
-; TTY. The last nine lines belong to the log on the default page.
+; TTY. The caller selects the first log row.
 tty:
     MOV BL, [0xe800]
     CMP BL, 2
@@ -381,18 +334,20 @@ newline:
     ADD DH, 1
     CMP DH, 22
     JB wipe_line
+    MOV AX, 1
+    MOV [0xe80a], AL
     MOV DH, [0xe805]
 wipe_line:
     MOV [0xe802], DH
     XOR DL, DL
     CALL position
     XOR AX, AX
-    MOV CX, 640
+    MOV BX, 20
 line_word:
-    MOV [DI], AL
-    MOV [DI+1], AL
-    ADD DI, 2
-    LOOP line_word
+    MOV CX, 16
+    REP STOSD
+    DEC BX
+    JNE line_word
 carriage:
     XOR AX, AX
     MOV [0xe801], AL
@@ -410,8 +365,84 @@ position:
     ADD DI, BX
     RET
 
+; At most one rotation per text batch. The current row becomes the final
+; row of the log. The BIOS heading and the four-pixel margins do not move.
+scroll:
+    PUSH AX
+    MOV AL, [0xe80a]
+    CMP AL, 0
+    JE no_scroll
+    PUSH BX
+    PUSH DX
+    PUSH SI
+    PUSH BP
+    XOR AX, AX
+    MOV [0xe80a], AL
+    MOV DL, [0xe805]
+    MOV DH, [0xe802]
+    CMP DH, 21
+    JE settle
+    CALL reverse
+    MOV DL, [0xe802]
+    ADD DL, 1
+    MOV AX, 21
+    MOV DH, AL
+    CALL reverse
+    MOV DL, [0xe805]
+    MOV AX, 21
+    MOV DH, AL
+    CALL reverse
+settle:
+    MOV AX, 21
+    MOV [0xe802], AL
+    POP BP
+    POP SI
+    POP DX
+    POP BX
+no_scroll:
+    POP AX
+    RET
+
+; Swap the outer rows, then move inwards. A 64-byte tile fits on both
+; sides of every 128-byte DMA page boundary, even with the top margin.
+reverse:
+    CMP DL, DH
+    JAE swapped
+    PUSH DX
+    MOV [0xe810], DL
+    XOR DL, DL
+    CALL position
+    MOV SI, DI
+    MOV DH, [0xe810]
+    CALL position
+    MOV AX, 20
+swap_tile:
+    MOV BX, DI
+    MOV BP, SI
+    MOV DI, 0xea00
+    MOV CX, 16
+    REP MOVSD
+    MOV SI, BX
+    MOV DI, BP
+    MOV CX, 16
+    REP MOVSD
+    MOV SI, 0xea00
+    MOV DI, BX
+    MOV CX, 16
+    REP MOVSD
+    MOV SI, BP
+    ADD SI, 64
+    DEC AX
+    JNE swap_tile
+    POP DX
+    ADD DL, 1
+    SUB DH, 1
+    JMP reverse
+swapped:
+    RET
+
 ; 12h packets hold four words independent of the operating mode.
-video:
+decode_video:
     MOV AX, [SI]
     MOV BX, [SI+2]
     MOV DX, [SI+4]
@@ -419,12 +450,9 @@ video:
     ADD SI, 8
     AND AX, 65535
     CMP AX, 6
-    JA next
+    JA bad_packet
     CMP AX, 2
-    JA plot
-    CALL select_page
-    JMP next
-plot:
+    JBE valid_packet
     AND BX, 65535
     AND DX, 65535
     AND BP, 65535
@@ -433,13 +461,28 @@ plot:
     MOV BP, BX
 bounds:
     CMP DX, 360
-    JAE next
+    JAE bad_packet
     CMP BP, 640
-    JAE next
+    JAE bad_packet
     CMP BX, BP
+    JA bad_packet
+valid_packet:
+    RET
+bad_packet:
+    MOV AX, 255
+    RET
+video:
+    CALL decode_video
+    CMP AX, 6
     JA next
+    CMP AX, 2
+    JA plot
+    CALL select_page
+    JMP next
+plot:
     AND AL, 1
     MOV [0xe808], AL
+    CALL scroll
     MOV AX, 2
     MOV [0xe800], AL
     MOV CX, 80

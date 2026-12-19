@@ -42,15 +42,15 @@ public final class BiosDisplay {
     private long cycles;
 
     public BiosDisplay(Bios boot) {
-        this(boot.cpu().boot().hardware(), boot);
+        this(boot.cpu().boot().hardware(), boot, null);
     }
 
     /** Even a blank or rejected main ROM can reach the onboard console. */
     public BiosDisplay(Hardware hardware) {
-        this(hardware, null);
+        this(hardware, null, null);
     }
 
-    private BiosDisplay(Hardware hardware, Bios boot) {
+    public BiosDisplay(Hardware hardware, Bios boot, BoardBios.Result startup) {
         this.hardware = hardware;
         var image = boot == null ? null : boot.cpu().boot();
         var layout = image == null ? new MemoryLayout(hardware.ram().stream().mapToInt(i -> i).sum(), 0)
@@ -64,8 +64,10 @@ public final class BiosDisplay {
             if (section.type().ram() && section.address() >= EXT_RAM.base) ext = Math.max(ext, section.end());
         }
         highStart = ext;
-        supervisor = DisplayRom.context(hardware, layout);
+        var video = startup == null ? null : startup.video();
+        supervisor = DisplayRom.context(hardware, layout, video);
         service = supervisor.bus();
+        pin(88, startup != null && startup.held() ? 1 : 0);
         service.register(SYS.base + 0x40, 1, 0, () -> plane.bytes() / PAGE, this::latch);
     }
 
@@ -162,7 +164,9 @@ public final class BiosDisplay {
         }
         pin(index, 0);
         supervisor.enterTask(supervisor.boot().entry());
-        cycles = supervisor.run(4_000_000);
+        // The slowest SKU can rotate 22 rows on a single byte. Bound both ROMs by the
+        // same service watchdog, from 524288 cycles empty to 1048576 for a full FIFO.
+        cycles = supervisor.run(524_288 + events.size() * 2_048);
         if (supervisor.status() != Processor.Status.HALTED) {
             throw new IllegalStateException("Video BIOS did not return " + supervisor.fault());
         }

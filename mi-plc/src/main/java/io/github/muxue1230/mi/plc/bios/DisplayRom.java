@@ -28,25 +28,34 @@ final class DisplayRom {
 
     private DisplayRom() {}
 
-    static Processor context(Hardware board, MemoryLayout layout) {
-        Target target = board.cpu();
-        var rom = CACHE.computeIfAbsent(target, DisplayRom::assemble);
+    static Processor context(Hardware board, MemoryLayout layout, BoardBios.Video video) {
+        var rom = video == null ? CACHE.computeIfAbsent(board.cpu(), DisplayRom::assemble) : video.rom;
+        var text = rom.text(board.cpu().isa());
+        Target target = text.target();
+        if (!target.runsOn(board.cpu())) throw new IllegalArgumentException("BIOS_VIDEO_ISA");
         var bus = MemoryBus.service(target, layout);
         for (var s : rom.sections()) {
+            if (s.type().metadata() || s.type().text() && s != text) continue;
             if (s.end() > BiosDisplay.APERTURE) throw new IllegalStateException("Video ROM exceeds window");
             bus.mapRom(s.address(), s.bytes(), s.type().text());
         }
-        return new Processor(new Loader.Boot(rom, board, bus, USER_ROM.base, LOW_RAM.end - 256, 0, Metadata.EMPTY));
+        int entry = video == null ? text.address() : video.entry;
+        return new Processor(new Loader.Boot(rom, board, bus, entry, LOW_RAM.end - 256, 0, Metadata.EMPTY));
     }
 
     private static Firmware assemble(Target target) {
-        String path = "display." + target.isa().sourceExtension;
-        String code = source(path);
+        String path = "basic." + target.isa().sourceExtension;
+        var module = Assembler.assemble(target, path, listing(target, "basic"));
+        return Linker.link(List.of(module), "main", LinkScript.standard().withRodata(0x3000)).firmware();
+    }
+
+    static String listing(Target target, String name) {
+        String ext = "." + target.isa().sourceExtension;
+        String code = source(name + ext) + "\n" + source("display" + ext);
         if (target.isa() == Target.Isa.CISC && target.bits() == 32) {
             code = code.replaceAll("\\b(AX|CX|DX|BX|SP|BP|SI|DI)\\b", "E$1");
         }
-        var module = Assembler.assemble(target, path, code + "\n" + source("display.inc"));
-        return Linker.link(List.of(module), "main", LinkScript.standard().withRodata(0x3000)).firmware();
+        return code + "\n" + source("display.inc") + "\n" + source(name + ".inc");
     }
 
     private static String source(String name) {

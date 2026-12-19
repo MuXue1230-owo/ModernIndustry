@@ -3,6 +3,7 @@ package io.github.muxue1230.mi.machines.gui;
 import io.github.muxue1230.mi.core.gui.GuiDevice;
 import io.github.muxue1230.mi.core.gui.GuiWriter;
 import io.github.muxue1230.mi.platform.MiPlatform;
+import io.github.muxue1230.mi.machines.control.plc.PlcBlock.PlcBlockEntity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.RegistryFriendlyByteBuf;
@@ -146,17 +147,20 @@ public class DeviceMenu extends AbstractContainerMenu implements SyncedMenu {
 
     void receiveFirmware(ServerPlayer player, FirmwareTransfer.Upload part) {
         if (!(be instanceof io.github.muxue1230.mi.machines.control.plc.ProgramHost host) || !stillValid(player)) return;
+        boolean bios = FirmwareTransfer.isBios(part.id());
         String result;
         try {
             byte[] image = binary.accept(part.id(), part.index(), part.length(), part.bytes());
             if (image == null) return;
-            result = host.installImage(image);
+            if (bios) result = host instanceof PlcBlockEntity plc ? plc.installBiosImage(image) : "TARGET_MISMATCH";
+            else result = host.installImage(image);
             tick = 0;
             broadcastChanges();
         } catch (IllegalArgumentException malformed) {
             result = "INVALID_FORMAT";
         }
-        ProgramTransferPayloads.sendToPlayer(player, containerId, ProgramTransferPayloads.S2C_RESULT, result);
+        ProgramTransferPayloads.sendToPlayer(player, containerId,
+                bios ? ProgramTransferPayloads.S2C_BIOS_RESULT : ProgramTransferPayloads.S2C_RESULT, result);
     }
 
     void receiveChunk(ServerPlayer p, ProgramTransferPayloads.ProgramChunkC2SPayload payload) {
@@ -164,6 +168,23 @@ public class DeviceMenu extends AbstractContainerMenu implements SyncedMenu {
         String full = c2sAssembler.accept(payload.containerId(), payload.kind(), payload.transferId(), payload.index(), payload.total(), payload.chunk());
         if (full == null) return;
         switch (payload.kind()) {
+            case ProgramTransferPayloads.C2S_REQUEST_BIOS, ProgramTransferPayloads.C2S_INSTALL_BIOS,
+                    ProgramTransferPayloads.C2S_EXPORT_BIOS -> {
+                if (!(host instanceof PlcBlockEntity plc) || !plc.central()) return;
+                if (payload.kind() == ProgramTransferPayloads.C2S_REQUEST_BIOS) {
+                    ProgramTransferPayloads.sendToPlayer(p, containerId, ProgramTransferPayloads.S2C_BIOS_SOURCE,
+                            plc.biosSource());
+                } else if (payload.kind() == ProgramTransferPayloads.C2S_EXPORT_BIOS) {
+                    var data = plc.installedBios();
+                    if (data.length > 0) FirmwareTransfer.send(p, containerId, data, true);
+                    else ProgramTransferPayloads.sendToPlayer(p, containerId, ProgramTransferPayloads.S2C_BIOS_RESULT, "NO_IMAGE");
+                } else {
+                    String result = plc.installBios(full);
+                    tick = 0;
+                    broadcastChanges();
+                    ProgramTransferPayloads.sendToPlayer(p, containerId, ProgramTransferPayloads.S2C_BIOS_RESULT, result);
+                }
+            }
             case ProgramTransferPayloads.C2S_EXPORT -> {
                 byte[] image = host.installedImage();
                 if (image.length > 0) FirmwareTransfer.send(p, containerId, image);

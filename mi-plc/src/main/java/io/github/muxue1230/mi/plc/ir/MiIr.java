@@ -92,7 +92,7 @@ public record MiIr(int scanTicks, List<Routine> routines, List<Task> tasks, List
     }
 
     public sealed interface Instruction permits Compute, Load, Store, Block, Industrial, Invoke,
-            Label, Jump, Branch, Boundary, Address, Indirect, Bounds, Display {}
+            Label, Jump, Branch, Boundary, Address, Indirect, Bounds, BiosCall {}
 
     /** For unary operations b is null. Slots holding a predicate contain canonical 0 or 1. */
     public record Compute(Op op, Slot dst, Value a, Value b) implements Instruction {}
@@ -113,16 +113,11 @@ public record MiIr(int scanTicks, List<Routine> routines, List<Task> tasks, List
                         Value argument) implements Instruction {}
 
     public record Industrial(String type, int address) implements Instruction {}
-    /** One BIOS terminal byte or a video command with three arguments. */
-    public record Display(List<Value> arguments) implements Instruction {
-        public Display {
+    /** Fixed service number, scalar argument or four video arguments, optional return value. */
+    public record BiosCall(int service, List<Value> arguments, Slot result) implements Instruction {
+        public BiosCall {
             arguments = List.copyOf(arguments);
-            if (arguments.size() != 1 && arguments.size() != 4) throw new IllegalArgumentException("Display arguments");
-        }
-
-        public int service() {
-            return arguments.size() == 1 ? io.github.muxue1230.mi.plc.bios.BiosDisplay.TTY
-                    : io.github.muxue1230.mi.plc.bios.BiosDisplay.VIDEO;
+            if (arguments.size() != (service == 0x12 ? 4 : 1)) throw new IllegalArgumentException("BIOS arguments");
         }
     }
     public record Invoke(String callee, List<Value> arguments, Slot result) implements Instruction {

@@ -72,7 +72,7 @@ Fit a CPU, main ROM and S1 memory to a PLC. Choose small chips that fit the test
 
 Sneak and right-click with a ROM in hand to switch its role. Check the mark before refitting it.
 
-On a central controller, `B` is reserved for a custom BIOS and stays locked. Built-in firmware runs the self-test. A regular PLC has no BIOS socket. Check the CPU, main ROM and S1 first.
+B takes a removable BIOS on a factory controller. Leave it empty to use built-in firmware. To add a boot check, back up your work and insert a blank ROM. Choose BIOS and follow Write a BIOS in the purple guide. A regular PLC has no B slot.
 
 **Short of data space.** Try a larger S1. For a second chip on a PLC, fit a backplane in `BP` first. A central unit needs one from S3 up. Remove the dependent chips before taking the backplane out.
 
@@ -86,11 +86,13 @@ Stand facing a powered PLC and place the display on its side with the glass faci
 
 **Read the first frame**
 
-Right-click to zoom in. Press Esc to leave. The values are hexadecimal. Look for `00010000` beside SRAM on a 64 KiB board. VRAM should read `00007080`, or 28,800 bytes.
+Right-click to zoom in. Press Esc to leave. Look for NO PROGRAM with an empty main chip. After burning a working program, check for POST OK. The next 20 rows hold program output.
 
 Add a second screen on the opposite side. Both show the same 640×360 monochrome image. Check the PLC again. The second screen uses no extra SRAM.
 
 **Reclaim the memory**
+
+Each dot takes one bit. A 640-dot row takes 80 bytes. Multiply by 360 rows for 28,800 bytes.
 
 Stop the program and note its RAM usage. Sneak and right-click either panel with an empty hand. Both go dark. Usage falls by 28,800 bytes. Repeat to turn them back on. Removing the last panel also releases that space.
 
@@ -98,9 +100,13 @@ A 16 or 32 KiB board can run a small program with the screen dark. Try 32 plus 1
 
 **Watch a scan**
 
-Burn the C line exercise from the purple book. Step once and wait a few ticks. SCANS goes up and READY appears below. Step again to draw a line.
+Burn the C line exercise from the purple book. Step once and wait a few ticks. READY should appear below the heading. Step again to draw a line.
 
 The rear connector wins. If it is empty, place just one controller against any other side. A factory controller works too. The display leaves X0 and X1 free.
+
+**Check a diagnostic chip**
+
+Put a blank ROM in B on a factory controller. Choose BIOS, then Diagnostics and Burn BIOS. On a 64 KiB board look for `00010000` beside SRAM and `00007080` beside VRAM. Both use hexadecimal. Stop and remove B to restore the short self-test page.
 
 ### retained mi:fram_1 Cut the Power
 

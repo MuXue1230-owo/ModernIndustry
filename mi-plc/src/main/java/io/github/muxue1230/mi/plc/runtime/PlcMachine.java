@@ -54,6 +54,7 @@ public final class PlcMachine {
         cpu = bios.cpu();
         bus = cpu.bus();
         layout = bios.layout();
+        if (layout.contract().target().equals("bios")) throw new IllegalArgumentException("TARGET_MISMATCH bios");
         io = new ScanIo(bus, cpu.boot().metadata());
         background = new TaskScheduler(this);
         for (var command : layout.commands()) commands.put(command.address(), command);

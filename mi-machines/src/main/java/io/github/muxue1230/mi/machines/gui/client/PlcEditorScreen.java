@@ -2,6 +2,8 @@ package io.github.muxue1230.mi.machines.gui.client;
 
 import io.github.muxue1230.mi.machines.control.ProgramCardItem;
 import io.github.muxue1230.mi.plc.frontend.SourceLanguage;
+import io.github.muxue1230.mi.plc.profile.CpuModel;
+import io.github.muxue1230.mi.plc.bios.BoardBios;
 import io.github.muxue1230.mi.machines.control.plc.PlcLibrary;
 import io.github.muxue1230.mi.machines.control.plc.ProgramHost;
 import io.github.muxue1230.mi.machines.control.plc.ProgramPackage;
@@ -40,6 +42,7 @@ public class PlcEditorScreen extends Screen {
     private enum Tab { CODE, BINDINGS, LIBRARY, HEADERS }
 
     private final DeviceScreen parent;
+    private final boolean bios;
     private Tab tab = Tab.CODE;
     private CodeBox editor;
 
@@ -61,6 +64,12 @@ public class PlcEditorScreen extends Screen {
             });
         }
 
+        void open(String source) {
+            setValue(source);
+            // Vanilla sets the caret and scroll position to EOF. Page Up seeks to the first character.
+            if (!source.isEmpty()) keyPressed(org.lwjgl.glfw.GLFW.GLFW_KEY_PAGE_UP, 0, 0);
+        }
+
         int scroll() { return (int) scrollAmount(); }
     }
     private String sourceText = "";
@@ -74,9 +83,38 @@ public class PlcEditorScreen extends Screen {
     private final Map<String, Double> draftParams = new LinkedHashMap<>();
     private final Map<String, EditBox> paramBoxes = new LinkedHashMap<>();
 
-    public PlcEditorScreen(DeviceScreen parent) {
-        super(Component.translatable("mi.plc.editor_title"));
+    public PlcEditorScreen(DeviceScreen parent) { this(parent, false); }
+
+    PlcEditorScreen(DeviceScreen parent, boolean bios) {
+        super(Component.translatable(bios ? "mi.plc.bios.title" : "mi.plc.editor_title"));
         this.parent = parent;
+        this.bios = bios;
+    }
+
+    boolean bios() { return bios; }
+
+    private void diagnosticExample() {
+        if (!sourceLoaded || saving || pendingImage != null) return;
+        var cpu = java.util.Arrays.stream(CpuModel.values()).filter(m -> m.id.equals(meta().getString("cpu"))).findFirst();
+        if (cpu.isEmpty()) {
+            setStatus("POST_01_NO_CPU", 0xFFFFAA55);
+            return;
+        }
+        saveCurrentEdit();
+        var example = BoardBios.diagnosticSource(cpu.get().hardware);
+        Runnable load = () -> {
+            sourceText = headers.load(example);
+            generatedTemplate = null;
+            tab = Tab.CODE;
+            headers.close();
+            rebuildWidgets();
+            setStatus(Component.translatable("mi.plc.bios.draft").getString(), 0xFFFFD67B);
+        };
+        if (sourceText.isBlank() || sourceText.equals(generatedTemplate)) load.run();
+        else minecraft.setScreen(new net.minecraft.client.gui.screens.ConfirmScreen(confirm -> {
+            minecraft.setScreen(this);
+            if (confirm) load.run();
+        }, Component.translatable("mi.plc.bios.example"), Component.translatable("mi.plc.bios.replace")));
     }
 
     private CompoundTag meta() {
@@ -94,6 +132,7 @@ public class PlcEditorScreen extends Screen {
     }
 
     private Set<Integer> errorLines() {
+        if (bios) return Set.of();
         Set<Integer> out = new LinkedHashSet<>();
         ListTag list = meta().getList("errors", Tag.TAG_COMPOUND);
         for (int i = 0; i < list.size(); i++) {
@@ -104,7 +143,7 @@ public class PlcEditorScreen extends Screen {
     }
 
     private boolean binaryOnly() {
-        return sourceText.isBlank() && meta().getBoolean("binary_only");
+        return sourceText.isBlank() && (bios ? meta().getInt("bios_used") > 0 : meta().getBoolean("binary_only"));
     }
 
     private ProgramPackage bindingPage() {
@@ -117,6 +156,7 @@ public class PlcEditorScreen extends Screen {
     }
 
     private void syncDraftsFromMeta() {
+        if (bios) return;
         draftBindings.clear();
         CompoundTag b = meta().getCompound("bindings");
         for (String k : b.getAllKeys()) draftBindings.put(k, b.getString(k));
@@ -186,14 +226,14 @@ public class PlcEditorScreen extends Screen {
             String decoded = ProgramPackage.decodeClipboard(raw);
             this.sourceText = headers.load(decoded);
             this.sourceLoaded = true;
-            if (editor != null) editor.setValue(sourceText);
+            if (editor != null) editor.open(sourceText);
             ProgramPackage pkg = ProgramPackage.parse(decoded);
             draftBindings.clear();
             draftBindings.putAll(ProgramPackage.autoMatch(pkg.binds(), networkDevices()));
             draftParams.clear();
             for (ProgramPackage.ParamSpec p : pkg.params()) draftParams.put(p.name(), p.defaultValue());
             setStatus(Component.translatable("mi.plc.editor.pasted").getString(), 0xFF55FF55);
-            if (!pkg.binds().isEmpty() || !pkg.params().isEmpty()) {
+            if (!bios && (!pkg.binds().isEmpty() || !pkg.params().isEmpty())) {
                 page = 0;
                 tab = Tab.BINDINGS;
                 rebuildWidgets();
@@ -216,13 +256,15 @@ public class PlcEditorScreen extends Screen {
         if (!sourceLoaded && !requestedSource) {
             requestedSource = true;
             syncDraftsFromMeta();
-            ProgramTransferPayloads.sendToServer(parent.getMenu().containerId, ProgramTransferPayloads.C2S_REQUEST_SOURCE, "");
+            ProgramTransferPayloads.sendToServer(parent.getMenu().containerId,
+                    bios ? ProgramTransferPayloads.C2S_REQUEST_BIOS : ProgramTransferPayloads.C2S_REQUEST_SOURCE, "");
         }
         int w = Math.min(width - 20, 560);
         int x = (width - w) / 2;
         int top = 7;
         int bx = addToolButton(x, top, 64, Component.translatable(
-                tab == Tab.BINDINGS && binaryOnly() ? "mi.plc.editor.bind_apply" : "mi.plc.editor.build"), this::saveAll);
+                bios ? "mi.plc.bios.build" : tab == Tab.BINDINGS && binaryOnly()
+                        ? "mi.plc.editor.bind_apply" : "mi.plc.editor.build"), this::saveAll);
         bx = addToolButton(bx, top, 54, Component.translatable("mi.plc.editor.copy_pkg"), () -> copy(false));
         bx = addToolButton(bx, top, 60, Component.translatable("mi.plc.editor.share_code"), () -> copy(true));
         addToolButton(bx, top, 41, Component.translatable("mi.plc.editor.paste"),
@@ -233,7 +275,7 @@ public class PlcEditorScreen extends Screen {
         int tabs = basic() ? 3 : 4;
         int tabWidth = Math.min(56, (w - (basic() ? 76 : 106)) / tabs - 3);
         for (Tab page : Tab.values()) {
-            if (basic() && page == Tab.HEADERS) continue;
+            if (basic() && page == Tab.HEADERS || bios && (page == Tab.BINDINGS || page == Tab.LIBRARY)) continue;
             String key = switch (page) {
                 case CODE -> "tab_code";
                 case BINDINGS -> "tab_binds";
@@ -253,6 +295,10 @@ public class PlcEditorScreen extends Screen {
             button.active = tab != page && pendingImage == null;
             bx += size + 3;
         }
+        if (bios) {
+            bx = addToolButton(bx, row, Math.min(88, x + w - bx - 138),
+                    Component.translatable("mi.plc.bios.example"), this::diagnosticExample);
+        }
         if (basic()) {
             addToolButton(x + w - 70, row, 70, Component.translatable("mi.plc.editor.export"), this::exportImage);
         } else {
@@ -271,9 +317,9 @@ public class PlcEditorScreen extends Screen {
         if (tab == Tab.CODE) {
             int gutterW = 28;
             editor = new CodeBox(font, x + gutterW, bodyY, w - gutterW, bodyH,
-                    Component.translatable(meta().getBoolean("binary_only") ? "mi.plc.no_source" : "mi.plc.hint"));
+                    Component.translatable(binaryOnly() ? "mi.plc.no_source" : bios ? "mi.plc.bios.hint" : "mi.plc.hint"));
             editor.setCharacterLimit(ProgramCardItem.MAX_LENGTH);
-            editor.setValue(sourceText);
+            editor.open(sourceText);
             editor.active = sourceLoaded && pendingImage == null;
             addRenderableWidget(editor);
         } else if (tab == Tab.BINDINGS) {
@@ -372,7 +418,7 @@ public class PlcEditorScreen extends Screen {
             });
             var view = new CodeBox(font, x, y + 21, w, h - 21, Component.empty());
             view.setCharacterLimit(io.github.muxue1230.mi.plc.c.CHeaders.MAX_FILE);
-            view.setValue(headers.preview);
+            view.open(headers.preview);
             view.active = false;
             addRenderableWidget(view);
             return;
@@ -451,11 +497,12 @@ public class PlcEditorScreen extends Screen {
     private void exportImage() {
         if (saving || exporting || pendingImage != null) return;
         exporting = true;
-        ProgramTransferPayloads.sendToServer(parent.getMenu().containerId, ProgramTransferPayloads.C2S_EXPORT, "");
+        ProgramTransferPayloads.sendToServer(parent.getMenu().containerId,
+                bios ? ProgramTransferPayloads.C2S_EXPORT_BIOS : ProgramTransferPayloads.C2S_EXPORT, "");
     }
 
     public void receiveImage(FirmwareTransfer.Download packet) {
-        if (!exporting) return;
+        if (!exporting || FirmwareTransfer.isBios(packet.id()) != bios) return;
         try {
             byte[] image = download.accept(packet.id(), packet.index(), packet.length(), packet.bytes());
             if (image == null) return;
@@ -464,7 +511,7 @@ public class PlcEditorScreen extends Screen {
             Path dir = minecraft.gameDirectory.toPath().resolve("mi-plc");
             Files.createDirectories(dir);
             if (Files.isSymbolicLink(dir)) throw new java.io.IOException("mi-plc");
-            String name = "plc-" + Binary.digest(image).substring(0, 16) + ".mirm";
+            String name = (bios ? "bios-" : "plc-") + Binary.digest(image).substring(0, 16) + ".mirm";
             Path target = dir.resolve(name);
             try {
                 Files.write(target, image, java.nio.file.StandardOpenOption.CREATE_NEW);
@@ -512,7 +559,7 @@ public class PlcEditorScreen extends Screen {
                 throw new IllegalArgumentException("MIRM");
             pendingImage = readImage(files.getFirst());
             tab = Tab.CODE;
-            setStatus(Component.translatable("mi.plc.editor.confirm_image", pendingImage.length).getString(), 0xFFFFCC55);
+            setStatus(Component.translatable(bios ? "mi.plc.bios.confirm" : "mi.plc.editor.confirm_image", pendingImage.length).getString(), 0xFFFFCC55);
         } catch (java.io.IOException | IllegalArgumentException invalid) {
             setStatus(Component.translatable("mi.plc.rom.invalid").getString(), 0xFFFF7777);
         }
@@ -526,7 +573,7 @@ public class PlcEditorScreen extends Screen {
             return;
         }
         saving = installingImage = true;
-        FirmwareTransfer.send(null, parent.getMenu().containerId, pendingImage);
+        FirmwareTransfer.send(null, parent.getMenu().containerId, pendingImage, bios);
         setStatus(Component.translatable("mi.plc.editor.building").getString(), 0xFFAAAAAA);
     }
 
@@ -541,7 +588,8 @@ public class PlcEditorScreen extends Screen {
     }
 
     private void addLanguages(int x, int y, int width) {
-        var languages = List.of(SourceLanguage.MIXED, SourceLanguage.LADDER, SourceLanguage.FBD, SourceLanguage.SFC,
+        var languages = bios ? List.of(SourceLanguage.C, SourceLanguage.RISC_ASM, SourceLanguage.CISC_ASM)
+                : List.of(SourceLanguage.MIXED, SourceLanguage.LADDER, SourceLanguage.FBD, SourceLanguage.SFC,
                 SourceLanguage.ST, SourceLanguage.C, SourceLanguage.RISC_ASM, SourceLanguage.CISC_ASM);
         SourceLanguage selected;
         try {
@@ -549,7 +597,7 @@ public class PlcEditorScreen extends Screen {
         } catch (IllegalArgumentException bad) {
             selected = null;
         }
-        int extra = Math.max(0, width - 285);
+        int extra = Math.max(0, width - (bios ? 139 : 285));
         int count = languages.size();
         for (var lang : languages) {
             Component label = switch (lang) {
@@ -573,6 +621,7 @@ public class PlcEditorScreen extends Screen {
             String current = currentSource();
             boolean generated = current.equals(generatedTemplate);
             if (generated) current = beforeTemplate;
+            if (bios && current.isBlank()) current = "#@target bios";
             String next = ProgramPackage.selectLanguage(current, lang);
             if ((lang.assembly() || lang == SourceLanguage.C) && (generated || current.lines().allMatch(s -> s.isBlank() || s.stripLeading().startsWith("#")))) {
                 if (!generated) beforeTemplate = current;
@@ -596,7 +645,7 @@ public class PlcEditorScreen extends Screen {
                 setStatus(Component.translatable("mi.plc.no_source").getString(), 0xFFFFAA55);
                 return;
             }
-            String text = ProgramPackage.exportWithBindings(sourceText, meta().getString("target"), draftBindings, draftParams);
+            String text = ProgramPackage.exportWithBindings(sourceText, bios ? "bios" : meta().getString("target"), draftBindings, draftParams);
             text = headers.pack(text);
             minecraft.keyboardHandler.setClipboard(shareCode ? ProgramPackage.encodeShareCode(text) : text);
             setStatus(Component.translatable(shareCode ? "mi.plc.editor.copied_code" : "mi.plc.editor.copied")
@@ -669,8 +718,17 @@ public class PlcEditorScreen extends Screen {
                 setStatus(Component.translatable("mi.plc.editor.invalid_param").getString(), 0xFFFF5555);
                 return;
             }
-            var draft = new ProgramHost.Draft(headers.pack(sourceText), draftBindings, draftParams);
-            ProgramTransferPayloads.sendToServer(parent.getMenu().containerId, ProgramTransferPayloads.C2S_INSTALL, draft.encode());
+            String packed = headers.pack(sourceText);
+            if (bios) {
+                if (!ProgramPackage.parse(packed).target().equals("bios")) {
+                    setStatus(Component.translatable("mi.plc.bios.target").getString(), 0xFFFFAA55);
+                    return;
+                }
+                ProgramTransferPayloads.sendToServer(parent.getMenu().containerId, ProgramTransferPayloads.C2S_INSTALL_BIOS, packed);
+            } else {
+                var draft = new ProgramHost.Draft(packed, draftBindings, draftParams);
+                ProgramTransferPayloads.sendToServer(parent.getMenu().containerId, ProgramTransferPayloads.C2S_INSTALL, draft.encode());
+            }
             saving = true;
             setStatus(Component.translatable("mi.plc.editor.building").getString(), 0xFFAAAAAA);
         } catch (IllegalArgumentException invalid) {
@@ -692,11 +750,12 @@ public class PlcEditorScreen extends Screen {
         installingImage = false;
         if (error.isEmpty()) {
             generatedTemplate = null;
-            setStatus(Component.translatable(tab == Tab.BINDINGS && binaryOnly()
+            setStatus(Component.translatable(bios ? "mi.plc.bios.saved" : tab == Tab.BINDINGS && binaryOnly()
                     ? "mi.plc.editor.bound" : "mi.plc.editor.saved").getString(), 0xFF55FF55);
         } else {
             if (error.startsWith("asm.target") || error.startsWith("POST_04_ARCH"))
                 error = Component.translatable("mi.plc.editor.mismatch", cpuLabel(meta().getString("cpu"))).getString();
+            if ("BIOS_SLOT_EMPTY".equals(error)) error = Component.translatable("mi.plc.bios.insert").getString();
             if ("NO_IMAGE".equals(error)) error = Component.translatable("mi.plc.editor.empty").getString();
             setStatus(Component.translatable("mi.plc.editor.failed", error).getString(), 0xFFFF7777);
         }
@@ -774,7 +833,9 @@ public class PlcEditorScreen extends Screen {
         String cpu = data.getString("cpu");
         int line = height - 25;
         String cost = data.getInt("scan_used") + "/" + data.getInt("scan_cap") + " cyc";
-        String stats = basic() ? "BASIC   ROM " + data.getInt("rom_used") + "/16384 B   "
+        String stats = bios ? "BIOS [B]   " + cpuLabel(cpu) + "   " + data.getInt("bios_used") + "/"
+                + data.getInt("bios_cap") + " B   " + data.getLong("bios_cycles") + " cyc"
+                : basic() ? "BASIC   ROM " + data.getInt("rom_used") + "/16384 B   "
                 + data.getInt("cost") + "/" + data.getInt("limit") + " cyc"
                 : cpuLabel(cpu) + "   ROM " + data.getInt("rom_used") + "/"
                 + data.getInt("rom_cap") + " B   " + cost;
@@ -786,6 +847,10 @@ public class PlcEditorScreen extends Screen {
             if (fault.isEmpty()) fault = data.getString("bind_fault");
             status = fault;
             color = 0xFFFFAA55;
+        }
+        if (status.isEmpty() && bios) {
+            status = Component.translatable(data.getInt("bios_cap") == 0 ? "mi.plc.bios.insert" : "mi.plc.bios.hint").getString();
+            color = 0xFFFFD67B;
         }
         if (status.isEmpty() && !basic()) {
             status = "RAM " + data.getInt("ram_used") + "/" + data.getInt("ram_cap") + " B   "

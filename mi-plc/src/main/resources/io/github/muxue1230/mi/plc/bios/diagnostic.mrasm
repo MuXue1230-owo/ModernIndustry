@@ -1,0 +1,103 @@
+; Install the live diagnostic console, then hand off to the main ROM.
+.global main
+main:
+    MOV R0, #debug_console
+    SVC #24
+    HLT
+debug_console:
+    MOV R0, #0xe804
+    MOV R1, #13
+    STRB R1, [R0]
+    B monitor
+
+; The header is static. Only the status and live counters need refreshing.
+dashboard:
+    LDRB R0, [R10, #3]
+    MOV.S R0, R0
+    BEQ status
+    MOV R8, #labels
+    BL strings
+    LDRB R0, [R12, #5]
+    CMP R0, R11
+    MOV.EQ R8, #tag_risc
+    MOV.NE R8, #tag_cisc
+    BL strings
+    LDRB R0, [R12, #6]
+    CMP R0, #16, R1
+    MOV.CC R8, #tag_width8
+    MOV.EQ R8, #tag_width16
+    MOV.HI R8, #tag_width32
+    BL strings
+status:
+    LDRB R0, [R12, #8]
+    MOV.S R0, R0
+    MOV.EQ R8, #tag_idle
+    MOV.NE R8, #tag_run
+    LDRB R0, [R12, #11]
+    MOV.S R0, R0
+    MOV.NE R8, #tag_missing
+    LDRB R0, [R12, #7]
+    MOV.S R0, R0
+    MOV.EQ R8, #tag_empty
+    LDRB R0, [R12, #9]
+    LDRB R1, [R12, #10]
+    ORR.S R0, R0, R1
+    MOV.NE R8, #tag_halted
+    BL strings
+    LDRB R0, [R12, #9]
+    MOV R8, #traps
+    MOV.S R0, R0
+    BNE diagnosis
+    LDRB R0, [R12, #10]
+    MOV.S R0, R0
+    MOV.NE R8, #posts
+    CMP R0, #15, R1
+    MOV.HI R0, #0
+diagnosis:
+    MOV R0, R0, LSL #5
+    ADDA R8, R8, R0
+    BL strings
+    MOV R8, #values
+field:
+    LDRH R5, [R8]
+    MOV.S R5, R5
+    BEQ done
+    LDRB R6, [R8, #2]
+    LDRB R7, [R8, #3]
+    MOV R0, #4
+    ADDA R8, R8, R0
+number:
+    ADDA R0, R12, R6
+    LDRB R4, [R0]
+    ADDA R0, R10, R6
+    LDRB R2, [R0, #256]
+    STRB R4, [R0, #256]
+    LDRB R0, [R10, #3]
+    MOV.S R0, R0
+    BNE paint
+    CMP R2, R4
+    BNE paint
+    MOV R1, #4
+    ADDA R5, R5, R1
+    B advance
+paint:
+    MOV R0, R4, LSR #4
+    BL nibble
+    MOV R0, #15
+    AND R0, R4, R0
+    BL nibble
+advance:
+    SUB R6, R6, R11
+    SUB.S R7, R7, R11
+    BNE number
+    B field
+done:
+    MOV R0, #0
+    STRB R0, [R10, #3]
+    HLT
+
+nibble:
+    MOV R1, #digits
+    ADDA R1, R1, R0
+    LDRB R0, [R1]
+    B glyph

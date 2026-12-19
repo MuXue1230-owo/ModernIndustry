@@ -514,8 +514,66 @@ public final class DevGuiCheck {
         System.out.println("[mi-guicheck] missing button " + label + " on " + mc.screen);
     }
 
+    private static void biosScene(Minecraft mc) {
+        switch (tick) {
+            case 65 -> shot("bios_basic");
+            case 69 -> {
+                mc.options.hideGui = false;
+                server((level, sp) -> GuiDevices.open(sp,
+                        (io.github.muxue1230.mi.machines.control.plc.PlcBlock.PlcBlockEntity) level.getBlockEntity(base)));
+            }
+            case 95 -> shot("bios_hub");
+            case 100 -> press(mc, "BIOS");
+            case 117 -> press(mc, Component.translatable("mi.plc.bios.example").getString());
+            case 127 -> shot("bios_source");
+            case 131 -> press(mc, Component.translatable("mi.plc.bios.build").getString());
+            case 155 -> {
+                shot("bios_saved");
+                server((level, sp) -> {
+                    var host = (io.github.muxue1230.mi.machines.control.plc.PlcBlock.PlcBlockEntity) level.getBlockEntity(base);
+                    editorImage = host.installedBios();
+                    System.out.println("[mi-guicheck] BIOS bytes=" + editorImage.length + " source=" + host.biosSource().length()
+                            + " main=" + host.romUsed() + " fault=" + host.bootFault());
+                });
+            }
+            case 158 -> press(mc, Component.translatable("mi.plc.editor.export").getString());
+            case 182 -> {
+                if (editorImage == null || mc.screen == null) break;
+                String id = io.github.muxue1230.mi.plc.runtime.Binary.digest(editorImage).substring(0, 16);
+                mc.screen.onFilesDrop(java.util.List.of(mc.gameDirectory.toPath().resolve("mi-plc/bios-" + id + ".mirm")));
+            }
+            case 191 -> shot("bios_confirm");
+            case 196 -> press(mc, Component.translatable("mi.plc.editor.burn_image").getString());
+            case 215 -> shot("bios_binary");
+            case 223 -> press(mc, Component.translatable("gui.back").getString());
+            case 231 -> {
+                if (mc.screen != null) mc.screen.onClose();
+                mc.options.hideGui = true;
+                server((level, sp) -> {
+                    var host = (io.github.muxue1230.mi.machines.control.plc.PlcBlock.PlcBlockEntity) level.getBlockEntity(base);
+                    System.out.println("[mi-guicheck] BIOS roundtrip=" + java.util.Arrays.equals(editorImage, host.installedBios())
+                            + " source=" + host.biosSource().length() + " main=" + host.romUsed() + " fault=" + host.bootFault());
+                    host.setRunning(true);
+                });
+            }
+            case 245 -> shot("bios_scroll_start");
+            case 281 -> shot("bios_scroll_end");
+            case 286 -> server((level, sp) -> {
+                var host = (io.github.muxue1230.mi.machines.control.plc.PlcBlock.PlcBlockEntity) level.getBlockEntity(base);
+                System.out.println("[mi-guicheck] diagnostic scans=" + host.scans() + " fault=" + host.bootFault());
+                host.removeItem(host.biosSlot(), 1);
+            });
+            case 306 -> shot("bios_recovery");
+            case 310 -> {
+                mc.options.hideGui = false;
+                mc.stop();
+            }
+        }
+    }
+
     /** A single board drives all four panel rotations. Capture the live ROM and a real C program. */
     private static void matrixScene(Minecraft mc) {
+        boolean bios = "1".equals(System.getenv("MI_GUICHECK_BIOS"));
         if (tick == 20) {
             mc.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
             mc.getToasts().clear();
@@ -532,7 +590,7 @@ public final class DevGuiCheck {
                     level.setBlock(base.offset(x, -2, z), Blocks.SMOOTH_STONE.defaultBlockState(), 3);
                     if (Math.abs(x) + Math.abs(z) <= 1) level.setBlock(base.offset(x, -1, z), Blocks.POLISHED_DEEPSLATE.defaultBlockState(), 3);
                 }
-                level.setBlock(base, MiControl.PLC.get().defaultBlockState(), 3);
+                level.setBlock(base, (bios ? MiControl.FACTORY_CONTROLLER.get() : MiControl.PLC.get()).defaultBlockState(), 3);
                 for (Direction face : Direction.Plane.HORIZONTAL) {
                     level.setBlock(base.relative(face), MiControl.DOT_MATRIX.get().defaultBlockState()
                             .setValue(HorizontalDirectionalBlock.FACING, face), 3);
@@ -542,6 +600,27 @@ public final class DevGuiCheck {
                 plc.setItem(plc.ramSlot1(), new ItemStack(MiItems.RAM_2.get()));
                 plc.setItem(plc.cpuSlot(), new ItemStack(MiItems.RISC_CPU_3.get()));
                 plc.accept(20000, 0);
+                if (bios) {
+                    plc.setItem(plc.biosSlot(), new ItemStack(MiItems.ROM_1.get()));
+                    if (!plc.writeProgramToRom("""
+                            #!MI-PLC 2
+                            #@language c
+                            #@target central
+                            #include <miplcstd.h>
+                            MI_SCAN(1);
+                            static int row;
+                            void scan(void) {
+                                if (row < 26) {
+                                    mi_print("LINE ");
+                                    mi_putc(65 + row);
+                                    mi_print("   /   OK\\n");
+                                    row = row + 1;
+                                }
+                            }
+                            """)) throw new IllegalStateException(plc.buildError());
+                    plc.setRunning(true);
+                    return;
+                }
                 if (!plc.writeProgramToRom("""
                         #!MI-PLC 2
                         #@language c
@@ -560,7 +639,7 @@ public final class DevGuiCheck {
         }
         if (tick >= 32 && mc.screen == null) {
             if (mc.mouseHandler.isMouseGrabbed()) mc.mouseHandler.releaseMouse();
-            var dir = new Direction[]{Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST}[Math.min(3, (tick - 32) / 24)];
+            var dir = bios ? Direction.NORTH : new Direction[]{Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST}[Math.min(3, (tick - 32) / 24)];
             double distance = dir == Direction.SOUTH ? 3.1 : 2.18;
             float yaw = dir.getOpposite().toYRot();
             float pitch = dir == Direction.SOUTH ? 2f : 4.7f;
@@ -570,6 +649,10 @@ public final class DevGuiCheck {
             }
             mc.player.setYRot(yaw);
             mc.player.setXRot(pitch);
+        }
+        if (bios) {
+            biosScene(mc);
+            return;
         }
         switch (tick) {
             case 54 -> shot("matrix_north");

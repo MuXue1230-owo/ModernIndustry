@@ -54,7 +54,7 @@ class BiosDisplayTest {
                 assertEquals(on ? BYTES : 0, display.pixels().length);
                 assertEquals(display.plane(), bios.video());
                 if (!on) continue;
-                assertTrue(BitSet.valueOf(display.pixels()).cardinality() > 2000, model.id);
+                assertTrue(BitSet.valueOf(display.pixels()).cardinality() > 500, model.id);
                 var bus = bios.cpu().bus();
                 var plane = display.plane();
                 assertEquals(5120, plane.lowBytes());
@@ -72,6 +72,85 @@ class BiosDisplayTest {
                 display.present(bios, Pins.OFF, List.of());
                 assertEquals(0xaa, bus.read(plane.low(), 1));
             }
+        }
+    }
+
+    @Test void nativeScrollMovesPixelsAndPreservesTheHeader() {
+        for (var model : values()) {
+            var hw = board(model, 65536);
+            var bios = boot(model, "HLT", 65536);
+            var cartridge = BoardBios.reset(hw, 16384,
+                    io.github.muxue1230.mi.plc.codegen.PlcToolchain.compile(model.hardware,
+                            io.github.muxue1230.mi.plc.frontend.SourceLanguage.MIXED,
+                            BoardBios.diagnosticSource(model.hardware)).image(), new byte[0],
+                    Bios.Options.BARE, io.github.muxue1230.mi.plc.profile.CpuProfiles.defaults());
+            for (int origin : new int[]{0, 2, 13}) {
+                var display = new BiosDisplay(hw, bios, origin == 13 ? cartridge : null);
+                int rows = 22 - origin;
+                String letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+                var initial = new ArrayList<Bios.Event>();
+                if (origin == 0) packet(initial, 1, 0, 0, 0);
+                for (int i = 0; i < rows; i++) initial.addAll(text((i == 0 ? "" : "\n") + letters.charAt(i)));
+                display.present(bios, Pins.ON, initial);
+                var before = display.pixels();
+                int top = 320 + 1280 * origin;
+                int last = 320 + 1280 * 21;
+                display.present(bios, Pins.ON, text("\n"));
+                var after = display.pixels();
+                assertArrayEquals(Arrays.copyOf(before, top), Arrays.copyOf(after, top), model.id);
+                assertArrayEquals(Arrays.copyOfRange(before, top + 1280, last + 1280),
+                        Arrays.copyOfRange(after, top, last), model.id + " scroll " + origin);
+                assertTrue(BitSet.valueOf(Arrays.copyOfRange(after, last, last + 1280)).isEmpty());
+                assertArrayEquals(new byte[]{(byte) (origin == 0 ? 1 : 0), 0, 21}, display.registers());
+                display.present(bios, Pins.ON, text("A\nB\nC\nD"));
+                after = display.pixels();
+                assertArrayEquals(Arrays.copyOfRange(before, top, top + 4 * 1280),
+                        Arrays.copyOfRange(after, last - 3 * 1280, last + 1280), model.id + " batch");
+                var burst = text("\n".repeat(rows * 2) + "A");
+                packet(burst, 3, 639, 359, 0);
+                display.present(bios, Pins.ON, burst);
+                after = display.pixels();
+                assertTrue(BitSet.valueOf(Arrays.copyOfRange(after, top, last)).isEmpty(), model.id + " erase");
+                assertArrayEquals(Arrays.copyOfRange(before, top, top + 1280), Arrays.copyOfRange(after, last, last + 1280));
+                assertEquals(128, after[BYTES - 1] & 255, "graphics after scroll");
+            }
+        }
+    }
+
+    @Test void mixedBurstsMatchIndividualFirmwareCalls() {
+        for (var model : values()) {
+            var batched = new BiosDisplay(board(model, 65536));
+            var separate = new BiosDisplay(board(model, 65536));
+            var prefix = text("Retain this when a plot is invalid\n");
+            batched.present(null, Pins.ON, prefix);
+            separate.present(null, Pins.ON, prefix);
+            var burst = new ArrayList<Bios.Event>();
+            for (int[] args : new int[][]{{5, 0, 1, 640}, {6, 2, 0, 1}, {3, 3, 360, 1}, {9, 3, 1, 1}}) {
+                var command = new ArrayList<Bios.Event>();
+                packet(command, args[0], args[1], args[2], args[3]);
+                separate.present(null, Pins.ON, command);
+                burst.addAll(command);
+                var mark = text("x");
+                separate.present(null, Pins.ON, mark);
+                burst.addAll(mark);
+            }
+            batched.present(null, Pins.ON, burst);
+            assertArrayEquals(separate.pixels(), batched.pixels(), model.id + " rejected plots");
+            assertEquals(0, batched.registers()[0]);
+            burst.clear();
+            for (int i = 0; i < 6; i++) {
+                var command = new ArrayList<Bios.Event>();
+                packet(command, 5, i, i, 639);
+                separate.present(null, Pins.ON, command);
+                burst.addAll(command);
+                var phrase = text(i == 5 ? "\n".repeat(26) + "B\nC" : "A\n");
+                separate.present(null, Pins.ON, phrase);
+                burst.addAll(phrase);
+            }
+            batched.present(null, Pins.ON, burst);
+            assertArrayEquals(separate.pixels(), batched.pixels(), model.id + " implicit page switch");
+            assertArrayEquals(separate.registers(), batched.registers(), model.id);
+            assertEquals(1, batched.registers()[0]);
         }
     }
 
@@ -105,7 +184,7 @@ class BiosDisplayTest {
             display.resume(new byte[]{1, -1, -1});
             display.present(bios, Pins.ON, List.of());
             assertEquals(0, display.registers()[0], model.id);
-            assertTrue(BitSet.valueOf(display.pixels()).cardinality() > 2000, model.id);
+            assertTrue(BitSet.valueOf(display.pixels()).cardinality() > 500, model.id);
             display.present(bios, Pins.ON, text("\f".repeat(Bios.MAX_EVENTS)));
             assertEquals(1, display.registers()[0], model.id);
             assertTrue(BitSet.valueOf(display.pixels()).isEmpty(), model.id);

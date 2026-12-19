@@ -30,7 +30,7 @@ final class EditorBridge {
         byte[] bytes = input.readNBytes(MAX_FRAME + 1);
         if (bytes.length > MAX_FRAME) throw new IOException("Editor command too large");
         String[] args = UTF_8.newDecoder().decode(ByteBuffer.wrap(bytes)).toString().split("\0", -1);
-        if (args.length < 2 || !Set.of("check", "build", "simulate", "test", "asm", "disasm").contains(args[0]))
+        if (args.length < 2 || !Set.of("check", "build", "simulate", "test", "asm", "disasm", "bios-example").contains(args[0]))
             throw new IOException("Invalid editor command");
         return args;
     }

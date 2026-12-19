@@ -59,11 +59,12 @@ final class CiscBackend extends AssemblyBackend {
         if (call.result() != null) store(call.result());
     }
 
-    @Override void display(Display op) {
+    @Override void biosCall(BiosCall op) {
         var args = op.arguments();
         if (args.size() == 1) {
             load(args.getFirst());
             line("INT " + op.service());
+            if (op.result() != null) store(op.result());
             return;
         }
         String bx = narrow ? "BX" : "EBX";

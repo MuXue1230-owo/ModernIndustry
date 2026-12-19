@@ -1,5 +1,7 @@
 package io.github.muxue1230.mi.plc.c;
 
+import io.github.muxue1230.mi.plc.bios.BoardBios;
+import io.github.muxue1230.mi.plc.bios.BiosDisplay;
 import io.github.muxue1230.mi.plc.ir.MiIr;
 import io.github.muxue1230.mi.plc.ir.MiIr.*;
 import io.github.muxue1230.mi.plc.c.CSyntax.Call;
@@ -335,11 +337,25 @@ abstract class CExpressions extends CEmitter {
         if (fn.body() == null && fn.name().at().source().equals("miplcstd.h")) {
             if (POINTS.contains(at.text())) return point(call, fn);
             if (at.is("mi_scan_ticks")) return integer(at, unit.unit.ticks());
+            int service = switch (at.text()) {
+                case "mi_bios_info" -> BoardBios.INFO;
+                case "mi_bios_main" -> BoardBios.READ_MAIN;
+                case "mi_bios_rescue" -> 0x13;
+                case "mi_bios_hold" -> BoardBios.DECISION;
+                default -> 0;
+            };
+            if (service != 0) {
+                var arg = call.args().getFirst();
+                var value = convert(arg.at(), eval(arg), I32).value();
+                Slot dst = service == BoardBios.DECISION ? null : temp(I32);
+                emit(at, new BiosCall(service, java.util.List.of(value), dst));
+                return new RValue(dst == null ? VOID : I32, dst);
+            }
             if (at.is("mi_print")) {
                 if (!(call.args().getFirst() instanceof Text text)) throw at.error("type", "Expected a string literal");
                 byte[] bytes = text.content().getBytes(java.nio.charset.StandardCharsets.UTF_8);
                 if (bytes.length > 256) throw at.error("type", "Terminal literal exceeds 256 bytes");
-                for (byte b : bytes) emit(at, new Display(java.util.List.of(integer(at, b & 255).value())));
+                for (byte b : bytes) emit(at, new BiosCall(BiosDisplay.TTY, java.util.List.of(integer(at, b & 255).value()), null));
                 return new RValue(VOID, null);
             }
             if (at.is("mi_putc") || at.is("mi_bios_video") || at.is("mi_pixel") || at.is("mi_hline")) {
@@ -357,7 +373,7 @@ abstract class CExpressions extends CEmitter {
                     values.addFirst(cmd);
                     if (at.is("mi_pixel")) values.add(integer(at, 0).value());
                 }
-                emit(at, new Display(values));
+                emit(at, new BiosCall(at.is("mi_putc") ? BiosDisplay.TTY : BiosDisplay.VIDEO, values, null));
                 return new RValue(VOID, null);
             }
         }

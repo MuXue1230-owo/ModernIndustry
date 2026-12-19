@@ -1,8 +1,7 @@
 ; MI-RISC board firmware. Service bank 1000-3fff, shared raster 4000-b07f.
 ; R12 input, R10 latches, R11 one, R9 command FIFO. ALU width may be only 8.
 ; All pointers use ADDA/SUBA. Dots run left to right from the low bit.
-.global main
-main:
+monitor:
     MOV R12, #0xe000
     MOV R10, #0xe800
     MOV R11, #1
@@ -81,36 +80,88 @@ dispatch:
     BL home
     STRB R11, [R10, #3]
     B dashboard
-; Earlier writes before a clear have no observable output. Locate the
-; last clear first, even for a full FIFO of form feeds.
+; Find the last page reset, including graphics followed by TTY. Only
+; valid plots change the mode. After 22 line feeds no earlier text
+; can be visible, even if the cursor started at the top of the page.
 read_fifo:
     MOV R9, #0xe100
-    MOV R8, R9
+    STRH R9, [R10, #14]
+    MOV R0, #3
+    STRB R0, [R10, #18]
+    MOV R0, #0
+    STRB R0, [R10, #11]
+    LDRB R7, [R10]
 seek:
-    LDRB R0, [R8]
+    LDRB R0, [R9]
     MOV.S R0, R0
-    BEQ next
+    BEQ begin_batch
+    ADDA R9, R9, R11
     CMP R0, #18, R1
     BEQ seek_packet
     CMP R0, #16, R1
-    BNE seek_byte
-    LDRB R0, [R8, #1]
+    LDRB R0, [R9]
+    ADDA R9, R9, R11
+    BNE seek
     CMP R0, #12, R1
-    MOV.EQ R9, R8
-seek_byte:
-    MOV R2, #2
-    ADDA R8, R8, R2
+    MOV.EQ R7, #1
+    BEQ seek_clear
+    CMP R7, #2, R1
+    BNE seek_line
+    MOV R7, #1
+    STRB R7, [R10, #18]
+    MOV R1, #2
+    SUBA R1, R9, R1
+    STRH R1, [R10, #14]
+    MOV R1, #0
+    STRB R1, [R10, #11]
+seek_line:
+    CMP R0, #10, R1
+    BNE seek
+    LDRB R0, [R10, #11]
+    CMP R0, #22, R1
+    ADD.CC R0, R0, R11
+    STRB R0, [R10, #11]
+    CMP R0, #22, R1
+    STRH.EQ R9, [R10, #14]
     B seek
 seek_packet:
-    LDRH R0, [R8, #1]
-    MOV.S R1, R0, LSR #8
-    BNE seek_later
+    BL decode_video
+    CMP R0, #6, R1
+    BHI seek
     CMP R0, #2, R1
-    MOV.LS R9, R8
-seek_later:
-    MOV R2, #9
-    ADDA R8, R8, R2
+    MOV.HI R7, #2
+    BHI seek
+    MOV R7, R0
+seek_clear:
+    STRB R7, [R10, #18]
+    STRH R9, [R10, #14]
+    MOV R0, #0
+    STRB R0, [R10, #11]
     B seek
+begin_batch:
+    LDRH R9, [R10, #14]
+    LDRB R0, [R10, #18]
+    CMP R0, #3, R1
+    BEQ check_trim
+    BL select_page
+    LDRB R0, [R10, #11]
+    CMP R0, #22, R1
+    BCC next
+    B trimmed
+check_trim:
+    LDRB R8, [R10, #11]
+    CMP R8, #22, R1
+    BCC next
+    ; Keep the header and margins, clear only the log on the existing page.
+trim_log:
+    MOV R0, #10
+    BL tty
+    SUB.S R8, R8, R11
+    BNE trim_log
+    STRB R8, [R10, #10]
+trimmed:
+    MOV R0, #21
+    STRB R0, [R10, #2]
 next:
     LDRB R0, [R9]
     MOV.S R0, R0
@@ -125,95 +176,11 @@ next:
     BL tty
     B next
 check_page:
+    BL scroll
     LDRB R0, [R10]
     MOV.S R0, R0
     BNE stop
-
-; The header is static. Only the status and live counters need refreshing.
-dashboard:
-    LDRB R0, [R10, #3]
-    MOV.S R0, R0
-    BEQ status
-    MOV R8, #labels
-    BL strings
-    LDRB R0, [R12, #5]
-    CMP R0, R11
-    MOV.EQ R8, #tag_risc
-    MOV.NE R8, #tag_cisc
-    BL strings
-    LDRB R0, [R12, #6]
-    CMP R0, #16, R1
-    MOV.CC R8, #tag_width8
-    MOV.EQ R8, #tag_width16
-    MOV.HI R8, #tag_width32
-    BL strings
-status:
-    LDRB R0, [R12, #8]
-    MOV.S R0, R0
-    MOV.EQ R8, #tag_idle
-    MOV.NE R8, #tag_run
-    LDRB R0, [R12, #11]
-    MOV.S R0, R0
-    MOV.NE R8, #tag_missing
-    LDRB R0, [R12, #7]
-    MOV.S R0, R0
-    MOV.EQ R8, #tag_empty
-    LDRB R0, [R12, #9]
-    LDRB R1, [R12, #10]
-    ORR.S R0, R0, R1
-    MOV.NE R8, #tag_halted
-    BL strings
-    LDRB R0, [R12, #9]
-    MOV R8, #traps
-    MOV.S R0, R0
-    BNE diagnosis
-    LDRB R0, [R12, #10]
-    MOV.S R0, R0
-    MOV.NE R8, #posts
-    CMP R0, #15, R1
-    MOV.HI R0, #0
-diagnosis:
-    MOV R0, R0, LSL #5
-    ADDA R8, R8, R0
-    BL strings
-    MOV R8, #values
-field:
-    LDRH R5, [R8]
-    MOV.S R5, R5
-    BEQ done
-    LDRB R6, [R8, #2]
-    LDRB R7, [R8, #3]
-    MOV R0, #4
-    ADDA R8, R8, R0
-number:
-    ADDA R0, R12, R6
-    LDRB R4, [R0]
-    ADDA R0, R10, R6
-    LDRB R2, [R0, #256]
-    STRB R4, [R0, #256]
-    LDRB R0, [R10, #3]
-    MOV.S R0, R0
-    BNE paint
-    CMP R2, R4
-    BNE paint
-    MOV R1, #4
-    ADDA R5, R5, R1
-    B advance
-paint:
-    MOV R0, R4, LSR #4
-    BL nibble
-    MOV R0, #15
-    AND R0, R4, R0
-    BL nibble
-advance:
-    SUB R6, R6, R11
-    SUB.S R7, R7, R11
-    BNE number
-    B field
-done:
-    MOV R0, #0
-    STRB R0, [R10, #3]
-    HLT
+    B dashboard
 
 ; R8 points at [raster address, zero-terminated ASCII] lists.
 strings:
@@ -233,10 +200,6 @@ letters:
     B letters
 end_list:
     POP {PC}
-nibble:
-    MOV R1, #digits
-    ADDA R1, R1, R0
-    LDRB R0, [R1]
 glyph:
     MOV R1, #font
     MOV R0, R0, LSL #4
@@ -317,17 +280,17 @@ wipe:
     POP {PC}
 home:
     MOV R1, #0
+    STRB R1, [R10, #10]
     STRB R1, [R10, #1]
     LDRB R1, [R10]
     MOV.S R1, R1
-    MOV.EQ R1, #13
+    LDRB.EQ R1, [R10, #4]
     MOV.NE R1, #0
     STRB R1, [R10, #2]
     STRB R1, [R10, #5]
     RET
 
-; 40 square cells per row. The diagnostic page owns the top thirteen lines. A full log
-; wraps in place so that it never scrolls the status registers off screen.
+; 40 square cells per row. The caller selects the first log row.
 tty:
     PUSH {LR}
     LDRB R1, [R10]
@@ -389,6 +352,7 @@ formfeed:
 newline:
     ADD R6, R6, R11
     CMP R6, #22, R1
+    STRB.CS R11, [R10, #10]
     LDRB.CS R6, [R10, #5]
     STRB R6, [R10, #2]
     MOV R4, #0
@@ -417,8 +381,78 @@ position:
     ADDA R5, R5, R1
     RET
 
+; Reuse the oldest physical row while consuming one FIFO. On flush, rotate
+; the visible log once, regardless of how many newlines arrived this scan.
+scroll:
+    LDRB R8, [R10, #10]
+    MOV.S R8, R8
+    BEQ no_scroll
+    PUSH {R0,R1,R2,R3,R4,R5,LR}
+    MOV R0, #0
+    STRB R0, [R10, #10]
+    LDRB R6, [R10, #5]
+    LDRB R7, [R10, #2]
+    CMP R7, #21, R1
+    BEQ settle
+    BL reverse
+    LDRB R6, [R10, #2]
+    ADD R6, R6, R11
+    MOV R7, #21
+    BL reverse
+    LDRB R6, [R10, #5]
+    MOV R7, #21
+    BL reverse
+settle:
+    MOV R7, #21
+    STRB R7, [R10, #2]
+    POP {R0,R1,R2,R3,R4,R5,PC}
+no_scroll:
+    RET
+
+; Three reversals implement the row rotation without a shadow raster.
+reverse:
+    PUSH {LR}
+swap_rows:
+    CMP R6, R7
+    BCS swapped
+    MOV R4, #0
+    BL position
+    MOV R8, R5
+    MOV R3, R6
+    MOV R6, R7
+    BL position
+    MOV R6, R3
+    MOV R3, #80
+    MOV R4, #16
+swap_words:
+    LDR R0, [R5, #0]
+    LDR R1, [R8, #0]
+    STR R0, [R8, #0]
+    STR R1, [R5, #0]
+    LDR R0, [R5, #4]
+    LDR R1, [R8, #4]
+    STR R0, [R8, #4]
+    STR R1, [R5, #4]
+    LDR R0, [R5, #8]
+    LDR R1, [R8, #8]
+    STR R0, [R8, #8]
+    STR R1, [R5, #8]
+    LDR R0, [R5, #12]
+    LDR R1, [R8, #12]
+    STR R0, [R8, #12]
+    STR R1, [R5, #12]
+    ADDA R5, R5, R4
+    ADDA R8, R8, R4
+    SUB.S R3, R3, R11
+    BNE swap_words
+    ADD R6, R6, R11
+    SUB R7, R7, R11
+    B swap_rows
+swapped:
+    POP {PC}
+
 ; 12h register packet. Check both bytes before touching any pixel.
-video:
+decode_video:
     LDRH R0, [R9]
     LDRH R1, [R9, #2]
     LDRH R2, [R9, #4]
@@ -426,42 +460,53 @@ video:
     MOV R4, #8
     ADDA R9, R9, R4
     MOV.S R4, R0, LSR #8
-    BNE next
+    BNE bad_packet
     CMP R0, #6, R4
-    BHI next
+    BHI bad_packet
     CMP R0, #2, R4
-    BHI plot
-    BL select_page
-    B next
-plot:
+    BLS span_ok
     CMP R0, #5, R4
     MOV.CC R3, R1
     MOV.S R4, R2, LSR #9
-    BNE next
+    BNE bad_packet
     MOV.S R4, R2, LSR #8
     BEQ row_ok
     MOV R4, #255
     AND R4, R2, R4
     CMP R4, #104, R5
-    BCS next
+    BCS bad_packet
 row_ok:
     MOV.S R4, R1, LSR #10
-    BNE next
+    BNE bad_packet
     MOV.S R4, R3, LSR #10
-    BNE next
+    BNE bad_packet
     MOV R4, R1, LSR #3
     MOV R5, R3, LSR #3
     CMP R5, #80, R6
-    BCS next
+    BCS bad_packet
     CMP R4, R5
-    BHI next
+    BHI bad_packet
     MOV R8, #7
     AND R1, R1, R8
     AND R3, R3, R8
     BNE span_ok
     CMP R1, R3
-    BHI next
+    BHI bad_packet
 span_ok:
+    RET
+bad_packet:
+    MOV R0, #255
+    RET
+video:
+    BL decode_video
+    CMP R0, #6, R7
+    BHI next
+    CMP R0, #2, R7
+    BHI plot
+    BL select_page
+    B next
+plot:
+    BL scroll
     MOV R8, #2
     STRB R8, [R10]
     AND R0, R0, R11

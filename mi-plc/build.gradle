@@ -44,7 +44,7 @@ tasks.register('cliJar', Jar) {
 tasks.named('processTestResources') {
     mustRunAfter 'generatePlcIsa'
     from(rootProject.file('docs/plc-asm.md')) { into 'isa' }
-    from('examples') { include 'drain.*', 'drain32.mcasm'; into 'examples' }
+    from('examples') { include 'drain.*', 'drain32.mcasm', 'boot.c', 'scroll.c'; into 'examples' }
     from(rootProject.file('mi-machines/src/test/resources/plc/m6')) {
         include '**/*.mipl', 'benchmarks/index.txt'
         into 'plc/m6'
