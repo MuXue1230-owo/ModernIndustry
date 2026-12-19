@@ -1,6 +1,6 @@
 package io.github.muxue1230.mi.machines.control.plc;
 
-import io.github.muxue1230.mi.machines.control.plc.PlcProgram.*;
+import io.github.muxue1230.mi.plc.frontend.ParsedProgram.*;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 

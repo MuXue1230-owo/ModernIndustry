@@ -2,6 +2,8 @@ package io.github.muxue1230.mi.machines.control.plc;
 
 import io.github.muxue1230.mi.core.nbt.LongTextNbt;
 import io.github.muxue1230.mi.machines.gui.ProgramTransferPayloads;
+import io.github.muxue1230.mi.plc.frontend.ParsedProgram;
+import io.github.muxue1230.mi.plc.frontend.ProgramText;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtAccounter;
 import net.minecraft.nbt.NbtIo;
@@ -18,6 +20,25 @@ import java.util.zip.Deflater;
 import static org.junit.jupiter.api.Assertions.*;
 
 class ProgramPackageTest {
+    @Test
+    void gameKeepsDiagnosticLocationsLibraryNamesAndTranslationArguments() {
+        String source = "#@use 库甲\n#@use 库乙\n  SCAN 55\n";
+        ParsedProgram.LibraryResolver resolver = name -> "库甲".equals(name)
+                ? new ParsedProgram.LibrarySource("FUNCTION f : REAL\n  f := 3非法;\nEND_FUNCTION", true) : null;
+        var game = PlcProgram.parse(source, resolver::resolve);
+        var offline = ParsedProgram.compile(source, resolver);
+        assertEquals(List.of("库乙"), game.unresolvedUses());
+        assertEquals(offline.diagnostics(), game.diagnostics());
+        assertEquals(2, game.errors().size());
+        assertEquals("库甲", game.diagnostics().getFirst().source());
+        assertEquals(2, game.errors().getFirst().line());
+        assertEquals(io.github.muxue1230.mi.core.gui.MiText.key("mi.error.unknown_unit", "3非法"),
+                game.errors().getFirst().message());
+        assertEquals(3, game.errors().getLast().line());
+        assertEquals(8, game.diagnostics().getLast().column());
+        assertEquals(ProgramText.MAX_LENGTH, io.github.muxue1230.mi.machines.control.ProgramCardItem.MAX_LENGTH);
+    }
+
     @Test
     void parsesHeaderBindsParamsAndLicense() {
         String src = """

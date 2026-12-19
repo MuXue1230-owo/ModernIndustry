@@ -3,7 +3,7 @@ package io.github.muxue1230.mi.machines.control.plc.vm;
 import io.github.muxue1230.mi.machines.control.plc.PlcCpuProfiles;
 import io.github.muxue1230.mi.machines.control.plc.PlcHardware;
 import io.github.muxue1230.mi.machines.control.plc.PlcProgram;
-import io.github.muxue1230.mi.machines.control.plc.PlcProgram.*;
+import io.github.muxue1230.mi.plc.frontend.ParsedProgram.*;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;

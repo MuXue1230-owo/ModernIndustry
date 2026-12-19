@@ -20,7 +20,7 @@ import java.util.List;
  */
 public class ProgramCardItem extends Item {
     /** 程序文本上限（字符），和界面编辑器一致量级，防止卡片撑爆数据包。 */
-    public static final int MAX_LENGTH = 32_000;
+    public static final int MAX_LENGTH = io.github.muxue1230.mi.plc.frontend.ProgramText.MAX_LENGTH;
 
     public ProgramCardItem(Properties properties) {
         super(properties);

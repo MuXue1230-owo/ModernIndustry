@@ -664,11 +664,7 @@ public class PlcBlock extends Block implements EntityBlock {
         }
 
         private void applyPackageParams() {
-            Map<String, Double> resolved = new java.util.LinkedHashMap<>();
-            for (ProgramPackage.ParamSpec p : pkg.params()) {
-                resolved.put(p.name(), paramOverrides.getOrDefault(p.name(), p.defaultValue()));
-            }
-            vm.setConstants(resolved);
+            vm.setConstants(pkg.resolveParams(paramOverrides));
         }
 
         private void validateBindings() {
@@ -1138,10 +1134,14 @@ public class PlcBlock extends Block implements EntityBlock {
             paramOverrides.forEach(pTag::putDouble);
             meta.put("params", pTag);
             net.minecraft.nbt.ListTag errList = new net.minecraft.nbt.ListTag();
-            for (PlcProgram.Error e : program.errors()) {
+            for (int i = 0; i < program.diagnostics().size(); i++) {
+                var d = program.diagnostics().get(i);
                 CompoundTag et = new CompoundTag();
-                et.putInt("line", e.line());
-                et.putString("msg", e.message());
+                et.putString("source", d.source());
+                et.putInt("line", d.line());
+                et.putInt("column", d.column());
+                et.putInt("end_column", d.endColumn());
+                et.putString("msg", program.errors().get(i).message());
                 errList.add(et);
             }
             meta.put("errors", errList);
@@ -1182,10 +1182,11 @@ public class PlcBlock extends Block implements EntityBlock {
             if (!pendingProgram.isEmpty()) {
                 out.line(Component.translatable("mi.plc.pending_migration").withStyle(ChatFormatting.GOLD));
             }
-            int n = 0;
-            for (PlcProgram.Error e : program.errors()) {
-                if (n++ >= 4) break;
-                out.line(Component.translatable("mi.basic_controller.error", e.line(), io.github.muxue1230.mi.core.gui.MiText.of(e.message())).withStyle(ChatFormatting.RED));
+            for (int i = 0; i < Math.min(4, program.diagnostics().size()); i++) {
+                var d = program.diagnostics().get(i);
+                String prefix = d.source().isEmpty() ? "" : d.source() + " ";
+                out.line(Component.translatable("mi.plc.source_error", prefix, d.line(), d.column(),
+                        io.github.muxue1230.mi.core.gui.MiText.of(program.errors().get(i).message())).withStyle(ChatFormatting.RED));
             }
             if (!missing.isEmpty()) out.line(Component.translatable("mi.basic_controller.missing", String.join(", ", missing)).withStyle(ChatFormatting.GOLD));
             for (Map.Entry<String, Double> e : vm.forced().entrySet()) {

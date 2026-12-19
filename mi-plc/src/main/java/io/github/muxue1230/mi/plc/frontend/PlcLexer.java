@@ -8,7 +8,7 @@ import java.util.Locale;
 public final class PlcLexer {
     public enum Kind { NUM, ID, STR, SYM, END }
 
-    public record Token(Kind kind, String text, double num, int col) {
+    public record Token(Kind kind, String text, double num, int col, int end) {
         public boolean is(String s) {
             return (kind == Kind.SYM || kind == Kind.ID) && text.equalsIgnoreCase(s);
         }
@@ -30,6 +30,11 @@ public final class PlcLexer {
     }
 
     public static List<Token> lex(String source, int lineNumber, String line) {
+        return lex(new SourceUnit.Line(source, lineNumber, line, null));
+    }
+
+    static List<Token> lex(SourceUnit.Line input) {
+        String line = input.text();
         List<Token> out = new ArrayList<>();
         int i = 0, n = line.length();
         while (i < n) {
@@ -46,7 +51,7 @@ public final class PlcLexer {
                 try {
                     v = Double.parseDouble(line.substring(start, i).replace("_", ""));
                 } catch (NumberFormatException e) {
-                    throw new SyntaxException(source, lineNumber, start + 1, "mi.error.expected_number", line.substring(start, i));
+                    throw input.error(start, i, "mi.error.expected_number", line.substring(start, i));
                 }
                 // 时间字面量：500ms、5s、2m、1h → 秒
                 int j = i;
@@ -59,20 +64,20 @@ public final class PlcLexer {
                     case "h" -> { v *= 3600; i = j; }
                     case "t", "tick", "ticks" -> { v /= 20; i = j; }
                     case "" -> {}
-                    default -> throw new SyntaxException(source, lineNumber, start + 1, "mi.error.unknown_unit", line.substring(start, j));
+                    default -> throw input.error(start, j, "mi.error.unknown_unit", line.substring(start, j));
                 }
-                out.add(new Token(Kind.NUM, line.substring(start, i), v, start));
+                out.add(new Token(Kind.NUM, line.substring(start, i), v, start, i));
                 continue;
             }
             if (Character.isLetter(c) || c == '_') {
                 while (i < n && (Character.isLetterOrDigit(line.charAt(i)) || line.charAt(i) == '_')) i++;
-                out.add(new Token(Kind.ID, line.substring(start, i), 0, start));
+                out.add(new Token(Kind.ID, line.substring(start, i), 0, start, i));
                 continue;
             }
             if (c == '"' || c == '\'') {
                 int j = line.indexOf(c, i + 1);
-                if (j < 0) throw new SyntaxException(source, lineNumber, start + 1, "mi.error.unclosed_string");
-                out.add(new Token(Kind.STR, line.substring(i + 1, j), 0, start));
+                if (j < 0) throw input.error(start, n, "mi.error.unclosed_string");
+                out.add(new Token(Kind.STR, line.substring(i + 1, j), 0, start, j + 1));
                 i = j + 1;
                 continue;
             }
@@ -80,7 +85,7 @@ public final class PlcLexer {
                 int j = i;
                 while (j < n && line.charAt(j) == '-') j++;
                 if (j < n && line.charAt(j) == '>') {
-                    out.add(new Token(Kind.SYM, "->", 0, start));
+                    out.add(new Token(Kind.SYM, "->", 0, start, j + 1));
                     i = j + 1;
                     continue;
                 }
@@ -91,7 +96,7 @@ public final class PlcLexer {
             }
             String two = i + 1 < n ? line.substring(i, i + 2) : "";
             if (two.equals(":=") || two.equals("..") || two.equals("<>") || two.equals("<=") || two.equals(">=") || two.equals("!=") || two.equals("==")) {
-                out.add(new Token(Kind.SYM, two.equals("!=") ? "<>" : two.equals("==") ? "=" : two, 0, start));
+                out.add(new Token(Kind.SYM, two.equals("!=") ? "<>" : two.equals("==") ? "=" : two, 0, start, i + 2));
                 i += 2;
                 continue;
             }
@@ -103,18 +108,18 @@ public final class PlcLexer {
                     case '）' -> ")";
                     default -> String.valueOf(c);
                 };
-                out.add(new Token(Kind.SYM, s, 0, start));
+                out.add(new Token(Kind.SYM, s, 0, start, i + 1));
                 i++;
                 continue;
             }
             if (c == ':') {
-                out.add(new Token(Kind.SYM, ":", 0, start));
+                out.add(new Token(Kind.SYM, ":", 0, start, i + 1));
                 i++;
                 continue;
             }
-            throw new SyntaxException(source, lineNumber, start + 1, "mi.error.unknown_char", c);
+            throw input.error(start, start + 1, "mi.error.unknown_char", c);
         }
-        out.add(new Token(Kind.END, "", 0, n));
+        out.add(new Token(Kind.END, "", 0, n, n));
         return out;
     }
 }

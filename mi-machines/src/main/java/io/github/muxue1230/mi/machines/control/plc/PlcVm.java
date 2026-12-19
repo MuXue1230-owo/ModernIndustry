@@ -1,6 +1,6 @@
 package io.github.muxue1230.mi.machines.control.plc;
 
-import io.github.muxue1230.mi.machines.control.plc.PlcProgram.Step;
+import io.github.muxue1230.mi.plc.frontend.ParsedProgram.Step;
 import io.github.muxue1230.mi.machines.control.plc.vm.PlcBytecode;
 import io.github.muxue1230.mi.machines.control.plc.vm.PlcBytecode.FbDesc;
 import io.github.muxue1230.mi.machines.control.plc.vm.PlcBytecode.SfcStep;

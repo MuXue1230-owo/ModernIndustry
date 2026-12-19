@@ -4,6 +4,8 @@ import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonObject;
 import io.github.muxue1230.mi.machines.control.plc.vm.PlcCompiler;
+import io.github.muxue1230.mi.plc.frontend.ParsedProgram;
+import io.github.muxue1230.mi.plc.frontend.ProgramText;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
@@ -91,11 +93,24 @@ class M6BaselineTest {
             hashes.put(name, digest(lib));
         }
         var program = PlcProgram.parse(text, name -> new PlcProgram.LibrarySource(libraries.get(name), true));
+        var offline = ParsedProgram.compile(text, name -> new ParsedProgram.LibrarySource(libraries.get(name), true));
+        assertEquals(offline.networks(), program.networks(), file);
+        assertEquals(offline.steps(), program.steps(), file);
+        assertEquals(offline.transitions(), program.transitions(), file);
+        assertEquals(offline.functions(), program.functions(), file);
+        assertEquals(offline.functionBlocks(), program.functionBlocks(), file);
+        assertEquals(offline.tasks(), program.tasks(), file);
+        assertEquals(offline.unresolvedUses(), program.unresolvedUses(), file);
+        assertEquals(offline.usesExternalRom(), program.usesExternalRom(), file);
+        var header = ProgramText.parse(text);
+        assertEquals(header.name(), pkg.name(), file);
+        assertEquals(header.uses(), pkg.uses(), file);
+        assertEquals(header.binds(), pkg.binds(), file);
+        assertEquals(header.params(), pkg.params(), file);
         assertTrue(program.errors().isEmpty(), file + " " + program.errors());
         assertTrue(program.unresolvedUses().isEmpty(), file);
-        Map<String, Double> constants = new TreeMap<>();
-        for (var param : pkg.params()) constants.put(param.name(), param.defaultValue());
-        if (file.equals("boundary/binding.mipl")) constants.put("SP", 700.0);
+        Map<String, Double> overrides = file.equals("boundary/binding.mipl") ? Map.of("SP", 700.0) : Map.of();
+        Map<String, Double> constants = new TreeMap<>(pkg.resolveParams(overrides));
         List<Run> runs = new ArrayList<>();
         for (var isa : PlcHardware.Isa.values()) {
             PlcVm vm = new PlcVm();

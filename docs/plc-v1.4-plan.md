@@ -12,8 +12,8 @@
 
 | 现状与依据 | 对应改动 | 用什么验证 |
 |---|---|---|
-| [根构建](../build.gradle) 给所有子项目应用 ModDev，除 NeoForge 外都接入 NeoForm。[平台打包](../mi-neoforge/build.gradle) 手列 commonProjects | 单独给 mi-plc 配置 Java 21。开发加载、合并 JAR 和 CI 都要显式接入。mi-core 不引用 mi-plc | 不带 Minecraft 的 JVM 能编译并运行样例。发布 JAR 能启动且不依赖测试类 |
-| [PlcLexer](../mi-machines/src/main/java/io/github/muxue1230/mi/machines/control/plc/PlcLexer.java) 和 [PlcProgram](../mi-machines/src/main/java/io/github/muxue1230/mi/machines/control/plc/PlcProgram.java) 用全限定名调用 MiText，后者还直接解析 ProgramPackage。ProgramPackage 依赖具体设备类和 ProgramCardItem | 拆出纯文本包、库解析接口、源码位置和诊断参数。设备识别、资源重载、翻译、PlcDiagram 的 NBT 序列化留在宿主 | 无头文本、中文、错误定位、库缺失、绑定次序和参数覆盖逐项对照 |
+| [根构建](../build.gradle) 让 [mi-plc](../mi-plc/build.gradle) 单独运行 Java 21，其他通用模块接入 NeoForm。[平台打包](../mi-neoforge/build.gradle) 手列 commonProjects | 保持开发加载、合并 JAR 和 CI 模块矩阵一致。mi-core 不引用 mi-plc | 不带 Minecraft 的 JVM 能编译并运行样例。发布 JAR 能启动且不依赖测试类 |
+| [PlcLexer](../mi-plc/src/main/java/io/github/muxue1230/mi/plc/frontend/PlcLexer.java)、[ParsedProgram](../mi-plc/src/main/java/io/github/muxue1230/mi/plc/frontend/ParsedProgram.java) 和 [ProgramText](../mi-plc/src/main/java/io/github/muxue1230/mi/plc/frontend/ProgramText.java) 位于 mi-plc | 游戏入口 [PlcProgram](../mi-machines/src/main/java/io/github/muxue1230/mi/machines/control/plc/PlcProgram.java) 适配 MiText，设备识别、资源重载及 PlcDiagram 序列化留在宿主 | 无头文本、中文、错误定位、库缺失、绑定次序和参数覆盖逐项对照 |
 | [PlcVm](../mi-machines/src/main/java/io/github/muxue1230/mi/machines/control/plc/PlcVm.java) 执行 PlcCompiler 生成的栈字节码。M5e 区分周期和展开权重。基础控制器另走 ControlProgram.run | 双后端分别生成机器码。基础控制器规则也降到同一 IR，由内置硬件执行。旧 AST 解释器 LegacyPlcVm 与 M6 栈 VM 分别留作测试参考 | PlcBytecodeParityTest、ControlProgramTest、PlcSubroutineTest、PlcBackgroundTaskTest 和独立参考向量 |
 | [PlcHardware](../mi-machines/src/main/java/io/github/muxue1230/mi/machines/control/plc/PlcHardware.java) 用条数和格数计容量，PlcCpuProfiles 同时维护 byId 和 byIsa，按 ISA 查表时 RISC/CISC 默认选 II | 改为按具体型号和版本锁定同一份不可变 profile。条数、格数、周期和字节分开记录 | 同 ISA 的 II、III 分别重载，整批坏表回退，扫描中途换表或换 CPU 不混用 |
 | [PlcBlock.PlcBlockEntity](../mi-machines/src/main/java/io/github/muxue1230/mi/machines/control/plc/PlcBlock.java) 在 tick 中调用 vm.scan，WorldIo 直接读写设备、执行命令，断连可返回 NaN。[PlcContext](../mi-api/src/main/java/io/github/muxue1230/mi/api/plc/PlcContext.java) 暴露 ServerLevel 和 CompoundTag | 由服务器主线程冻结输入、授权及提交。断连状态独立于数值。旧 PlcContext 只在主线程构造，禁止传入计算线程 | 同一输入用直跑、并行、乱序完成三种方式回放，比较输出、故障、订单和物品 |
@@ -49,6 +49,8 @@ mi-neoforge  游戏事件、物品组件适配、网络、界面、Create、Game
 
 **1A 已落地**　[M6 样本清单与回放方法](../mi-machines/src/test/resources/plc/m6/README.md)覆盖六份内置示例、12 个基准、11 个边界程序和一个外部库。三种 M6 型号共 177 次扫描。四项 M6FixtureGameTests 读回八份真实 SNBT，分别检查运行状态、空片写入、库片拔出和模板物品数。
 
+**1B、1C**　`:mi-plc:test` 校验编译及运行类路径，并用 JDK 的 jdeps 递归检查可达 API 类型。离线测试编译真实源码，宿主测试比较语法树、元数据、诊断和 M6 轨迹。主程序与库分别定位，行列从 1 起算，列为 UTF-16 偏移，结束列为排他上界。程序包仍按 M6 的版本读写，执行器切换留在后续批次。
+
 | 顺序 | 交付 | 验收证据 |
 |---|---|---|
 | 1A | 在现有 GameTest 通过真实的物品组件、方块实体和模板保存路径采样，提取六份内置 `.mipl`、12 个基准和边界程序。建议放在 `mi-machines/src/test/resources/plc/m6/`，按用途分目录 | 清单记录生成提交、版本、输入、芯片、库、每扫描期望、物品计数和样本摘要。普通 PLC、中控、基础控制器、未成型控制器及无 ROM 均可读回 |
@@ -62,7 +64,7 @@ mi-neoforge  游戏事件、物品组件适配、网络、界面、Create、Game
 
 1. 依据[合并技术表](plc-v1.4-reference.md)和第 6 节的逐指令验证项，建立可机器读取的编码表，同源生成汇编、解码和手册。分别测试 RISC 定长 4 B、PC+4 字偏移、24 位地址及伪指令，CISC 1–7 B、下一指令字节偏移、0x0F 扩展、0x60–6B 勘误、Mod=11 的 RM=4。核对两套传参、寄存器保存、返回、栈对齐和故障约定。
 2. `.mrasm → .mrobj` 和 `.mcasm → .mcobj` 各自链接。拒跨 ISA 调用、重定位溢出、未定义符号、低模式越界。FAT 允许互斥 TEXT 共用目标地址，禁止文件载荷重叠。无法共享数据布局时输出两个单目标。
-3. 实现 24 位小端稀疏总线和逐段装载。按合并技术表第 5 节 建区间测试表，覆盖首尾字节、跨区、环绕、未安装介质、只读、不可执行和 MMIO 宽度与对齐。先验证整个访问再产生副作用。CISC Mode 0/1 不可访问扩展区。
+3. 实现 24 位小端稀疏总线和逐段装载。按合并技术表第 5 节建区间测试表，覆盖首尾字节、跨区、环绕、未安装介质、只读、不可执行和 MMIO 宽度与对齐。先验证整个访问再产生副作用。CISC Mode 0/1 不可访问扩展区。
 4. 主头 bit6 必须为一，bit4 必须为零，bit5 仅覆盖声明的可写用户数据。TEXT 段 bit0 保留为零，非 TEXT 段 bit0 为 DeadbandEligible。段数 1–64，元数据长度 `24 + 16 × count` B。逐项验证十类段、BSS、元数据、FAT、入口和实际介质长度。CRC-16/CCITT-FALSE 在校验字段置零后覆盖 imageBytes，排除片尾填充。标准向量 `123456789 → 0x29B1`。用独立手制字节样本交叉验证读写，旧无标记镜像只允许显式离线转换。
 
 **退出条件**　两种汇编均能往返，正反例逐条落盘，损坏镜像拒绝且内存、输出与原片不变。保留对象、链接图、最终镜像及诊断位置供 IC-3 回放。
@@ -192,7 +194,7 @@ EEPROM 保留字段按 16 B 页提交，每 20 tick 检查一次。先按字段�
 
 ## 7. 开工时怎样复核基线
 
-本地 M6 提交 `74322a8`。Java 21，Minecraft 1.21.1，NeoForge 21.1.268，Create 6.0.11。当前分支的模组版本为 0.3.1，mi-api 0.7.0。Windows 下单模块独立运行测试，避免 Gradle 9.2.1 的测试进程退出等待。两套 GameTest 共用运行目录，顺序执行。
+本地 M6 提交 `74322a8`。Java 21，Minecraft 1.21.1，NeoForge 21.1.268，Create 6.0.11。M6 基线的模组版本为 0.3.1，mi-api 0.7.0。IC-1B 起新增实验性诊断类型，mi-api 开发版本为 0.8.0。Windows 下单模块独立运行测试，避免 Gradle 9.2.1 的测试进程退出等待。两套 GameTest 共用运行目录，顺序执行。
 
 ```powershell
 .\tools\test-modules.ps1

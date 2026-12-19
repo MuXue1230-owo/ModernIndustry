@@ -27,7 +27,7 @@ class OfflineFrontendTest {
     @Test
     void reportsSourceLocationAndArgumentsWithoutTranslation() {
         var ex = assertThrows(SyntaxException.class, () -> PlcLexer.lex("温控库", 7, "  温度 := 42zz"));
-        assertEquals(new PlcDiagnostic("温控库", 7, 9, "mi.error.unknown_unit", List.of("42zz")), ex.diagnostic());
+        assertEquals(new PlcDiagnostic("温控库", 7, 9, 13, "mi.error.unknown_unit", List.of("42zz")), ex.diagnostic());
         assertEquals("mi.error.expected_number", assertThrows(SyntaxException.class,
                 () -> PlcLexer.lex("x := 1.2.3")).diagnostic().code());
     }

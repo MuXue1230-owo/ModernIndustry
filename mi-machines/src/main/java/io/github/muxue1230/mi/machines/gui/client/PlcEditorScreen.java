@@ -67,7 +67,10 @@ public class PlcEditorScreen extends Screen {
     private Set<Integer> errorLines() {
         Set<Integer> out = new LinkedHashSet<>();
         ListTag list = meta().getList("errors", Tag.TAG_COMPOUND);
-        for (int i = 0; i < list.size(); i++) out.add(list.getCompound(i).getInt("line"));
+        for (int i = 0; i < list.size(); i++) {
+            var diagnostic = list.getCompound(i);
+            if (diagnostic.getString("source").isEmpty()) out.add(diagnostic.getInt("line"));
+        }
         return out;
     }
 
