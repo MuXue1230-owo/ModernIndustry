@@ -6,6 +6,8 @@ import io.github.muxue1230.mi.plc.bus.Region;
 import io.github.muxue1230.mi.plc.frontend.SourceInfo.Span;
 import io.github.muxue1230.mi.plc.image.Firmware;
 import io.github.muxue1230.mi.plc.image.Section;
+import io.github.muxue1230.mi.plc.image.Mirm;
+import io.github.muxue1230.mi.plc.runtime.ProgramLayout;
 import io.github.muxue1230.mi.plc.ir.MiIr;
 import io.github.muxue1230.mi.plc.ir.MiIr.*;
 import io.github.muxue1230.mi.plc.ir.Scalar;
@@ -68,13 +70,15 @@ abstract class AssemblyBackend {
         String name = "gate_" + gates.size();
         gates.add(new Gate(name, reason, origin));
         export(name);
+        // Consecutive explicit yields must have distinct resume PCs, even with no intervening code.
+        if (reason == Reason.YIELD) line(target.isa() == Target.Isa.RISC ? "NOP" : "MOV AL, AL");
     }
 
     static Map<String, Integer> runtime(Target target) {
         return target.isa() == Target.Isa.RISC ? MaskRom.code(target).exports() : Map.of();
     }
 
-    final NativeProgram build(MiIr ir) {
+    final NativeProgram build(MiIr ir, Map<String, String> libraries) {
         for (var r : ir.routines()) symbols.put(r.name(), r.kind() == Kind.SCAN ? "main" : "sub_" + symbols.size());
         for (var r : ir.routines()) routine(r);
         data(ir);
@@ -90,11 +94,11 @@ abstract class AssemblyBackend {
         if (!floating.isEmpty()) objects.add(SoftFloat.object(target, floating));
         if (!wide.isEmpty()) objects.add(WideInteger.build(target, wide));
         var script = new LinkScript(0, 0, Region.LOW_RAM.base, 0, 0, stack, 0,
-                runtime(target), ir.metadata().sections());
+                runtime(target), List.of());
         var linked = Linker.link(objects, "main", script);
         Map<String, Integer> entries = new LinkedHashMap<>();
         symbols.forEach((name, symbol) -> entries.put(name, linked.exports().get(symbol)));
-        var checkpoints = gates.stream().map(g -> new NativeProgram.Checkpoint(
+        var checkpoints = gates.stream().map(g -> new ProgramLayout.Gate(
                 linked.exports().get(g.symbol), g.reason, g.at)).toList();
         var locations = new ArrayList<LinkedProgram.Location>();
         for (var where : linked.locations()) {
@@ -106,8 +110,19 @@ abstract class AssemblyBackend {
             locations.add(new LinkedProgram.Location(where.address(), where.end(), span.source(),
                     new ObjectFile.Line(where.line().offset(), span.line(), span.column(), span.endColumn())));
         }
-        var program = new LinkedProgram(target, extended(ir, linked.firmware()), linked.exports(), locations, linked.stackBottom());
-        return new NativeProgram(program, source, object.size(ObjectFile.Segment.TEXT), entries, checkpoints, ir);
+        var layout = new ProgramLayout(ir.scanTicks(), object.size(ObjectFile.Segment.TEXT), ir.symbols(),
+                ir.arrays(), ir.tasks(), ir.commands(), entries, checkpoints, libraries);
+        var raw = extended(ir, linked.firmware());
+        var sections = new ArrayList<>(raw.sections());
+        if (ir.metadata().fields().stream().anyMatch(f -> f.deadband())) {
+            sections.replaceAll(s -> s.type() == Section.Type.RETAIN_INIT
+                    ? new Section(s.type(), 1, s.address(), s.size(), s.bytes()) : s);
+        }
+        sections.addAll(ir.metadata().sections());
+        var firmware = layout.attach(Firmware.of(raw.flags(), raw.minRamBytes(), sections), target.isa());
+        Mirm.write(firmware);
+        var program = new LinkedProgram(target, firmware, linked.exports(), locations, linked.stackBottom());
+        return new NativeProgram(program, source, layout, ir);
     }
 
     private void routine(Routine r) {

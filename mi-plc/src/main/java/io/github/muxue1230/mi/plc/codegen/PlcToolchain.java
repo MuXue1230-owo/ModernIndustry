@@ -10,6 +10,12 @@ import io.github.muxue1230.mi.plc.ir.IrCompiler;
 import io.github.muxue1230.mi.plc.ir.MiIr;
 import io.github.muxue1230.mi.plc.link.*;
 
+import io.github.muxue1230.mi.plc.runtime.Binary;
+import io.github.muxue1230.mi.plc.runtime.ProgramLayout;
+import io.github.muxue1230.mi.plc.image.Mirm;
+
+import java.nio.charset.StandardCharsets;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -27,17 +33,28 @@ public final class PlcToolchain {
         if (!language.accepts(target)) throw new BuildException("asm.target", language.id(), target.isa().name());
         if (language.assembly()) return assemble(target, "program." + language.extension(), source, Metadata.EMPTY);
         if (language == SourceLanguage.BASIC) return generate(target, IrCompiler.basic(source, 10, points));
-        var parsed = ParsedProgram.compile(source, libraries);
+        Map<String, String> external = new LinkedHashMap<>();
+        var parsed = ParsedProgram.compile(source, name -> {
+            var library = libraries.resolve(name);
+            if (library != null && library.externalRom() && library.source() != null) {
+                external.put(name, Binary.digest(library.source().getBytes(StandardCharsets.UTF_8)));
+            }
+            return library;
+        });
         var constants = ProgramText.parse(source).resolveParams(parameters);
-        return generate(target, IrCompiler.compile(parsed, points, constants));
+        return generate(target, IrCompiler.compile(parsed, points, constants), external);
     }
 
     public static NativeProgram generate(Target target, MiIr program) {
+        return generate(target, program, Map.of());
+    }
+
+    private static NativeProgram generate(Target target, MiIr program, Map<String, String> libraries) {
         AssemblyBackend emitter = switch (target.isa()) {
             case RISC -> new RiscBackend(target, program);
             case CISC -> new CiscBackend(target);
         };
-        return emitter.build(program);
+        return emitter.build(program, libraries);
     }
 
     public static NativeProgram assemble(Target target, String file, String source, Metadata metadata) {
@@ -45,7 +62,20 @@ public final class PlcToolchain {
         var object = Assembler.assemble(target, file, code);
         var script = new LinkScript(0, 0, 0, 0, 0, 16, 0, AssemblyBackend.runtime(target), metadata.sections());
         var program = Linker.link(List.of(object), "main", script);
-        return new NativeProgram(program, code, object.size(ObjectFile.Segment.TEXT),
-                Map.of("scan", program.exports().get("main")), List.of(), null);
+        return new NativeProgram(program, code, ProgramLayout.read(program.firmware(), target.isa(), metadata), null);
+    }
+
+    private static LinkedProgram executable(LinkedProgram p) {
+        return new LinkedProgram(p.target(), ProgramLayout.withoutDirectory(p.firmware()), p.exports(),
+                p.locations(), p.stackBottom());
+    }
+
+    public static Linker.Fat pack(NativeProgram risc, NativeProgram cisc) {
+        var pair = Linker.pack(executable(risc.linked()), executable(cisc.linked()));
+        var fw = pair.firmware();
+        if (risc.ir() != null) fw = risc.layout().attach(fw, Target.Isa.RISC);
+        if (cisc.ir() != null) fw = cisc.layout().attach(fw, Target.Isa.CISC);
+        Mirm.write(fw);
+        return new Linker.Fat(risc.linked(), cisc.linked(), fw);
     }
 }

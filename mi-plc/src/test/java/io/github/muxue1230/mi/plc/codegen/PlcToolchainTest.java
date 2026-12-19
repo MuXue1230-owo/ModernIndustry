@@ -44,6 +44,7 @@ class PlcToolchainTest {
     }
 
     static void scan(Bios bios, NativeProgram program, int i, Map<String, Double> input) {
+        assertEquals(program.layout(), bios.layout());
         Processor cpu = bios.cpu();
         int ticks = program.ir() == null ? 4 : program.ir().scanTicks();
         bios.beginScan(i, (long) ticks * i, ticks * 50);

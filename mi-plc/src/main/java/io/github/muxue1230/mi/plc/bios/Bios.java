@@ -9,6 +9,7 @@ import io.github.muxue1230.mi.plc.image.Loader;
 import io.github.muxue1230.mi.plc.image.Section;
 import io.github.muxue1230.mi.plc.peripheral.Peripherals;
 import io.github.muxue1230.mi.plc.profile.CpuProfiles;
+import io.github.muxue1230.mi.plc.runtime.ProgramLayout;
 
 import java.util.ArrayDeque;
 import java.util.Arrays;
@@ -52,6 +53,7 @@ public final class Bios {
     public record Event(int service, int value) {}
 
     private final Processor cpu;
+    private final ProgramLayout layout;
     private final Peripherals devices;
     private final List<Processor.Step> resetTrace;
     private final byte[] rescue;
@@ -77,6 +79,10 @@ public final class Bios {
     }
 
     private Bios(Loader.Boot boot, Options options) {
+        layout = ProgramLayout.read(boot);
+        if (options == Options.BARE && !layout.libraries().isEmpty()) {
+            throw new ImageException(ImageException.Code.MISSING_LIBRARY, layout.libraries().keySet().toString());
+        }
         rescue = options.rescue;
         cpu = new Processor(boot);
         devices = new Peripherals(cpu, options.first, options.second);
@@ -94,6 +100,7 @@ public final class Bios {
         resetTrace = Bootstrap.reset(cpu);
     }
 
+    public ProgramLayout layout() { return layout; }
     public Processor cpu() { return cpu; }
     public Peripherals devices() { return devices; }
     public List<Processor.Step> resetTrace() { return resetTrace; }
