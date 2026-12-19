@@ -1,0 +1,223 @@
+package io.github.muxue1230.mi.plc.bus;
+
+import io.github.muxue1230.mi.plc.Target;
+
+import java.util.HashMap;
+import java.util.Map;
+import java.util.NavigableMap;
+import java.util.Objects;
+import java.util.TreeMap;
+import java.util.function.IntConsumer;
+import java.util.function.IntSupplier;
+
+import static io.github.muxue1230.mi.plc.bus.Region.*;
+
+/** 24 位物理总线。只分配实际安装的芯片和已映射 ROM 段。访问检查先于计费与副作用。 */
+public final class MemoryBus {
+    public enum Access { FETCH, READ, WRITE }
+
+    public static final class Fault extends RuntimeException {
+        public final int pc;
+        public final long address;
+        public final int bytes;
+        public final Access access;
+
+        private Fault(int pc, long address, int bytes, Access access) {
+            super("FAULT_SEGFAULT pc=" + pc + " address=" + address + " size=" + bytes + " access=" + access);
+            this.pc = pc;
+            this.address = address;
+            this.bytes = bytes;
+            this.access = access;
+        }
+    }
+
+    private record Segment(byte[] data, boolean writable, boolean executable) {}
+    private record Register(int width, int waitCycles, IntSupplier read, IntConsumer write) {}
+
+    private final Target target;
+    private final MemoryLayout layout;
+    private final NavigableMap<Integer, Segment> memory = new TreeMap<>();
+    private final Map<Integer, Register> registers = new HashMap<>();
+    private int pc;
+    private int addressLimit;
+    private long transferCycles;
+    private long waitCycles;
+
+    public MemoryBus(Target target, MemoryLayout layout) {
+        this.target = Objects.requireNonNull(target);
+        this.layout = Objects.requireNonNull(layout);
+        addressLimit = target.addressLimit();
+        allocate(IVT, IVT.size(), false, false);
+        allocate(BIOS, BIOS.size(), false, true);
+        allocate(MASK_ROM, MASK_ROM.size(), false, true);
+        allocate(LOW_RAM, LOW_RAM.size(), true, false);
+        allocate(EXT_RAM, layout.extendedRam(), true, false);
+        allocate(NVRAM, layout.nvramBytes(), true, false);
+        allocate(IO_IN, IO_IN.size(), false, false);
+        allocate(IO_OUT, IO_OUT.size(), true, false);
+    }
+
+    private void allocate(Region region, int size, boolean write, boolean execute) {
+        if (size > 0) memory.put(region.base, new Segment(new byte[size], write, execute));
+    }
+
+    public Target target() { return target; }
+    public MemoryLayout layout() { return layout; }
+
+    /** 由执行器在解码前设置本条指令的起始 PC，用于故障报告。 */
+    public void beginInstruction(int pc) {
+        this.pc = pc;
+        transferCycles = 0;
+        waitCycles = 0;
+    }
+
+    public long transferCycles() { return transferCycles; }
+    public long waitCycles() { return waitCycles; }
+
+    public void setAddressLimit(int limit) {
+        if (target.isa() != Target.Isa.CISC || target.bits() != 32 || limit < 0 || limit > 0xffffff) {
+            throw new IllegalArgumentException("Invalid CR_LIMIT " + limit);
+        }
+        addressLimit = limit;
+    }
+
+    /** POST 映射活跃 TEXT 或 RODATA。物理窗口的空洞始终不可读。 */
+    public void mapRom(int base, byte[] payload, boolean executable) {
+        if (!MemoryLayout.inUserRom(base, payload.length) || !MemoryLayout.reachable(target, base, payload.length)) {
+            throw new IllegalArgumentException("ROM mapping outside target window");
+        }
+        var previous = memory.floorEntry(base);
+        var next = memory.ceilingKey(base);
+        if ((previous != null && previous.getKey() + previous.getValue().data.length > base)
+                || (next != null && base + payload.length > next)) {
+            throw new IllegalArgumentException("Overlapping ROM mapping");
+        }
+        memory.put(base, new Segment(payload.clone(), false, executable));
+    }
+
+    /** 主机提供的固件、启动数据或冻结输入。不允许借此修改已映射的用户 ROM。 */
+    public void initialize(int address, byte[] data) {
+        if (address < 0 || address >= 0x1000000 || data.length == 0) {
+            throw new IllegalArgumentException("Invalid initialization range");
+        }
+        Region region = Region.at(address);
+        var segment = memory.get(region.base);
+        if (region == USER_ROM || region == EXT_ROM || segment == null
+                || address - region.base > segment.data.length - data.length) {
+            throw new IllegalArgumentException("Initialization outside backing store");
+        }
+        System.arraycopy(data, 0, segment.data, address - region.base, data.length);
+    }
+
+    /** 仅声明的宽度可访问。空回调表示禁止对应方向，未实现的扩展卡不登记。 */
+    public void register(int address, int width, int wait, IntSupplier read, IntConsumer write) {
+        Region region = Region.at(address);
+        if (!region.mmio() || !validWidth(width) || !region.contains(address, width)
+                || address % width != 0 || wait < 0 || (read == null && write == null)
+                || (region == PROBE && read != null)) {
+            throw new IllegalArgumentException("Invalid MMIO declaration " + address);
+        }
+        for (int i = address; i < address + width; i++) {
+            if (registers.containsKey(i)) throw new IllegalArgumentException("Overlapping register " + address);
+        }
+        registers.put(address, new Register(width, wait, read, write));
+        // 标记其余字节，阻止随后登记重叠或从内部地址访问。
+        for (int i = 1; i < width; i++) registers.put(address + i, null);
+    }
+
+    private static boolean validWidth(int width) {
+        return width == 1 || width == 2 || width == 4;
+    }
+
+    private static int mask(int width) {
+        return -1 >>> (32 - 8 * width);
+    }
+
+    private int checkedAddress(long address, int size, Access access) {
+        if (size <= 0 || address < 0 || address > addressLimit + 1L - size) {
+            throw new Fault(pc, address, size, access);
+        }
+        return (int) address;
+    }
+
+    private Map.Entry<Integer, Segment> segment(int address, int size, Access access) {
+        var entry = memory.floorEntry(address);
+        if (entry == null || address - entry.getKey() > entry.getValue().data.length - size
+                || (access == Access.WRITE && !entry.getValue().writable)
+                || (access == Access.FETCH && !entry.getValue().executable)) {
+            throw new Fault(pc, address, size, access);
+        }
+        return entry;
+    }
+
+    /** 不触发 MMIO、计费或实际读写。块指令使用此入口一次检查整个普通内存区间。 */
+    public void checkBlock(long address, int bytes, Access access) {
+        Objects.requireNonNull(access);
+        segment(checkedAddress(address, bytes, access), bytes, access);
+    }
+
+    private Register registerFor(int address, int width, Access access) {
+        Register reg = registers.get(address);
+        if (reg == null || reg.width != width || (access == Access.WRITE ? reg.write == null : reg.read == null)) {
+            throw new Fault(pc, address, width, access);
+        }
+        return reg;
+    }
+
+    private void charge(int address, int width, int wait) {
+        transferCycles += Math.ceilDiv(width, target.busBytes()) + (address % width == 0 ? 0 : 1);
+        waitCycles += wait;
+    }
+
+    public int read(long address, int width) {
+        if (!validWidth(width)) throw new Fault(pc, address, width, Access.READ);
+        int a = checkedAddress(address, width, Access.READ);
+        if (a >= SYS.base && a < EXT_1.end) {
+            Register reg = registerFor(a, width, Access.READ);
+            int value = reg.read.getAsInt();
+            charge(a, width, reg.waitCycles);
+            return value & mask(width);
+        }
+        var entry = segment(a, width, Access.READ);
+        charge(a, width, 0);
+        return load(entry.getValue().data, a - entry.getKey(), width);
+    }
+
+    public void write(long address, int width, int value) {
+        if (!validWidth(width)) throw new Fault(pc, address, width, Access.WRITE);
+        int a = checkedAddress(address, width, Access.WRITE);
+        if (a >= SYS.base && a < EXT_1.end) {
+            Register reg = registerFor(a, width, Access.WRITE);
+            reg.write.accept(value & mask(width));
+            charge(a, width, reg.waitCycles);
+            return;
+        }
+        var entry = segment(a, width, Access.WRITE);
+        var data = entry.getValue().data;
+        int offset = a - entry.getKey();
+        for (int i = 0; i < width; i++) data[offset + i] = (byte) (value >>> (8 * i));
+        charge(a, width, 0);
+    }
+
+    /** 取指费用由执行器在知道完整指令长度后统一计算。 */
+    public int fetchWord(long address) {
+        int a = checkedAddress(address, 4, Access.FETCH);
+        if ((a & 3) != 0) throw new Fault(pc, address, 4, Access.FETCH);
+        var entry = segment(a, 4, Access.FETCH);
+        return load(entry.getValue().data, a - entry.getKey(), 4);
+    }
+
+    /** CISC 解码器只按需取指，校验从指令首字节到当前字节没有跨段。 */
+    public int fetchByte(long start, int offset) {
+        if (offset < 0 || offset >= 7) throw new IllegalArgumentException("Invalid instruction offset");
+        int a = checkedAddress(start, offset + 1, Access.FETCH);
+        var entry = segment(a, offset + 1, Access.FETCH);
+        return entry.getValue().data[a - entry.getKey() + offset] & 255;
+    }
+
+    private static int load(byte[] data, int offset, int width) {
+        int value = 0;
+        for (int i = 0; i < width; i++) value |= (data[offset + i] & 255) << (i * 8);
+        return value;
+    }
+}
