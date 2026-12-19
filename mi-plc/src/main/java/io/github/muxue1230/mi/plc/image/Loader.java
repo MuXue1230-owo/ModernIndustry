@@ -5,6 +5,7 @@ import io.github.muxue1230.mi.plc.bus.MemoryBus;
 import io.github.muxue1230.mi.plc.bus.MemoryLayout;
 
 import java.util.Arrays;
+import java.util.function.Consumer;
 import java.util.function.Predicate;
 
 import static io.github.muxue1230.mi.plc.bus.Region.*;
@@ -33,6 +34,13 @@ public final class Loader {
      */
     public static Boot load(Hardware hardware, byte[] media, byte[] committed,
                             Predicate<Firmware> bindings, Predicate<Firmware> libraries) {
+        return load(hardware, media, committed, bindings, libraries, ignored -> {});
+    }
+
+    /** 只有可信的 IO_MAP 可替换主机已有的安全值。此处只提供描述，不执行世界写入。 */
+    public static Boot load(Hardware hardware, byte[] media, byte[] committed,
+                            Predicate<Firmware> bindings, Predicate<Firmware> libraries,
+                            Consumer<Metadata> validated) {
         MemoryLayout layout = hardware.layout();
         if (media == null) throw new ImageException(POST_03_NO_ROM, "No main media");
         Mirm.Parsed parsed = Mirm.parse(media);
@@ -60,6 +68,7 @@ public final class Loader {
         }
         int alignment = target.stackBytes();
         bottom = Math.ceilDiv(bottom, alignment) * alignment;
+        validated.accept(metadata);
         if (!bindings.test(firmware)) throw new ImageException(BINDING_MISMATCH, "IO_MAP");
         if (!libraries.test(firmware)) throw new ImageException(MISSING_LIBRARY, "Library ROM");
 

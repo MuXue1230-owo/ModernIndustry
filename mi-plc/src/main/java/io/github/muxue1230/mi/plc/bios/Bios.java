@@ -1,0 +1,140 @@
+package io.github.muxue1230.mi.plc.bios;
+
+import io.github.muxue1230.mi.api.plc.PlcExpansionCard;
+import io.github.muxue1230.mi.plc.cpu.Processor;
+import io.github.muxue1230.mi.plc.image.Firmware;
+import io.github.muxue1230.mi.plc.image.Hardware;
+import io.github.muxue1230.mi.plc.image.ImageException;
+import io.github.muxue1230.mi.plc.image.Loader;
+import io.github.muxue1230.mi.plc.image.Section;
+import io.github.muxue1230.mi.plc.peripheral.Peripherals;
+
+import java.util.ArrayDeque;
+import java.util.List;
+import java.util.Objects;
+import java.util.function.Predicate;
+
+import static io.github.muxue1230.mi.plc.bus.Region.*;
+
+/** 内置 BIOS。POST 返回可提交的安全输出，宿主在主线程执行提交。 */
+public final class Bios {
+    /** 绑定与库检查只在 POST 调用，绝不交给 CPU。恢复片只能由 13h 服务逐字节读取。 */
+    public record Options(Predicate<Firmware> bindings, Predicate<Firmware> libraries,
+                          byte[] rescue, PlcExpansionCard first, PlcExpansionCard second) {
+        public static final Options BARE = new Options(
+                f -> f.sections().stream().noneMatch(s -> s.type() == Section.Type.IO_MAP), f -> true, null, null, null);
+
+        public Options {
+            Objects.requireNonNull(bindings);
+            Objects.requireNonNull(libraries);
+            if (rescue != null && rescue.length > 262144) throw new IllegalArgumentException("Rescue ROM too large");
+            rescue = rescue == null ? new byte[0] : rescue.clone();
+        }
+
+        @Override public byte[] rescue() { return rescue.clone(); }
+    }
+
+    public record Post(Bios machine, ImageException failure, byte[] outputs) {
+        public Post {
+            if ((machine == null) == (failure == null) || outputs.length != IO_OUT.size()) {
+                throw new IllegalArgumentException("Invalid POST result");
+            }
+            outputs = outputs.clone();
+        }
+
+        @Override public byte[] outputs() { return outputs.clone(); }
+        public boolean ready() { return machine != null; }
+    }
+
+    public record Event(int service, int value) {}
+
+    private final Processor cpu;
+    private final Peripherals devices;
+    private final List<Processor.Step> resetTrace;
+    private final byte[] rescue;
+    private final ArrayDeque<Event> events = new ArrayDeque<>();
+    private int worldTick;
+
+    public static Post post(Hardware hardware, byte[] media) {
+        return post(hardware, media, null, new byte[IO_OUT.size()], Options.BARE);
+    }
+
+    /** 早期失败沿用主机上次校验的 IO_MAP。镜像通过全部布局校验后才准许采用新安全值。 */
+    public static Post post(Hardware hardware, byte[] media, byte[] committed, byte[] safe, Options options) {
+        if (safe.length != IO_OUT.size()) throw new IllegalArgumentException("Wrong output table size");
+        byte[] outputs = safe.clone();
+        try {
+            var boot = Loader.load(hardware, media, committed, options.bindings, options.libraries,
+                    m -> System.arraycopy(m.safeOutputs(), 0, outputs, 0, outputs.length));
+            return new Post(new Bios(boot, options), null, outputs);
+        } catch (ImageException failure) {
+            return new Post(null, failure, outputs);
+        }
+    }
+
+    private Bios(Loader.Boot boot, Options options) {
+        rescue = options.rescue;
+        cpu = new Processor(boot);
+        devices = new Peripherals(cpu, options.first, options.second);
+        cpu.services(this::service);
+        int sys = SYS.base;
+        var bus = cpu.bus();
+        bus.register(sys, 4, 0, () -> worldTick, null);
+        bus.register(sys + 4, 4, 0, cpu::dtMs, null);
+        bus.register(sys + 8, 4, 0, () -> (int) cpu.scan(), null);
+        bus.register(sys + 12, 4, 0, () -> (int) (cpu.scan() >>> 32), null);
+        bus.register(sys + 16, 4, 0, () -> (int) cpu.ticks(), null);
+        bus.register(sys + 20, 4, 0, () -> (int) (cpu.ticks() >>> 32), null);
+        resetTrace = Bootstrap.reset(cpu);
+    }
+
+    public Processor cpu() { return cpu; }
+    public Peripherals devices() { return devices; }
+    public List<Processor.Step> resetTrace() { return resetTrace; }
+
+    public void beginScan(long scan, long tick, int dtMs) {
+        cpu.scanEntry(scan, dtMs);
+        worldTick = (int) tick;
+        cpu.interrupts().latch(1);
+    }
+
+    public List<Event> drainEvents() {
+        var result = List.copyOf(events);
+        events.clear();
+        return result;
+    }
+
+    private void service(Processor processor, int number) {
+        int value = processor.register(0);
+        switch (number) {
+            case 0x10, 0x11 -> {
+                if (events.size() == 256) {
+                    processor.setRegister(0, -1);
+                    return;
+                }
+                events.addLast(new Event(number, value & 255));
+                processor.setRegister(0, 0);
+            }
+            case 0x13 -> processor.setRegister(0, value < 0 || value >= rescue.length ? -1 : rescue[value] & 255);
+            case 0x15 -> processor.setRegister(0, hardware(value));
+            case 0x1a -> processor.setRegister(0, worldTick);
+            case 0x21 -> processor.mailbox(value);
+            default -> processor.trap(number);
+        }
+    }
+
+    private int hardware(int selector) {
+        var hw = cpu.boot().hardware();
+        return switch (selector) {
+            case 0 -> hw.cpu().isa().id;
+            case 1 -> hw.cpu().bits();
+            case 2 -> hw.cpu().fpu() ? 1 : 0;
+            case 3 -> hw.romBytes();
+            case 4 -> cpu.bus().layout().ramBytes();
+            case 5 -> cpu.bus().layout().nvramBytes();
+            case 6 -> rescue.length;
+            case 7 -> (devices.slot(0) == null ? 0 : 1) | (devices.slot(1) == null ? 0 : 2);
+            default -> -1;
+        };
+    }
+}

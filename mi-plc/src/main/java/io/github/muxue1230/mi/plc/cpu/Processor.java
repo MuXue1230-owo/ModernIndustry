@@ -11,6 +11,7 @@ import io.github.muxue1230.mi.plc.risc.RiscWord;
 
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
+import java.util.Map;
 import java.util.Objects;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
@@ -50,6 +51,7 @@ public final class Processor {
     final int sp;
     private final InterruptController irq = new InterruptController();
     private Schedule schedule = STANDARD;
+    private Map<Integer, Integer> commandCosts = Map.of();
     private Services services = (cpu, number) -> { throw new CpuFault.Stop(FAULT_TRAP, -1, number); };
     private LongConsumer advance = ignored -> {};
     private IntConsumer probes = ignored -> {};
@@ -111,6 +113,13 @@ public final class Processor {
     }
 
     public void schedule(Schedule schedule) { this.schedule = Objects.requireNonNull(schedule); }
+    public void commandCosts(Map<Integer, Integer> costs) {
+        var snapshot = Map.copyOf(costs);
+        snapshot.forEach((number, cost) -> {
+            if (number < 0 || number > 65535 || cost < 0) throw new IllegalArgumentException("Invalid command fee");
+        });
+        commandCosts = snapshot;
+    }
     public void services(Services services) { this.services = Objects.requireNonNull(services); }
     public void clock(LongConsumer advance) { this.advance = Objects.requireNonNull(advance); }
     public void probes(IntConsumer probes) { this.probes = Objects.requireNonNull(probes); }
@@ -148,10 +157,18 @@ public final class Processor {
         checkpoint = true;
     }
 
-    void request(int instance, int command, int arg0, int arg1) {
+    /** 同步 BIOS 调用与 CISC HW.MBOX 使用同一份实例和声明表。 */
+    public void mailbox(int instance) { FunctionBlocks.execute(this, 0x0f9c, instance); }
+
+    public void trap(int detail) { throw new CpuFault.Stop(FAULT_TRAP, -1, detail); }
+
+    void request(int instance, int command, int arg0, int arg1, long writeCycles) {
         if (request != null || boot.metadata().mailboxes().stream().noneMatch(m -> m.id() == command)) {
             throw new CpuFault.Stop(FAULT_CAPABILITY, instance, command);
         }
+        int cost = commandCosts.getOrDefault(command, 8);
+        require(cost + writeCycles);
+        chargeExtension(cost);
         request = new Request(instance, command, ++sequence, scan, arg0, arg1);
         halt(true);
     }
@@ -165,6 +182,8 @@ public final class Processor {
                 .putInt(success ? 2 : 3).putInt(value).array());
         request = null;
         flags(RLO, success ? RLO : 0);
+        irq.latch(3);
+        checkpoint = true;
         status = Status.RUNNING;
         return true;
     }

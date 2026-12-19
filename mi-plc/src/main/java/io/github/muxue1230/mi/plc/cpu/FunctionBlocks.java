@@ -28,7 +28,8 @@ public final class FunctionBlocks {
                 || cpu.bus.layout().inNvram((int) address, n * 4))) {
             throw new CpuFault.Stop(FAULT_SEGFAULT, address, n * 4);
         }
-        cpu.require(cpu.bus.estimateBlock(address, 4, n, READ) + cpu.bus.estimateBlock(address, 4, n, WRITE));
+        long writeCycles = cpu.bus.estimateBlock(address, 4, n, WRITE);
+        cpu.require(cpu.bus.estimateBlock(address, 4, n, READ) + writeCycles);
         int[] x = new int[n];
         for (int i = 0; i < n; i++) x[i] = cpu.bus.read(address + 4L * i, 4);
         boolean in = x[0] != 0;
@@ -72,7 +73,7 @@ public final class FunctionBlocks {
             }
             case 0x0f9c -> {
                 if (in) {
-                    cpu.request((int) address, x[2], x[3], x[4]);
+                    cpu.request((int) address, x[2], x[3], x[4], writeCycles);
                     x[0] = x[1] = 0;
                     x[5] = 1;
                 }
