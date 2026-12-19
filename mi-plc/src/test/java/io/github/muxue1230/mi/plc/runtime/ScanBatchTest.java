@@ -1,6 +1,12 @@
 package io.github.muxue1230.mi.plc.runtime;
 
+import io.github.muxue1230.mi.plc.bios.Bios;
+import io.github.muxue1230.mi.plc.codegen.PlcToolchain;
+import io.github.muxue1230.mi.plc.image.Hardware;
+import io.github.muxue1230.mi.plc.profile.CpuModel;
+import io.github.muxue1230.mi.plc.profile.CpuProfiles;
 import org.junit.jupiter.api.Test;
+import java.util.Map;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -154,6 +160,47 @@ class ScanBatchTest {
                 for (int i = 0; i < 32; i++) if (i != 1) assertEquals(i + 2, results.get(i).value());
             } finally {
                 release.countDown();
+            }
+        }
+    }
+
+    @Test void twentyPidLoopsRunOnARealWorkerAndMatchEightSerialScansPerIsa() {
+        var code = new StringBuilder("SCAN 2\n");
+        for (int i = 1; i <= 20; i++) {
+            code.append("p").append(i).append(" := PID(PV := 90, SP := 100, KP := 1, KI := 0.1)\n");
+        }
+        code.append("out := p1.OUT + p20.OUT;\n");
+        var profiles = CpuProfiles.defaults();
+        var main = Thread.currentThread();
+        for (var model : List.of(CpuModel.CISC_2, CpuModel.RISC_3)) {
+            var media = PlcToolchain.compile(model.hardware, code.toString()).image();
+            var reference = new PlcMachine(Bios.post(Hardware.minimum(model.hardware), media).machine(), profiles, false);
+            var original = reference.detached(null, profiles);
+            try (var pool = new ScanBatch<PlcMachine.Scan>(1, POST_NANOS)) {
+                for (int tick = 2; tick <= 16; tick += 2) {
+                    int now = tick;
+                    var cpu = original.detached(null, profiles);
+                    var pending = pool.pre(List.of(new Job<>(new UUID(0, 1), 1, 8192, cancel -> {
+                        if (Thread.currentThread() == main) throw new IllegalStateException("Expected worker");
+                        cpu.bios().cpu().cancellation(cancel);
+                        return cpu.scan(now, Map.of(), profiles);
+                    })));
+                    var serial = reference.scan(now, Map.of(), profiles);
+                    // Fence in the same FIFO. Keep host preemption out of the guest cycle comparison.
+                    var finished = new CountDownLatch(1);
+                    var fence = pool.pre(List.of(new Job<>(new UUID(0, 2), 1, 4096, cancel -> {
+                        finished.countDown();
+                        return serial;
+                    })));
+                    await(finished);
+                    var result = pending.post().getFirst();
+                    assertTrue(result.success(), result::toString);
+                    assertTrue(result.value().success() && result.value().cycles() > DIRECT_LIMIT);
+                    fence.post();
+                    assertEquals(serial, result.value());
+                    assertArrayEquals(reference.save(), cpu.save());
+                    original = cpu;
+                }
             }
         }
     }

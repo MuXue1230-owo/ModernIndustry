@@ -49,52 +49,66 @@ public final class PlcIsaGameTests {
         PlcGameTests.equipStandard(plc); // 16 KiB ROM, 16 KiB RAM, RISC I
         plc.setItem(plc.cpuSlot(), new ItemStack(MiItems.HIGH_SPEED_PROCESSOR.get())); // CISC II
 
-        // 一份源码，手动为目标处理器重新生成镜像。
-        StringBuilder sb = new StringBuilder("SCAN 2\n");
+        // Compare ISA budgets on identical guest scans. A separate running loop checks the actual
+        // LV draw so an unrelated host scheduling pause cannot turn into a guest watchdog result.
+        String loop = "SCAN 2\np := PID(PV := 90, SP := 100, KP := 1, KI := 0.1)\nout := p.OUT;\n";
+        StringBuilder code = new StringBuilder("SCAN 2\n");
         for (int i = 1; i <= 20; i++) {
-            sb.append("p").append(i).append(" := PID(PV := 90, SP := 100, KP := 1, KI := 0.1)\n");
+            code.append("p").append(i).append(" := PID(PV := 90, SP := 100, KP := 1, KI := 0.1)\n");
         }
-        sb.append("out := p1.OUT + p20.OUT;\n");
-        check(h, plc.writeProgramToRom(sb.toString()), "CISC II 下 20 个 PID 应能写入 ROM I " + plc.buildError());
-        plc.setRunning(false);
-        check(h, plc.step(h.getLevel()) && plc.lastUsed() > 0 && plc.fault() == null, "CISC II 冷启动单步");
-        plc.setRunning(true);
-        var cisc = io.github.muxue1230.mi.machines.control.plc.PlcRomItem.readImage(plc.getItem(plc.mainRomSlot()));
-        check(h, plc.fault() == null, "CISC II 下应无故障：" + plc.fault());
-        check(h, PlcBlock.PlcBlockEntity.readDevice(plc, "isa") == PlcHardware.Isa.CISC.code, ".isa 应返回 CISC(2)");
-
+        code.append("out := p1.OUT + p20.OUT;\n");
+        String bank = code.toString();
         long[] start = {plc.scans()};
-        double[] ciscWatts = {0};
+        check(h, plc.writeProgramToRom(loop), "CISC II 单回路 " + plc.buildError());
+        plc.setRunning(true);
         h.runAfterDelay(10, () -> {
-            ciscWatts[0] = plc.currentWatts();
-            check(h, ciscWatts[0] >= 400.0, "CISC II 功率应 >= 400 W，实际 " + ciscWatts[0]);
-
-            check(h, plc.scans() > start[0] && plc.lastUsed() > 0 && plc.fault() == null, "CISC II 扫描 " + plc.bootFault());
+            checkDraw(h, plc, start[0], 400, 2000);
+            var light = plc.currentWatts();
+            plc.setRunning(false);
+            check(h, plc.writeProgramToRom(bank), "CISC II 下 20 个 PID 应能写入 ROM I " + plc.buildError());
+            checkBank(h, plc, light);
+            var cisc = io.github.muxue1230.mi.machines.control.plc.PlcRomItem.readImage(plc.getItem(plc.mainRomSlot()));
+            check(h, PlcBlock.PlcBlockEntity.readDevice(plc, "isa") == PlcHardware.Isa.CISC.code, ".isa 应返回 CISC(2)");
             plc.setItem(plc.cpuSlot(), new ItemStack(MiItems.RISC_CPU_2.get()));
             check(h, !plc.running() && "mi.plc.fault.hardware".equals(plc.fault()) && ReasonCode.HARDWARE.equals(plc.reasonCode()),
                     "换 RISC II 后 CISC 固件应报架构不匹配，romUsed=" + plc.romUsed() + " fault=" + plc.fault());
             check(h, PlcBlock.PlcBlockEntity.readDevice(plc, "isa") == PlcHardware.Isa.RISC.code, ".isa 应返回 RISC(1)");
-
             check(h, plc.bootFault().contains("POST_04") && java.util.Arrays.equals(cisc,
                     io.github.muxue1230.mi.machines.control.plc.PlcRomItem.readImage(plc.getItem(plc.mainRomSlot()))),
                     "不能按另一种 CPU 重编译原 ROM " + plc.bootFault());
-            check(h, plc.writeProgramToRom(sb.toString()), "重编译到 RISC II " + plc.buildError());
+            check(h, plc.writeProgramToRom(bank), "重编译到 RISC II " + plc.buildError());
             check(h, plc.step(h.getLevel()) && "mi.plc.fault.watchdog".equals(plc.fault()),
                     "RISC II 的浮点软件路径应超时 " + plc.bootFault());
             plc.setItem(plc.cpuSlot(), new ItemStack(MiItems.RISC_CPU_3.get()));
-            check(h, plc.writeProgramToRom(sb.toString()), "重编译到 RISC III " + plc.buildError());
-            check(h, plc.step(h.getLevel()) && plc.fault() == null, "RISC III 冷启动单步");
+            check(h, plc.writeProgramToRom(loop), "RISC III 单回路 " + plc.buildError());
             start[0] = plc.scans();
             plc.setRunning(true);
         });
-
         h.runAfterDelay(25, () -> {
-            check(h, plc.scans() > start[0] && plc.running() && plc.fault() == null
-                            && plc.lastUsed() > 0 && plc.lastUsed() < plc.instructionLimit(),
-                    "RISC III 的 FPU 应在预算内完成，fault=" + plc.bootFault());
-            check(h, plc.currentWatts() >= 600.0 && plc.currentWatts() <= 3000.0, "RISC III 动态功率");
+            checkDraw(h, plc, start[0], 600, 3000);
+            var light = plc.currentWatts();
+            plc.setRunning(false);
+            check(h, plc.writeProgramToRom(bank), "重编译到 RISC III " + plc.buildError());
+            checkBank(h, plc, light);
             h.succeed();
         });
+    }
+
+    private static void checkDraw(GameTestHelper h, PlcBlock.PlcBlockEntity plc, long start, int idle, int full) {
+        check(h, plc.running() && plc.scans() >= start + 3 && plc.fault() == null, "自动扫描 " + plc.bootFault());
+        check(h, plc.currentWatts() > idle && plc.currentWatts() <= full
+                && Math.abs(plc.currentWatts() - plc.cpuSpec().watts(false, plc.lastUsed())) < 0.01,
+                "单回路动态功率 " + plc.currentWatts() + " W");
+    }
+
+    private static void checkBank(GameTestHelper h, PlcBlock.PlcBlockEntity plc, double light) {
+        long start = plc.scans();
+        for (int i = 0; i < 8; i++) {
+            check(h, plc.step(h.getLevel()) && plc.fault() == null && plc.lastUsed() > 0
+                            && plc.lastUsed() < plc.instructionLimit() && plc.scans() == start + i + 1,
+                    "20 路 PID 扫描 " + i + " " + plc.bootFault());
+        }
+        check(h, plc.cpuSpec().watts(false, plc.lastUsed()) > light, "多回路功率应高于单回路");
     }
 
     /** 验证 ARR_SUM / ARR_FIND / ARR_COPY 在线运行正确。 */
