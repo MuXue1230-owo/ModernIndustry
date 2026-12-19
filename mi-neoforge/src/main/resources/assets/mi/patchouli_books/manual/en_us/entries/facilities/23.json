@@ -12,10 +12,6 @@
       "text": "Stores fluids, 16 m³ per section. A tank can't vent on its own: without a safety valve, a full tank blocks its inlet, and forcing more in past its burst pressure ruptures it."
     },
     {
-      "type": "patchouli:text",
-      "text": "Put a safety valve on any tank that matters.$(li)Structure: Modular: head + section 1–16 + tail, cross-section 3×4; controller: Fluid Tank Controller$(li)Ports: Fluid 2–6, Energy 0–1$(li)1 module slot(s): Heating Jacket"
-    },
-    {
       "type": "patchouli:multiblock",
       "name": "Fluid Tank",
       "enable_visualize": true,
@@ -49,7 +45,19 @@
           ]
         ]
       },
-      "text": "Port cells are drawn as casing; swap in ports as needed; 1 middle section drawn, up to 16 allowed."
+      "text": "Swap the shown casing for ports where needed; 1 middle section drawn, up to 16 allowed."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(l)First run$()$(br)Start with one section, one inlet and one outlet. Close the downstream path and supply a bucket of water. Start the tank and follow 1,000 mB from inlet to storage. Open the downstream path and check the amount delivered.$(br2)Each section holds 16,000 mB. If the inlet fills but storage stays empty, check for a stopped controller or mismatched fluid. "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Drain the test water before switching fluids. The default design pressure is 16 bar. Keep 40 bar boiler steam out."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Put a safety valve on any tank that matters.$(li)Structure: Modular: head + section 1–16 + tail, cross-section 3×4; controller: Fluid Tank Controller$(li)Ports: Fluid 2–6, Energy 0–1$(li)1 module slot(s): Heating Jacket"
     }
   ]
 }

@@ -1,17 +1,16 @@
-"""把手册（docs/manual.md 玩法正文 + docs/manual-reference.md 设施参考）生成帕秋莉手册（Patchouli 可选前置）。
+"""生成三本帕秋莉手册（可选前置）。
 
-用法（仓库根目录，先跑 gen_manual.py 更新参考表）：
-    PYTHONIOENCODING=utf-8 python tools/gen_patchouli.py
-输出到 mi-neoforge/src/main/resources：
-    data/mi/patchouli_books/manual/book.json
-    assets/mi/patchouli_books/manual/<语言>/categories|entries/...
-手册改 docs/manual.md（中文）与 docs/manual.en.md（英文），不要直接改生成的 json。
+在仓库根目录运行 python tools/gen_patchouli.py。入门路线和设施参考分别取自
+docs/manual*.md、docs/manual-reference*.md，专用章节取自 mi-neoforge/src/guide。
+工程师手册保留原 mi:manual 标识，已合成的书和结构书签继续有效。
 """
+import argparse
+import csv
 import json
 import math
 import os
 import re
-import shutil
+from pathlib import Path
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -19,26 +18,40 @@ import structure_layout as SL  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "mi-neoforge", "src", "main", "resources")
-BOOK = os.path.join(OUT, "assets", "mi", "patchouli_books", "manual")
+BOOKS = Path(OUT, "assets", "mi", "patchouli_books")
+SOURCE = Path(ROOT, "mi-neoforge", "src", "guide")
+COVERS = {"primer": "green", "manual": "blue", "plc_design": "purple"}
+WRITTEN = set()
+CHECK = False
+STALE = []
+EXAMPLES = Path(ROOT, "mi-plc", "examples")
+with (EXAMPLES / "drain.csv").open(encoding="utf8", newline="") as f:
+    TRACES = {r["file"]: r for r in csv.DictReader(f)}
 LANG_DIR = os.path.join(ROOT, "mi-machines", "src", "main", "resources", "assets", "mi", "lang")
 
 # 每种语言的文字；ascii 是一个西文字符相对汉字的显示宽度（英文按词换行会浪费一些，取得宽一点）
 TEXT = {
     "zh_cn": {"manual": "manual.md", "reference": "manual-reference.md", "ascii": 0.5,
-              "cats": ["入门", "科技路线", "能源与流体", "物流", "控制与信息网络", "世界生成"], "ref": "设施参考",
-              "ref_desc": "数值由结构与配方数据生成。", "recipes": "配方", "input": "输入", "ctrl": "控制器",
+              "cats": ["入门", "搭建与维护", "科技路线", "能源与流体", "物流", "控制与信息网络", "世界生成"], "ref": "设施试车",
+              "ref_desc": "在对页查看结构并投影。翻页做一批试验，再按端口和配方表排查。", "trial": "首次试车",
+              "recipes": "配方", "input": "输入", "ctrl": "控制器",
               "paren": "（{}）", "sep": "，", "colon": "：", "semi": "；",
               "ports": "端口位画成了外壳，按需换成端口", "segs": "中间段画了 {} 段，可加到 {} 段", "end": "。"},
     "en_us": {"manual": "manual.en.md", "reference": "manual-reference.en.md", "ascii": 0.45,
-              "cats": ["Getting Started", "Tech Path", "Energy and Fluids", "Logistics", "Control & Networks", "World Generation"],
-              "ref": "Facility Reference", "ref_desc": "Numbers are generated from the structure and recipe data.",
+              "cats": ["Getting Started", "Building & Service", "Tech Path", "Energy and Fluids", "Logistics", "Control & Networks", "World Generation"],
+              "ref": "Facility Trials", "trial": "First run",
+              "ref_desc": "Project a layout, then turn the page for a trial run. Check ports and recipes as you go.",
               "recipes": "Recipes", "input": "Input", "ctrl": " Controller", "paren": " ({})", "sep": ", ", "colon": ": ", "semi": "; ",
-              "ports": "Port cells are drawn as casing; swap in ports as needed", "segs": "{} middle section drawn, up to {} allowed",
+              "ports": "Swap the shown casing for ports where needed", "segs": "{} middle section drawn, up to {} allowed",
               "end": "."},
 }
 T = TEXT["zh_cn"]
 # 标题一行放不下（约 24 个西文字符）时用的短名
-SHORT = {"Grinding & Flotation Plant": "Flotation Plant", "Aluminum Reduction Potline": "Aluminum Potline",
+SHORT = {"新手路线（开局到第一块钢）": "从开局到第一块钢", "沉浸工程（Immersive Engineering）": "沉浸工程",
+         "Getting Started (from day one to your first steel)": "Your First Steel",
+         "Step 4: Blast Furnace and Hot Blast Stove": "4. Blast & Hot Air",
+         "Materials & Metallurgy Additions": "More Metallurgy",
+         "Grinding & Flotation Plant": "Flotation Plant", "Aluminum Reduction Potline": "Aluminum Potline",
          "Basic Petrochemical Plant": "Petrochemical Plant", "Precision Casting Furnace": "Precision Casting",
          "Hand Crusher (single block)": "Hand Crusher"}
 
@@ -51,7 +64,8 @@ SPOT_LINES = 7
 # 玩法正文：## 章节 → 分类；### 小节 → 单独的条目
 CATEGORIES = [
     # (id, 图标, 章节号前缀)；名字见 TEXT[...]["cats"]
-    ("basics", "mi:wrench", ["1", "2", "7.6"]),
+    ("basics", "minecraft:book", ["2"]),
+    ("building", "mi:wrench", ["1", "7.6"]),
     ("tech", "mi:blast_furnace_controller", ["3"]),
     ("energy", "mi:lv_cable", ["4", "5"]),
     ("logistics", "mi:conveyor", ["6"]),
@@ -71,7 +85,8 @@ def lines(block):
     """一个块（段落或列表项）占几行。$(br) 计为换行。"""
     n = 0
     for part in re.split(r"\$\(br2?\)", block):
-        n += max(1, math.ceil(width(part) / LINE_UNITS))
+        indent = 1.1 if part.startswith("$(li") else 0
+        n += max(1, math.ceil(width(part) / (LINE_UNITS - indent)))
     return n + block.count("$(br2)")
 
 
@@ -85,10 +100,9 @@ def inline(t):
 
 
 def blocks(md):
-    """markdown 片段 → Patchouli 文本块列表（每块是一个段落、列表项或代码行组）。"""
+    """markdown 正文 → Patchouli 段落或列表项。"""
     out = []
     para = []
-    code = None
     header = None
 
     def flush():
@@ -98,17 +112,6 @@ def blocks(md):
 
     for raw in md.split("\n"):
         line = raw.rstrip()
-        if code is not None:
-            if line.startswith("```"):
-                out.append("$(2)" + "$(br)".join(code) + "$()")
-                code = None
-            else:
-                code.append(re.sub(r"\s{2,}", "  ", line.replace("$", "＄")).strip())
-            continue
-        if line.startswith("```"):
-            flush()
-            code = []
-            continue
         if not line.strip():
             flush()
             continue
@@ -165,13 +168,15 @@ def fit(block, room):
 def paginate(bs, first):
     pages, cur, used = [], [], 0
     budget = first
-    queue = []
     queue = list(bs)
     while queue:
         piece = queue.pop(0)
         need = lines(piece) + (1 if cur and not piece.startswith("$(li") else 0)
         if cur and used + need > budget:
             head, tail = fit(piece, budget - used - (need - lines(piece)))
+            # Keep short recipes and the final paragraph intact where possible.
+            if lines(piece) <= PAGE_LINES and (piece.startswith("$(li") or not queue and lines(tail) < 4):
+                head = None
             if head:
                 cur.append(head)
                 queue.insert(0, tail)
@@ -205,6 +210,59 @@ def text_pages(bs, first=FIRST_LINES):
     return [{"type": "patchouli:text", "text": t} for t in paginate(bs, first)]
 
 
+def guide_pages(md):
+    """Pass code verbatim to the custom component. Only prose goes through Patchouli markup."""
+    pages, prose = [], []
+    code = None
+
+    def flush():
+        pages.extend(text_pages(blocks("\n".join(prose)), PAGE_LINES if pages else FIRST_LINES))
+        prose.clear()
+
+    def listing(language, source, name=None):
+        if not language or not source.strip():
+            raise ValueError("Code examples must have a language and content")
+        trace = TRACES.get(name)
+        waves = ""
+        if trace:
+            waves = trace["FLOODED"] + trace["RUN"]
+            if not re.fullmatch("[01]{16}", waves) or len(trace["RUN"]) != 8:
+                raise ValueError(f"Expected two eight-scan traces: {name}")
+            if trace["cpu"] != "auto":
+                language = trace["cpu"] + "_asm"
+        pages.append({"type": "mi:plc_code", "language": language, "source": source, "trace": waves})
+
+    for line in md.splitlines():
+        if code is not None:
+            if line.rstrip() == "```":
+                listing(language, "\n".join(code))
+                code = None
+            else:
+                code.append(line)
+        elif line.startswith("```"):
+            flush()
+            language = line[3:].strip()
+            code = []
+        elif line == "@page":
+            flush()
+        elif line.startswith("@example "):
+            flush()
+            name = line.split()[1]
+            if not re.fullmatch(r"[\w-]+\.[a-z]+", name):
+                raise ValueError(f"Invalid example name: {name}")
+            source = (EXAMPLES / name).read_text(encoding="utf8")
+            language = re.search(r"^#@language (\w+)$", source, re.M)
+            if not language or not source.startswith("#!MI-PLC "):
+                raise ValueError(f"Expected complete MI-PLC file: {name}")
+            listing(language[1], source, name)
+        else:
+            prose.append(line)
+    if code is not None:
+        raise ValueError("Unterminated code example")
+    flush()
+    return pages
+
+
 def escape_percent(data):
     """book.json 开了 i18n，正文会过一遍 String.format：% 要写成 %%。"""
     if isinstance(data, dict):
@@ -212,17 +270,26 @@ def escape_percent(data):
     if isinstance(data, list):
         return [escape_percent(x) for x in data]
     if isinstance(data, str):
-        return data.replace("%", "%%")
+        # Deep teal stays legible on cream paper at both GUI scales.
+        return data.replace("%", "%%").replace("$(2)", "$(#155A63)")
     return data
 
 
 def write(path, data):
-    if "patchouli_books" in path and not path.endswith("book.json"):
+    path = Path(path)
+    if path in WRITTEN:
+        raise ValueError(f"Duplicate page {path}")
+    WRITTEN.add(path)
+    if "patchouli_books" in path.parts and path.name != "book.json":
         data = escape_percent(data)
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    with open(path, "w", encoding="utf-8", newline="\n") as f:
-        json.dump(data, f, ensure_ascii=False, indent=2)
-        f.write("\n")
+    content = json.dumps(data, ensure_ascii=False, indent=2) + "\n"
+    if path.is_file() and path.read_text(encoding="utf8") == content:
+        return
+    if CHECK:
+        STALE.append(path)
+    else:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(content, encoding="utf8", newline="\n")
 
 
 def sections(md, level):
@@ -274,35 +341,69 @@ def multiblock_page(name, title):
 
 
 def main():
-    if os.path.exists(BOOK):
-        shutil.rmtree(BOOK)
-    write(os.path.join(OUT, "data", "mi", "patchouli_books", "manual", "book.json"), {
-        "name": "mi.manual.name",
-        "landing_text": "mi.manual.landing",
-        "subtitle": "mi.manual.subtitle",
-        "version": 1,
-        "i18n": True,
-        "use_resource_pack": True,
-        "show_progress": False,
-        "model": "patchouli:book_blue",
-        "book_texture": "patchouli:textures/gui/book_blue.png",
-        "filler_texture": "patchouli:textures/gui/page_filler.png",
-        "creative_tab": "mi:main",
-    })
-    for code in TEXT:
-        n = book(code)
-    print(f"已生成帕秋莉手册（中英）：{len(CATEGORIES) + 1} 个分类、{n} 个条目")
-
-
-def book(code):
     global T
-    T = TEXT[code]
-    lang_dir = os.path.join(BOOK, code)
-    manual = open(os.path.join(ROOT, "docs", T["manual"]), encoding="utf-8").read()
-    reference = open(os.path.join(ROOT, "docs", T["reference"]), encoding="utf-8").read()
-    lang = json.load(open(os.path.join(LANG_DIR, code + ".json"), encoding="utf-8"))
+    WRITTEN.clear()
+    for book, color in COVERS.items():
+        write(Path(OUT, "data", "mi", "patchouli_books", book, "book.json"), {
+            "name": f"mi.{book}.name",
+            "landing_text": f"mi.{book}.landing",
+            "subtitle": f"mi.{book}.subtitle",
+            "version": 0,
+            "i18n": True,
+            "use_resource_pack": True,
+            "show_progress": False,
+            "model": f"patchouli:book_{color}",
+            "book_texture": f"patchouli:textures/gui/book_{color}.png",
+            "filler_texture": "patchouli:textures/gui/page_filler.png",
+            "creative_tab": "mi:main",
+        })
+    for code, T in TEXT.items():
+        lang = json.loads(Path(LANG_DIR, code + ".json").read_text(encoding="utf8"))
+        primer(code)
+        facilities(code, lang)
+        processors(code, lang)
+        assembly_tables(code)
+        for book in COVERS:
+            chapters(code, book)
+            write(BOOKS / book / code / "templates/plc_code.json", {"components": [{
+                "type": "patchouli:custom", "x": 0, "y": 0,
+                "class": "io.github.muxue1230.mi.neoforge.compat.patchouli.PlcCodeComponent"
+            }]})
+    for book in COVERS:
+        root = BOOKS / book
+        names = None
+        for code in TEXT:
+            folder = root / code
+            pages = {p.relative_to(folder) for p in WRITTEN if p.is_relative_to(folder)}
+            if names is not None and pages != names:
+                raise ValueError(f"{book}/{code} translations differ: {pages ^ names}")
+            names = pages
+            # Only remove retired generated pages from this book, never other resource packs.
+            for section in ("categories", "entries", "templates"):
+                for path in (folder / section).rglob("*.json"):
+                    if path not in WRITTEN:
+                        if CHECK:
+                            STALE.append(path)
+                        else:
+                            path.unlink()
+        print(f"mi:{book} — {sum(p.parts[0] == 'entries' for p in names)} entries per language")
+
+
+def primer(code):
+    lang_dir = BOOKS / "primer" / code
+    manual = Path(ROOT, "docs", T["manual"]).read_text(encoding="utf8")
+    zh = code == "zh_cn"
+    write(lang_dir / "entries/basics/books.json", {
+        "name": "三本手册" if zh else "Three Guides", "icon": "minecraft:book",
+        "category": "mi:basics", "sortnum": -1,
+        "pages": [
+            {"type": "patchouli:crafting", "recipe": "mi:primer", "recipe2": "mi:manual",
+             "title": "入门与工程" if zh else "Guides & Hardware"},
+            {"type": "patchouli:crafting", "recipe": "mi:plc_design", "title": "PLC 设计" if zh else "PLC Design",
+             "text": ("绿色查步骤，蓝色查设备和投影，紫色查编程语言与接口。首次进入世界时会收到一本绿色手册。"
+                      if zh else "Green covers setup. Blue has hardware and projections. Purple covers PLC languages. Each player receives the green guide on joining a world.")}
+        ]})
     chapters = sections(manual, 2)
-    entries = 0
     for sort, ((cid, icon, nums), cname) in enumerate(zip(CATEGORIES, T["cats"])):
         write(os.path.join(lang_dir, "categories", f"{cid}.json"),
               {"name": cname, "description": "", "icon": icon, "sortnum": sort})
@@ -316,18 +417,32 @@ def book(code):
             lead = body.split("\n### ", 1)[0]
             parts = [(name, lead)] + subs
             for etitle, ebody in parts:
-                bs = blocks(ebody)
-                if not bs:
+                pages = guide_pages(ebody)
+                if not pages:
                     continue
                 write(os.path.join(lang_dir, "entries", cid, f"{n:02d}.json"), {
-                    "name": etitle, "icon": icon, "category": f"mi:{cid}", "sortnum": n,
-                    "pages": text_pages(bs)})
+                    "name": SHORT.get(etitle, etitle), "icon": icon, "category": f"mi:{cid}", "sortnum": n,
+                    "pages": pages})
                 n += 1
-                entries += 1
-    # 设施参考：每座设施一条，首页是控制器物品展示 + 结构概要
+
+
+def lessons(code, name):
+    source = (SOURCE / code / (name + ".md")).read_text(encoding="utf8")
+    entries = sections(source, 2)
+    by_id = {key: blocks(body) for key, body in entries}
+    if len(entries) != len(by_id) or not all(by_id.values()):
+        raise ValueError(f"Duplicate or empty tutorial in {code}/{name}")
+    return by_id
+
+
+def facilities(code, lang):
+    trials = lessons(code, "commissioning")
+    lang_dir = BOOKS / "manual" / code
+    reference = Path(ROOT, "docs", T["reference"]).read_text(encoding="utf8")
+    # Preserve mi:manual/mi:facilities/* entry IDs for existing copies and bookmarks.
     rid, ricon = REF_CATEGORY
     write(os.path.join(lang_dir, "categories", f"{rid}.json"),
-          {"name": T["ref"], "description": T["ref_desc"], "icon": ricon, "sortnum": len(CATEGORIES)})
+          {"name": T["ref"], "description": T["ref_desc"], "icon": ricon, "sortnum": 0})
     by_name = {v: k for k, v in lang.items() if k.startswith("block.mi.")}
     for n, (title, body) in enumerate(sections(reference, 2)):
         bs = blocks(body)
@@ -352,18 +467,137 @@ def book(code):
             spot_text = paginate(summary, SPOT_LINES) or [""]
         short = SHORT.get(title, title)
         pages.append({"type": "patchouli:spotlight", "item": item, "title": short, "link_recipe": False, "text": spot_text[0]})
-        rest = spot_text[1:]
-        pages += [{"type": "patchouli:text", "text": t} for t in rest]
         fac = next((f for f in SL.FACILITIES if lang.get(f"mi.structure.mi.{f}") == title), None)
         if fac:
             pages.append(multiblock_page(fac, short))
+        steps = trials.pop(fac or "hand_crusher")
+        steps[0] = f"$(l){T['trial']}$()$(br)" + steps[0]
+        pages += text_pages(steps, PAGE_LINES)
+        pages += [{"type": "patchouli:text", "text": t} for t in spot_text[1:]]
         if recipes:
             pages += text_pages([f"$(l){T['recipes']}$()"] + recipes, PAGE_LINES)
         write(os.path.join(lang_dir, "entries", rid, f"{n:02d}.json"), {
             "name": short, "icon": item, "category": f"mi:{rid}", "sortnum": n, "pages": pages})
-        entries += 1
-    return entries
+    if trials:
+        raise ValueError(f"Unused facility tutorials in {code}: {list(trials)}")
+
+
+def processors(code, lang):
+    """The same schema-2 profiles used by the game supply the reference values."""
+    folder = BOOKS / "manual" / code
+    trials = lessons(code, "processors")
+    zh = code == "zh_cn"
+    write(folder / "categories/processors.json", {
+        "name": "处理器" if zh else "Processors", "icon": "mi:cpu_1", "sortnum": 1,
+        "description": ("每次扫描的周期预算和待机、满载功率均为默认值。服务器数据包可调整这些参数。"
+                        if zh else "Per-scan budgets and power ratings are defaults. Server data packs can change them.")})
+    for order, item in enumerate(("cpu_1", "high_speed_processor", "risc_cpu_2", "cisc_cpu_3", "risc_cpu_3")):
+        src = Path(ROOT, "mi-machines/src/main/resources/data/mi/mi/plc_cpu", item + ".json")
+        spec = json.loads(src.read_text(encoding="utf8"))
+        if spec["schema"] != 2:
+            raise ValueError(f"Unsupported profile {item}")
+        name = lang["item.mi." + item].split("（")[0].split(" (")[0]
+        model = f"{spec['isa']}_{spec['tier']}"
+        fpu = ("硬件浮点" if zh else "Hardware FPU") if spec["fpu"] else ("软件浮点" if zh else "Software float")
+        headline = f"$(2){model}$()$(br){spec['bits']} {'位' if zh else 'bit'}$(br){fpu}"
+        if zh:
+            text = [f"$(l)扫描预算$()$(br)PLC {spec['plc_budget']:,} 周期$(br)中控 {spec['central_budget']:,} 周期",
+                    f"$(l)功率$()$(br)待机 {spec['idle_watts']:,} W$(br)满载 {spec['full_watts']:,} W"]
+        else:
+            text = [f"$(l)Cycles per scan$()$(br)PLC {spec['plc_budget']:,}$(br)Central {spec['central_budget']:,}",
+                    f"$(l)Power$()$(br)Idle {spec['idle_watts']:,} W$(br)Full load {spec['full_watts']:,} W"]
+        write(folder / "entries/processors" / (model + ".json"), {
+            "name": name, "icon": "mi:" + item, "category": "mi:processors", "sortnum": order,
+            "pages": [{"type": "patchouli:spotlight", "item": "mi:" + item, "title": name,
+                       "text": headline, "link_recipe": False}] + text_pages(text, PAGE_LINES)
+                     + text_pages(trials.pop(model), PAGE_LINES)})
+    if trials:
+        raise ValueError(f"Unused processor tutorials in {code}: {list(trials)}")
+
+
+def assembly_tables(code):
+    """Give the client structured rows from the published ISA tables, balanced across pages."""
+    zh = code == "zh_cn"
+    folder = BOOKS / "plc_design" / code
+    drills = lessons(code, "opcode_drills")
+    lang = json.loads(Path(LANG_DIR, code + ".json").read_text(encoding="utf8"))
+    tables = dict(sections(Path(ROOT, "docs/plc-asm.md").read_text(encoding="utf8"), 2))
+    write(folder / "templates/opcodes.json", {"components": [{
+        "type": "patchouli:custom", "x": 0, "y": 0,
+        "class": "io.github.muxue1230.mi.neoforge.compat.patchouli.OpcodeComponent"
+    }]})
+    starts = {
+        "RISC": ["00", "10", "20", "28", "31"],
+        "CISC": ["00", "10", "20", "30", "40", "50", "60", "70", "86", "C2",
+                 "0F01", "0F70", "0F80", "0F90", "0FF0"],
+    }
+    for n, (isa, groups) in enumerate(starts.items()):
+        cid = isa.lower() + "_ops"
+        icon = "mi:risc_cpu_3" if isa == "RISC" else "mi:cisc_cpu_3"
+        write(folder / "categories" / (cid + ".json"), {
+            "name": isa + (" 指令" if zh else " Opcodes"), "icon": icon, "sortnum": n + 5,
+            "description": ("按十六进制编码排列。右上角为执行周期。鼠标悬停查看格式和检查项。" if zh
+                            else "Sorted by hex opcode. Cycles appear at the upper right. Hover for format and checks.")})
+        rows = [[field.strip() for field in line.strip("|").split("|")]
+                for line in tables[isa].splitlines() if re.match(r"^\| [0-9A-F]{2,4} \|", line)]
+        opcodes = [r[0] for r in rows]
+        if len(set(opcodes)) != (53, 204)[n] or len(set(opcodes)) != len(rows):
+            raise ValueError(f"Missing or duplicate {isa} instruction")
+        cuts = [opcodes.index(op) for op in groups] + [len(rows)]
+        for order, (first, end) in enumerate(zip(cuts, cuts[1:])):
+            group = rows[first:end]
+            label = f"{group[0][0]} {group[0][1]} – {group[-1][1]}"
+            pages = []
+            count = math.ceil(len(group) / 5)
+            for page in range(count):
+                # Distribute the remainder instead of leaving one instruction on the last page.
+                chunk = group[page * len(group) // count:(page + 1) * len(group) // count]
+                entries = []
+                for opcode, mnemonic, form, args, flags, cycles, checks in chunk:
+                    if not zh:
+                        cycles = cycles.replace("跳转", "taken").replace("内存", "mem")
+                    for key in checks.split(","):
+                        if key != "—" and f"mi.guide.op.check.{key}" not in lang:
+                            raise ValueError(f"Missing {code} instruction check: {key}")
+                    entries.append({"opcode": opcode, "mnemonic": mnemonic, "form": form, "args": args,
+                                    "flags": flags, "cycles": cycles,
+                                    "checks": checks.split(",") if checks != "—" else []})
+                pages.append({"type": "mi:opcodes", "isa": isa, "instructions": entries})
+            key = cid + "/" + groups[order].lower()
+            if len(pages) % 2:
+                pages.extend(text_pages(drills.pop(key), PAGE_LINES))
+            write(folder / "entries" / (key + ".json"), {
+                "name": label, "icon": icon, "category": "mi:" + cid, "sortnum": order, "pages": pages})
+    if drills:
+        raise ValueError(f"Unused opcode tutorials in {code}: {list(drills)}")
+
+
+def chapters(code, book):
+    """Guide headings carry a stable entry id, item icon (or - to inherit), and localized title."""
+    folder = BOOKS / book / code
+    source = (SOURCE / code / (book + ".md")).read_text(encoding="utf8")
+    first = {"primer": len(CATEGORIES), "manual": 2, "plc_design": 0}[book]
+    for index, (title, body) in enumerate(sections(source, 2), first):
+        cid, icon, name = title.split(" ", 2)
+        write(folder / "categories" / (cid + ".json"), {
+            "name": name, "description": inline(body.split("\n### ", 1)[0]),
+            "icon": icon, "sortnum": index})
+        for n, (heading, md) in enumerate(sections(body, 3)):
+            eid, item, label = heading.split(" ", 2)
+            pages = guide_pages(md)
+            if not pages:
+                raise ValueError(f"Empty entry {code}/{book}/{cid}/{eid}")
+            write(folder / "entries" / cid / (eid + ".json"), {
+                "name": label, "icon": icon if item == "-" else item,
+                "category": "mi:" + cid, "sortnum": n, "pages": pages})
 
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--check", action="store_true", help="Report outdated or missing pages without writing files.")
+    CHECK = parser.parse_args().check
     main()
+    if STALE:
+        for page in STALE[:12]:
+            print(page.relative_to(ROOT))
+        sys.exit(f"{len(STALE)} guide resources out of date. Run python tools/gen_patchouli.py.")

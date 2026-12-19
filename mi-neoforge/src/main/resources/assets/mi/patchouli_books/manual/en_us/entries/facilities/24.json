@@ -12,10 +12,6 @@
       "text": "Build it over an oil reservoir and give it a shaft or LV power to pump crude. After 90%% is extracted, output drops to 10%%, but it never runs dry."
     },
     {
-      "type": "patchouli:text",
-      "text": "Use the prospector to find a reservoir first.$(li)Structure: 3×3×5 (W×D×H); controller: Oil Pump Controller$(li)Ports: Fluid 0–2, Energy 1–2"
-    },
-    {
       "type": "patchouli:multiblock",
       "name": "Oil Pump",
       "enable_visualize": true,
@@ -53,7 +49,19 @@
           ]
         ]
       },
-      "text": "Port cells are drawn as casing; swap in ports as needed."
+      "text": "Swap the shown casing for ports where needed."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(l)First run$()$(br)Find a deposit with the prospector. Place the controller in its chunk and supply 8 kW. Give crude and associated gas separate fluid outlets leading to empty tanks."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "A fresh deposit delivers 50 mB of crude per second. After 20 seconds look for about 1,000 mB of crude and 400 mB of natural gas. Without a free outlet the gas is vented. If the rate stays at one tenth, check the remaining reserve."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Use the prospector to find a reservoir first.$(li)Structure: 3×3×5 (W×D×H); controller: Oil Pump Controller$(li)Ports: Fluid 0–2, Energy 1–2"
     }
   ]
 }

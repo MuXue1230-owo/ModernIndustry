@@ -1,0 +1,16 @@
+{
+  "name": "Chunk Loading & Admin",
+  "icon": "mi:wrench",
+  "category": "mi:building",
+  "sortnum": 6,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "$(l)Keeping chunks loaded$(): the $(l)industrial chunk loader$() draws LV 2 kW and keeps the surrounding 3×3 chunks loaded while powered, so key lines keep running when you leave; it lets go 2 seconds after losing power.$(br2)$(l)Server administration$(): $(#155A63)/mi profile [count]$() "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "lists the structures whose logic takes longest on average (position, average and longest microseconds), and $(#155A63)/mi profile reset$() clears the figures. Blocks removed by a mod update turn into a $(l)legacy placeholder$(): right-click to see what it was, break it to get back the items stored inside. Controller and structure index saves migrate automatically by data version."
+    }
+  ]
+}

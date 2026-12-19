@@ -1,0 +1,20 @@
+{
+  "name": "Step 8: Parts and Assembly",
+  "icon": "minecraft:book",
+  "category": "mi:basics",
+  "sortnum": 8,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "With steel plate and rod, a machining center fitted with lathe, mill, drill and grinder modules makes gears, shafts, bearings, bolts and turbine blades; lathes and mills need tools that have been quenched and tempered in the heat treatment furnace. "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "The assembly station puts parts and electronics together into electric motors, centrifugal pumps and control boards.$(br2)Test machining with bolts. Install the lathe and drill, check tooling and supply one steel rod. A powered batch should give eight bolts. If no recipe matches, check the modules and tools. Work backwards from the assembly recipe to prepare each station next."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "By now you have a small factory that runs on its own. From here, follow the Tech Path into nonferrous metallurgy (copper-zinc smelting, acid, electrolysis, aluminum) and petrochemicals (oil pump, petrochemical plant, chemical reactor), and check the milestones to see how far you've come."
+    }
+  ]
+}

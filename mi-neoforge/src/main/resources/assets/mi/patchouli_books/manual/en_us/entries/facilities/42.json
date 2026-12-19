@@ -12,10 +12,6 @@
       "text": "Put one at each end of a DC link, one rectifying and one inverting; switch with the wrench. AC losses grow with line length, and past roughly 2000 blocks DC is the better deal."
     },
     {
-      "type": "patchouli:text",
-      "text": "$(li)Structure: 5×3×5 (W×D×H); controller: HVDC Converter Station Controller$(li)Ports: Energy 2–16"
-    },
-    {
       "type": "patchouli:multiblock",
       "name": "HVDC Converter Station",
       "enable_visualize": true,
@@ -55,7 +51,19 @@
           ]
         ]
       },
-      "text": "Port cells are drawn as casing; swap in ports as needed."
+      "text": "Swap the shown casing for ports where needed."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(l)First run$()$(br)Build a station at each end of an EHV link. Use a wrench to set the sending end to rectify and the receiver to invert. Carry DC between stations and AC within each plant. Start with a small remote load and verify delivery before scaling up.$(br2)Check $(#155A63)INVERTING$() if the receiver stays idle. It should read 0 at the sender and 1 at the receiver. "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Each station carries 200 MW at 98.5%% with 100 kW idle loss. Compare against AC at the same distance and load."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)Structure: 5×3×5 (W×D×H); controller: HVDC Converter Station Controller$(li)Ports: Energy 2–16"
     }
   ]
 }

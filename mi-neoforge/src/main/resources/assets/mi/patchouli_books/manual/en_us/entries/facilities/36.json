@@ -12,10 +12,6 @@
       "text": "Steps between HV and EHV. EHV lines carry large amounts of power over long distances, which suits connecting remote power plants to the main factory."
     },
     {
-      "type": "patchouli:text",
-      "text": "$(li)Structure: 5×3×5 (W×D×H); controller: EHV Substation Controller$(li)Ports: Energy 2–20, Maintenance 0–1$(li)2 module slot(s): Energy Meter Module, Substation Breaker Module"
-    },
-    {
       "type": "patchouli:multiblock",
       "name": "EHV Substation",
       "enable_visualize": true,
@@ -56,7 +52,19 @@
           ]
         ]
       },
-      "text": "Port cells are drawn as casing; swap in ports as needed."
+      "text": "Swap the shown casing for ports where needed."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(l)First run$()$(br)Isolate a branch of an existing HV bus. Disconnect the remote load, step up to EHV and step back down at the far end. Use EHV ports and conductors between stations. Do not bridge the two sides with the original HV wire.$(br2)Reconnect a steady load and record sending and receiving power. A station carries 200 MW at 99%% efficiency with 100 kW idle loss. "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "For an unexpected difference check distance, current and both stations' idle losses."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)Structure: 5×3×5 (W×D×H); controller: EHV Substation Controller$(li)Ports: Energy 2–20, Maintenance 0–1$(li)2 module slot(s): Energy Meter Module, Substation Breaker Module"
     }
   ]
 }

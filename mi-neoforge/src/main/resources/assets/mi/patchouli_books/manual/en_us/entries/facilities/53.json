@@ -12,10 +12,6 @@
       "text": "Hammers ingots into plates with low-pressure steam; no shaft and no electricity needed. Before you have a grid, it is the easiest way to make plates."
     },
     {
-      "type": "patchouli:text",
-      "text": "$(li)Structure: 3×3×4 (W×D×H); controller: Steam Hammer Controller$(li)Ports: Item 0–2, Fluid 0–1"
-    },
-    {
       "type": "patchouli:multiblock",
       "name": "Steam Hammer",
       "enable_visualize": true,
@@ -50,19 +46,31 @@
           ]
         ]
       },
-      "text": "Port cells are drawn as casing; swap in ports as needed."
+      "text": "Swap the shown casing for ports where needed."
     },
     {
       "type": "patchouli:text",
-      "text": "$(l)Recipes$()$(li)Alloy Steel Ingot ×1 + Low-Pressure Steam 100 mB → Alloy Steel Plate ×1 (3 s)$(li)Aluminum Ingot ×1 + Low-Pressure Steam 100 mB → Aluminum Plate ×1 (3 s)$(li)Brass Ingot ×1 + Low-Pressure Steam 100 mB → Brass Plate ×1 (3 s)$(li)Bronze Ingot ×1 + Low-Pressure Steam 100 mB → Bronze Plate ×1 (3 s)$(li)Copper Ingot ×1 + Low-Pressure Steam 100 mB → Copper Plate ×1 (3 s)"
+      "text": "$(l)First run$()$(br)Connect low-pressure steam and put one copper ingot in the item input. No shaft is required. With 100 mB of low-pressure steam at the receiving port, start the hammer. Collect a copper plate in about three seconds.$(br2)Try steel next. If the pipe shows steam but the hammer stays idle, inspect the inlet contents and amount. "
     },
     {
       "type": "patchouli:text",
-      "text": "$(li)Iron Ingot ×1 + Low-Pressure Steam 100 mB → Iron Plate ×1 (3 s)$(li)Nickel Ingot ×1 + Low-Pressure Steam 100 mB → Nickel Plate ×1 (3 s)$(li)Stainless Steel Ingot ×1 + Low-Pressure Steam 100 mB → Stainless Steel Plate ×1 (3 s)$(li)Steel Ingot ×1 + Low-Pressure Steam 100 mB → Steel Plate ×1 (3 s)$(li)Superalloy Ingot ×1 + Low-Pressure Steam 100 mB → Superalloy Plate ×1 (3 s)"
+      "text": "The recipe distinguishes low-pressure steam from high-pressure superheated steam."
     },
     {
       "type": "patchouli:text",
-      "text": "$(li)Tin Ingot ×1 + Low-Pressure Steam 100 mB → Tin Plate ×1 (3 s)$(li)Zinc Ingot ×1 + Low-Pressure Steam 100 mB → Zinc Plate ×1 (3 s)"
+      "text": "$(li)Structure: 3×3×4 (W×D×H); controller: Steam Hammer Controller$(li)Ports: Item 0–2, Fluid 0–1"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(l)Recipes$()$(li)Alloy Steel Ingot ×1 + Low-Pressure Steam 100 mB → Alloy Steel Plate ×1 (3 s)$(li)Aluminum Ingot ×1 + Low-Pressure Steam 100 mB → Aluminum Plate ×1 (3 s)$(li)Brass Ingot ×1 + Low-Pressure Steam 100 mB → Brass Plate ×1 (3 s)$(li)Bronze Ingot ×1 + Low-Pressure Steam 100 mB → Bronze Plate ×1 (3 s)"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)Copper Ingot ×1 + Low-Pressure Steam 100 mB → Copper Plate ×1 (3 s)$(li)Iron Ingot ×1 + Low-Pressure Steam 100 mB → Iron Plate ×1 (3 s)$(li)Nickel Ingot ×1 + Low-Pressure Steam 100 mB → Nickel Plate ×1 (3 s)$(li)Stainless Steel Ingot ×1 + Low-Pressure Steam 100 mB → Stainless Steel Plate ×1 (3 s)$(li)Steel Ingot ×1 + Low-Pressure Steam 100 mB → Steel Plate ×1 (3 s)"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)Superalloy Ingot ×1 + Low-Pressure Steam 100 mB → Superalloy Plate ×1 (3 s)$(li)Tin Ingot ×1 + Low-Pressure Steam 100 mB → Tin Plate ×1 (3 s)$(li)Zinc Ingot ×1 + Low-Pressure Steam 100 mB → Zinc Plate ×1 (3 s)"
     }
   ]
 }

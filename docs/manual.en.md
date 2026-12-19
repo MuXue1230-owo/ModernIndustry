@@ -2,6 +2,8 @@
 
 Start with a hand crusher and brick furnace, then build power, metallurgy, petrochemical and automation lines. See the [Facility Reference](manual-reference.en.md) for dimensions, ports and recipes, or the [production ratios](balance.md) for line sizing (Chinese).
 
+With Patchouli installed, each player receives a green **Modern Industry Starter Guide** on first joining the world. Combine a book with a stick for a spare, with flint for the blue **Engineer’s Manual**, or with redstone dust for the purple **PLC Design Manual**. The blue book includes projectable layouts. The purple one covers languages, assembly and device interfaces.
+
 MI facilities are all multiblock structures: throughput, energy use and purity come from the structure itself, not from a progress bar inside one block. Facilities only provide capabilities and rules; how lines are laid out, how materials move and when machines start and stop is up to you.
 
 ## 1 Building Multiblocks
@@ -15,29 +17,41 @@ Modular structures (coke oven, flotation, electrolysis plant, alumina refinery, 
 
 **Module slots**: some structures leave gaps that only work with a matching module block. The acid plant needs a catalyst bed; the machining center's 4 stations take a lathe / milling machine / drill press / grinder, and a recipe needs every machine for the operations it lists; the chemical reactor's 2 slots take an agitator / heating jacket / cooling coil / catalyst bed, and what you install decides which reactions it can run.
 
+### Screens & Status
+
 **Screen**: right-click any block of a formed structure with an empty hand to open the facility screen (sneak-right-click a port to open the port screen). The two 3×3 grids on the left and right are the items in the input and output ports; you can take and place items directly, and Shift-click sends items to the input port. With several input / output ports, use the arrows under the grid to switch; the last page, labeled "Internal", is the facility's own storage. The middle shows the progress arrow and the on / off button; the right sidebar shows each fluid port's level (hover for temperature and pressure), energy port storage and speed, and the facility's data points. An unformed structure lists the wrong cells. Sneak-right-clicking the controller still reports the status in chat. Ports, valves, electric motors, gearboxes, assembly benches, robotic arms, sorters, sensors and basic controllers also open a screen with an empty-hand right-click: valves can be opened or closed and relabeled, robotic arms and sorters set their filter from a button while you hold the item, and basic controllers are programmed and saved right in the screen.
 
 **Jade and JEI** (optional): with Jade, looking at a facility or device shows its status, progress, levels and energy, and looking at any block of a formed structure shows which facility it belongs to and that facility's status. With JEI, every process has a recipe page (time, energy, temperature and required modules), and the "Multiblock Structure" page shows the build layout layer by layer with the material counts; look up the uses of the wrench to find them.
 
-**Ponder and Patchouli** (optional): with Ponder (or Create, which includes it), hold W over a facility controller to watch it being built layer by layer. With Patchouli, this manual is in the game, and each facility entry has a 3D page you can project into the world to build against.
+With Ponder or Create installed, hold W over a facility controller to watch it being built layer by layer. For an in-world projection, open Facility Trials in the blue Engineer’s Manual. Its crafting recipe takes a book and flint.
 
 **Status**: the indicator light and text at the top of the screen show the status and reason code (no input, output full, no power, too cold, low pressure, missing module, worn out…). Facilities with no work go to sleep and wake up when material arrives at a port, so idle facilities cost almost no server time.
 
+### Service & Spares
+
 **Wear parts and maintenance ports**: jaw plates, blast furnace lining, EAF carbon electrodes, machining tools, drawing dies, rolls, turbine blades and catalyst beds wear out with use and stop the facility when worn through. You can still right-click the controller holding a replacement to swap manually; for unattended replacement, fit a **maintenance port** in a port slot (at most 1 per structure), feed matching spares into its 4 spare slots with a robotic arm or conveyor, and pull scrap from its 2 scrap slots (worn jaw plates, tools, dies, rolls and turbine blades can be remelted in the electric arc furnace). Spares placed in an item input port are never used for maintenance. Trigger automatic swaps from a PLC (`<dev>.<part>.replace := 1`), basic controller (`REPLACE <dev> <part>`), or factory controller (`CALL("mi:maintain", <dev>, <part>)`), monitoring `<dev>.maint` (0 idle / 1 swapping / 2 missing spares / 3 rejected by safety condition) and `<dev>.<part>.spares`. Machining tools, drawing dies and catalyst beds hot-swap in 2–5 s without stopping; jaw plates, electrodes, furnace lining, rolls, turbine blades and windings require the facility to be stopped and safe (e.g. blast furnace below 600 °C, turbines below 300 rpm), entering maintenance mode until done. Writing `<stand>.roll := 1/2/3` on a rolling stand swaps roll profiles via the maintenance port while returning the old roll with its remaining durability intact.
+
+### Blueprints & Builders
 
 **Engineering blueprint**: right-click a controller holding an engineering blueprint (8 paper + 1 lapis) to project the whole structure. Missing cells show a small ghost block with a cyan frame, wrong cells a red frame; aim at one and the action bar says "Place here: Refractory Bricks" or "Wrong block: should be Refractory Bricks, found Stone". Right-click the air to step through layers (all → bottom → … → top), sneak-right-click the air to turn the projection off. Modular structures project at their minimum length.
 
 **Auto builder**: put it against a controller, put a chest of blocks against it and give it LV power. It fills the structure bottom-up, one block every 5 ticks (1 kJ each), and the structure forms by itself once complete. It only places into empty cells and never breaks wrong blocks; cells it has no block for are skipped for now.
 
-**Copy a production line**  Sneak and right-click two opposite corners with a Factory Blueprint. The survey includes the corners and skips air. Each side can be up to 64 blocks, with a total volume of 32,768 cells and up to 2,048 blocks. It records the layout and settings. Contents, fluids, power, wear, chips and drain permissions stay at the original site.
+### Copy a Production Line
+
+Sneak and right-click two opposite corners with a Factory Blueprint. The survey includes the corners and skips air. Each side can be up to 64 blocks, with a total volume of 32,768 cells and up to 2,048 blocks. It records the layout and settings. Contents, fluids, power, wear, chips and drain permissions stay at the original site.
 
 Put a single chest or barrel directly below a Factory Builder and supply ordinary, unmodified blocks. Right-click the builder with the blueprint, then open it with an empty hand. Construction starts one block south and extends east, south and up. In **Layout**, rotate or mirror the plan and press Enter to save a prefix for labels and bindings. Preview the site while holding the blueprint. **Parts** shows shortages in red. Supply all blocks before starting. Matching blocks stay untouched. Clear obstacles or refill the chest to resume. Cancelling leaves placed blocks in the world.
 
 The default builds empty PLC chassis. **Fit PLC** takes one CPU, one RAM module and one blank ROM per program in chest order. Successful builds stay stopped. If a library is missing or flashing fails, the builder returns the parts and keeps the source pending. A controller without source carries only its ROM requirements. Form machines with a wrench, then check the bindings, permissions and hardware before starting.
 
+### Cleanrooms & Rolling
+
 **Cleanroom**: wall a fully closed room in clean wall panels and clean glass (floor and ceiling included; use iron doors or iron trapdoors, open ones count as leaks), set a **cleanroom controller** into the wall (placed from outside, facing in) and HEPA filters into the ceiling or walls. The controller scans the room from the cell in front of it (at most 32768 blocks inside, at most 64 per side). Once sealed and powered (5 W per cubic metre, at least 100 W) it purges for 30 seconds, after which every facility inside gets cleanliness + filters × 128 ÷ room volume (at most +4) on top of its own filters. Breaking a wall or opening a door loses the bonus at the next scan (within 5 seconds). Right-click the controller for volume, filter count and current bonus.
 
 **Hot rolling line order** — Start with a caster, then add up to six rolling stands, one flying shear and one coiler in that order. If the caster reports an invalid line, follow the link ports downstream and check the number and position of each station.
+
+### Chunk Loading & Admin
 
 **Keeping chunks loaded**: the **industrial chunk loader** draws LV 2 kW and keeps the surrounding 3×3 chunks loaded while powered, so key lines keep running when you leave; it lets go 2 seconds after losing power.
 
@@ -45,17 +59,23 @@ The default builds empty PLC chassis. **Fit PLC** takes one CPU, one RAM module 
 
 ## 2 Getting Started (from day one to your first steel)
 
-You don't need to read the whole manual first. Follow these eight steps; each one uses what the last one made, and by the end you'll have power, steel and your first machine parts. Sizes and recipes for every facility are in the Facility Reference, and right-clicking a structure with the wrench tells you exactly which block is missing.
+Start small. Crush ore by hand, smelt iron and replace the crank with a powered crusher. Finish by making nine steel ingots with a converter, caster and flying shear.
+
+Find each facility by name in the Engineer’s Manual and open its 3D projection. Follow the layout and right-click the controller with a wrench. If it reports a missing or misaligned block, correct the indicated position and try again.
 
 ### Step 1: Hand Crusher
 
-Your first machine, made from vanilla materials. Right-click with raw iron / raw copper / sphalerite / bauxite / cassiterite / magnetite / hematite / chalcopyrite to put it in, then right-click the crank with an empty hand. 8 cranks give 1–2 crushed ore (1.5 on average), popped out of the top. Cobblestone cranks into gravel and gravel into sand. Cranking costs hunger, so bring food.
+Craft a hand crusher from vanilla materials. Bring food, as cranking costs hunger. Right-click with the ore to load it and with an empty hand to crank.
 
-Crushed ore is worth it: a raw iron smelted directly gives one ingot, while crushed it gives one and a half on average.
+Start with one raw iron. Clear the space above the crusher and crank eight times with an empty hand. Pick up the crushed iron before loading another piece. One drop is a success. A second is a bonus. Save three crushed copper and one crushed tin for bronze.
+
+Raw iron gives one ingot when smelted directly and averages 1.5 after crushing. Try raw copper, sphalerite, bauxite, cassiterite, magnetite, hematite or chalcopyrite next. Cobblestone also crushes into gravel, then sand.
 
 ### Step 2: Brick Furnace
 
-A small 3×3×3 brick multiblock with the controller in the middle of the front, and room for two item ports (optional; you can also load it in the screen). Burn coal or charcoal to get above 1100 °C, then 1 crushed ore smelts into 1 ingot in 10 s. Crushed tin gives tin ingots, and 3 crushed copper + 1 crushed tin melt straight into 4 bronze ingots.
+Build a 3×3×3 brick furnace. Center the controller on the front. Add two item ports or use internal storage. Heat with coal or charcoal. Above 1100 °C one crushed iron takes about 10 seconds to smelt.
+
+Put coal in the fuel slot and verify that the temperature rises. Load just one crushed iron and start timing at 1100 °C. After collecting the iron, load copper and tin together in a three-to-one ratio. Expect four bronze ingots. If single-metal ingots appear, stop, prepare both inputs and select the bronze recipe explicitly.
 
 The goal here is a stock of iron and bronze ingots: the coke oven and blast furnace need a lot of casings and ports.
 
@@ -63,11 +83,15 @@ The goal here is a stock of iron and bronze ingots: the coke oven and blast furn
 
 Make coke oven bricks from vanilla materials and build a coke oven. It turns coal into coke with coal tar and coke oven gas on the side, and dry-distills logs into charcoal and pine oil. It's modular, and more sections mean faster coking; one or two sections are enough to start.
 
+Prepare eight coal for the batch and separate coal for heating. Leave an outlet each for tar and gas. At 1000 °C expect six coke, 250 mB of tar and 600 mB of coke oven gas. If the next batch stalls, check byproduct space before adding more coal.
+
 The blast furnace burns nothing but coke, so start the coke oven first and keep it running to build up a stock.
 
 ### Step 4: Blast Furnace and Hot Blast Stove
 
 The blast furnace is 5×5×11 and built from fire bricks. Iron concentrate or raw iron, coke and limestone go into the item inputs; molten pig iron, slag and blast furnace gas come out. Take the pig iron out through a fluid output into a tank or the next facility; the slag makes slag cement.
+
+Start without hot blast. Load eight raw iron, four coke and two limestone. Reserve more coke for heating. At 1200 °C check that molten pig iron reaches the receiving port. Make sure slag and gas also have somewhere to go. Collect gas before starting the hot blast stove.
 
 Build a hot blast stove beside it and pipe the blast furnace gas in; it burns the gas and blows hot air back into the furnace, so the same charge runs half again as fast and uses one less coke. The refractory lining wears out; watch its life in Jade or the controller screen and keep bricks ready.
 
@@ -75,23 +99,31 @@ Build a hot blast stove beside it and pipe the blast furnace gas in; it burns th
 
 Build a small coal boiler. It burns coal, charcoal or spare blast furnace gas and makes 10 bar low-pressure steam, which copper pipe can carry. Pipe the steam into a small steam engine; its shaft port gives up to 20 kW of mechanical power, plenty for a jaw crusher to crush ore on its own. If there's running water nearby, a water wheel is power with no fuel at all.
 
+Raise steam first. Couple the engine and jaw crusher shaft ports on one shaft. Feed one raw iron. Check the crushed ore output as well as the speed reading. If adding a second machine stops the whole shaft, disconnect that load and check available torque.
+
 With automatic crushing you can add a grinding and flotation plant to turn crushed ore into concentrate, which yields more ingots than smelting crushed ore. The steam hammer becomes useful now too: it hammers ingots into plates with low-pressure steam, no power or shaft needed.
 
 ### Step 6: Electricity
 
 The steam turbine generator turns boiler steam into MV power. Run MV cable to a substation, step down to LV, and run LV cable to your facilities. An LV circuit carries up to 32 kW and MV up to 1 MW; split heavy loads across circuits and put a breaker on each to guard against overload.
 
+Test one low-voltage load. Place an air blower directly against a dedicated converter fluid inlet and supply LV. Rising compressed air in the port proves that electricity reached the load. If only the turbine is turning, trace the MV output, substation input and LV output in order.
+
 Low-pressure steam from the small boiler is enough to get the turbine generator started. As your demand grows, move to a large coal boiler with 40 bar high-pressure steam, and remember that high-pressure steam needs steel pipe.
 
 ### Step 7: First Steel
 
-The converter blows compressed air through molten pig iron to make molten steel; that's where your first steel comes from. Add a piece or two of scrap for more steel per blow. Send the steel to the casting and rolling line: the continuous caster at the front, then rolling stands, a flying shear and a coiler in that order, for steel ingots, plates, rods, wire and pipe.
+For the first line connect just the caster and flying shear. Feed 1,296 mB of pig iron at 1200 °C or hotter and 4,000 mB of compressed air to separate converter inlets. Make room for steel slag. Collect 1,296 mB of molten steel.
 
-If you can't build the rolling line yet, that's fine: the forge press or steam hammer turns ingots into plates, and the drawing bench pulls them into rods and wire.
+Give the caster a separate cooling water supply. Each ingot takes 144 mB of molten steel and 50 mB of water. Prepare 450 mB of water, watch the shear deliver the first ingot and count to nine. If the line reports no water, check the inlet for another fluid.
+
+Add rolling when you need plates. Put a flat-roll stand between caster and shear. A forge press or steam hammer can also form plates from ingots. A drawing bench makes rods and wire.
 
 ### Step 8: Parts and Assembly
 
 With steel plate and rod, a machining center fitted with lathe, mill, drill and grinder modules makes gears, shafts, bearings, bolts and turbine blades; lathes and mills need tools that have been quenched and tempered in the heat treatment furnace. The assembly station puts parts and electronics together into electric motors, centrifugal pumps and control boards.
+
+Test machining with bolts. Install the lathe and drill, check tooling and supply one steel rod. A powered batch should give eight bolts. If no recipe matches, check the modules and tools. Work backwards from the assembly recipe to prepare each station next.
 
 By now you have a small factory that runs on its own. From here, follow the Tech Path into nonferrous metallurgy (copper-zinc smelting, acid, electrolysis, aluminum) and petrochemicals (oil pump, petrochemical plant, chemical reactor), and check the milestones to see how far you've come.
 
@@ -162,7 +194,7 @@ Industrial facilities are not just faster: 1 raw ore through crushing, flotation
 ### T3
 
 - **Natural gas**: add a second fluid output port to the oil pump to collect associated natural gas (40% of the crude; if there is nowhere for it to go it is flared, and crude is not held up). Both boilers can burn it.
-- **Direct Reduction Furnace**: a 3×3×6 fire-brick shaft furnace with 30 kW LV electric heating; 4 iron concentrate + 500 mB natural gas (or 1000 mB hydrogen) → 3 sponge iron. The electric arc furnace turns 9 sponge iron into 1296 mB molten steel, without coke or a blast furnace.
+- Build the 3×3×6 **Direct Reduction Furnace** from fire bricks. Four iron concentrate give three sponge iron. Gas uses 500 mB at 30 kW and needs space for 250 mB of exhaust. Hydrogen uses 1,000 mB at 40 kW, beyond a single 32 kW LV circuit. Save nine sponge iron for 1,296 mB of steel in an arc furnace.
 - **Chromium and nickel**: new deposits of chromite (deep), pentlandite (mid-deep), cassiterite, magnetite (mid-deep), hematite (shallow), chalcopyrite, bituminous coal (shallow) and cryolite (small rare veins). Crushed chromite goes into the electric arc furnace with coke to make high-carbon ferrochrome; nickel ore is floated (copper concentrate as a byproduct) and electrowon into high-purity nickel ingots in the electrolysis plant.
 - **Stainless and alloy steel**: electric arc furnace: 6 steel ingots + 2 ferrochrome + 1 nickel ingot → molten stainless steel; 8 steel ingots + 1 ferrochrome → molten alloy steel. Both go through the casting and rolling line into ingots, plates, rods and pipes, and scrap can be remelted; the machining center can mill stainless and alloy steel gears.
 - **Stainless steel pipe**: ≤ 800 °C, 100 bar, 1500 mB/s, resists acid and alkali corrosion.
@@ -379,7 +411,7 @@ The basic controller (MVP) controls devices on the data network with a rule tabl
 
 4. Write rules in a book and quill and right-click the basic controller with it to load them (the book is not used up). Right-click the controller with an empty hand to see the rule count, error lines, names it cannot find and the devices on the network.
 
-```
+```basic
 # Boiler overheat protection
 IF temperature > 300 THEN STOP small_boiler; SIGNAL 15 ELSE START small_boiler; SIGNAL 0
 # Close the inlet valve when the tank is nearly full
@@ -398,7 +430,7 @@ Install a CPU, program ROM and data RAM in the **programmable controller**. Ente
 
 To keep a counter through a power cut, fit a backplane in BP and insert FRAM in N1. Declare the counter with `VAR RETAIN`. FRAM saves every successful scan. EEPROM checks for changes every 20 powered ticks. The four N slots share an 8 KiB limit. A charged UPS keeps ordinary RAM alive during short outages. Above 85 °C the cycle budget halves. Above 105 °C the PLC stops. Cool it down and restart it manually.
 
-```
+```mixed
 SCAN 4                                         # scan period 1–20 ticks
 ([start] | [running]) [/stop] [/fault.Q] -> (running) (pump.run)   # ladder: seal-in
 [tank.level < 1000] -> {TON refill_delay PT := 5s}             # power flow into a timer
@@ -435,7 +467,7 @@ Devices joined by data cable form a data domain, and every variable is addressed
 - **Telemetry Board**: a wall screen with one signal per line, `device.field [> high] [< low]`, and `SAMPLE 1s` to set the sample interval. It draws history curves, turns red when a limit is crossed and outputs a level-15 redstone signal; it only shows data and gives no advice.
 - **Network Monitor** (handheld): right-click a data cable or any device on the network to list every device in the data domain with its main reading in chat; sneak-right-click a facility controller to list all the data points it exposes (handy for finding field names when writing PLC code). Read-only, up to 20 lines at a time. Recipe: iron ingots around a glass pane, a control board and a data cable.
 
-```
+```mixed
 SCAN 4
 ord := CALL("mi:order_read", INDEX := 0)               # the most urgent order
 rec := CALL("mi:recipe_query", ITEM := ord.ITEM, RECIPE := 0)

@@ -1,0 +1,30 @@
+{
+  "name": "Basic Rules",
+  "icon": "minecraft:redstone",
+  "category": "mi:text",
+  "sortnum": 2,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Use a Basic Controller with its built-in CPU and memory. Label the rig $(#155A63)rig$() and pump $(#155A63)drain$(). Connect both by data cable. Select pit drainage and leave it unarmed.$(br2)Copy the $(#155A63).rules$() program to the Basic Controller. You can also write the body in a Book and Quill and use it on the controller."
+    },
+    {
+      "type": "mi:plc_code",
+      "language": "basic",
+      "source": "#!MI-PLC 2\n#@language basic\n#@name 排水联锁\n#@target basic\n#@bind rig : mi:mining_rig\n#@bind drain : pump\n\nIF rig.FLOODED > 0 THEN START drain ELSE STOP drain\n",
+      "trace": "0111110001111100"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(l)Test local permission$()$(br2)The default Basic Controller interval is ten ticks. Flood the pit and wait two scans. The pump should reject START. Check the source, intake face and inlet before authorizing the pump locally.$(br2)Wait another scan. Watch the receiving inlet after the pump starts. Once a bucket arrives and the rig clears the flood signal, "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "the next scan should issue STOP.$(br2)$(l)Disconnect the input$()$(br2)Stop the pump locally first. Disconnect the rig's data cable. The controller should report the missing point. It skips the entire rule, including ELSE. Do not rely on that branch to stop equipment after a disconnection. Reconnect and check the error clears."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "To test with a lamp, use $(#155A63)SIGNAL 15$() and $(#155A63)SIGNAL 0$() as the actions. Place a redstone lamp beside the controller. A target mismatch usually means you picked a PLC instead of the Basic Controller."
+    }
+  ]
+}

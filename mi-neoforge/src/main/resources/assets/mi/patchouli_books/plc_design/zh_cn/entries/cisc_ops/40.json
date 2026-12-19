@@ -1,0 +1,176 @@
+{
+  "name": "40 INC – DEC",
+  "icon": "mi:cisc_cpu_3",
+  "category": "mi:cisc_ops",
+  "sortnum": 4,
+  "pages": [
+    {
+      "type": "mi:opcodes",
+      "isa": "CISC",
+      "instructions": [
+        {
+          "opcode": "40",
+          "mnemonic": "INC",
+          "form": "REG",
+          "args": "rW",
+          "flags": "SZPO",
+          "cycles": "1",
+          "checks": []
+        },
+        {
+          "opcode": "41",
+          "mnemonic": "INC",
+          "form": "REG",
+          "args": "rW",
+          "flags": "SZPO",
+          "cycles": "1",
+          "checks": []
+        },
+        {
+          "opcode": "42",
+          "mnemonic": "INC",
+          "form": "REG",
+          "args": "rW",
+          "flags": "SZPO",
+          "cycles": "1",
+          "checks": []
+        },
+        {
+          "opcode": "43",
+          "mnemonic": "INC",
+          "form": "REG",
+          "args": "rW",
+          "flags": "SZPO",
+          "cycles": "1",
+          "checks": []
+        }
+      ]
+    },
+    {
+      "type": "mi:opcodes",
+      "isa": "CISC",
+      "instructions": [
+        {
+          "opcode": "44",
+          "mnemonic": "INC",
+          "form": "REG",
+          "args": "rW",
+          "flags": "SZPO",
+          "cycles": "1",
+          "checks": []
+        },
+        {
+          "opcode": "45",
+          "mnemonic": "INC",
+          "form": "REG",
+          "args": "rW",
+          "flags": "SZPO",
+          "cycles": "1",
+          "checks": []
+        },
+        {
+          "opcode": "46",
+          "mnemonic": "INC",
+          "form": "REG",
+          "args": "rW",
+          "flags": "SZPO",
+          "cycles": "1",
+          "checks": []
+        },
+        {
+          "opcode": "47",
+          "mnemonic": "INC",
+          "form": "REG",
+          "args": "rW",
+          "flags": "SZPO",
+          "cycles": "1",
+          "checks": []
+        }
+      ]
+    },
+    {
+      "type": "mi:opcodes",
+      "isa": "CISC",
+      "instructions": [
+        {
+          "opcode": "48",
+          "mnemonic": "DEC",
+          "form": "REG",
+          "args": "rW",
+          "flags": "SZPO",
+          "cycles": "1",
+          "checks": []
+        },
+        {
+          "opcode": "49",
+          "mnemonic": "DEC",
+          "form": "REG",
+          "args": "rW",
+          "flags": "SZPO",
+          "cycles": "1",
+          "checks": []
+        },
+        {
+          "opcode": "4A",
+          "mnemonic": "DEC",
+          "form": "REG",
+          "args": "rW",
+          "flags": "SZPO",
+          "cycles": "1",
+          "checks": []
+        },
+        {
+          "opcode": "4B",
+          "mnemonic": "DEC",
+          "form": "REG",
+          "args": "rW",
+          "flags": "SZPO",
+          "cycles": "1",
+          "checks": []
+        }
+      ]
+    },
+    {
+      "type": "mi:opcodes",
+      "isa": "CISC",
+      "instructions": [
+        {
+          "opcode": "4C",
+          "mnemonic": "DEC",
+          "form": "REG",
+          "args": "rW",
+          "flags": "SZPO",
+          "cycles": "1",
+          "checks": []
+        },
+        {
+          "opcode": "4D",
+          "mnemonic": "DEC",
+          "form": "REG",
+          "args": "rW",
+          "flags": "SZPO",
+          "cycles": "1",
+          "checks": []
+        },
+        {
+          "opcode": "4E",
+          "mnemonic": "DEC",
+          "form": "REG",
+          "args": "rW",
+          "flags": "SZPO",
+          "cycles": "1",
+          "checks": []
+        },
+        {
+          "opcode": "4F",
+          "mnemonic": "DEC",
+          "form": "REG",
+          "args": "rW",
+          "flags": "SZPO",
+          "cycles": "1",
+          "checks": []
+        }
+      ]
+    }
+  ]
+}

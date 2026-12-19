@@ -1,0 +1,20 @@
+{
+  "name": "Read an Opcode",
+  "icon": "mi:cpu_1",
+  "category": "mi:native",
+  "sortnum": 3,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Hover over an instruction for its format, operands, flags and checks. Look up hexadecimal $(#155A63)1A$() in the RISC tables. The first line gives LDR and its base cycle count. Rd is the destination. Inside the brackets are a base address and an offset.$(br2)Compare $(#155A63)LDR R0, [R1]$() with that entry. "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "With no offset it reads the address in R1. For a write, look up $(#155A63)1D STR$(). Both check the address.$(br2)Find $(#155A63)0F8B$() and $(#155A63)0F86$() in the CISC tables. The first writes a condition to RLO. The second stores it to a single byte. That explains why the example clears the register first.$(br2)To compare programs, "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "record cycles and the share of the scan budget for the same input and chassis. W means the current width and N is the element count. Fetches, memory access and peripheral costs affect the total."
+    }
+  ]
+}

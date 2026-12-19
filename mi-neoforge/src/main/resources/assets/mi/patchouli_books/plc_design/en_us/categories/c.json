@@ -1,0 +1,6 @@
+{
+  "name": "C & Headers",
+  "description": "Start with a scan function. Add a timer, move its delay into a local header and share the setting with another player.",
+  "icon": "mi:rom_1",
+  "sortnum": 2
+}

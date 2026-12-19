@@ -79,6 +79,7 @@ public final class DevGuiCheck {
             return;
         }
         if (mc.getOverlay() != null && ("plc_editor".equals(System.getenv("MI_GUICHECK_SCENE"))
+                || "manual".equals(System.getenv("MI_GUICHECK_SCENE"))
                 || "builder".equals(System.getenv("MI_GUICHECK_SCENE"))
                 || "lab".equals(System.getenv("MI_GUICHECK_SCENE")))) return;
         tick++;
@@ -550,36 +551,36 @@ public final class DevGuiCheck {
         }
     }
 
-    /** 帕秋莉手册（环境变量 MI_GUICHECK_SCENE=manual，MI_GUICHECK_PAGES 可列条目，如 "control/02:0,facilities/02:1"）。 */
+    /** MI_GUICHECK_PAGES accepts book/category/entry:page, or book/-:0 for the landing page. */
     private static void manualScene(Minecraft mc) {
         String spec = System.getenv().getOrDefault("MI_GUICHECK_PAGES",
-                "-:0,basics/00:0,basics/00:2,tech/00:0,control/01:0,control/02:2,facilities/02:0,facilities/02:2");
+                "primer/-:0,primer/basics/books:0,primer/workshop/pump:0,manual/-:0,manual/facilities/02:2,"
+                        + "manual/processors/risc_3:0,plc_design/-:0,plc_design/diagrams/ladder:0,"
+                        + "plc_design/c/scan:0,plc_design/native/risc:0,plc_design/cisc_ops/0f90:0");
         String[] shots = spec.split(",");
+        if (tick == 30) shot("welcome");
+        if (tick == 31) mc.gui.getChat().clearMessages(false);
         if (tick < 40 || !net.neoforged.fml.ModList.get().isLoaded("patchouli")) {
             if (tick == 40) mc.stop();
             return;
         }
+        if (tick == 40) server((level, player) -> {
+            var type = net.minecraft.core.registries.BuiltInRegistries.DATA_COMPONENT_TYPE
+                    .get(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("patchouli", "book"));
+            var gift = level.getServer().getAdvancements().get(MiConstants.id("guides/first_join"));
+            long copies = player.getInventory().items.stream()
+                    .filter(stack -> type != null && "mi:primer".equals(String.valueOf(stack.get(type))))
+                    .mapToLong(ItemStack::getCount).sum();
+            System.out.println("[MI-GUIDE] " + player.getUUID() + " primer=" + copies + " awarded="
+                    + (gift != null && player.getAdvancements().getOrStartProgress(gift).isDone()));
+        });
         int i = (tick - 40) / 30;
         int phase = (tick - 40) % 30;
         if (i >= shots.length) {
             if (phase == 0) mc.stop();
             return;
         }
-        String[] e = shots[i].split(":");
-        if (phase == 0) {
-            try {
-                Object api = Class.forName("vazkii.patchouli.api.PatchouliAPI").getMethod("get").invoke(null);
-                var book = net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("mi", "manual");
-                if (e[0].equals("-")) {
-                    api.getClass().getMethod("openBookGUI", net.minecraft.resources.ResourceLocation.class).invoke(api, book);
-                } else {
-                    api.getClass().getMethod("openBookEntry", net.minecraft.resources.ResourceLocation.class, net.minecraft.resources.ResourceLocation.class, int.class)
-                            .invoke(api, book, net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("mi", e[0]), Integer.parseInt(e[1]));
-                }
-            } catch (ReflectiveOperationException ex) {
-                ex.printStackTrace();
-            }
-        }
+        io.github.muxue1230.mi.neoforge.compat.patchouli.DevManualCheck.show(mc, shots[i], phase, i == 0);
         if (phase == 20) shot("manual_" + i);
     }
 

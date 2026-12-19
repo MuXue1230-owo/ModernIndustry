@@ -1,0 +1,26 @@
+{
+  "name": "第一台排水泵",
+  "icon": "mi:water_pump",
+  "category": "mi:workshop",
+  "sortnum": 0,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "把水泵贴在一格独立水源旁，另一面紧贴已成型储罐的流体进料口，留出一桶空间。给水泵和 PLC 接低压交流电。$(li)用数据线连接采掘机组、水泵和 PLC。给机组起名 $(#155A63)rig$()，给泵起名 $(#155A63)drain$()。"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)在水泵界面选择排水模式和吸水面，点「授权排水」。先让采掘机组停在涌水处。$(li)在 PLC 里装好 CPU、ROM 和 RAM。选 ST，保留文件头，输入下面一行。"
+    },
+    {
+      "type": "mi:plc_code",
+      "language": "st",
+      "source": "drain.RUN := rig.FLOODED <> 0;",
+      "trace": ""
+    },
+    {
+      "type": "patchouli:text",
+      "text": "按 Ctrl+S 烧录。停机时按「单步」，泵应开始排水。满速抽一桶用 20 刻。看到 $(#155A63)DRAINED$() 增加、接收口多出一桶水后，再单步检查停泵。"
+    }
+  ]
+}

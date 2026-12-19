@@ -1,0 +1,20 @@
+{
+  "name": "Step 6: Electricity",
+  "icon": "minecraft:book",
+  "category": "mi:basics",
+  "sortnum": 6,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "The steam turbine generator turns boiler steam into MV power. Run MV cable to a substation, step down to LV, and run LV cable to your facilities. An LV circuit carries up to 32 kW and MV up to 1 MW; split heavy loads across circuits and put a breaker on each to guard against overload."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Test one low-voltage load. Place an air blower directly against a dedicated converter fluid inlet and supply LV. Rising compressed air in the port proves that electricity reached the load. If only the turbine is turning, trace the MV output, substation input and LV output in order.$(br2)Low-pressure steam from the small boiler is enough to get the turbine generator started. "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "As your demand grows, move to a large coal boiler with 40 bar high-pressure steam, and remember that high-pressure steam needs steel pipe."
+    }
+  ]
+}

@@ -1,0 +1,62 @@
+{
+  "name": "Factory Network (T6)",
+  "icon": "mi:programmable_controller",
+  "category": "mi:control",
+  "sortnum": 2,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Devices joined by data cable form a data domain, and every variable is addressed as \"label.field\" (named with a name tag or in the screen). Core only provides data and instructions: splitting orders, sorting them and assigning devices are written in your own PLC programs, and there is no built-in production scheduling."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)Sensors$(): the original temperature, pressure, level, inventory and power, plus new $(l)flow$() (pipe network mB/s), $(l)RPM$() (shaft rpm), $(l)counter$() (items moved by a conveyor / robotic arm / funnel) and $(l)structure$() (0 unformed, 1 stopped, 2 idle, 3 running, 4 blocked, 5 fault).$(li)$(l)Actuators$(): conveyors, sorters, robotic arms, logistics funnels, water pumps, gearboxes, "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "breakers and HVDC converter stations can be controlled by a PLC once on data cable: $(#155A63).run$() starts and stops, sorter $(#155A63).divert$() (0 by filter, 1 all straight, 2 all diverted), funnel / sorter / arm $(#155A63).filter$() (numeric item ID from $(#155A63)CALL(\"mi:item_id\")$(), 0 clears), gearbox $(#155A63).ratio$() (index 0–3 for ×2 / ×4 / ×1/2 / ×1/4), breaker reads $(#155A63).closed$() / $(#155A63).tripped$() / $(#155A63).setting$() / $(#155A63).power$() and takes $(#155A63).close$() / $(#155A63).open$() (pulse) and $(#155A63).setting$() (0–3), "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "HVDC converter takes $(#155A63).inverting$() (0 rectifying / 1 inverting), water pump $(#155A63).speed$() (0–100 %%), $(#155A63).count$() reads items moved; facilities gain $(#155A63).quota$() (stop after this many more batches, -1 unlimited) and $(#155A63).batches$(). Third-party devices join by implementing the $(#155A63)ControlPoint$() interface.$(li)$(l)Default controllers & protection setpoints$(): every facility with a built-in control loop (process-machine thermostats, "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "petrochemical plant tower and coil furnaces, fluid tank heating jackets, steam turbine governor, small steam engine throttle, gas turbine fuel throttle, copper-zinc smelter) exposes a setpoint $(#155A63).sp$() (plus $(#155A63).tower_sp$() / $(#155A63).coil_sp$() on the petrochemical plant), an actuator ($(#155A63).heat$() / $(#155A63).open$() / $(#155A63).fuel$(), $(#155A63)0–100$() %% manual override, $(#155A63)-1$() hands control back to the default controller) and read-only $(#155A63).auto$() (1 automatic / 0 manual). "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Setting server config $(#155A63)controllers.defaultMode$() to $(#155A63)NEW_OFF$() starts newly formed facilities in manual mode ($(#155A63)0$()). Physical protections cannot be disabled, while their trip setpoints are writable within safe bounds: $(#155A63).relief$() (bar, capped at vessel rating) on fluid tanks and relief-equipped machines, $(#155A63).overspeed$() (rpm, capped at 3300) on steam turbines. Default controller algorithms: thermostats compute $(#155A63)(sp - T) × heatCapacity$() "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "capped by max heating power; tank jackets run full heater power while below $(#155A63).sp$(); steam turbine governors slew toward $(#155A63)load/maxPower + 5 × (sp - rpm)/ratedRpm$(); steam engines and gas turbines follow available output port headroom."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)Factory Controller$(): a large PLC (by default, four times the scan and call budgets for the same CPU) with a built-in $(l)order book$(): enter \"item quantity [priority] [deadline minutes]\" in its screen, and $(#155A63)-id$() deletes an order.$(li)$(l)Data interface instructions$(): called as $(#155A63)result := CALL(\"mi:…\", param := value)$(): $(#155A63)order_count$() / $(#155A63)order_read$() (sorted by priority and deadline) "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "/ $(#155A63)order_deliver$(), $(#155A63)recipe_query$() / $(#155A63)recipe_input$() (expanding them level by level gives the recipe tree), $(#155A63)inventory_count$() / $(#155A63)inventory_reserve$() / $(#155A63)inventory_commit$() / $(#155A63)inventory_release$() (stock and reservations, located through an inventory sensor or funnel), $(#155A63)device_status$(), $(#155A63)dispatch$() (send a recipe and batch count to a facility), $(#155A63)energy_status$() (stored energy), $(#155A63)item_id$(); queries count the slots they scan against the device call budget."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)Telemetry Board$(): a wall screen with one signal per line, $(#155A63)device.field [> high] [< low]$(), and $(#155A63)SAMPLE 1s$() to set the sample interval. It draws history curves, turns red when a limit is crossed and outputs a level-15 redstone signal; it only shows data and gives no advice."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)Network Monitor$() (handheld): right-click a data cable or any device on the network to list every device in the data domain with its main reading in chat; sneak-right-click a facility controller to list all the data points it exposes (handy for finding field names when writing PLC code). Read-only, up to 20 lines at a time. Recipe: iron ingots around a glass pane, "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "a control board and a data cable."
+    },
+    {
+      "type": "mi:plc_code",
+      "language": "mixed",
+      "source": "SCAN 4\nord := CALL(\"mi:order_read\", INDEX := 0)               # the most urgent order\nrec := CALL(\"mi:recipe_query\", ITEM := ord.ITEM, RECIPE := 0)\nstk := CALL(\"mi:inventory_count\", DEVICE := \"raw_bin\", ITEM := \"minecraft:raw_iron\")\n[P go] [stk.AVAILABLE >= 8] -> {CALL send CMD := \"mi:dispatch\" DEVICE := \"crusher\" RECIPE := 0 QTY := 4}",
+      "trace": ""
+    }
+  ]
+}

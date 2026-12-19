@@ -332,5 +332,5 @@ def apply(w):
         tm = {"stator": stator, "shaft": shaft, "hub": MB + "flywheel_hub_side", "hub_face": MB + "flywheel_hub",
               "blade": w.tex(name.replace("rotor", "blade"), t_turbine_blade(iron)), "frame": stator}
         emit(w, name, tm, rotor_static(), {"rotor": rotor_rotor(8 if iron else 16)})
-        w.json(f"blockstates/{name}.json", {"variants": {"horizontal_axis=x": {"model": MB + name},
-                                                         "horizontal_axis=z": {"model": MB + name, "y": 90}}})
+        w.json(f"blockstates/{name}.json", {"variants": {"axis=x": {"model": MB + name},
+                                                         "axis=z": {"model": MB + name, "y": 90}}})

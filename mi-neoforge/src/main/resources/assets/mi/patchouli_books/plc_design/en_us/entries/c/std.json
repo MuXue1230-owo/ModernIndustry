@@ -1,0 +1,26 @@
+{
+  "name": "Delay in C",
+  "icon": "mi:temperature_sensor",
+  "category": "mi:c",
+  "sortnum": 1,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Keep the drain header and replace the body with this program. $(#155A63)MI_SCAN(2)$() asks for a scan every two ticks. The preset of 10 in $(#155A63)mi_ton$() counts ticks.$(br2)Hold the input high. The fifth wet scan should start the pump. Change 10 to 20 and flash again. It should now take ten scans."
+    },
+    {
+      "type": "mi:plc_code",
+      "language": "c",
+      "source": "#include <miplcstd.h>\nMI_SCAN(2);\nstatic mi_timer delay;\n\nvoid scan(void) {\n  bool wet = mi_valid(\"rig.FLOODED\")\n    && mi_read_bool(\"rig.FLOODED\");\n  mi_write_bool(\"drain.RUN\",\n    mi_ton(&delay, wet, 10));\n}",
+      "trace": ""
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Declaring the timer outside the function keeps elapsed time across scans. Clearing delay every scan would prevent it reaching ten ticks. Try dropping the input on scan 4. The delay starts over.$(br2)Give each pump its own $(#155A63)mi_timer$(). Sharing one state would let two signals overwrite each other. For an off-delay use $(#155A63)mi_tof$(). For a fixed pulse use $(#155A63)mi_tp$()."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "To count rising edges give each signal a $(#155A63)mi_edge$() and pass it to $(#155A63)mi_rising$(). A string of ones counts once. Use $(#155A63)mi_read$() and $(#155A63)mi_write$() for floats and the $(#155A63)_i32$() versions for integers. Limit speed to 0 through 100 with $(#155A63)mi_clamp$()."
+    }
+  ]
+}

@@ -1,0 +1,27 @@
+{
+  "name": "CISC CPU III",
+  "icon": "mi:cisc_cpu_3",
+  "category": "mi:processors",
+  "sortnum": 3,
+  "pages": [
+    {
+      "type": "patchouli:spotlight",
+      "item": "mi:cisc_cpu_3",
+      "title": "CISC CPU III",
+      "text": "$(#155A63)cisc_3$()$(br)32 位$(br)硬件浮点",
+      "link_recipe": false
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(l)扫描预算$()$(br)PLC 32,768 周期$(br)中控 131,072 周期$(br2)$(l)功率$()$(br)待机 1,200 W$(br)满载 8,000 W"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(l)把 AX 程序迁到 EAX$()$(br2)留好原来 II 级的源码。换 $(#155A63)cisc_3$()，在编辑器试编译旧的 AX 版，查看寄存器提示。打开紫色手册「CISC ASM」，取第二份 EAX 程序重新烧录。$(br2)现在一次可读完整的 32 位输入。先验证干燥和涌水两种状态都正确，再看镜像大小。直接给文件改名无法换掉里面的指令。"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "在量产线加上浮点换算后，重新测最忙的一轮。若只有忙时掉电，给控制器单分一条足够的支路，按满载功率和其他同线负载重新核算。"
+    }
+  ]
+}

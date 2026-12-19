@@ -1,0 +1,26 @@
+{
+  "name": "RISC ASM",
+  "icon": "mi:risc_cpu_2",
+  "category": "mi:native",
+  "sortnum": 1,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "选择 RISC 处理器。复制 $(#155A63).mrasm$() 并烧录。找到 R1 装入 57344 的一行，再看 LDR。它从第 0 个输入槽读取 32 位数据。$(br2)同一条曲线要分别验证 0 和 1。先让机组干燥，确认输出为 0。再让机组报告涌水，输出应变成 1。"
+    },
+    {
+      "type": "mi:plc_code",
+      "language": "risc_asm",
+      "source": "#!MI-PLC 2\n#@language risc_asm\n#@isa risc\n#@name 排水联锁\n#@target plc\n#@bind rig : mi:mining_rig\n#@bind drain : pump\n#@input 0 rig.FLOODED REAL\n#@output 0 drain.RUN BOOL\n\n.global main\nmain:\n    MOV R1, #57344\n    LDR R0, [R1]\n    MOV.S R0, R0, LSL #1\n    MOV R0, #0\n    MOVW.NE R0, #1\n    STR R0, [R1, #2048]\n    HLT\n",
+      "trace": "0111110001111100"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(l)把标志带到条件写入$()$(br2)REAL 的正零和负零只差符号位。左移一位把符号位移出。$(#155A63)MOV.S$() 会更新零标志。紧接着用不带 S 的 MOV 把 R0 置 0，保留上一步的判断。$(br2)$(#155A63)MOVW.NE$() 只在非零时把 R0 置 1。STR 用 R1 加 2048 写输出。若无论如何都不开泵，检查清零那条 MOV 有没有误加 S，覆盖了零标志。"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "试把最后一条 STR 的偏移换算回十进制输出地址。确认命中 59392 再试车。RISC 的每条指令占 4 字节，分支数字按相对下一条指令的字数算。$(br2)通用寄存器为 R0 到 R12。R13 是栈指针，R14 保存返回地址，R15 是程序计数器。排水练习只用 R0 和 R1，方便逐步核对。"
+    }
+  ]
+}

@@ -12,10 +12,6 @@
       "text": "Takes copper and zinc concentrate straight to high-purity copper and zinc. The head is a coal-fired smelter and every section adds an electrolytic cell."
     },
     {
-      "type": "patchouli:text",
-      "text": "Smelting gives off sulfur dioxide; pipe it to a sulfuric acid plant instead of venting it.$(li)Structure: Modular: head + cell 1–8 + tail, cross-section 5×4; controller: Copper-Zinc Plant Controller$(li)Ports: Item 0–6, Fluid 0–6, Energy 1–2$(li)1 module slot(s): Vanadium Pentoxide Catalyst Bed"
-    },
-    {
       "type": "patchouli:multiblock",
       "name": "Copper-Zinc Plant",
       "enable_visualize": true,
@@ -58,7 +54,19 @@
           ]
         ]
       },
-      "text": "Port cells are drawn as casing; swap in ports as needed; 1 middle section drawn, up to 8 allowed."
+      "text": "Swap the shown casing for ports where needed; 1 middle section drawn, up to 8 allowed."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(l)First run$()$(br)Build one cell section. Feed copper concentrate, quartz sand and coal at the head. Give slag an item outlet and route sulfur dioxide to an external acid plant. Supply DC to the cell. Check the internal anode count before looking for high-purity copper.$(br2)If anodes pile up, inspect cell power. A full gas buffer points to the sulfur dioxide outlet. "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "To make acid on site, install the catalyst bed and connect compressed air. Watch the internal acid tank."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Smelting gives off sulfur dioxide; pipe it to a sulfuric acid plant instead of venting it.$(li)Structure: Modular: head + cell 1–8 + tail, cross-section 5×4; controller: Copper-Zinc Plant Controller$(li)Ports: Item 0–6, Fluid 0–6, Energy 1–2$(li)1 module slot(s): Vanadium Pentoxide Catalyst Bed"
     }
   ]
 }

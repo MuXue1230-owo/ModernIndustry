@@ -1,0 +1,196 @@
+{
+  "name": "10 SDIV – MOVT",
+  "icon": "mi:risc_cpu_3",
+  "category": "mi:risc_ops",
+  "sortnum": 1,
+  "pages": [
+    {
+      "type": "mi:opcodes",
+      "isa": "RISC",
+      "instructions": [
+        {
+          "opcode": "10",
+          "mnemonic": "SDIV",
+          "form": "A",
+          "args": "Rd, Rn, Rm",
+          "flags": "S:NZ",
+          "cycles": "4 × W/8",
+          "checks": [
+            "divide"
+          ]
+        },
+        {
+          "opcode": "11",
+          "mnemonic": "UDIV",
+          "form": "A",
+          "args": "Rd, Rn, Rm",
+          "flags": "S:NZ",
+          "cycles": "4 × W/8",
+          "checks": [
+            "divide"
+          ]
+        },
+        {
+          "opcode": "12",
+          "mnemonic": "LSL",
+          "form": "A",
+          "args": "Rd, Rn, Rm",
+          "flags": "S:NZC",
+          "cycles": "1",
+          "checks": []
+        },
+        {
+          "opcode": "13",
+          "mnemonic": "LSR",
+          "form": "A",
+          "args": "Rd, Rn, Rm",
+          "flags": "S:NZC",
+          "cycles": "1",
+          "checks": []
+        }
+      ]
+    },
+    {
+      "type": "mi:opcodes",
+      "isa": "RISC",
+      "instructions": [
+        {
+          "opcode": "14",
+          "mnemonic": "ASR",
+          "form": "A",
+          "args": "Rd, Rn, Rm",
+          "flags": "S:NZC",
+          "cycles": "1",
+          "checks": []
+        },
+        {
+          "opcode": "15",
+          "mnemonic": "ROR",
+          "form": "A",
+          "args": "Rd, Rn, Rm",
+          "flags": "S:NZC",
+          "cycles": "1",
+          "checks": []
+        },
+        {
+          "opcode": "16",
+          "mnemonic": "LDRB",
+          "form": "B",
+          "args": "Rd, [Rn, #s13]",
+          "flags": "—",
+          "cycles": "1",
+          "checks": [
+            "address"
+          ]
+        },
+        {
+          "opcode": "17",
+          "mnemonic": "LDRSB",
+          "form": "B",
+          "args": "Rd, [Rn, #s13]",
+          "flags": "—",
+          "cycles": "1",
+          "checks": [
+            "address"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "mi:opcodes",
+      "isa": "RISC",
+      "instructions": [
+        {
+          "opcode": "18",
+          "mnemonic": "LDRH",
+          "form": "B",
+          "args": "Rd, [Rn, #s13]",
+          "flags": "—",
+          "cycles": "1",
+          "checks": [
+            "address"
+          ]
+        },
+        {
+          "opcode": "19",
+          "mnemonic": "LDRSH",
+          "form": "B",
+          "args": "Rd, [Rn, #s13]",
+          "flags": "—",
+          "cycles": "1",
+          "checks": [
+            "address"
+          ]
+        },
+        {
+          "opcode": "1A",
+          "mnemonic": "LDR",
+          "form": "B",
+          "args": "Rd, [Rn, #s13]",
+          "flags": "—",
+          "cycles": "1",
+          "checks": [
+            "address"
+          ]
+        },
+        {
+          "opcode": "1B",
+          "mnemonic": "STRB",
+          "form": "B",
+          "args": "Rd, [Rn, #s13]",
+          "flags": "—",
+          "cycles": "1",
+          "checks": [
+            "address"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "mi:opcodes",
+      "isa": "RISC",
+      "instructions": [
+        {
+          "opcode": "1C",
+          "mnemonic": "STRH",
+          "form": "B",
+          "args": "Rd, [Rn, #s13]",
+          "flags": "—",
+          "cycles": "1",
+          "checks": [
+            "address"
+          ]
+        },
+        {
+          "opcode": "1D",
+          "mnemonic": "STR",
+          "form": "B",
+          "args": "Rd, [Rn, #s13]",
+          "flags": "—",
+          "cycles": "1",
+          "checks": [
+            "address"
+          ]
+        },
+        {
+          "opcode": "1E",
+          "mnemonic": "MOVW",
+          "form": "C",
+          "args": "Rd, #u16",
+          "flags": "—",
+          "cycles": "1",
+          "checks": []
+        },
+        {
+          "opcode": "1F",
+          "mnemonic": "MOVT",
+          "form": "C",
+          "args": "Rd, #u16",
+          "flags": "—",
+          "cycles": "1",
+          "checks": []
+        }
+      ]
+    }
+  ]
+}

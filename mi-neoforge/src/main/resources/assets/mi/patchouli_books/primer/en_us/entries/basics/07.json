@@ -1,0 +1,16 @@
+{
+  "name": "Step 7: First Steel",
+  "icon": "minecraft:book",
+  "category": "mi:basics",
+  "sortnum": 7,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "For the first line connect just the caster and flying shear. Feed 1,296 mB of pig iron at 1200 °C or hotter and 4,000 mB of compressed air to separate converter inlets. Make room for steel slag. Collect 1,296 mB of molten steel.$(br2)Give the caster a separate cooling water supply. "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Each ingot takes 144 mB of molten steel and 50 mB of water. Prepare 450 mB of water, watch the shear deliver the first ingot and count to nine. If the line reports no water, check the inlet for another fluid.$(br2)Add rolling when you need plates. Put a flat-roll stand between caster and shear. A forge press or steam hammer can also form plates from ingots. A drawing bench makes rods and wire."
+    }
+  ]
+}

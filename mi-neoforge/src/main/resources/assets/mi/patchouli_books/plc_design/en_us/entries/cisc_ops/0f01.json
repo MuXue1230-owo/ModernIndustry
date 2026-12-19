@@ -1,0 +1,139 @@
+{
+  "name": "0F01 RDCR – FROUND",
+  "icon": "mi:cisc_cpu_3",
+  "category": "mi:cisc_ops",
+  "sortnum": 10,
+  "pages": [
+    {
+      "type": "mi:opcodes",
+      "isa": "CISC",
+      "instructions": [
+        {
+          "opcode": "0F01",
+          "mnemonic": "RDCR",
+          "form": "CONTROL",
+          "args": "r32, CRx / CRx, r32",
+          "flags": "—",
+          "cycles": "2",
+          "checks": [
+            "control"
+          ]
+        },
+        {
+          "opcode": "0F10",
+          "mnemonic": "FADD",
+          "form": "FLOAT",
+          "args": "r32, r/m32",
+          "flags": "—",
+          "cycles": "4",
+          "checks": [
+            "address",
+            "fpu"
+          ]
+        },
+        {
+          "opcode": "0F11",
+          "mnemonic": "FSUB",
+          "form": "FLOAT",
+          "args": "r32, r/m32",
+          "flags": "—",
+          "cycles": "4",
+          "checks": [
+            "address",
+            "fpu"
+          ]
+        },
+        {
+          "opcode": "0F12",
+          "mnemonic": "FMUL",
+          "form": "FLOAT",
+          "args": "r32, r/m32",
+          "flags": "—",
+          "cycles": "5",
+          "checks": [
+            "address",
+            "fpu"
+          ]
+        },
+        {
+          "opcode": "0F13",
+          "mnemonic": "FDIV",
+          "form": "FLOAT",
+          "args": "r32, r/m32",
+          "flags": "—",
+          "cycles": "12",
+          "checks": [
+            "address",
+            "fpu"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "mi:opcodes",
+      "isa": "CISC",
+      "instructions": [
+        {
+          "opcode": "0F14",
+          "mnemonic": "FSQRT",
+          "form": "FLOAT",
+          "args": "r32, r/m32",
+          "flags": "—",
+          "cycles": "16",
+          "checks": [
+            "address",
+            "fpu"
+          ]
+        },
+        {
+          "opcode": "0F15",
+          "mnemonic": "FCMP",
+          "form": "FLOAT",
+          "args": "r32, r/m32",
+          "flags": "SZPCO",
+          "cycles": "4",
+          "checks": [
+            "address",
+            "fpu"
+          ]
+        },
+        {
+          "opcode": "0F16",
+          "mnemonic": "I2F",
+          "form": "FLOAT",
+          "args": "r32, r/m32",
+          "flags": "—",
+          "cycles": "4",
+          "checks": [
+            "address",
+            "fpu"
+          ]
+        },
+        {
+          "opcode": "0F17",
+          "mnemonic": "F2I",
+          "form": "FLOAT",
+          "args": "r32, r/m32",
+          "flags": "—",
+          "cycles": "4",
+          "checks": [
+            "address",
+            "fpu"
+          ]
+        },
+        {
+          "opcode": "0F18",
+          "mnemonic": "FROUND",
+          "form": "FLOAT",
+          "args": "r32, r/m32",
+          "flags": "—",
+          "cycles": "4",
+          "checks": [
+            "address",
+            "fpu"
+          ]
+        }
+      ]
+    }
+  ]
+}

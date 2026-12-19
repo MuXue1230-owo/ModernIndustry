@@ -1,0 +1,192 @@
+{
+  "name": "10 SUB.M8 – SBB.IW",
+  "icon": "mi:cisc_cpu_3",
+  "category": "mi:cisc_ops",
+  "sortnum": 1,
+  "pages": [
+    {
+      "type": "mi:opcodes",
+      "isa": "CISC",
+      "instructions": [
+        {
+          "opcode": "10",
+          "mnemonic": "SUB.M8",
+          "form": "M8",
+          "args": "r/m8, r8",
+          "flags": "SZPCO",
+          "cycles": "1",
+          "checks": [
+            "address"
+          ]
+        },
+        {
+          "opcode": "11",
+          "mnemonic": "SUB.MW",
+          "form": "MW",
+          "args": "r/mW, rW",
+          "flags": "SZPCO",
+          "cycles": "1",
+          "checks": [
+            "address"
+          ]
+        },
+        {
+          "opcode": "12",
+          "mnemonic": "SUB.R8",
+          "form": "R8",
+          "args": "r8, r/m8",
+          "flags": "SZPCO",
+          "cycles": "1",
+          "checks": [
+            "address"
+          ]
+        },
+        {
+          "opcode": "13",
+          "mnemonic": "SUB.RW",
+          "form": "RW",
+          "args": "rW, r/mW",
+          "flags": "SZPCO",
+          "cycles": "1",
+          "checks": [
+            "address"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "mi:opcodes",
+      "isa": "CISC",
+      "instructions": [
+        {
+          "opcode": "14",
+          "mnemonic": "SUB.A8",
+          "form": "A8",
+          "args": "AL, imm8",
+          "flags": "SZPCO",
+          "cycles": "1",
+          "checks": []
+        },
+        {
+          "opcode": "15",
+          "mnemonic": "SUB.AW",
+          "form": "AW",
+          "args": "AccW, immW",
+          "flags": "SZPCO",
+          "cycles": "1",
+          "checks": []
+        },
+        {
+          "opcode": "16",
+          "mnemonic": "SUB.I8",
+          "form": "I8",
+          "args": "r8, imm8",
+          "flags": "SZPCO",
+          "cycles": "1",
+          "checks": []
+        },
+        {
+          "opcode": "17",
+          "mnemonic": "SUB.IW",
+          "form": "IW",
+          "args": "rW, immW",
+          "flags": "SZPCO",
+          "cycles": "1",
+          "checks": []
+        }
+      ]
+    },
+    {
+      "type": "mi:opcodes",
+      "isa": "CISC",
+      "instructions": [
+        {
+          "opcode": "18",
+          "mnemonic": "SBB.M8",
+          "form": "M8",
+          "args": "r/m8, r8",
+          "flags": "SZPCO",
+          "cycles": "1",
+          "checks": [
+            "address"
+          ]
+        },
+        {
+          "opcode": "19",
+          "mnemonic": "SBB.MW",
+          "form": "MW",
+          "args": "r/mW, rW",
+          "flags": "SZPCO",
+          "cycles": "1",
+          "checks": [
+            "address"
+          ]
+        },
+        {
+          "opcode": "1A",
+          "mnemonic": "SBB.R8",
+          "form": "R8",
+          "args": "r8, r/m8",
+          "flags": "SZPCO",
+          "cycles": "1",
+          "checks": [
+            "address"
+          ]
+        },
+        {
+          "opcode": "1B",
+          "mnemonic": "SBB.RW",
+          "form": "RW",
+          "args": "rW, r/mW",
+          "flags": "SZPCO",
+          "cycles": "1",
+          "checks": [
+            "address"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "mi:opcodes",
+      "isa": "CISC",
+      "instructions": [
+        {
+          "opcode": "1C",
+          "mnemonic": "SBB.A8",
+          "form": "A8",
+          "args": "AL, imm8",
+          "flags": "SZPCO",
+          "cycles": "1",
+          "checks": []
+        },
+        {
+          "opcode": "1D",
+          "mnemonic": "SBB.AW",
+          "form": "AW",
+          "args": "AccW, immW",
+          "flags": "SZPCO",
+          "cycles": "1",
+          "checks": []
+        },
+        {
+          "opcode": "1E",
+          "mnemonic": "SBB.I8",
+          "form": "I8",
+          "args": "r8, imm8",
+          "flags": "SZPCO",
+          "cycles": "1",
+          "checks": []
+        },
+        {
+          "opcode": "1F",
+          "mnemonic": "SBB.IW",
+          "form": "IW",
+          "args": "rW, immW",
+          "flags": "SZPCO",
+          "cycles": "1",
+          "checks": []
+        }
+      ]
+    }
+  ]
+}

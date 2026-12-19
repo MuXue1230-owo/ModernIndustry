@@ -1,0 +1,6 @@
+{
+  "name": "PLC 实操",
+  "description": "从一台泵开始，练习接线、单步和断电测试，再接管整条钢板线。",
+  "icon": "mi:programmable_controller",
+  "sortnum": 7
+}

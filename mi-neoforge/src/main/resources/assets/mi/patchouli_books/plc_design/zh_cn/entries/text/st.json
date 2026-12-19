@@ -1,0 +1,32 @@
+{
+  "name": "结构化文本 ST",
+  "icon": "mi:program_card",
+  "category": "mi:text",
+  "sortnum": 0,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "先从右往左读 $(#155A63):=$()。右边用 $(#155A63)<> 0$() 判断读数是否非零。左边把真或假交给泵。把这个 $(#155A63).st$() 包粘贴到 PLC，绑定机组和泵后烧录。$(br2)先在干燥时单步，再在涌水时单步。第 2 列输入变为 1，开泵命令也变为 1。退水时这一行会主动关泵。"
+    },
+    {
+      "type": "mi:plc_code",
+      "language": "st",
+      "source": "#!MI-PLC 2\n#@language st\n#@name 排水联锁\n#@target plc\n#@bind rig : mi:mining_rig\n#@bind drain : pump\n\ndrain.RUN := rig.FLOODED <> 0\n",
+      "trace": "0111110001111100"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(l)多加一道允许条件$()$(br2)保留原文件头，用下面几行替换正文。让 $(#155A63)permit$() 读取控制器的红石输入。拉杆关时，无论是否涌水都关泵。"
+    },
+    {
+      "type": "mi:plc_code",
+      "language": "st",
+      "source": "permit := redstone > 0;\nIF permit THEN\n  drain.RUN := rig.FLOODED <> 0;\nELSE\n  drain.RUN := 0;\nEND_IF",
+      "trace": ""
+    },
+    {
+      "type": "patchouli:text",
+      "text": "在机组涌水时切换拉杆。每次切换后单步一次，先看 permit，再看 RUN。拉杆收起时 permit 应变为 0。若泵还在运转，核对 ELSE 分支是否写了关泵指令，并检查输出有没有被强制。"
+    }
+  ]
+}

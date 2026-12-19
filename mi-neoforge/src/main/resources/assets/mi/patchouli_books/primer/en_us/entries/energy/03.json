@@ -1,0 +1,32 @@
+{
+  "name": "Fluids",
+  "icon": "mi:lv_cable",
+  "category": "mi:energy",
+  "sortnum": 3,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Pipes have temperature and pressure limits (copper 16 bar, steel 64 bar, fire-brick lined 6 bar); going over burns through or bursts the pipe. High-pressure steam (40 bar) needs steel pipe. Valves separate two pipe networks: the wrench changes the opening, redstone shuts them, "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "and a basic controller can set any opening. A fluid tank holds 16 m³ per section and withstands 16 bar. The $(l)safety valve$() is a block of its own (steel plates + brass plate + casings + iron ingot): put it in place of any casing on the tank wall. Above 16 bar it lets gas in at 16 bar (40 bar steam keeps only 16/40 of its volume); once the tank is full, any further high-pressure feed is vented entirely; "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "vented gas counts as air pollution and the tank keeps working. $(l)Without a safety valve$() an overpressure feed blocks: the tank takes nothing and reports \"overpressure\". If the feed goes above the burst pressure (4× the rating, 64 bar) the tank ruptures: everything inside is released, it explodes according to the gas it held (up to TNT strength), flammable gas catches fire, "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "and whether nearby blocks break follows the mobGriefing rule. A tank that survives is locked as \"tank ruptured\" until you break one block and put it back to re-form it. Steam condenses and is lost along long pipes.$(br2)$(l)High-pressure gas$(): the Gas Compressor (MV, 100 kW rated) takes low-pressure gas from a pipe on its back (gases only) "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "and compresses it to the outlet pressure (150 bar by default; 2–250 bar via its screen or $(#155A63).pressure$() on the data network), then sends it out of its front into a pipe or a fluid input port. Energy follows isothermal compression: about 100 J × ln(outlet / inlet pressure) per mB, roughly 500 J/mB at 150 bar. The High-Pressure Pipe (alloy steel plates) withstands 250 bar, 400 °C and carries 2000 mB/s; "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "ordinary steel pipe (64 bar) cannot take the compressor outlet. The data network also reads $(#155A63).intake$(), $(#155A63).outlet$() (mB) and $(#155A63).count$() (total mB compressed)."
+    }
+  ]
+}

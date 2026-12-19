@@ -1,0 +1,20 @@
+{
+  "name": "Spend a Trial Batch",
+  "icon": "mi:technical_dossier",
+  "category": "mi:experiments",
+  "sortnum": 5,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "After a virtual pass check the selected case. Fill the internal input slots and leave an internal output slot free. Open the physical trial preview. Check the predicted outcome, materials and power before committing.$(br2)$(l)The entire batch is spent on confirmation.$() "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Neither a pass nor a failure returns materials or finished goods. Standard uses one set. Economy and high throughput each use three. Each set requires 100 kJ. Use the receipt number to replay the paid design.$(br2)Take the resulting dossier to the matching wafer or assembly line. Load the visible production recipe. Leave the dossier at the head of the line. "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Check the first batch and make sure the dossier remains in place.$(br2)For another line, copy it with eight sheets of paper, one ink sac and one advanced control board. Keep the original. Compare four-unit Economy batches if stock is scarce. Faster cell, IGBT and spindle routes cut time by 20%% and raise power by 25%%. Check spare capacity."
+    }
+  ]
+}

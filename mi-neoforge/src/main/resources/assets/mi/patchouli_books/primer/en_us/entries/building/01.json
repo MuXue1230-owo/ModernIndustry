@@ -1,0 +1,32 @@
+{
+  "name": "Screens & Status",
+  "icon": "mi:wrench",
+  "category": "mi:building",
+  "sortnum": 1,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "$(l)Screen$(): right-click any block of a formed structure with an empty hand to open the facility screen (sneak-right-click a port to open the port screen). The two 3×3 grids on the left and right are the items in the input and output ports; you can take and place items directly, "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "and Shift-click sends items to the input port. With several input / output ports, use the arrows under the grid to switch; the last page, labeled \"Internal\", is the facility's own storage. The middle shows the progress arrow and the on / off button; the right sidebar shows each fluid port's level (hover for temperature and pressure), energy port storage and speed, and the facility's data points. "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "An unformed structure lists the wrong cells. Sneak-right-clicking the controller still reports the status in chat. Ports, valves, electric motors, gearboxes, assembly benches, robotic arms, sorters, sensors and basic controllers also open a screen with an empty-hand right-click: valves can be opened or closed and relabeled, robotic arms and sorters set their filter from a button while you hold the item, "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "and basic controllers are programmed and saved right in the screen.$(br2)$(l)Jade and JEI$() (optional): with Jade, looking at a facility or device shows its status, progress, levels and energy, and looking at any block of a formed structure shows which facility it belongs to and that facility's status. With JEI, every process has a recipe page (time, energy, temperature and required modules), "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "and the \"Multiblock Structure\" page shows the build layout layer by layer with the material counts; look up the uses of the wrench to find them.$(br2)With Ponder or Create installed, hold W over a facility controller to watch it being built layer by layer. For an in-world projection, open Facility Trials in the blue Engineer’s Manual. Its crafting recipe takes a book and flint."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(l)Status$(): the indicator light and text at the top of the screen show the status and reason code (no input, output full, no power, too cold, low pressure, missing module, worn out…). Facilities with no work go to sleep and wake up when material arrives at a port, so idle facilities cost almost no server time."
+    }
+  ]
+}

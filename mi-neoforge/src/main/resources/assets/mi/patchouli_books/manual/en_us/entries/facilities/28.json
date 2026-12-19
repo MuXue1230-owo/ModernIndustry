@@ -12,10 +12,6 @@
       "text": "Steps between MV and HV. Once the factory spreads out, send power long distances at HV for much lower losses and step it down where it's used."
     },
     {
-      "type": "patchouli:text",
-      "text": "$(li)Structure: 3×3×5 (W×D×H); controller: HV Substation Controller$(li)Ports: Energy 2–17, Maintenance 0–1$(li)2 module slot(s): Energy Meter Module, Substation Breaker Module"
-    },
-    {
       "type": "patchouli:multiblock",
       "name": "HV Substation",
       "enable_visualize": true,
@@ -55,7 +51,19 @@
           ]
         ]
       },
-      "text": "Port cells are drawn as casing; swap in ports as needed."
+      "text": "Swap the shown casing for ports where needed."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(l)First run$()$(br)Build an isolated MV to HV link. Feed MV into the sending station, run HV to a second station and step back down for the same MV loads. Check the full span for HV conductors before energizing it."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Measure the power difference across the link. Compare with direct MV transmission. Each 20 MW station has 98.5%% efficiency and 20 kW idle loss. For a small load, two extra stations can cost more than the original line loss."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)Structure: 3×3×5 (W×D×H); controller: HV Substation Controller$(li)Ports: Energy 2–17, Maintenance 0–1$(li)2 module slot(s): Energy Meter Module, Substation Breaker Module"
     }
   ]
 }

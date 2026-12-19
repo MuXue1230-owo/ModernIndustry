@@ -1,0 +1,80 @@
+{
+  "name": "More Metallurgy",
+  "icon": "mi:blast_furnace_controller",
+  "category": "mi:tech",
+  "sortnum": 5,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)New minerals$(): cassiterite (tin), magnetite and hematite (iron), chalcopyrite (copper), bituminous coal and cryolite, each with its own deposits (cryolite veins are small and rare). Cassiterite, magnetite, "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "hematite and chalcopyrite crush into the matching crushed ore in the hand crusher and jaw crusher, then follow the same route as vanilla ore. Bituminous coal cokes 8 → 7 coke (ordinary coal gives 6) and also crafts into coal. Natural cryolite stands in for the cryolite made from fluorite."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)T0 tin and bronze$(): the brick furnace smelts crushed tin ore into tin ingots; 3 crushed copper ore + 1 crushed tin ore melt straight into 4 bronze ingots."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)Pit drainage$()　A regular pump preserves its water source in supply mode. To drain a pit, select drain mode, choose the intake face and arm the pump on site. Put it next to the fluid input of a formed tank with room for 1,000 mB. At full speed it takes 20 ticks and 4,000 J to remove an isolated source. Block incoming water first. Waterlogged blocks and infinite sources stay in place."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)Seawater pump$(): like the water pump (next to a water source, LV power) but only works in ocean and beach biomes, and pumps seawater. A chemical reactor (heating jacket) concentrates 2000 mB seawater into 500 mB brine for chlor-alkali electrolysis. "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "A running seawater pump slowly builds up biofouling: after about three in-game days of pumping it is fully fouled and pumps half as much (shown in the GUI and as the PLC field $(#155A63)FOULING$() in percent). Right-click it with a brush to scrape it clean (counts as maintenance), or right-click it with a prismarine intake screen to fit one, after which it no longer fouls (PLC field $(#155A63)SCREEN$()); the screen drops when the pump is broken."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)Seawater Intake$() (environmental engineering): 3×3×3, with a back wall of 9 prismarine intake screens (4 bronze plates + 4 prismarine shards + 1 prismarine crystals → 4 screens; prismarine stands in for an anti-biofouling material) sitting in the sea. Each screen touching a water source gives 500 mB/s seawater at 3 J/mB (the seawater pump uses 4 J/mB), "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "so 4500 mB/s and 13.5 kW with all 9 submerged. Ocean and beach biomes only; stops once the chunk's water pollution reaches moderate. The $(#155A63)wet_screens$() data point counts submerged screens. Controller: 8 screens around 1 seawater pump and 1 redstone.$(li)$(l)Heat treatment furnace$() (3×3×3 refractory brick, electrically heated to 880 °C): heat treats HSS and carbon tool steel tools, jaw plates, "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "drawing dies and all three rolls at 820–950 °C, changing their hardness grade and wear life. What you feed decides the treatment: water quench plus temper (20 s, hardness grade +2, life ×1.5, rolls go from 2000 to 3000 billets); brine quench without tempering (10 s, hardness grade +3, brittle, life ×1.25); or packing in 2 sand for a slow furnace anneal (30 s, hardness grade −1, life ×0.8, undoing an earlier treatment). "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "The tooltip shows a part's treatment. Lathes, mills and other machine tools need quenched and tempered tools.$(li)$(l)Forge press$() (3×3×3, shaft): forges 1 ingot into 1 plate without a rolling line; 2 steel rods + 4 steel plates into a forged steel turbine rotor. The crafting-table rotor (4 iron ingots + 1 iron block) is an iron turbine rotor: steam turbines only, "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "weaker and slower, so each stage's steam flow drops with the share of iron rotors, down to half with all iron; gas turbines take forged steel rotors only.$(li)$(l)Drawing bench$() (5×3×2, shaft): draws 1 ingot into 1 rod and 1 rod into 2 wires. The drawing die is replaced every 800 pieces (dies can be heat treated too).$(li)$(l)Scrap recycling$(): scrapped minecarts, cauldrons, hoppers, buckets, "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "iron bars and machine casings shred into mixed scrap in the jaw crusher. A flotation plant with a magnetic separator sorts 4 mixed scrap into 2 iron scrap + 1 steel scrap + 1 nonferrous scrap; with the new $(l)eddy current separator module$(), 4 nonferrous scrap give copper and aluminum scrap, 50%% zinc and brass scrap and 25%% plastic (polyethylene). Every scrap remelts in the electric arc furnace."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)Zinc recovery$(): melting iron, steel or pig iron scrap in the arc furnace gives arc furnace dust 50%% of the time (the zinc from galvanizing). A chemical reactor (heating jacket) turns 4 dust + 250 mB sulfuric acid into 2 zinc dust.$(li)$(l)Plastic pyrolysis$(): a chemical reactor (heating jacket) cracks 4 polyethylene into 400 mB naphtha + 300 mB fuel gas."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)Byproducts back into use$():$(li2)Slag grinds into slag powder in the jaw crusher; the brick furnace (1100 °C or hotter) burns 2 slag powder + 1 limestone (or 2 ash) into 4 slag cement.$(li2)1 cement + 4 sand + 4 gravel craft 8 light gray concrete powder with no dye; 8 light gray powder + 1 dye recolor it."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li2)Jaw crusher: 1 steel slag → 3 bone meal (Thomas phosphate); 1 tailings → 1 sand + 50%% gravel.$(li2)Brick furnace: 4 red mud + 1 clay ball → 2 bricks (block); 4 quartz sand → 6 glass.$(li2)Propylene polymerizes like ethylene into polypropylene pellets (8 per 1000 mB); the drawing bench draws 1 pellet into 4 string."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li2)Copper smelter: 2 galena concentrate + 1 coke → 2 lead ingots + sulfur dioxide. Lead ingots are tagged $(#155A63)c:ingots/lead$(); lead-sheathed cable: 6 lead + 3 copper → 16 LV cable; lead-acid battery: 4 lead + 4 steel plates + 1 control board → 1 battery module (nickel gives 2), so a battery bank can be built in T1.$(li2)Electrolysis plant: 4 gallium slag + 250 mB caustic soda → 1 gallium."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li2)Hot-dip galvanizing in the chemical reactor: 2 steel plates + 36 mB molten zinc (or, heated, 8 steel plates + 1 zinc ingot) → galvanized steel plates; 4 galvanized plates + 4 smooth stone → 6 machine casings."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li2)Pressure, level and flow sensors now use brass plates for the shell. Bronze plates make bronze bushings (4 plates → 4), which replace the iron block in a gearbox and can stand in for bearings in a motor assembly.$(li2)Steel vanilla goods: 6 steel rods + 1 stick → 24 rails, 5 steel plates → minecart, 3 steel plates → 2 buckets."
+    }
+  ]
+}

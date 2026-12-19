@@ -12,10 +12,6 @@
       "text": "The top level of the grid, stepping EHV up to UHV. It needs arc contacts and UHV breakers, so it is a late-game facility."
     },
     {
-      "type": "patchouli:text",
-      "text": "$(li)Structure: 7×3×6 (W×D×H); controller: UHV Substation Controller$(li)Ports: Energy 2–24, Maintenance 0–1$(li)2 module slot(s): Energy Meter Module, Substation Breaker Module"
-    },
-    {
       "type": "patchouli:multiblock",
       "name": "UHV Substation",
       "enable_visualize": true,
@@ -61,7 +57,19 @@
           ]
         ]
       },
-      "text": "Port cells are drawn as casing; swap in ports as needed."
+      "text": "Swap the shown casing for ports where needed."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(l)First run$()$(br)Prepare arc contacts and correctly rated breakers. Test a short span between two stations. Step EHV up to UHV at the sending end and back to EHV at the receiver. Check every intermediate breaker and conductor for a lower tier."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "A station carries 1 GW at 99.5%% efficiency and draws 300 kW at idle. Add loads in groups. Watch which part reaches its limit first. One 200 MW EHV feeder at the receiver cannot take the entire station output."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)Structure: 7×3×6 (W×D×H); controller: UHV Substation Controller$(li)Ports: Energy 2–24, Maintenance 0–1$(li)2 module slot(s): Energy Meter Module, Substation Breaker Module"
     }
   ]
 }

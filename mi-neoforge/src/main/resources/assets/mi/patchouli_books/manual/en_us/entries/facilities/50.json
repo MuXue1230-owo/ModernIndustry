@@ -12,10 +12,6 @@
       "text": "A full wall of seaglass intake screens on the back sits in the sea; with all 9 screens wet it draws 4500 mB of seawater per second."
     },
     {
-      "type": "patchouli:text",
-      "text": "It only works in ocean or beach biomes, and stops when the chunk's water becomes moderately polluted.$(li)Structure: 3×3×3 (W×D×H); controller: Seawater Intake Controller$(li)Ports: Fluid 1–2, Energy 1–2"
-    },
-    {
       "type": "patchouli:multiblock",
       "name": "Seawater Intake",
       "enable_visualize": true,
@@ -43,7 +39,19 @@
           ]
         ]
       },
-      "text": "Port cells are drawn as casing; swap in ports as needed."
+      "text": "Swap the shown casing for ports where needed."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(l)First run$()$(br)Choose an ocean or beach biome. Put the nine rear intake screens against water source blocks. Connect power and an outlet. Read $(#155A63)WET_SCREENS$(). With six submerged screens expect up to 3,000 mB per second."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Submerge all nine for up to 4,500 mB per second at 13.5 kW. For low flow inspect the outlet pipe and available power. If a fully submerged intake stops entirely, check water pollution in its chunk."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "It only works in ocean or beach biomes, and stops when the chunk's water becomes moderately polluted.$(li)Structure: 3×3×3 (W×D×H); controller: Seawater Intake Controller$(li)Ports: Fluid 1–2, Energy 1–2"
     }
   ]
 }

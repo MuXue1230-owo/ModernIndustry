@@ -1,0 +1,24 @@
+{
+  "name": "Fit ROM and SRAM",
+  "icon": "mi:rom_1",
+  "category": "mi:parts",
+  "sortnum": 0,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Fit a CPU, main ROM and S1 memory to a PLC. Choose small chips that fit the test program. Connect LV power. Burn the example from Wire a Test Bench in the purple guide. Note the image size and data usage.$(br2)$(l)Image too large.$() Stop and save your source. "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Fit a larger main ROM and burn for the same model. The central controller's $(#155A63)LIB$() slot holds a library or recovery chip. It adds no space to the main chip.$(br2)Sneak and right-click with a ROM in hand to switch its role. Check the mark before refitting it.$(br2)On a central controller, $(#155A63)B$() is reserved for a custom BIOS and stays locked. "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Built-in firmware runs the self-test. A regular PLC has no BIOS socket. Check the CPU, main ROM and S1 first.$(br2)$(l)Short of data space.$() Try a larger S1. For a second chip on a PLC, fit a backplane in $(#155A63)BP$() first. A central unit needs one from S3 up. Remove the dependent chips before taking the backplane out."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "ROM and SRAM come in 16, 32, 64, 128 and 256 KiB sizes. S1 to S4 allow 656 KiB total. Two 256s, a 128 and a 16 fill that limit exactly. Retained data uses the N slots."
+    }
+  ]
+}

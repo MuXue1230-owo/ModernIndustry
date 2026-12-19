@@ -1,0 +1,26 @@
+{
+  "name": "First Pump Test",
+  "icon": "mi:water_pump",
+  "category": "mi:workshop",
+  "sortnum": 0,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Place a pump beside a single water source. The opposite side must touch the fluid inlet of a formed tank with room for a bucket. Supply the pump and PLC with LV AC.$(li)Link the mining rig, pump and PLC with data cable. Name the rig $(#155A63)rig$() and the pump $(#155A63)drain$()."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)Select drainage mode and the intake face. Authorize drainage. Let the rig stop at the flooded pit.$(li)Fit a CPU, ROM and RAM in the PLC. Select ST, keep the header and enter this statement."
+    },
+    {
+      "type": "mi:plc_code",
+      "language": "st",
+      "source": "drain.RUN := rig.FLOODED <> 0;",
+      "trace": ""
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Burn with Ctrl+S. With the PLC stopped, step once. At full speed the pump moves a bucket in 20 ticks. Look for a rise in $(#155A63)DRAINED$() and a bucket at the inlet. Step again to check that the pump stops."
+    }
+  ]
+}

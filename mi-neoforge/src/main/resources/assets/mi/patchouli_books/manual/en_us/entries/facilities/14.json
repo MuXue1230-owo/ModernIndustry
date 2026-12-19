@@ -12,10 +12,6 @@
       "text": "Rolls the cast strand into plate, rod, wire and pipe. The rolls wear out, and heat-treated rolls last longer. A line takes up to 6 stands."
     },
     {
-      "type": "patchouli:text",
-      "text": "$(li)Structure: 3×3×4 (W×D×H); controller: Rolling Stand Controller$(li)Ports: Line link 2–2, Energy 0–1, Shaft 0–1, Maintenance 0–1"
-    },
-    {
       "type": "patchouli:multiblock",
       "name": "Rolling Stand",
       "enable_visualize": true,
@@ -48,7 +44,19 @@
           ]
         ]
       },
-      "text": "Port cells are drawn as casing; swap in ports as needed."
+      "text": "Swap the shown casing for ports where needed."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(l)First run$()$(br)Stop casting and drain the line. Insert a stand between the caster and shear. Face its links toward the upstream output and downstream input. Use a flat roll on its controller. Provide 20 kW of shaft power or a suitable electrical supply."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Run one steel billet. One flat stand gives one plate and two give two. If scrap appears, check for mixed roll types. Stop the stand and wait until it holds no billet before changing a roll."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)Structure: 3×3×4 (W×D×H); controller: Rolling Stand Controller$(li)Ports: Line link 2–2, Energy 0–1, Shaft 0–1, Maintenance 0–1"
     }
   ]
 }

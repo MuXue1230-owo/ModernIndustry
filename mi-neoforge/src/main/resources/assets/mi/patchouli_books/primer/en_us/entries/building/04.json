@@ -1,0 +1,24 @@
+{
+  "name": "Copy a Production Line",
+  "icon": "mi:wrench",
+  "category": "mi:building",
+  "sortnum": 4,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Sneak and right-click two opposite corners with a Factory Blueprint. The survey includes the corners and skips air. Each side can be up to 64 blocks, with a total volume of 32,768 cells and up to 2,048 blocks. It records the layout and settings. Contents, fluids, power, wear, "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "chips and drain permissions stay at the original site.$(br2)Put a single chest or barrel directly below a Factory Builder and supply ordinary, unmodified blocks. Right-click the builder with the blueprint, then open it with an empty hand. Construction starts one block south and extends east, south and up. In $(l)Layout$(), "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "rotate or mirror the plan and press Enter to save a prefix for labels and bindings. Preview the site while holding the blueprint. $(l)Parts$() shows shortages in red. Supply all blocks before starting. Matching blocks stay untouched. Clear obstacles or refill the chest to resume. Cancelling leaves placed blocks in the world.$(br2)The default builds empty PLC chassis. $(l)Fit PLC$() takes one CPU, "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "one RAM module and one blank ROM per program in chest order. Successful builds stay stopped. If a library is missing or flashing fails, the builder returns the parts and keeps the source pending. A controller without source carries only its ROM requirements. Form machines with a wrench, then check the bindings, permissions and hardware before starting."
+    }
+  ]
+}

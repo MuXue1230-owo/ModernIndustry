@@ -1,0 +1,27 @@
+{
+  "name": "RISC CPU II",
+  "icon": "mi:risc_cpu_2",
+  "category": "mi:processors",
+  "sortnum": 2,
+  "pages": [
+    {
+      "type": "patchouli:spotlight",
+      "item": "mi:risc_cpu_2",
+      "title": "RISC CPU II",
+      "text": "$(#155A63)risc_2$()$(br)16 位$(br)软件浮点",
+      "link_recipe": false
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(l)扫描预算$()$(br)PLC 12,288 周期$(br)中控 49,152 周期$(br2)$(l)功率$()$(br)待机 200 W$(br)满载 800 W"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(l)让水泵延迟启动$()$(br2)将紫色手册「功能块图 FBD」里的程序烧到 $(#155A63)risc_2$()。保持扫描间隔 4 刻。先让涌水只持续两轮就消失，观察 $(#155A63)RUN$()。延时未满，泵应一直关闭。$(br2)第二次保持涌水至少五轮。第 5 次连续有效输入到来时，1 秒延时满足，泵开始运行。再让机组干燥，下一轮输出应清零。把这个过程与书上的八次扫描波形对照。"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "泵若提前启动，先查扫描间隔和延时预置值。若波形正确却没抽水，就查本机授权、吸水面和接收口。换处理器不会缩短用秒设置的延时。"
+    }
+  ]
+}

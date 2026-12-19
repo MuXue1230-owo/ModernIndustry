@@ -1,0 +1,26 @@
+{
+  "name": "功能块图 FBD",
+  "icon": "mi:level_sensor",
+  "category": "mi:diagrams",
+  "sortnum": 3,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "目标是过滤短促涌水。$(#155A63)TON$() 是接通延时器。给实例取名 $(#155A63)wet$()，把输入接到 IN，把等待时间 PT 设成 1 秒，再把结果 Q 接给泵。$(br2)默认每 4 刻扫描一次，1 秒是 20 刻。图里从第 2 次开始计时。数满五次有效输入，到第 6 次才开泵。"
+    },
+    {
+      "type": "mi:plc_code",
+      "language": "fbd",
+      "source": "#!MI-PLC 2\n#@language fbd\n#@name 排水联锁\n#@target plc\n#@bind rig : mi:mining_rig\n#@bind drain : pump\n\nwet := TON(IN := rig.FLOODED, PT := 1s)\ndrain.RUN := wet.Q\n",
+      "trace": "0111110000000100"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(l)让计时中断一次$()$(br2)保持接收口受阻，连续给三次涌水输入，第四次强制 $(#155A63)rig.FLOODED=0$() 后单步。观察 $(#155A63)wet.Q$() 仍是 0。解除强制，再给五次涌水信号。泵要从头等足 1 秒。$(br2)把 PT 改成 $(#155A63)400ms$()。四刻一次扫描，两次有效输入就够了。若仍要等五次，先看烧录是否成功，再核对实际扫描间隔。"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "想让泵在信号消失后再继续一会儿，改用断开延时器 $(#155A63)TOF$()。只想打一段固定长度的脉冲，换 $(#155A63)TP$()。给每个计时器独立的实例名。"
+    }
+  ]
+}

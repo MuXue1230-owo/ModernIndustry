@@ -1,0 +1,16 @@
+{
+  "name": "Water in the Pit",
+  "icon": "mi:data_cable",
+  "category": "mi:workshop",
+  "sortnum": 1,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "$(li)When $(#155A63)DRAIN_ARMED$() is zero, check the pump type and intake face. A face change or pasted configuration needs fresh authorization.$(li)For $(#155A63)DRAIN_BLOCKED$(), check power, inlet space, pollution and claim permissions. The pump must touch the fluid inlet."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)Block any incoming flow. Drainage removes individual water sources. Flowing water and waterlogged blocks stay in place.$(li)Watch $(#155A63)DRAINED$() for new buckets. $(#155A63)DRY$() turns on after six dry ticks at the intake."
+    }
+  ]
+}

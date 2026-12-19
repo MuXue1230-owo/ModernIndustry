@@ -1,0 +1,6 @@
+{
+  "name": "Text & Rules",
+  "description": "Follow an input all the way to an output. Then disconnect the input. Use the correct controller for each program.",
+  "icon": "mi:program_card",
+  "sortnum": 1
+}

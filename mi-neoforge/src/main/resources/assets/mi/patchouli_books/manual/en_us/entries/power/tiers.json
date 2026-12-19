@@ -1,0 +1,24 @@
+{
+  "name": "Power Two Pumps",
+  "icon": "mi:lv_cable",
+  "category": "mi:power",
+  "sortnum": 0,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Run MV cable from the steam turbine to the MV side of a step-down substation. Fit a breaker and a short copper cable on the LV side. Pumps take LV AC. Keep them off the DC output of a rectifier.$(br2)Set a pump beside a water source. Connect an empty tank and close the breaker. "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Check that the level rises. Add another pump to the same branch. Two pumps at full speed need about 8 kW plus line losses.$(br2)Compare one pump and two with a power sensor or the breaker's $(#155A63)POWER$() reading. Why leave headroom? Eight pumps alone reach the 32 kW rating. The cable and other loads still need power.$(br2)If the far pump slows down, "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "turn off half the loads and measure again. If it recovers, split the loads across independent circuits at the source.$(br2)Rated voltage and limit per circuit$(li)LV  400 V, 32 kW$(li)MV  10 kV, 1 MW$(li)HV  110 kV, 20 MW$(li)EHV  500 kV, 200 MW$(li)UHV  1,000 kV, 1 GW$(br2)LV copper adds 0.8 mΩ per block, MV copper 0.5 mΩ. "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "For a long run, move the substation near the pumps so most of the route uses the higher voltage. Collect water for the same time and compare."
+    }
+  ]
+}

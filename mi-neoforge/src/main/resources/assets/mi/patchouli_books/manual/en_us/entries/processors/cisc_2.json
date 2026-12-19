@@ -1,0 +1,27 @@
+{
+  "name": "High-Speed Processor",
+  "icon": "mi:high_speed_processor",
+  "category": "mi:processors",
+  "sortnum": 1,
+  "pages": [
+    {
+      "type": "patchouli:spotlight",
+      "item": "mi:high_speed_processor",
+      "title": "High-Speed Processor",
+      "text": "$(#155A63)cisc_2$()$(br)16 bit$(br)Software float",
+      "link_recipe": false
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(l)Cycles per scan$()$(br)PLC 8,192$(br)Central 32,768$(br2)$(l)Power$()$(br)Idle 400 W$(br)Full load 2,000 W"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(l)Sample two halves$()$(br2)Back up the old program. Select $(#155A63)cisc_2$() and burn the AX version in CISC ASM in the purple guide. Step once with the rig dry and once when flooded. Expect 0 and then 1 at $(#155A63)RUN$().$(br2)If even a flood reads zero, check both input reads. All low 16 bits of floating-point 1 are zero. Read the upper half, "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "mask off the sign and combine both halves before testing for zero.$(br2)Run the ST version on those same inputs. Compare outputs and check how much main ROM is left for another interlock. An EAX register error can mean you picked the tier III source."
+    }
+  ]
+}

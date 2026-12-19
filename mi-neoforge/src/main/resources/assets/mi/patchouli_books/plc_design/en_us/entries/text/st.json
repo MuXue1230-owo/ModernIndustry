@@ -1,0 +1,32 @@
+{
+  "name": "Structured Text",
+  "icon": "mi:program_card",
+  "category": "mi:text",
+  "sortnum": 0,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Read $(#155A63):=$() from right to left. $(#155A63)<> 0$() asks whether the reading is nonzero. The pump receives the answer.$(br2)Flash this $(#155A63).st$() file. Step once dry and once wet. RUN rises in column 2. When water recedes, the same line stops the pump."
+    },
+    {
+      "type": "mi:plc_code",
+      "language": "st",
+      "source": "#!MI-PLC 2\n#@language st\n#@name 排水联锁\n#@target plc\n#@bind rig : mi:mining_rig\n#@bind drain : pump\n\ndrain.RUN := rig.FLOODED <> 0\n",
+      "trace": "0111110001111100"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(l)Require permission$()$(br2)Keep the header and replace the body. Let $(#155A63)permit$() read redstone at the controller. With the lever off, the pump must be off even in a flooded pit."
+    },
+    {
+      "type": "mi:plc_code",
+      "language": "st",
+      "source": "permit := redstone > 0;\nIF permit THEN\n  drain.RUN := rig.FLOODED <> 0;\nELSE\n  drain.RUN := 0;\nEND_IF",
+      "trace": ""
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Flip the lever while the pit is flooded. Step after each change. Check permit first, then RUN. With the lever off, permit should read 0. If the pump stays on, check the ELSE assignment and any output forces."
+    }
+  ]
+}

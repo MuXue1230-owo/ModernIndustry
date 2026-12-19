@@ -1,0 +1,20 @@
+{
+  "name": "A Sudden Stop",
+  "icon": "mi:programmable_controller",
+  "category": "mi:parts",
+  "sortnum": 2,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Step the same program twice away from heat sources. Note model, chip temperature, cycles used and budget. Exercise the busiest path. Try receiving a new order just as the line needs more stock.$(br2)If it only fails in a hot factory, read temperature first. "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Above 85 °C the scan budget halves. A default CPU I in a PLC goes from 4,096 cycles to 2,048. A scan that needs 3,000 will now overrun.$(br2)Above 105 °C the unit shuts down. Move heat sources away, let the unit cool, check outputs in one step and restart by hand.$(br2)If a cold machine also trips the watchdog, "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "split large inventory loops across several scans. Keep critical interlocks in every scan. Check Processors for chassis ratings. Server packs may adjust them. Keep the source and old chip before rebuilding for a new CPU."
+    }
+  ]
+}

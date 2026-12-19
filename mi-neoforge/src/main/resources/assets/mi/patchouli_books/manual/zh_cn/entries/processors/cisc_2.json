@@ -1,0 +1,27 @@
+{
+  "name": "高速数据处理器",
+  "icon": "mi:high_speed_processor",
+  "category": "mi:processors",
+  "sortnum": 1,
+  "pages": [
+    {
+      "type": "patchouli:spotlight",
+      "item": "mi:high_speed_processor",
+      "title": "高速数据处理器",
+      "text": "$(#155A63)cisc_2$()$(br)16 位$(br)软件浮点",
+      "link_recipe": false
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(l)扫描预算$()$(br)PLC 8,192 周期$(br)中控 32,768 周期$(br2)$(l)功率$()$(br)待机 400 W$(br)满载 2,000 W"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(l)用两个半字读一次涌水$()$(br2)先备份旧程序。选择 $(#155A63)cisc_2$()，烧录紫色手册「CISC ASM」中的 AX 版本。先在干燥时单步，再在机组遇水时单步。两次 $(#155A63)RUN$() 应分别是 0 和 1。$(br2)若涌水时也读到 0，查看两条读输入的指令。浮点数 1 的低 16 位全是 0。必须再读高半字，去掉符号位，合并两次读数后才能判断。"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "用同一工况跑一次 ST 版。比对输出和镜像占用，看看当前主 ROM 能否装下要加的第二条联锁。若编译报 EAX 不可用，检查是否误取了 III 级程序。"
+    }
+  ]
+}

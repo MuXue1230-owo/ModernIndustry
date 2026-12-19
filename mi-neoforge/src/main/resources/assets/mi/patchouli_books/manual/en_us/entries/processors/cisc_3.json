@@ -1,0 +1,27 @@
+{
+  "name": "CISC CPU III",
+  "icon": "mi:cisc_cpu_3",
+  "category": "mi:processors",
+  "sortnum": 3,
+  "pages": [
+    {
+      "type": "patchouli:spotlight",
+      "item": "mi:cisc_cpu_3",
+      "title": "CISC CPU III",
+      "text": "$(#155A63)cisc_3$()$(br)32 bit$(br)Hardware FPU",
+      "link_recipe": false
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(l)Cycles per scan$()$(br)PLC 32,768$(br)Central 131,072$(br2)$(l)Power$()$(br)Idle 1,200 W$(br)Full load 8,000 W"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(l)Move from AX to EAX$()$(br2)Save the tier II source. Select $(#155A63)cisc_3$() and try compiling the old AX program. Check the register diagnostic. Now take the second example in CISC ASM in the purple guide and burn the EAX version.$(br2)One read now covers all 32 bits of the input. Verify dry and flooded behavior before comparing image sizes. "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Renaming a file leaves its instructions unchanged.$(br2)When adding floating-point calculations to a line, recheck its busiest scan. If power cuts out only under load, check full-load power and other equipment on that circuit. Try a dedicated supply."
+    }
+  ]
+}

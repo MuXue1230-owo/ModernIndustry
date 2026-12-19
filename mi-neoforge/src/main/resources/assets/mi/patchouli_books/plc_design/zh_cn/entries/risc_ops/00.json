@@ -1,0 +1,176 @@
+{
+  "name": "00 NOP – MUL",
+  "icon": "mi:risc_cpu_3",
+  "category": "mi:risc_ops",
+  "sortnum": 0,
+  "pages": [
+    {
+      "type": "mi:opcodes",
+      "isa": "RISC",
+      "instructions": [
+        {
+          "opcode": "00",
+          "mnemonic": "NOP",
+          "form": "A",
+          "args": "",
+          "flags": "—",
+          "cycles": "1",
+          "checks": []
+        },
+        {
+          "opcode": "01",
+          "mnemonic": "MOV",
+          "form": "A",
+          "args": "Rd, Rm [, shift]",
+          "flags": "S:NZC",
+          "cycles": "1",
+          "checks": []
+        },
+        {
+          "opcode": "02",
+          "mnemonic": "MVN",
+          "form": "A",
+          "args": "Rd, Rm [, shift]",
+          "flags": "S:NZC",
+          "cycles": "1",
+          "checks": []
+        },
+        {
+          "opcode": "03",
+          "mnemonic": "ADD",
+          "form": "A",
+          "args": "Rd, Rn, Rm [, shift]",
+          "flags": "S:NZCV",
+          "cycles": "1",
+          "checks": []
+        }
+      ]
+    },
+    {
+      "type": "mi:opcodes",
+      "isa": "RISC",
+      "instructions": [
+        {
+          "opcode": "04",
+          "mnemonic": "ADC",
+          "form": "A",
+          "args": "Rd, Rn, Rm [, shift]",
+          "flags": "S:NZCV",
+          "cycles": "1",
+          "checks": []
+        },
+        {
+          "opcode": "05",
+          "mnemonic": "SUB",
+          "form": "A",
+          "args": "Rd, Rn, Rm [, shift]",
+          "flags": "S:NZCV",
+          "cycles": "1",
+          "checks": []
+        },
+        {
+          "opcode": "06",
+          "mnemonic": "SBC",
+          "form": "A",
+          "args": "Rd, Rn, Rm [, shift]",
+          "flags": "S:NZCV",
+          "cycles": "1",
+          "checks": []
+        },
+        {
+          "opcode": "07",
+          "mnemonic": "AND",
+          "form": "A",
+          "args": "Rd, Rn, Rm [, shift]",
+          "flags": "S:NZC",
+          "cycles": "1",
+          "checks": []
+        }
+      ]
+    },
+    {
+      "type": "mi:opcodes",
+      "isa": "RISC",
+      "instructions": [
+        {
+          "opcode": "08",
+          "mnemonic": "ORR",
+          "form": "A",
+          "args": "Rd, Rn, Rm [, shift]",
+          "flags": "S:NZC",
+          "cycles": "1",
+          "checks": []
+        },
+        {
+          "opcode": "09",
+          "mnemonic": "EOR",
+          "form": "A",
+          "args": "Rd, Rn, Rm [, shift]",
+          "flags": "S:NZC",
+          "cycles": "1",
+          "checks": []
+        },
+        {
+          "opcode": "0A",
+          "mnemonic": "BIC",
+          "form": "A",
+          "args": "Rd, Rn, Rm [, shift]",
+          "flags": "S:NZC",
+          "cycles": "1",
+          "checks": []
+        },
+        {
+          "opcode": "0B",
+          "mnemonic": "CMP",
+          "form": "A",
+          "args": "Rn, Rm [, shift]",
+          "flags": "NZCV",
+          "cycles": "1",
+          "checks": []
+        }
+      ]
+    },
+    {
+      "type": "mi:opcodes",
+      "isa": "RISC",
+      "instructions": [
+        {
+          "opcode": "0C",
+          "mnemonic": "CMN",
+          "form": "A",
+          "args": "Rn, Rm [, shift]",
+          "flags": "NZCV",
+          "cycles": "1",
+          "checks": []
+        },
+        {
+          "opcode": "0D",
+          "mnemonic": "TST",
+          "form": "A",
+          "args": "Rn, Rm [, shift]",
+          "flags": "NZC",
+          "cycles": "1",
+          "checks": []
+        },
+        {
+          "opcode": "0E",
+          "mnemonic": "TEQ",
+          "form": "A",
+          "args": "Rn, Rm [, shift]",
+          "flags": "NZC",
+          "cycles": "1",
+          "checks": []
+        },
+        {
+          "opcode": "0F",
+          "mnemonic": "MUL",
+          "form": "A",
+          "args": "Rd, Rn, Rm",
+          "flags": "S:NZ",
+          "cycles": "2 × W/8",
+          "checks": []
+        }
+      ]
+    }
+  ]
+}

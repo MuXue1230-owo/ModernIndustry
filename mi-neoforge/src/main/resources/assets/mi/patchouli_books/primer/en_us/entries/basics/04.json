@@ -1,0 +1,20 @@
+{
+  "name": "4. Blast & Hot Air",
+  "icon": "minecraft:book",
+  "category": "mi:basics",
+  "sortnum": 4,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "The blast furnace is 5×5×11 and built from fire bricks. Iron concentrate or raw iron, coke and limestone go into the item inputs; molten pig iron, slag and blast furnace gas come out. Take the pig iron out through a fluid output into a tank or the next facility; the slag makes slag cement."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Start without hot blast. Load eight raw iron, four coke and two limestone. Reserve more coke for heating. At 1200 °C check that molten pig iron reaches the receiving port. Make sure slag and gas also have somewhere to go. Collect gas before starting the hot blast stove.$(br2)Build a hot blast stove beside it and pipe the blast furnace gas in; "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "it burns the gas and blows hot air back into the furnace, so the same charge runs half again as fast and uses one less coke. The refractory lining wears out; watch its life in Jade or the controller screen and keep bricks ready."
+    }
+  ]
+}

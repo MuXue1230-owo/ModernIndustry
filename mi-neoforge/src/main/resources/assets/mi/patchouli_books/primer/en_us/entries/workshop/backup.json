@@ -1,0 +1,16 @@
+{
+  "name": "Move a Program",
+  "icon": "mi:rom_1",
+  "category": "mi:workshop",
+  "sortnum": 4,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Use Copy Package or a share code for editable source. Check the new CPU and bindings before burning. To send a runnable copy, export the image. Look for a $(#155A63).mirm$() file under $(#155A63)mi-plc$() in the game folder.$(br2)For offline trials, install ModernIndustry PLC in VS Code. "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Create a project with the same CPU. Fill in $(#155A63)inputs$() and $(#155A63)expect$(). Test normal operation and a disconnected input before building a ROM.$(br2)Back up the destination program. Stop the controller, drop in the image, save the local bindings and step once before starting."
+    }
+  ]
+}

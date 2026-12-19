@@ -12,10 +12,6 @@
       "text": "Washes sulfur dioxide and dust out of flue gas with limestone and water, giving gypsum. Cell fumes and hot exhaust can both be piped in and released clean, so pollution doesn't spread."
     },
     {
-      "type": "patchouli:text",
-      "text": "$(li)Structure: 3×3×5 (W×D×H); controller: Flue Gas Scrubber Controller$(li)Ports: Item 0–3, Fluid 0–4, Energy 1–1"
-    },
-    {
       "type": "patchouli:multiblock",
       "name": "Flue Gas Scrubber",
       "enable_visualize": true,
@@ -53,7 +49,19 @@
           ]
         ]
       },
-      "text": "Port cells are drawn as casing; swap in ports as needed."
+      "text": "Swap the shown casing for ports where needed."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(l)First run$()$(br)Feed electrolysis exhaust and water separately. Give gypsum an item outlet and clean gas its own pipe. Test one limestone with 1,000 mB of exhaust and 200 mB of water."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "At 4 kW expect one gypsum and 1,000 mB of clean gas in about five seconds. For a growing upstream buffer compare incoming flow with the single-batch rate of about 200 mB per second. Inspect the gypsum output as well."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)Structure: 3×3×5 (W×D×H); controller: Flue Gas Scrubber Controller$(li)Ports: Item 0–3, Fluid 0–4, Energy 1–1"
     },
     {
       "type": "patchouli:text",

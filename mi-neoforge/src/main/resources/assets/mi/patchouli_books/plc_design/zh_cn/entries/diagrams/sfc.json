@@ -1,0 +1,26 @@
+{
+  "name": "顺序功能图 SFC",
+  "icon": "mi:programmable_controller",
+  "category": "mi:diagrams",
+  "sortnum": 4,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "目标是连续两次见水才启动。$(#155A63)dry$() 是初始步。第一次见水先进入 $(#155A63)check$()。下一次仍有水才转入 $(#155A63)pump$()。中途失水直接回干燥步。$(br2)开程序图看活动步。第 2 次是确认，第 3 次才排水。第 7 次退水，转回干燥步，当次就关泵。"
+    },
+    {
+      "type": "mi:plc_code",
+      "language": "sfc",
+      "source": "#!MI-PLC 2\n#@language sfc\n#@name 排水联锁\n#@target plc\n#@bind rig : mi:mining_rig\n#@bind drain : pump\n\nSTEP dry INITIAL : drain.RUN := 0\nSTEP check : drain.RUN := 0\nSTEP pump : drain.RUN := 1\nTRANS dry -> check : rig.FLOODED\nTRANS check -> pump : rig.FLOODED\nTRANS check -> dry : NOT rig.FLOODED\nTRANS pump -> dry : NOT rig.FLOODED\n",
+      "trace": "0111110000111100"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(l)只给一次涌水$()$(br2)停机重烧，让步骤从 INITIAL 开始。强制 $(#155A63)rig.FLOODED=1$()，单步后立即改成 0，再单步。应走过 dry、check、dry，紫线一直在低位。$(br2)再给两次 1，第二次查看 $(#155A63)pump.X$()。它表示排水步是否活动。$(#155A63)pump.T$() 记录在这一步已经过了几秒。离开工步时普通动作复位，带置位的动作要自己安排复位。"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "若启动后永远停在确认步，查两条离开的 TRANS。一个方向接涌水，另一个方向接它的反值。测试完解除强制。"
+    }
+  ]
+}

@@ -12,10 +12,6 @@
       "text": "Steps MV down to LV, or the other way, linking grids at two voltage levels. Most facilities run on LV, so there is nearly always a substation between your generators and your machines."
     },
     {
-      "type": "patchouli:text",
-      "text": "$(li)Structure: 3×3×4 (W×D×H); controller: Substation Controller$(li)Ports: Energy 2–17, Maintenance 0–1$(li)2 module slot(s): Energy Meter Module, Substation Breaker Module"
-    },
-    {
       "type": "patchouli:multiblock",
       "name": "Substation",
       "enable_visualize": true,
@@ -50,7 +46,19 @@
           ]
         ]
       },
-      "text": "Port cells are drawn as casing; swap in ports as needed."
+      "text": "Swap the shown casing for ports where needed."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(l)First run$()$(br)Connect turbine MV to the substation. Use an LV feeder for one blower. Separate the two networks before closing breakers. Check voltage and load on both sides. Air should accumulate at the blower's receiving port."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "The default station carries 500 kW in total. One LV feeder carries 32 kW. A feeder may trip with spare transformer capacity. Split large loads across independent LV feeders. Allow about 1 kW of idle loss."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)Structure: 3×3×4 (W×D×H); controller: Substation Controller$(li)Ports: Energy 2–17, Maintenance 0–1$(li)2 module slot(s): Energy Meter Module, Substation Breaker Module"
     }
   ]
 }

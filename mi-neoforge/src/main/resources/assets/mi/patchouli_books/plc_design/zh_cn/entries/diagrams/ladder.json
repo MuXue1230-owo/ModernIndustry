@@ -1,0 +1,32 @@
+{
+  "name": "梯形图 LD",
+  "icon": "mi:programmable_controller",
+  "category": "mi:diagrams",
+  "sortnum": 2,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "目标是见水就开泵。沿梯级从左往右读。方括号里的常开触点读取涌水信号，圆括号里的普通线圈把这次判断写给泵。$(br2)复制右页的 $(#155A63).ld$() 程序并烧录。机组报涌水时单步一次。程序图里触点和线圈应同时变绿。看第 2 列，两条线一起上升。"
+    },
+    {
+      "type": "mi:plc_code",
+      "language": "ladder",
+      "source": "#!MI-PLC 2\n#@language ladder\n#@name 排水联锁\n#@target plc\n#@bind rig : mi:mining_rig\n#@bind drain : pump\n\n[rig.FLOODED] -> (drain.RUN)\n",
+      "trace": "0111110001111100"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(l)加一个停机开关$()$(br2)把 $(#155A63)[/stop]$() 写在第一个触点后、箭头前。两个触点相邻表示串联，斜杠表示常闭。现在泵必须同时满足涌水和未停机。"
+    },
+    {
+      "type": "mi:plc_code",
+      "language": "ladder",
+      "source": "[rig.FLOODED] [/stop] -> (drain.RUN)",
+      "trace": ""
+    },
+    {
+      "type": "patchouli:text",
+      "text": "在强制栏写 $(#155A63)stop=1$() 再单步。即使仍有水，第二个触点也会断开。输入 $(#155A63)-stop$()，再单步，泵应恢复。若没有变化，检查是否还强制了输出。$(br2)普通线圈在条件为假时会清零。把它换成 $(#155A63)(S x)$() 后，条件消失也会保持。试做自锁时一定要另外设计 $(#155A63)(R x)$() 复位梯级。"
+    }
+  ]
+}

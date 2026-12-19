@@ -1,0 +1,6 @@
+{
+  "name": "RISC 指令",
+  "icon": "mi:risc_cpu_3",
+  "sortnum": 5,
+  "description": "按十六进制编码排列。右上角为执行周期。鼠标悬停查看格式和检查项。"
+}

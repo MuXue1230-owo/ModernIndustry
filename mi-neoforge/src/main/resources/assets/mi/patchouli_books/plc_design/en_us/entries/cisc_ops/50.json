@@ -1,0 +1,208 @@
+{
+  "name": "50 PUSH – POP",
+  "icon": "mi:cisc_cpu_3",
+  "category": "mi:cisc_ops",
+  "sortnum": 5,
+  "pages": [
+    {
+      "type": "mi:opcodes",
+      "isa": "CISC",
+      "instructions": [
+        {
+          "opcode": "50",
+          "mnemonic": "PUSH",
+          "form": "REG",
+          "args": "rW",
+          "flags": "—",
+          "cycles": "1",
+          "checks": [
+            "stack"
+          ]
+        },
+        {
+          "opcode": "51",
+          "mnemonic": "PUSH",
+          "form": "REG",
+          "args": "rW",
+          "flags": "—",
+          "cycles": "1",
+          "checks": [
+            "stack"
+          ]
+        },
+        {
+          "opcode": "52",
+          "mnemonic": "PUSH",
+          "form": "REG",
+          "args": "rW",
+          "flags": "—",
+          "cycles": "1",
+          "checks": [
+            "stack"
+          ]
+        },
+        {
+          "opcode": "53",
+          "mnemonic": "PUSH",
+          "form": "REG",
+          "args": "rW",
+          "flags": "—",
+          "cycles": "1",
+          "checks": [
+            "stack"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "mi:opcodes",
+      "isa": "CISC",
+      "instructions": [
+        {
+          "opcode": "54",
+          "mnemonic": "PUSH",
+          "form": "REG",
+          "args": "rW",
+          "flags": "—",
+          "cycles": "1",
+          "checks": [
+            "stack"
+          ]
+        },
+        {
+          "opcode": "55",
+          "mnemonic": "PUSH",
+          "form": "REG",
+          "args": "rW",
+          "flags": "—",
+          "cycles": "1",
+          "checks": [
+            "stack"
+          ]
+        },
+        {
+          "opcode": "56",
+          "mnemonic": "PUSH",
+          "form": "REG",
+          "args": "rW",
+          "flags": "—",
+          "cycles": "1",
+          "checks": [
+            "stack"
+          ]
+        },
+        {
+          "opcode": "57",
+          "mnemonic": "PUSH",
+          "form": "REG",
+          "args": "rW",
+          "flags": "—",
+          "cycles": "1",
+          "checks": [
+            "stack"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "mi:opcodes",
+      "isa": "CISC",
+      "instructions": [
+        {
+          "opcode": "58",
+          "mnemonic": "POP",
+          "form": "REG",
+          "args": "rW",
+          "flags": "—",
+          "cycles": "1",
+          "checks": [
+            "stack"
+          ]
+        },
+        {
+          "opcode": "59",
+          "mnemonic": "POP",
+          "form": "REG",
+          "args": "rW",
+          "flags": "—",
+          "cycles": "1",
+          "checks": [
+            "stack"
+          ]
+        },
+        {
+          "opcode": "5A",
+          "mnemonic": "POP",
+          "form": "REG",
+          "args": "rW",
+          "flags": "—",
+          "cycles": "1",
+          "checks": [
+            "stack"
+          ]
+        },
+        {
+          "opcode": "5B",
+          "mnemonic": "POP",
+          "form": "REG",
+          "args": "rW",
+          "flags": "—",
+          "cycles": "1",
+          "checks": [
+            "stack"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "mi:opcodes",
+      "isa": "CISC",
+      "instructions": [
+        {
+          "opcode": "5C",
+          "mnemonic": "POP",
+          "form": "REG",
+          "args": "rW",
+          "flags": "—",
+          "cycles": "1",
+          "checks": [
+            "stack"
+          ]
+        },
+        {
+          "opcode": "5D",
+          "mnemonic": "POP",
+          "form": "REG",
+          "args": "rW",
+          "flags": "—",
+          "cycles": "1",
+          "checks": [
+            "stack"
+          ]
+        },
+        {
+          "opcode": "5E",
+          "mnemonic": "POP",
+          "form": "REG",
+          "args": "rW",
+          "flags": "—",
+          "cycles": "1",
+          "checks": [
+            "stack"
+          ]
+        },
+        {
+          "opcode": "5F",
+          "mnemonic": "POP",
+          "form": "REG",
+          "args": "rW",
+          "flags": "—",
+          "cycles": "1",
+          "checks": [
+            "stack"
+          ]
+        }
+      ]
+    }
+  ]
+}

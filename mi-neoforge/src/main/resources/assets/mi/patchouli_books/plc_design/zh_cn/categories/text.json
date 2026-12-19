@@ -1,0 +1,6 @@
+{
+  "name": "文本与规则",
+  "description": "跟踪一个信号从读入到输出的过程，再试一次断线。基础控制器和 PLC 有各自的烧录目标。",
+  "icon": "mi:program_card",
+  "sortnum": 1
+}

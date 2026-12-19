@@ -1,0 +1,36 @@
+{
+  "name": "CISC ASM",
+  "icon": "mi:high_speed_processor",
+  "category": "mi:native",
+  "sortnum": 2,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "CISC II uses 16-bit AX. Read the upper half from 57346. Mask its sign with 32767 and OR in the lower half from 57344.$(br2)Try it on the High-Speed Processor. Reading just the lower half would miss a float of 1.0. Those bits are all zero."
+    },
+    {
+      "type": "mi:plc_code",
+      "language": "cisc_2_asm",
+      "source": "#!MI-PLC 2\n#@language cisc_asm\n#@isa cisc\n#@name 排水联锁\n#@target plc\n#@bind rig : mi:mining_rig\n#@bind drain : pump\n#@input 0 rig.FLOODED REAL\n#@output 0 drain.RUN BOOL\n\n.global main\nmain:\n    MOV AX, [57346]\n    AND AX, 32767\n    OR AX, [57344]\n    SETCC NE\n    MOV AX, 0\n    RLO.ST AL\n    MOV [59392], AX\n    HLT\n",
+      "trace": "0111110001111100"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Switch to $(l)CISC III$() for the next 32-bit program. EAX reads the entire slot. Decimal 2147483647 clears the top bit, leaving the other 31.$(br2)Both programs use $(#155A63)SETCC NE$() to save the result in RLO. Clear the destination, store RLO to the low byte with $(#155A63)RLO.ST AL$() and write the result back."
+    },
+    {
+      "type": "mi:plc_code",
+      "language": "cisc_3_asm",
+      "source": "#!MI-PLC 2\n#@language cisc_asm\n#@isa cisc\n#@name 排水联锁 32\n#@target plc\n#@bind rig : mi:mining_rig\n#@bind drain : pump\n#@input 0 rig.FLOODED REAL\n#@output 0 drain.RUN BOOL\n\n.global main\nmain:\n    MOV EAX, [57344]\n    AND EAX, 2147483647\n    SETCC NE\n    MOV EAX, 0\n    RLO.ST AL\n    MOV [59392], EAX\n    HLT\n",
+      "trace": "0111110001111100"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(l)Swap the programs$()$(br2)Stop and back up the controller. Build the AX version for CISC III. Look for the invalid register diagnostic. Switch back to EAX, rebuild and confirm that RUN follows the water signal."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Use AX, CX, DX and BX in 16-bit mode. Their 32-bit counterparts are EAX, ECX, EDX and EBX. CISC instructions vary in size. Short .S and long .L jumps both count bytes."
+    }
+  ]
+}

@@ -1,0 +1,8 @@
+#!MI-PLC 2
+#@language basic
+#@name 排水联锁
+#@target basic
+#@bind rig : mi:mining_rig
+#@bind drain : pump
+
+IF rig.FLOODED > 0 THEN START drain ELSE STOP drain

@@ -1,0 +1,6 @@
+{
+  "name": "Processors",
+  "icon": "mi:cpu_1",
+  "sortnum": 1,
+  "description": "Per-scan budgets and power ratings are defaults. Server data packs can change them."
+}

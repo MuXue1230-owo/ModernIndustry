@@ -1,0 +1,6 @@
+{
+  "name": "Handling & Service",
+  "description": "Move iron between two chests. Then arrange a supply of spare parts and a return route for scrap.",
+  "icon": "mi:item_funnel",
+  "sortnum": 4
+}

@@ -1,0 +1,108 @@
+{
+  "name": "86 XCHG.M8 – MOV.IW",
+  "icon": "mi:cisc_cpu_3",
+  "category": "mi:cisc_ops",
+  "sortnum": 8,
+  "pages": [
+    {
+      "type": "mi:opcodes",
+      "isa": "CISC",
+      "instructions": [
+        {
+          "opcode": "86",
+          "mnemonic": "XCHG.M8",
+          "form": "M8",
+          "args": "r/m8, r8",
+          "flags": "—",
+          "cycles": "1 / mem 2",
+          "checks": [
+            "address"
+          ]
+        },
+        {
+          "opcode": "87",
+          "mnemonic": "XCHG.MW",
+          "form": "MW",
+          "args": "r/mW, rW",
+          "flags": "—",
+          "cycles": "1 / mem 2",
+          "checks": [
+            "address"
+          ]
+        },
+        {
+          "opcode": "88",
+          "mnemonic": "MOV.M8",
+          "form": "M8",
+          "args": "r/m8, r8",
+          "flags": "—",
+          "cycles": "1",
+          "checks": [
+            "address"
+          ]
+        },
+        {
+          "opcode": "89",
+          "mnemonic": "MOV.MW",
+          "form": "MW",
+          "args": "r/mW, rW",
+          "flags": "—",
+          "cycles": "1",
+          "checks": [
+            "address"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "mi:opcodes",
+      "isa": "CISC",
+      "instructions": [
+        {
+          "opcode": "8A",
+          "mnemonic": "MOV.R8",
+          "form": "R8",
+          "args": "r8, r/m8",
+          "flags": "—",
+          "cycles": "1",
+          "checks": [
+            "address"
+          ]
+        },
+        {
+          "opcode": "8B",
+          "mnemonic": "MOV.RW",
+          "form": "RW",
+          "args": "rW, r/mW",
+          "flags": "—",
+          "cycles": "1",
+          "checks": [
+            "address"
+          ]
+        },
+        {
+          "opcode": "8C",
+          "mnemonic": "LEA",
+          "form": "LEA",
+          "args": "rW, m",
+          "flags": "—",
+          "cycles": "1",
+          "checks": [
+            "address"
+          ]
+        },
+        {
+          "opcode": "8D",
+          "mnemonic": "MOV.IW",
+          "form": "IW",
+          "args": "rW, immW",
+          "flags": "—",
+          "cycles": "1",
+          "checks": [
+            "address"
+          ]
+        }
+      ]
+    }
+  ]
+}

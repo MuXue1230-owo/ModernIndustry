@@ -12,10 +12,6 @@
       "text": "The first machine of the casting and rolling line: it casts molten steel, aluminum and other metals into strand."
     },
     {
-      "type": "patchouli:text",
-      "text": "Behind it, link 0–6 rolling stands, a flying shear and a coiler in order; if the order is wrong it won't start casting.$(li)Structure: 3×3×4 (W×D×H); controller: Continuous Caster Controller$(li)Ports: Line link 1–1, Fluid 0–3, Energy 1–1"
-    },
-    {
       "type": "patchouli:multiblock",
       "name": "Continuous Caster",
       "enable_visualize": true,
@@ -48,7 +44,19 @@
           ]
         ]
       },
-      "text": "Port cells are drawn as casing; swap in ports as needed."
+      "text": "Swap the shown casing for ports where needed."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(l)First run$()$(br)Put the caster output link against the shear input link. Leave stands out for now. Feed 144 mB of molten steel and 50 mB of cooling water through separate ports. Supply LV to the caster and give the shear an item output."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Check both fluid decreases and collect one ingot at the end. If a billet is waiting, clear the output and inspect link orientation. The caster stops taking fluid when downstream stations are full."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Behind it, link 0–6 rolling stands, a flying shear and a coiler in order; if the order is wrong it won't start casting.$(li)Structure: 3×3×4 (W×D×H); controller: Continuous Caster Controller$(li)Ports: Line link 1–1, Fluid 0–3, Energy 1–1"
     }
   ]
 }

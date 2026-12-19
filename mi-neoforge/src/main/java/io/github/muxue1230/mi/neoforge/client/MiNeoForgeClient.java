@@ -4,6 +4,8 @@ import io.github.muxue1230.mi.api.MiConstants;
 import io.github.muxue1230.mi.material.MiMaterials;
 import io.github.muxue1230.mi.material.item.MaterialItem;
 import io.github.muxue1230.mi.neoforge.NeoForgeFluidAccess;
+import net.minecraft.ChatFormatting;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Item;
 import net.neoforged.neoforge.client.extensions.common.IClientFluidTypeExtensions;
@@ -11,14 +13,27 @@ import net.neoforged.neoforge.client.extensions.common.RegisterClientExtensionsE
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.fml.ModList;
+import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.RegisterColorHandlersEvent;
 
-/** 客户端：材料物品按材料颜色着色（形态共用模板贴图）。 */
+/** Client-only sign-in, tooltips and rendering. */
 @EventBusSubscriber(modid = MiConstants.MOD_ID, value = Dist.CLIENT)
 public final class MiNeoForgeClient {
     private MiNeoForgeClient() {}
 
-    /** MI 的流体共用原版水的灰度贴图，按流体颜色着色。 */
+    /** Local chat only. Respawns and dimension changes do not fire LoggingIn. */
+    @SubscribeEvent
+    public static void welcome(ClientPlayerNetworkEvent.LoggingIn event) {
+        boolean guides = ModList.get().isLoaded("patchouli");
+        var message = Component.empty()
+                .append(Component.translatable("mi.welcome").withStyle(ChatFormatting.GOLD))
+                .append("\n")
+                .append(Component.translatable(guides ? "mi.welcome.primer" : "mi.welcome.patchouli")
+                        .withStyle(guides ? ChatFormatting.GREEN : ChatFormatting.AQUA));
+        event.getPlayer().displayClientMessage(message, false);
+    }
+
     /**
      * 中间物品的手写说明：语言文件里有 {@code item.mi.<名字>.desc} 就在名称下面加灰字，
      * 文本里的 {@code \n} 分成多行（说明由 tools/item_notes.py 写入）。
@@ -51,6 +66,7 @@ public final class MiNeoForgeClient {
                 .withStyle(net.minecraft.ChatFormatting.GRAY));
     }
 
+    /** MI 的流体共用原版水的灰度贴图，按流体颜色着色。 */
     @SubscribeEvent
     public static void fluidExtensions(RegisterClientExtensionsEvent event) {
         ResourceLocation still = ResourceLocation.withDefaultNamespace("block/water_still");

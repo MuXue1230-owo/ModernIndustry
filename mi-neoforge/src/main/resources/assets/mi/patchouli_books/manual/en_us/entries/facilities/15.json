@@ -12,10 +12,6 @@
       "text": "Cuts the moving strand to length on the rolling line, for ingots, plates and rods. It sits after the rolling stands and before the coiler."
     },
     {
-      "type": "patchouli:text",
-      "text": "$(li)Structure: 3×3×4 (W×D×H); controller: Flying Shear Controller$(li)Ports: Line link 1–1, Item 0–2"
-    },
-    {
       "type": "patchouli:multiblock",
       "name": "Flying Shear",
       "enable_visualize": true,
@@ -48,7 +44,19 @@
           ]
         ]
       },
-      "text": "Port cells are drawn as casing; swap in ports as needed."
+      "text": "Swap the shown casing for ports where needed."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(l)First run$()$(br)Start with the shear at the end. Face its input link toward the caster output and connect an empty item port. One unrolled steel billet gives one ingot. If a billet waits upstream, inspect output space and link direction."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "For rods, insert three grooved stands between caster and shear. Expect two rods per billet. For four grooved passes, use a coiler at the end to collect wire. Keep the shear out of that route."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)Structure: 3×3×4 (W×D×H); controller: Flying Shear Controller$(li)Ports: Line link 1–1, Item 0–2"
     }
   ]
 }

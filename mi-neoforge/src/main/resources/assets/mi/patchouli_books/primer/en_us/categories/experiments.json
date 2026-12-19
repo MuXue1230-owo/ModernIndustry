@@ -1,0 +1,6 @@
+{
+  "name": "Reverse Engineering",
+  "description": "Start with a failed pulse test. Find the bottleneck, make one change and replay the same case before committing real materials.",
+  "icon": "mi:reverse_engineering_lab_controller",
+  "sortnum": 8
+}

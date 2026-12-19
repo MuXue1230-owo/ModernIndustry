@@ -1,0 +1,24 @@
+{
+  "name": "Mod Compatibility",
+  "icon": "mi:sphalerite_ore",
+  "category": "mi:world",
+  "sortnum": 0,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "With Create, Mekanism, Immersive Engineering or Applied Energistics 2 installed, Modern Industry loads the matching compatibility automatically. When creating a world, open the More tab and click \"Modern Industry Compatibility…\" to choose how each mod is balanced:"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)Source Native$(): the mod keeps its own numbers; interoperability still works.$(li)$(l)MI Balanced$() (default): a built-in data pack adjusts the mod's recipes and numbers to Modern Industry's resource curve without changing the mod's files."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)Custom$(): starts from MI Balanced and copies it into the world's $(#155A63)datapacks/mi_custom_<mod>$() for you to edit; delete that folder to restore.$(br2)You can also switch later with $(#155A63)/datapack enable|disable$(). Any single compatibility can be turned off in $(#155A63)config/mi-common.toml$().$(br2)Materials are shared: Modern Industry's ingots, plates, dusts, granules, rods, "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "wires and gears carry $(#155A63)c:$() tags and its recipes accept those tags, so the same metal from another mod goes straight into Modern Industry's facilities and the other way round. Modern Industry's ore blocks are tagged by mineral (sphalerite, bauxite…) so other mods won't smelt them straight into ingots, but the jaw crusher does accept other mods' raw zinc, aluminum and nickel and their ores."
+    }
+  ]
+}

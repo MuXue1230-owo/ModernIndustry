@@ -12,10 +12,6 @@
       "text": "Takes the gas turbine's hot exhaust and makes superheated high-pressure steam without burning anything."
     },
     {
-      "type": "patchouli:text",
-      "text": "Paired with a gas turbine as a combined cycle, the same fuel gives a lot more power.$(li)Structure: 3×3×4 (W×D×H); controller: Heat Recovery Boiler Controller$(li)Ports: Fluid 0–4"
-    },
-    {
       "type": "patchouli:multiblock",
       "name": "Heat Recovery Boiler",
       "enable_visualize": true,
@@ -49,7 +45,19 @@
           ]
         ]
       },
-      "text": "Port cells are drawn as casing; swap in ports as needed."
+      "text": "Swap the shown casing for ports where needed."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(l)First run$()$(br)Load the gas turbine first to stabilize exhaust flow. Use separate exhaust and water inlets and a steel pipe rated for high-pressure steam. Verify 450 °C at the receiving port. Supply 1,000 mB of hot exhaust and 120 mB of water."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Expect 120 mB of superheated steam at 40 bar in about one second. If volume is adequate, inspect inlet temperature. If gas is scarce, check turbine load and fuel admission."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Paired with a gas turbine as a combined cycle, the same fuel gives a lot more power.$(li)Structure: 3×3×4 (W×D×H); controller: Heat Recovery Boiler Controller$(li)Ports: Fluid 0–4"
     },
     {
       "type": "patchouli:text",

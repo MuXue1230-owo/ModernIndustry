@@ -1,0 +1,27 @@
+{
+  "name": "CPU I",
+  "icon": "mi:cpu_1",
+  "category": "mi:processors",
+  "sortnum": 0,
+  "pages": [
+    {
+      "type": "patchouli:spotlight",
+      "item": "mi:cpu_1",
+      "title": "CPU I",
+      "text": "$(#155A63)risc_1$()$(br)8 位$(br)软件浮点",
+      "link_recipe": false
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(l)扫描预算$()$(br)PLC 4,096 周期$(br)中控 16,384 周期$(br2)$(l)功率$()$(br)待机 100 W$(br)满载 500 W"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(l)用一台泵试 CPU I$()$(br2)在普通 PLC 里装好主片和 S1。按绿色手册「第一台排水泵」接线、授权。选 ST，把排水程序烧录给 $(#155A63)risc_1$()。单步会真的启泵，先给出口空出一桶。$(br2)机组报告涌水时单步，$(#155A63)RUN$() 应为 1。等水源消失，机组恢复干燥，再单步，输出应归零。若显示缺少设备，先改标签和绑定。更换更快的芯片解决不了断线。"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "记录这轮镜像大小和周期用量。要加温度换算或长计数，先在副本上试。把最忙的一轮也跑完，再决定是否升级。"
+    }
+  ]
+}

@@ -1,0 +1,27 @@
+{
+  "name": "RISC CPU II",
+  "icon": "mi:risc_cpu_2",
+  "category": "mi:processors",
+  "sortnum": 2,
+  "pages": [
+    {
+      "type": "patchouli:spotlight",
+      "item": "mi:risc_cpu_2",
+      "title": "RISC CPU II",
+      "text": "$(#155A63)risc_2$()$(br)16 bit$(br)Software float",
+      "link_recipe": false
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(l)Cycles per scan$()$(br)PLC 12,288$(br)Central 49,152$(br2)$(l)Power$()$(br)Idle 200 W$(br)Full load 800 W"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(l)Delay the pump$()$(br2)Burn Function Blocks from the purple guide for $(#155A63)risc_2$(). Keep four ticks between scans. Apply two wet samples and one dry sample. Watch $(#155A63)RUN$(). The pump should stay off because the delay has not elapsed.$(br2)Now keep the flood active. The fifth consecutive wet input completes the one-second timer. "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "When the rig dries again the next scan clears the output. Compare against the eight samples in the book.$(br2)If the pump starts early, check scan interval and timer preset. If the trace looks right but no water moves, check authorization, intake face and inlet capacity. A faster chip cannot shorten a delay set in seconds."
+    }
+  ]
+}

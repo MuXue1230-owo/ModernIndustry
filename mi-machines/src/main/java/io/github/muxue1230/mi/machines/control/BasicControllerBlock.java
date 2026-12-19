@@ -8,6 +8,7 @@ import io.github.muxue1230.mi.logistics.pipe.ValveBlock;
 import io.github.muxue1230.mi.machines.MiControl;
 import io.github.muxue1230.mi.machines.control.plc.BasicFirmware;
 import io.github.muxue1230.mi.machines.control.plc.ProgramPackage;
+import io.github.muxue1230.mi.machines.power.WaterPumpBlock;
 import io.github.muxue1230.mi.multiblock.block.ControllerBlockEntity;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
@@ -385,6 +386,9 @@ public class BasicControllerBlock extends Block implements EntityBlock {
                     boolean enabled = c.machine().status() != MachineStatus.OFF;
                     if (!enabled && value != 0) c.machine().turnOn(now);
                     if (enabled && value == 0) c.machine().turnOff(STOPPED_BY_PLC, now);
+                } else if ("RUN".equals(field) && d instanceof WaterPumpBlock.PumpBlockEntity pump) {
+                    // Use the same local authorization as PLC writes. A rule cannot arm a drain.
+                    hit |= pump.writeControl(field, value);
                 } else if ("OPEN".equals(field)) {
                     if (d instanceof ValveBlock.ValveBlockEntity v) {
                         hit = true;

@@ -1,0 +1,386 @@
+## diagrams mi:programmable_controller Contacts & Steps
+
+Try three ways of controlling one sump. Which ones would start a pump for a single wet reading?
+
+### bench mi:data_cable Wire a Test Bench
+
+Follow First Drain Pump in the Starter Guide. Connect the rig, ordinary pump and a spare PLC with data cable. Label the rig `rig` and the pump `drain`.
+
+Install a CPU, ROM and RAM. Stop the PLC. Save any existing program with Copy Pkg. These exercises replace the ROM image. Single step operates real devices.
+
+On the next example, click Copy. In the editor choose Paste. Match each alias on the bindings page to the correct device. Resolve duplicate names before building. Press Ctrl+S to build and flash.
+
+Choose Full to see the language, target and bindings. Body hides the header. The numbers match the source file. A dot means the previous line continues. Copy always includes the whole listing.
+
+### trace mi:program_card Read the Traces
+
+The teal line is the rig's `FLOODED` signal. Purple is the pump's `RUN` command. High means 1, low means 0. Hover over column 2 to read both values.
+
+Each column is a scan. Scan 1 is dry. Water appears on scans 2 through 6. Scans 7 and 8 are dry. Cover the bottom line and predict when the pump will start.
+
+To repeat this in a pit, make room for a bucket at the inlet. Aim the pump at the source, select pit drainage and authorize it locally. Once RUN goes high, watch `DRAINED`. It changes only after a bucket arrives.
+
+To compare commands without losing the water source, leave less than a bucket of space in the inlet. The pump will be blocked. Restore free space, clear all forces and check the wiring when done.
+
+### ladder - Ladder Diagram
+
+Read left to right. A normally open contact in brackets reads the flood signal. The coil in parentheses writes the answer to the pump.
+
+Flash the `.ld` file. Step once while wet. The contact and coil should turn green together, as in column 2.
+
+@example drain.ld
+
+**Add a stop switch**
+
+Insert `[/stop]` after the first contact. Adjacent contacts are in series. The slash marks a normally closed contact. Water must be present and stop must be off.
+
+```ladder
+[rig.FLOODED] [/stop] -> (drain.RUN)
+```
+
+Enter `stop=1` in the force field and step. The second contact opens even if water is present. Enter `-stop` to release it, then step again. If nothing changes, check whether the output is also forced.
+
+A plain coil clears on a false rung. A set coil `(S x)` stays on when the condition disappears. Give it a separate reset rung with `(R x)` before testing a latch.
+
+### fbd mi:level_sensor Function Blocks
+
+Ignore short floods with an on-delay timer. Name the `TON` instance `wet`. Feed the signal to IN, set PT to one second and drive the pump from Q.
+
+One second is 20 ticks. At four ticks per scan, count five wet samples starting in column 2. The pump starts in column 6.
+
+@example drain.fbd
+
+**Interrupt the delay**
+
+Keep the inlet blocked. Give the timer three wet scans. Force `rig.FLOODED=0` and step once. Check that `wet.Q` is still 0. Release the force and give it five wet samples. The full delay starts again.
+
+Change PT to `400ms`. Two wet scans should now be enough. If it still takes five, check the build result and the scan interval.
+
+For a delay after the input falls, try `TOF`. For a fixed pulse, try `TP`. Give each timer a separate instance name so they keep separate state.
+
+### sfc - Sequential Charts
+
+Require two wet scans in a row. Begin in `dry`. One wet sample moves to `check`. Another moves to `pump`. Losing the input returns to dry.
+
+Watch the active step. Scan 2 checks, scan 3 starts the pump and scan 7 returns to dry. The new step acts in the scan that selected it.
+
+@example drain.sfc
+
+**Try one wet scan**
+
+Stop and flash again to start in the INITIAL step. Force `rig.FLOODED=1`. Step once, change it to 0 and step again. You should see dry, check, dry. RUN stays low.
+
+Try two wet scans. Inspect `pump.X` to see whether the pump step is active. `pump.T` tracks seconds spent there. Ordinary actions reset on exit. Latched actions need an explicit reset.
+
+If the chart sticks at check, inspect both outgoing TRANS statements. One tests the flood signal and the other tests its inverse. Clear the force when done.
+
+## text mi:program_card Text & Rules
+
+Follow an input all the way to an output. Then disconnect the input. Use the correct controller for each program.
+
+### st - Structured Text
+
+Read `:=` from right to left. `<> 0` asks whether the reading is nonzero. The pump receives the answer.
+
+Flash this `.st` file. Step once dry and once wet. RUN rises in column 2. When water recedes, the same line stops the pump.
+
+@example drain.st
+
+**Require permission**
+
+Keep the header and replace the body. Let `permit` read redstone at the controller. With the lever off, the pump must be off even in a flooded pit.
+
+```st
+permit := redstone > 0;
+IF permit THEN
+  drain.RUN := rig.FLOODED <> 0;
+ELSE
+  drain.RUN := 0;
+END_IF
+```
+
+Flip the lever while the pit is flooded. Step after each change. Check permit first, then RUN. With the lever off, permit should read 0. If the pump stays on, check the ELSE assignment and any output forces.
+
+### mixed - Mixed Programs
+
+A rung stores the flood signal in coil `wet`. Structured Text reads that coil to drive the pump. Paste the `.mipl` file in mixed mode.
+
+Change the input from 0 to 1. Step and inspect wet. Lines run in order. The next line can already use the new value.
+
+@example drain.mipl
+
+**Swap the lines**
+
+Save a copy. Put the assignment before the rung and flash. Step through a change from dry to wet. The assignment now reads the previous value of wet. Start and stop both lag by one scan.
+
+Restore the original order. Watch the rung in the diagram and wet in the variable list. If wet is right and RUN is wrong, check later assignments and forced values. Keep one writer per output.
+
+### rules minecraft:redstone Basic Rules
+
+Use a Basic Controller with its built-in CPU and memory. Label the rig `rig` and pump `drain`. Connect both by data cable. Select pit drainage and leave it unarmed.
+
+Copy the `.rules` program to the Basic Controller. You can also write the body in a Book and Quill and use it on the controller.
+
+@example drain.rules
+
+**Test local permission**
+
+The default Basic Controller interval is ten ticks. Flood the pit and wait two scans. The pump should reject START. Check the source, intake face and inlet before authorizing the pump locally.
+
+Wait another scan. Watch the receiving inlet after the pump starts. Once a bucket arrives and the rig clears the flood signal, the next scan should issue STOP.
+
+**Disconnect the input**
+
+Stop the pump locally first. Disconnect the rig's data cable. The controller should report the missing point. It skips the entire rule, including ELSE. Do not rely on that branch to stop equipment after a disconnection. Reconnect and check the error clears.
+
+To test with a lamp, use `SIGNAL 15` and `SIGNAL 0` as the actions. Place a redstone lamp beside the controller. A target mismatch usually means you picked a PLC instead of the Basic Controller.
+
+## c mi:rom_1 C & Headers
+
+Start with a scan function. Add a timer, move its delay into a local header and share the setting with another player.
+
+### scan - C Entry Point
+
+Select C and flash this example. Each scan calls `scan` once. Check that the point is valid, then read it. Both conditions must be true to send 1.
+
+Column 1 is a valid zero. Column 2 is a valid one. Check that the names in quotes match the device bindings.
+
+@example drain.c
+
+**Trace a decision**
+
+`mi_valid` checks the validity bit. When the left side of `&&` is false, the right side is skipped. Store validity and the reading in separate variables to distinguish a missing signal from a zero reading.
+
+A missing device binding can stop the controller before scan starts. Reconnect the device and correct the binding before debugging the function.
+
+Use one entry point, either `void scan(void)` or `int main(void)`. Return at the end of the scan. A loop waiting for the next flood would keep checking the same snapshot.
+
+### std mi:temperature_sensor Delay in C
+
+Keep the drain header and replace the body with this program. `MI_SCAN(2)` asks for a scan every two ticks. The preset of 10 in `mi_ton` counts ticks.
+
+Hold the input high. The fifth wet scan should start the pump. Change 10 to 20 and flash again. It should now take ten scans.
+
+```c
+#include <miplcstd.h>
+MI_SCAN(2);
+static mi_timer delay;
+
+void scan(void) {
+  bool wet = mi_valid("rig.FLOODED")
+    && mi_read_bool("rig.FLOODED");
+  mi_write_bool("drain.RUN",
+    mi_ton(&delay, wet, 10));
+}
+```
+
+Declaring the timer outside the function keeps elapsed time across scans. Clearing delay every scan would prevent it reaching ten ticks. Try dropping the input on scan 4. The delay starts over.
+
+Give each pump its own `mi_timer`. Sharing one state would let two signals overwrite each other. For an off-delay use `mi_tof`. For a fixed pulse use `mi_tp`.
+
+To count rising edges give each signal a `mi_edge` and pass it to `mi_rising`. A string of ones counts once. Use `mi_read` and `mi_write` for floats and the `_i32` versions for integers. Limit speed to 0 through 100 with `mi_clamp`.
+
+### include - Share a Header
+
+Make the start delay easy to adjust on site. Create a UTF-8 file called `plant.h` with the lines shown here. Drag it into the editor. Find it under Headers and choose Include.
+
+```c
+#ifndef PLANT_H
+#define PLANT_H
+#define WET_TICKS 10
+#endif
+```
+
+Keep the standard library at the top of the timer program and add the quoted include. Change the final argument of `mi_ton` to `WET_TICKS`. Build and repeat the five-scan test.
+
+```c
+#include <miplcstd.h>
+#include "plant.h"
+```
+
+Replace 10 with 20. Drop the file again and flash. Expect one second. Copy Pkg includes local headers, so remove unused ones before sharing.
+
+**Server-wide settings**
+
+In a data pack use `data/factory/mi/plc_include/pumps.h`. Reload the pack and refresh Headers. Change the include.
+
+```c
+#include <factory:pumps.h>
+```
+
+Ask another player on the server to check that pumps.h appears. An installed ROM keeps its old values until you rebuild it. On a new server, install the shared header before rebuilding.
+
+One file can hold 32 KiB. Local and shared collections each allow 64 files and 128 KiB total. Source and encoded local attachments also share a 32,000-character editor limit.
+
+### hysteresis mi:water_pump Two Level Limits
+
+Start at the high mark and stop at the low mark. A single threshold can switch the pump on and off with every small fluctuation.
+
+Leave the output disconnected. Force `tank.LEVEL` to 4, 20, 12 and 5. Step once per value and watch pumping.
+
+```c
+#include <miplcstd.h>
+static bool pumping;
+void scan(void) {
+  float v = mi_read("tank.LEVEL");
+  if (v >= 20) pumping = true;
+  if (v <= 5) pumping = false;
+}
+```
+
+Expect off, on, on, off. At 12 neither comparison succeeds, so pumping stays on. Return to 12 from 5 and it stays off. This memory between two thresholds is hysteresis.
+
+These levels are for the exercise. Check units, range and loss of signal before connecting an output. Release all forces, check `mi_valid` in the live program and send the result to the intended pump.
+
+## native mi:cpu_1 Native Assembly
+
+Use one input slot to test for a nonzero value on two processor families. Calculate addresses first, then check each write against the traces.
+
+### maps mi:data_cable Find Slot Zero
+
+Inputs and outputs each have 512 slots of four bytes. Inputs begin at `0xE000` and outputs at `0xE800`. Add `4 × n` to the base for slot n.
+
+Select Full on an assembly page. In the header check slot 0, both aliases, point names and types.
+
+```io
+#@input 0 rig.FLOODED REAL
+#@output 0 drain.RUN BOOL
+```
+
+In decimal, input 0 is 57344 and output 0 is 59392. They differ by 2048. For slot 1 use 57348 and 59396. Change both the declarations and the addresses in the program.
+
+Input is a snapshot at the start of a scan. Writes go to an output area and reach the pump after a successful scan. HLT ends the scan. Check the pump itself to see how much water moved.
+
+### risc mi:risc_cpu_2 RISC ASM
+
+Install a RISC processor and flash the `.mrasm` file. Find the line loading 57344 into R1. LDR fetches all 32 bits from input slot 0.
+
+Test both 0 and 1. Start dry and confirm a zero output. When the rig reports water the output should become 1.
+
+@example drain.mrasm
+
+**Preserve the flags**
+
+Positive and negative floating-point zero differ in the sign bit. A left shift discards it. `MOV.S` updates the zero flag. The next MOV clears R0 without S, leaving that flag intact.
+
+`MOVW.NE` writes 1 to R0 only for a nonzero reading. STR writes to R1 plus 2048. If the pump never starts, look for an extra S on the MOV that clears R0. It would replace the flag you need.
+
+Compute the output address from the STR offset. It should be 59392. Each RISC instruction uses four bytes. Numeric branches count words relative to the next instruction.
+
+R0 through R12 are general registers. R13 is the stack pointer, R14 holds the return address and R15 is the program counter. The drain program uses just R0 and R1.
+
+### cisc mi:high_speed_processor CISC ASM
+
+CISC II uses 16-bit AX. Read the upper half from 57346. Mask its sign with 32767 and OR in the lower half from 57344.
+
+Try it on the High-Speed Processor. Reading just the lower half would miss a float of 1.0. Those bits are all zero.
+
+@example drain.mcasm
+
+Switch to **CISC III** for the next 32-bit program. EAX reads the entire slot. Decimal 2147483647 clears the top bit, leaving the other 31.
+
+Both programs use `SETCC NE` to save the result in RLO. Clear the destination, store RLO to the low byte with `RLO.ST AL` and write the result back.
+
+@example drain32.mcasm
+
+**Swap the programs**
+
+Stop and back up the controller. Build the AX version for CISC III. Look for the invalid register diagnostic. Switch back to EAX, rebuild and confirm that RUN follows the water signal.
+
+Use AX, CX, DX and BX in 16-bit mode. Their 32-bit counterparts are EAX, ECX, EDX and EBX. CISC instructions vary in size. Short .S and long .L jumps both count bytes.
+
+### table - Read an Opcode
+
+Hover over an instruction for its format, operands, flags and checks. Look up hexadecimal `1A` in the RISC tables. The first line gives LDR and its base cycle count. Rd is the destination. Inside the brackets are a base address and an offset.
+
+Compare `LDR R0, [R1]` with that entry. With no offset it reads the address in R1. For a write, look up `1D STR`. Both check the address.
+
+Find `0F8B` and `0F86` in the CISC tables. The first writes a condition to RLO. The second stores it to a single byte. That explains why the example clears the register first.
+
+To compare programs, record cycles and the share of the scan budget for the same input and chassis. W means the current width and N is the element count. Fetches, memory access and peripheral costs affect the total.
+
+## io mi:factory_controller Scans & Devices
+
+Start with one scan and an image. Use actual readings for maintenance, experiments and orders. Check the result before acting on it.
+
+### runtime mi:ram_2 Scans & Images
+
+Take the working ST drain program. Record the CPU, interval and cycles used. Add `SCAN 5` at the start of the body and build. At 20 ticks per second, expect four scans per second.
+
+Shortening the interval does not raise the per-scan budget. If the watchdog trips, stop the machine, preserve your readings and check loop bounds. Move a long inventory pass into a background task. Keep the pump interlock in the cyclic program.
+
+**Move the program**
+
+Export the image in the editor. Find the `.mirm` file in the game's `mi-plc` directory. Back up the target controller and drag in the image. Check architecture and size before confirming. Verify bindings and single step after flashing.
+
+The compiler produces target assembly before assembling and linking. A dual image has separate code sections. The ROM must fit the entire file. A RISC-only image cannot run on CISC.
+
+An export contains the installed version. An image alone has no editable source. Use Copy Pkg or a share code to move source and local attachments. For retention and extra memory, see the Engineer’s Manual.
+
+### points mi:data_cable Labels & Fields
+
+Use the network monitor on a data cable. Look for `rig` and `drain`. Check wiring if one is missing. Give duplicates unique names. Sneak and use the monitor on the rig controller to see its fields.
+
+Compare `rig.FLOODED` and `drain.RUN`. The first reports water. The second requests a pump state. The part before the dot is a device label or alias. The part after it is a field. A running pump can still have a blocked inlet.
+
+**Keep spare picks**
+
+Read `rig.cutter_pick.remaining` and `rig.cutter_pick.spares`. A remaining fraction of 0.05 means 5%. The second field counts spares at the maintenance port. Add picks and check that it rises.
+
+Leave room for scrap. Check spare stock before sending one `rig.cutter_pick.replace` request. Watch for maintenance, consumed parts and restored life before resuming. Try a manual change before automating it.
+
+### lab mi:reverse_engineering_lab_controller Log a Lab Test
+
+Start a cell project and save a prototype. Name the lab `bench`, connect the cable and select ST on the PLC.
+
+Run every two ticks. The first scan sees the old result. Step again. Wait for `run_id` to change before taking a reading.
+
+```st
+SCAN 2
+VAR
+  run_id : INT;
+  fault_step : INT;
+  observed : INT;
+END_VAR
+bench.LAB_TEST := 1;
+run_id := bench.LAB_RUN;
+fault_step := bench.LAB_STEP;
+observed := bench.LAB_VALUE;
+```
+
+`LAB_PASS` reports a virtual pass. On failure, locate the first breach with `LAB_STEP`, then inspect `LAB_PROBE` and `LAB_METRIC`. Cell voltage uses half units, so 136 means 68 in the replay.
+
+Change one wire and rerun the same case. If the first breach moved, compare the traces. Write 0 to stop triggering tests and keep the previous result. Each lab accepts at most one virtual test per tick.
+
+**Select a case**
+
+- Cells use 1, 2 and 3 for standard, material saving and high throughput.
+- IGBT uses 4, 5 and 6. Spindles use 7, 8 and 9 in the same order.
+- CPUs use 10 for tier II and 11 for tier III. Their material-saving cases are 12 and 13.
+
+Virtual runs cost no materials. Confirm a physical run at the bench to obtain a dossier. The PLC cannot authorize that expenditure.
+
+### orders mi:inventory_sensor Read an Order
+
+Enter `mi:steel_plate 9 1 12` on a Factory Controller. Order nine plates at priority 1, due in twelve minutes. Keep the machines stopped.
+
+Run this mixed program. CALL results arrive across scans. Check COUNT, then wait for head.OK before trusting a zero.
+
+```mixed
+orders := CALL("mi:order_count");
+IF orders.COUNT > 0 THEN
+  head := CALL("mi:order_read", INDEX := 0);
+  IF head.OK THEN
+    need := head.REMAIN;
+    due := head.DEADLINE;
+  END_IF;
+END_IF;
+```
+
+With just that order, need should read 9. The seconds in due should fall. Add a higher priority order and watch the head change. Save the original ID before a delivery so it cannot go to the next order by mistake.
+
+**Check physical stock**
+
+Point an inventory sensor named `dock` at the finished goods barrel. Query plates with `mi:inventory_count`. Once COUNT is sufficient, pass ID and QTY to `mi:order_deliver`. Wait for its response before crediting the shipment.
+
+For a full delivery, check both OK and FINISHED. Plates remain in the barrel. Subtract previously credited stock on the next order. Follow the Starter Guide's steel line exercise twice. The second order should wait for 18 plates in total.

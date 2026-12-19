@@ -12,14 +12,6 @@
       "text": "Grinds crushed ore with water and floats off the concentrate, leaving tailings."
     },
     {
-      "type": "patchouli:text",
-      "text": "Pine oil or flotation reagent raises the yield; copper ore also gives sulfur concentrate, and bauxite gives a little gallium slag. Pipe the tailings and waste water to a tailings pond and a water treatment plant.$(li)Structure: Modular: head + cell 1–8 + tail, cross-section 5×4; controller: Grinding & Flotation Plant Controller$(li)Ports: Item 0–4, Fluid 0–3, Shaft 1–1, Energy 1–1"
-    },
-    {
-      "type": "patchouli:text",
-      "text": "$(li)1 module slot(s): Eddy Current Separator Module, Flotation Cell Module, Magnetic Separator Module"
-    },
-    {
       "type": "patchouli:multiblock",
       "name": "Flotation Plant",
       "enable_visualize": true,
@@ -69,43 +61,79 @@
           ]
         ]
       },
-      "text": "Port cells are drawn as casing; swap in ports as needed; 1 middle section drawn, up to 8 allowed."
+      "text": "Swap the shown casing for ports where needed; 1 middle section drawn, up to 8 allowed."
     },
     {
       "type": "patchouli:text",
-      "text": "$(l)Recipes$()$(li)Crushed Bauxite ×1 + Water 250 mB → Bauxite Concentrate ×1 + Tailings ×1 (30%%) + Gallium Slag ×1 (3%%) + Water 200 mB (5 s, 2.5 kW mechanical + 4 kW electric)$(li)Crushed Copper Ore ×1 + Water 250 mB + Flotation Reagent 10 mB → Copper Concentrate ×1 + Copper Concentrate ×1 (25%%) + Tailings ×1 + Sulfur Concentrate ×1 (8%%) + Water 200 mB (5 s, 2.5 kW mechanical + 4 kW electric, flotation cell)"
+      "text": "$(l)First run$()$(br)Try magnetic separation with iron. Install the magnetic separator module. Connect both shaft and power ports. Load one crushed iron and 250 mB of water. Supply 1.5 kW of shaft power and 6 kW of electricity together.$(br2)Check for iron concentrate, tailings and 200 mB of returned water. Count the guaranteed concentrate first. An extra drop is random. "
     },
     {
       "type": "patchouli:text",
-      "text": "$(li)Crushed Copper Ore ×1 + Water 250 mB + Pine Oil 20 mB → Copper Concentrate ×1 + Copper Concentrate ×1 (10%%) + Tailings ×1 + Sulfur Concentrate ×1 (8%%) + Water 200 mB (5 s, 2.5 kW mechanical + 4 kW electric, flotation cell)$(li)Crushed Iron Ore ×1 + Water 250 mB + Flotation Reagent 10 mB → Iron Concentrate ×1 + Iron Concentrate ×1 (25%%) + Tailings ×1 + Quartz Sand ×1 (5%%) + Vanadium-Titanium Slag ×1 (2%%) "
+      "text": "If you get unsorted slurry, check the module and selected recipe. The slurry can still be separated."
     },
     {
       "type": "patchouli:text",
-      "text": "+ Water 200 mB (5 s, 1.5 kW mechanical + 4 kW electric, flotation cell)$(li)Crushed Iron Ore ×1 → Unsorted Iron Ore Slurry ×1 (5 s, 1.5 kW mechanical + 4 kW electric)$(li)Crushed Iron Ore ×1 + Water 250 mB → Iron Concentrate ×1 + Iron Concentrate ×1 (25%%) + Tailings ×1 + Quartz Sand ×1 (5%%) + Vanadium-Titanium Slag ×1 (2%%) + Water 200 mB (5 s, 1.5 kW mechanical + 6 kW electric, magnetic separator)"
+      "text": "Pine oil or flotation reagent raises the yield; copper ore also gives sulfur concentrate, and bauxite gives a little gallium slag. Pipe the tailings and waste water to a tailings pond and a water treatment plant.$(li)Structure: Modular: head + cell 1–8 + tail, cross-section 5×4; controller: Grinding & Flotation Plant Controller$(li)Ports: Item 0–4, Fluid 0–3, Shaft 1–1, Energy 1–1"
     },
     {
       "type": "patchouli:text",
-      "text": "$(li)Crushed Iron Ore ×1 + Water 250 mB + Pine Oil 40 mB → Iron Concentrate ×1 + Iron Concentrate ×1 (10%%) + Tailings ×1 + Quartz Sand ×1 (5%%) + Water 200 mB (5 s, 1.5 kW mechanical + 4 kW electric, flotation cell)$(li)Unsorted Iron Ore Slurry ×1 + Water 250 mB + Flotation Reagent 10 mB → Iron Concentrate ×1 + Iron Concentrate ×1 (25%%) + Tailings ×1 + Quartz Sand ×1 (5%%) + Vanadium-Titanium Slag ×1 (2%%) + Water 200 mB (5 s, "
+      "text": "$(li)1 module slot(s): Eddy Current Separator Module, Flotation Cell Module, Magnetic Separator Module"
     },
     {
       "type": "patchouli:text",
-      "text": "1.5 kW mechanical + 4 kW electric, flotation cell)$(li)Unsorted Iron Ore Slurry ×1 + Water 250 mB → Iron Concentrate ×1 + Iron Concentrate ×1 (25%%) + Tailings ×1 + Quartz Sand ×1 (5%%) + Vanadium-Titanium Slag ×1 (2%%) + Water 200 mB (5 s, 1.5 kW mechanical + 6 kW electric, magnetic separator)$(li)Unsorted Iron Ore Slurry ×1 + Water 250 mB + Pine Oil 40 mB → Iron Concentrate ×1 + Iron Concentrate ×1 (10%%) "
+      "text": "$(l)Recipes$()$(li)Crushed Bauxite ×1 + Water 250 mB → Bauxite Concentrate ×1 + Tailings ×1 (30%%) + Gallium Slag ×1 (3%%) + Water 200 mB (5 s, 2.5 kW mechanical + 4 kW electric)"
     },
     {
       "type": "patchouli:text",
-      "text": "+ Tailings ×1 + Quartz Sand ×1 (5%%) + Water 200 mB (5 s, 1.5 kW mechanical + 4 kW electric, flotation cell)$(li)Mixed Scrap ×4 → Iron Scrap ×2 + Steel Scrap ×1 + Nonferrous Scrap ×1 (5 s, 1.5 kW mechanical + 6 kW electric, magnetic separator)$(li)Crushed Nickel Ore ×1 + Water 250 mB + Flotation Reagent 10 mB → Nickel Concentrate ×1 + Nickel Concentrate ×1 (25%%) "
+      "text": "$(li)Crushed Copper Ore ×1 + Water 250 mB + Flotation Reagent 10 mB → Copper Concentrate ×1 + Copper Concentrate ×1 (25%%) + Tailings ×1 + Sulfur Concentrate ×1 (8%%) + Water 200 mB (5 s, 2.5 kW mechanical + 4 kW electric, flotation cell)"
     },
     {
       "type": "patchouli:text",
-      "text": "+ Tailings ×1 + Copper Concentrate ×1 (10%%) + Water 200 mB (5 s, 2.5 kW mechanical + 4 kW electric, flotation cell)$(li)Nonferrous Scrap ×4 → Copper Scrap ×1 + Aluminum Scrap ×1 + Zinc Scrap ×1 (50%%) + Brass Scrap ×1 (50%%) + Polyethylene Pellets ×1 (25%%) (5 s, 1.5 kW mechanical + 6 kW electric, eddy current separator)$(li)Sand ×4 + Water 250 mB → Quartz Sand ×2 + Tailings ×1 + Water 200 mB (5 s, "
+      "text": "$(li)Crushed Copper Ore ×1 + Water 250 mB + Pine Oil 20 mB → Copper Concentrate ×1 + Copper Concentrate ×1 (10%%) + Tailings ×1 + Sulfur Concentrate ×1 (8%%) + Water 200 mB (5 s, 2.5 kW mechanical + 4 kW electric, flotation cell)"
     },
     {
       "type": "patchouli:text",
-      "text": "1.5 kW mechanical + 6 kW electric, magnetic separator)$(li)Crushed Wolframite ×1 + Water 250 mB + Flotation Reagent 10 mB → Tungsten Concentrate ×1 + Tailings ×1 + Water 200 mB (5 s, 2.5 kW mechanical + 4 kW electric, flotation cell)$(li)Crushed Zinc Ore ×1 + Water 250 mB + Flotation Reagent 10 mB → Zinc Concentrate ×1 + Zinc Concentrate ×1 (25%%) + Tailings ×1 + Galena Concentrate ×1 (5%%) "
+      "text": "$(li)Crushed Iron Ore ×1 + Water 250 mB + Flotation Reagent 10 mB → Iron Concentrate ×1 + Iron Concentrate ×1 (25%%) + Tailings ×1 + Quartz Sand ×1 (5%%) + Vanadium-Titanium Slag ×1 (2%%) + Water 200 mB (5 s, 1.5 kW mechanical + 4 kW electric, flotation cell)$(li)Crushed Iron Ore ×1 → Unsorted Iron Ore Slurry ×1 (5 s, 1.5 kW mechanical + 4 kW electric)"
     },
     {
       "type": "patchouli:text",
-      "text": "+ Water 200 mB (5 s, 2.5 kW mechanical + 4 kW electric, flotation cell)$(li)Crushed Zinc Ore ×1 + Water 250 mB + Pine Oil 20 mB → Zinc Concentrate ×1 + Zinc Concentrate ×1 (10%%) + Tailings ×1 + Galena Concentrate ×1 (5%%) + Water 200 mB (5 s, 2.5 kW mechanical + 4 kW electric, flotation cell)"
+      "text": "$(li)Crushed Iron Ore ×1 + Water 250 mB → Iron Concentrate ×1 + Iron Concentrate ×1 (25%%) + Tailings ×1 + Quartz Sand ×1 (5%%) + Vanadium-Titanium Slag ×1 (2%%) + Water 200 mB (5 s, 1.5 kW mechanical + 6 kW electric, magnetic separator)"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)Crushed Iron Ore ×1 + Water 250 mB + Pine Oil 40 mB → Iron Concentrate ×1 + Iron Concentrate ×1 (10%%) + Tailings ×1 + Quartz Sand ×1 (5%%) + Water 200 mB (5 s, 1.5 kW mechanical + 4 kW electric, flotation cell)"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)Unsorted Iron Ore Slurry ×1 + Water 250 mB + Flotation Reagent 10 mB → Iron Concentrate ×1 + Iron Concentrate ×1 (25%%) + Tailings ×1 + Quartz Sand ×1 (5%%) + Vanadium-Titanium Slag ×1 (2%%) + Water 200 mB (5 s, 1.5 kW mechanical + 4 kW electric, flotation cell)"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)Unsorted Iron Ore Slurry ×1 + Water 250 mB → Iron Concentrate ×1 + Iron Concentrate ×1 (25%%) + Tailings ×1 + Quartz Sand ×1 (5%%) + Vanadium-Titanium Slag ×1 (2%%) + Water 200 mB (5 s, 1.5 kW mechanical + 6 kW electric, magnetic separator)"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)Unsorted Iron Ore Slurry ×1 + Water 250 mB + Pine Oil 40 mB → Iron Concentrate ×1 + Iron Concentrate ×1 (10%%) + Tailings ×1 + Quartz Sand ×1 (5%%) + Water 200 mB (5 s, 1.5 kW mechanical + 4 kW electric, flotation cell)$(li)Mixed Scrap ×4 → Iron Scrap ×2 + Steel Scrap ×1 + Nonferrous Scrap ×1 (5 s, 1.5 kW mechanical + 6 kW electric, magnetic separator)"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)Crushed Nickel Ore ×1 + Water 250 mB + Flotation Reagent 10 mB → Nickel Concentrate ×1 + Nickel Concentrate ×1 (25%%) + Tailings ×1 + Copper Concentrate ×1 (10%%) + Water 200 mB (5 s, 2.5 kW mechanical + 4 kW electric, flotation cell)"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)Nonferrous Scrap ×4 → Copper Scrap ×1 + Aluminum Scrap ×1 + Zinc Scrap ×1 (50%%) + Brass Scrap ×1 (50%%) + Polyethylene Pellets ×1 (25%%) (5 s, 1.5 kW mechanical + 6 kW electric, eddy current separator)$(li)Sand ×4 + Water 250 mB → Quartz Sand ×2 + Tailings ×1 + Water 200 mB (5 s, 1.5 kW mechanical + 6 kW electric, magnetic separator)"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)Crushed Wolframite ×1 + Water 250 mB + Flotation Reagent 10 mB → Tungsten Concentrate ×1 + Tailings ×1 + Water 200 mB (5 s, 2.5 kW mechanical + 4 kW electric, flotation cell)"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)Crushed Zinc Ore ×1 + Water 250 mB + Flotation Reagent 10 mB → Zinc Concentrate ×1 + Zinc Concentrate ×1 (25%%) + Tailings ×1 + Galena Concentrate ×1 (5%%) + Water 200 mB (5 s, 2.5 kW mechanical + 4 kW electric, flotation cell)"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)Crushed Zinc Ore ×1 + Water 250 mB + Pine Oil 20 mB → Zinc Concentrate ×1 + Zinc Concentrate ×1 (10%%) + Tailings ×1 + Galena Concentrate ×1 (5%%) + Water 200 mB (5 s, 2.5 kW mechanical + 4 kW electric, flotation cell)"
     }
   ]
 }

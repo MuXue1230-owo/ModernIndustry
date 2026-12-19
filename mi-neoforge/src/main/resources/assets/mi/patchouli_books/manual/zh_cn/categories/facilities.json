@@ -1,6 +1,6 @@
 {
-  "name": "设施参考",
-  "description": "数值由结构与配方数据生成。",
+  "name": "设施试车",
+  "description": "在对页查看结构并投影。翻页做一批试验，再按端口和配方表排查。",
   "icon": "mi:wrench",
-  "sortnum": 6
+  "sortnum": 0
 }

@@ -12,14 +12,6 @@
       "text": "Heat-treats tools, jaw plates, drawing dies and rolls at 820–950 °C."
     },
     {
-      "type": "patchouli:text",
-      "text": "Water quench and temper is the usual choice; brine quench is harder but brittle; burying the part in sand and cooling slowly anneals it and removes the previous treatment. Lathes, mills and similar machines need quenched and tempered tools.$(li)Structure: 3×3×3 (W×D×H); controller: Heat Treatment Furnace Controller$(li)Ports: Item 0–2, Fluid 0–2, Energy 1–2, Heat 0–2$(li)Thermal: target 880 °C, max heating 30 kW, "
-    },
-    {
-      "type": "patchouli:text",
-      "text": "electric heating"
-    },
-    {
       "type": "patchouli:multiblock",
       "name": "Heat Treatment Furnace",
       "enable_visualize": true,
@@ -47,35 +39,59 @@
           ]
         ]
       },
-      "text": "Port cells are drawn as casing; swap in ports as needed."
+      "text": "Swap the shown casing for ports where needed."
     },
     {
       "type": "patchouli:text",
-      "text": "$(l)Recipes$()$(li)Carbon Tool Steel Tool ×1 + Water 100 mB → Carbon Tool Steel Tool ×1 (quenched and tempered) + Low-Pressure Steam 50 mB (20 s, 2 kW electric, ≥820 °C)$(li)Carbon Tool Steel Tool ×1 + Sand ×2 → Carbon Tool Steel Tool ×1 (annealed) (30 s, 2 kW electric, ≥820 °C)$(li)Carbon Tool Steel Tool ×1 + Brine 100 mB → Carbon Tool Steel Tool ×1 (quenched, untempered) + Low-Pressure Steam 50 mB (10 s, "
+      "text": "$(l)First run$()$(br)Stabilize near 880 °C. Add one carbon tool steel cutter and 100 mB of water. Provide an outlet for low-pressure steam. After 20 seconds check the cutter's treatment state for quenching and tempering. Its name alone may look unchanged.$(br2)Use 100 mB of brine for a second cutter. After about ten seconds inspect the quenched but untempered result. "
     },
     {
       "type": "patchouli:text",
-      "text": "2 kW electric, ≥820 °C)$(li)Drawing Die ×1 + Water 100 mB → Drawing Die ×1 (quenched and tempered) + Low-Pressure Steam 50 mB (20 s, 2 kW electric, ≥820 °C)$(li)Drawing Die ×1 + Sand ×2 → Drawing Die ×1 (annealed) (30 s, 2 kW electric, ≥820 °C)$(li)Drawing Die ×1 + Brine 100 mB → Drawing Die ×1 (quenched, untempered) + Low-Pressure Steam 50 mB (10 s, 2 kW electric, ≥820 °C)"
+      "text": "Compare both before installation. If the process will not start, check the 820 to 950 °C window."
     },
     {
       "type": "patchouli:text",
-      "text": "$(li)Flat Roll ×1 + Water 100 mB → Flat Roll ×1 (quenched and tempered) + Low-Pressure Steam 50 mB (20 s, 2 kW electric, ≥820 °C)$(li)Flat Roll ×1 + Sand ×2 → Flat Roll ×1 (annealed) (30 s, 2 kW electric, ≥820 °C)$(li)Flat Roll ×1 + Brine 100 mB → Flat Roll ×1 (quenched, untempered) + Low-Pressure Steam 50 mB (10 s, 2 kW electric, ≥820 °C)$(li)Groove Roll ×1 + Water 100 mB → Groove Roll ×1 (quenched and tempered) "
+      "text": "Water quench and temper is the usual choice; brine quench is harder but brittle; burying the part in sand and cooling slowly anneals it and removes the previous treatment. Lathes, mills and similar machines need quenched and tempered tools.$(li)Structure: 3×3×3 (W×D×H); controller: Heat Treatment Furnace Controller$(li)Ports: Item 0–2, Fluid 0–2, Energy 1–2, Heat 0–2"
     },
     {
       "type": "patchouli:text",
-      "text": "+ Low-Pressure Steam 50 mB (20 s, 2 kW electric, ≥820 °C)$(li)Groove Roll ×1 + Sand ×2 → Groove Roll ×1 (annealed) (30 s, 2 kW electric, ≥820 °C)$(li)Groove Roll ×1 + Brine 100 mB → Groove Roll ×1 (quenched, untempered) + Low-Pressure Steam 50 mB (10 s, 2 kW electric, ≥820 °C)$(li)High-Speed Steel Tool ×1 + Water 100 mB → High-Speed Steel Tool ×1 (quenched and tempered) "
+      "text": "$(li)Thermal: target 880 °C, max heating 30 kW, electric heating"
     },
     {
       "type": "patchouli:text",
-      "text": "+ Low-Pressure Steam 50 mB (20 s, 2 kW electric, ≥820 °C)$(li)High-Speed Steel Tool ×1 + Sand ×2 → High-Speed Steel Tool ×1 (annealed) (30 s, 2 kW electric, ≥820 °C)$(li)High-Speed Steel Tool ×1 + Brine 100 mB → High-Speed Steel Tool ×1 (quenched, untempered) + Low-Pressure Steam 50 mB (10 s, 2 kW electric, ≥820 °C)"
+      "text": "$(l)Recipes$()$(li)Carbon Tool Steel Tool ×1 + Water 100 mB → Carbon Tool Steel Tool ×1 (quenched and tempered) + Low-Pressure Steam 50 mB (20 s, 2 kW electric, ≥820 °C)$(li)Carbon Tool Steel Tool ×1 + Sand ×2 → Carbon Tool Steel Tool ×1 (annealed) (30 s, 2 kW electric, ≥820 °C)"
     },
     {
       "type": "patchouli:text",
-      "text": "$(li)Wear-Resistant Jaw Plate ×2 + Water 200 mB → Wear-Resistant Jaw Plate ×2 (quenched and tempered) + Low-Pressure Steam 100 mB (20 s, 2 kW electric, ≥820 °C)$(li)Wear-Resistant Jaw Plate ×2 + Sand ×2 → Wear-Resistant Jaw Plate ×2 (annealed) (30 s, 2 kW electric, ≥820 °C)$(li)Wear-Resistant Jaw Plate ×2 + Brine 200 mB → Wear-Resistant Jaw Plate ×2 (quenched, untempered) + Low-Pressure Steam 100 mB (10 s, "
+      "text": "$(li)Carbon Tool Steel Tool ×1 + Brine 100 mB → Carbon Tool Steel Tool ×1 (quenched, untempered) + Low-Pressure Steam 50 mB (10 s, 2 kW electric, ≥820 °C)$(li)Drawing Die ×1 + Water 100 mB → Drawing Die ×1 (quenched and tempered) + Low-Pressure Steam 50 mB (20 s, 2 kW electric, ≥820 °C)"
     },
     {
       "type": "patchouli:text",
-      "text": "2 kW electric, ≥820 °C)$(li)Piercing Roll ×1 + Water 100 mB → Piercing Roll ×1 (quenched and tempered) + Low-Pressure Steam 50 mB (20 s, 2 kW electric, ≥820 °C)$(li)Piercing Roll ×1 + Sand ×2 → Piercing Roll ×1 (annealed) (30 s, 2 kW electric, ≥820 °C)$(li)Piercing Roll ×1 + Brine 100 mB → Piercing Roll ×1 (quenched, untempered) + Low-Pressure Steam 50 mB (10 s, 2 kW electric, ≥820 °C)"
+      "text": "$(li)Drawing Die ×1 + Sand ×2 → Drawing Die ×1 (annealed) (30 s, 2 kW electric, ≥820 °C)$(li)Drawing Die ×1 + Brine 100 mB → Drawing Die ×1 (quenched, untempered) + Low-Pressure Steam 50 mB (10 s, 2 kW electric, ≥820 °C)$(li)Flat Roll ×1 + Water 100 mB → Flat Roll ×1 (quenched and tempered) + Low-Pressure Steam 50 mB (20 s, 2 kW electric, ≥820 °C)"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)Flat Roll ×1 + Sand ×2 → Flat Roll ×1 (annealed) (30 s, 2 kW electric, ≥820 °C)$(li)Flat Roll ×1 + Brine 100 mB → Flat Roll ×1 (quenched, untempered) + Low-Pressure Steam 50 mB (10 s, 2 kW electric, ≥820 °C)$(li)Groove Roll ×1 + Water 100 mB → Groove Roll ×1 (quenched and tempered) + Low-Pressure Steam 50 mB (20 s, 2 kW electric, ≥820 °C)"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)Groove Roll ×1 + Sand ×2 → Groove Roll ×1 (annealed) (30 s, 2 kW electric, ≥820 °C)$(li)Groove Roll ×1 + Brine 100 mB → Groove Roll ×1 (quenched, untempered) + Low-Pressure Steam 50 mB (10 s, 2 kW electric, ≥820 °C)"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)High-Speed Steel Tool ×1 + Water 100 mB → High-Speed Steel Tool ×1 (quenched and tempered) + Low-Pressure Steam 50 mB (20 s, 2 kW electric, ≥820 °C)$(li)High-Speed Steel Tool ×1 + Sand ×2 → High-Speed Steel Tool ×1 (annealed) (30 s, 2 kW electric, ≥820 °C)"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)High-Speed Steel Tool ×1 + Brine 100 mB → High-Speed Steel Tool ×1 (quenched, untempered) + Low-Pressure Steam 50 mB (10 s, 2 kW electric, ≥820 °C)$(li)Wear-Resistant Jaw Plate ×2 + Water 200 mB → Wear-Resistant Jaw Plate ×2 (quenched and tempered) + Low-Pressure Steam 100 mB (20 s, 2 kW electric, ≥820 °C)"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)Wear-Resistant Jaw Plate ×2 + Sand ×2 → Wear-Resistant Jaw Plate ×2 (annealed) (30 s, 2 kW electric, ≥820 °C)$(li)Wear-Resistant Jaw Plate ×2 + Brine 200 mB → Wear-Resistant Jaw Plate ×2 (quenched, untempered) + Low-Pressure Steam 100 mB (10 s, 2 kW electric, ≥820 °C)"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)Piercing Roll ×1 + Water 100 mB → Piercing Roll ×1 (quenched and tempered) + Low-Pressure Steam 50 mB (20 s, 2 kW electric, ≥820 °C)$(li)Piercing Roll ×1 + Sand ×2 → Piercing Roll ×1 (annealed) (30 s, 2 kW electric, ≥820 °C)$(li)Piercing Roll ×1 + Brine 100 mB → Piercing Roll ×1 (quenched, untempered) + Low-Pressure Steam 50 mB (10 s, 2 kW electric, ≥820 °C)"
     }
   ]
 }

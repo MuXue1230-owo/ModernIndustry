@@ -1,0 +1,32 @@
+{
+  "name": "CISC ASM",
+  "icon": "mi:high_speed_processor",
+  "category": "mi:native",
+  "sortnum": 2,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "高速数据处理器是 CISC II。它用 16 位 AX。一个 REAL 占两份半字。先从 57346 读高半字，用 32767 屏蔽符号，再和 57344 的低半字做或运算。$(br2)烧录右页的 16 位程序。若只读了低半字，浮点 1 的低半字恰好为 0，涌水也不会开泵。"
+    },
+    {
+      "type": "mi:plc_code",
+      "language": "cisc_2_asm",
+      "source": "#!MI-PLC 2\n#@language cisc_asm\n#@isa cisc\n#@name 排水联锁\n#@target plc\n#@bind rig : mi:mining_rig\n#@bind drain : pump\n#@input 0 rig.FLOODED REAL\n#@output 0 drain.RUN BOOL\n\n.global main\nmain:\n    MOV AX, [57346]\n    AND AX, 32767\n    OR AX, [57344]\n    SETCC NE\n    MOV AX, 0\n    RLO.ST AL\n    MOV [59392], AX\n    HLT\n",
+      "trace": "0111110001111100"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "换成 $(l)CISC III$()，用下一段 32 位程序。EAX 一次读完输入槽。用十进制 2147483647 清掉最高位，其余 31 位保留。$(br2)两种写法都用 $(#155A63)SETCC NE$() 把判断结果保存到 RLO。清空目标寄存器，再让 $(#155A63)RLO.ST AL$() 写低字节，最后将整个结果写回。"
+    },
+    {
+      "type": "mi:plc_code",
+      "language": "cisc_3_asm",
+      "source": "#!MI-PLC 2\n#@language cisc_asm\n#@isa cisc\n#@name 排水联锁 32\n#@target plc\n#@bind rig : mi:mining_rig\n#@bind drain : pump\n#@input 0 rig.FLOODED REAL\n#@output 0 drain.RUN BOOL\n\n.global main\nmain:\n    MOV EAX, [57344]\n    AND EAX, 2147483647\n    SETCC NE\n    MOV EAX, 0\n    RLO.ST AL\n    MOV [59392], EAX\n    HLT\n",
+      "trace": "0111110001111100"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(l)对调两份程序$()$(br2)先停机并备份。给 CISC III 编译 AX 版，查看无效寄存器的诊断。换回 EAX 版重新编译，确认图里的泵指令仍然跟随涌水信号。$(br2)16 位通用寄存器有 AX、CX、DX、BX，32 位对应 EAX、ECX、EDX、EBX。CISC 指令长度不固定，短跳 .S 和长跳 .L 的位移都按字节计算。"
+    }
+  ]
+}

@@ -145,7 +145,7 @@ public final class MiningGameTests {
         return new Sump(pump, inlet, source);
     }
 
-    // Keep the two interlocks in the same level, away from unrelated firmware burns and overload
+    // Keep the drainage interlocks in the same level, away from unrelated firmware burns and overload
     // tests. They still use the real Pre/Post scheduler, with the production 5 ms batch deadline.
     @net.minecraft.gametest.framework.AfterBatch(batch = "pit_interlocks")
     public static void releaseInterlocks(net.minecraft.server.level.ServerLevel level) {
@@ -162,14 +162,9 @@ public final class MiningGameTests {
         verifyDrainLine(h, true);
     }
 
-    private static void verifyDrainLine(GameTestHelper h, boolean cisc) throws Exception {
-        String source;
-        try (var in = MiningGameTests.class.getResourceAsStream(
-                "/packs/mi_examples/data/mi/mi/plc_library/tutorials/mining_pit_interlock.mipl")) {
-            if (in == null) throw new IllegalStateException("找不到随包发出的排水程序");
-            source = new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
-        }
-        var level = h.getLevel();
+    private record DrainLine(Rig rig, Sump pit) {}
+
+    private static DrainLine drainLine(GameTestHelper h) {
         var ctrl = new BlockPos(4, 4, 4);
         Rig rig = buildRig(h, ctrl, 1);
         var pit = sump(h);
@@ -184,6 +179,81 @@ public final class MiningGameTests {
         put(h, pump.getBlockPos().north(), MiControl.DATA_CABLE.get().defaultBlockState());
         put(h, pump.getBlockPos().south(), ProcessGameTests.line(MiPower.LV_CABLE.get(), Direction.Axis.Z));
         put(h, pump.getBlockPos().south(2), MiPower.CREATIVE_GENERATOR.get().defaultBlockState());
+        return new DrainLine(rig, pit);
+    }
+
+    @GameTest(template = TEMPLATE, batch = "pit_interlocks", timeoutTicks = 220)
+    public static void guideRulesRequireLocalDrainAuthorization(GameTestHelper h) throws Exception {
+        var line = drainLine(h);
+        var pit = line.pit;
+        var pump = pit.pump;
+        var operator = FakePlayerFactory.getMinecraft(h.getLevel());
+        check(h, pump.guiButton(operator, 4) && pump.readControl("DRAIN_ARMED") == 0, "撤销排水授权");
+        pump.setLabel("drain");
+        var basic = MvpGameTests.controller(h, new BlockPos(4, 4, 2), ManualGameTests.program("text/rules", "basic"));
+        check(h, basic.buildError().isEmpty(), "手册规则无法写入 " + basic.buildError());
+        h.runAfterDelay(34, () -> {
+            check(h, line.rig.logic.flooded() && pump.readControl("RUN") == 0 && !basic.missing().isEmpty()
+                    && pit.input.tank().amount() == 0, "未授权时规则不应开泵，且须报告写入失败 " + basic.missing());
+            check(h, pump.guiButton(operator, 4), "现场授权");
+        });
+        h.succeedWhen(() -> {
+            check(h, h.getTick() > 55 && pit.input.tank().amount() == 1000 && pump.readControl("DRAINED") == 1
+                    && !line.rig.logic.flooded() && pump.readControl("RUN") == 0 && basic.missing().isEmpty(),
+                    "书中规则应在涌水时抽一桶，退水后关泵 " + basic.missing() + " " + pump.readControl("RUN"));
+        });
+    }
+
+    @GameTest(template = TEMPLATE, batch = "pit_interlocks", timeoutTicks = 100)
+    public static void guideProgramsCanDriveTheRealPump(GameTestHelper h) throws Exception {
+        var line = drainLine(h);
+        var pump = line.pit.pump;
+        pump.setLabel("drain");
+        var plc = place(h, h.absolutePos(new BlockPos(4, 4, 2)), MiControl.PLC.get(), PlcBlock.PlcBlockEntity.class);
+        PlcGameTests.equipStandard(plc);
+        record Lesson(String entry, String language, int scans) {}
+        var lessons = java.util.List.of(new Lesson("diagrams/ladder", "ladder", 1),
+                new Lesson("diagrams/fbd", "fbd", 5), new Lesson("diagrams/sfc", "sfc", 2),
+                new Lesson("text/st", "st", 1), new Lesson("text/mixed", "mixed", 1),
+                new Lesson("c/scan", "c", 1), new Lesson("native/risc", "risc_asm", 1),
+                new Lesson("native/cisc", "cisc_2_asm", 1), new Lesson("native/cisc", "cisc_3_asm", 1));
+        var programs = new java.util.LinkedHashMap<Lesson, String>();
+        for (var lesson : lessons) programs.put(lesson, ManualGameTests.program(lesson.entry(), lesson.language()));
+        h.runAfterDelay(18, () -> {
+            check(h, line.rig.logic.flooded(), "手册试车需要真实涌水");
+            programs.forEach((lesson, source) -> {
+                var chip = switch (lesson.language()) {
+                    case "cisc_2_asm" -> MiItems.HIGH_SPEED_PROCESSOR.get();
+                    case "cisc_3_asm" -> MiItems.CISC_CPU_3.get();
+                    default -> MiItems.RISC_CPU_2.get();
+                };
+                plc.setItem(plc.cpuSlot(), new ItemStack(chip));
+                plc.accept(20_000, 0);
+                check(h, plc.writeProgramToRom(source), lesson + " " + plc.buildError());
+                plc.setRunning(false);
+                pump.writeControl("RUN", 0);
+                for (int i = 1; i <= lesson.scans(); i++) {
+                    check(h, plc.step(h.getLevel()) && plc.missing().isEmpty(), lesson + " " + plc.fault() + " " + plc.missing());
+                    check(h, pump.readControl("RUN") == (i == lesson.scans() ? 1 : 0), lesson + " 开泵时机 " + i);
+                }
+            });
+            h.succeed();
+        });
+    }
+
+    private static void verifyDrainLine(GameTestHelper h, boolean cisc) throws Exception {
+        String source;
+        try (var in = MiningGameTests.class.getResourceAsStream(
+                "/packs/mi_examples/data/mi/mi/plc_library/tutorials/mining_pit_interlock.mipl")) {
+            if (in == null) throw new IllegalStateException("找不到随包发出的排水程序");
+            source = new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+        }
+        var level = h.getLevel();
+        var line = drainLine(h);
+        Rig rig = line.rig;
+        var pit = line.pit;
+        var pump = pit.pump;
+        BlockPos ore = pit.source.below();
         var plc = place(h, h.absolutePos(new BlockPos(4, 4, 2)), MiControl.PLC.get(), PlcBlock.PlcBlockEntity.class);
         PlcGameTests.equipStandard(plc);
         plc.setItem(plc.cpuSlot(), new ItemStack(cisc ? MiItems.HIGH_SPEED_PROCESSOR.get() : MiItems.RISC_CPU_2.get()));

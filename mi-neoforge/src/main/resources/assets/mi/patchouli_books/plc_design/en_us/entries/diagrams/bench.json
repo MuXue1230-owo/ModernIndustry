@@ -1,0 +1,20 @@
+{
+  "name": "Wire a Test Bench",
+  "icon": "mi:data_cable",
+  "category": "mi:diagrams",
+  "sortnum": 0,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Follow First Drain Pump in the Starter Guide. Connect the rig, ordinary pump and a spare PLC with data cable. Label the rig $(#155A63)rig$() and the pump $(#155A63)drain$().$(br2)Install a CPU, ROM and RAM. Stop the PLC. Save any existing program with Copy Pkg. These exercises replace the ROM image. "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Single step operates real devices.$(br2)On the next example, click Copy. In the editor choose Paste. Match each alias on the bindings page to the correct device. Resolve duplicate names before building. Press Ctrl+S to build and flash.$(br2)Choose Full to see the language, target and bindings. Body hides the header. "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "The numbers match the source file. A dot means the previous line continues. Copy always includes the whole listing."
+    }
+  ]
+}

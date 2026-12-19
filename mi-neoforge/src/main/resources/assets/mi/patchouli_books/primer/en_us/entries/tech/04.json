@@ -1,0 +1,32 @@
+{
+  "name": "T3",
+  "icon": "mi:blast_furnace_controller",
+  "category": "mi:tech",
+  "sortnum": 4,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)Natural gas$(): add a second fluid output port to the oil pump to collect associated natural gas (40%% of the crude; if there is nowhere for it to go it is flared, and crude is not held up). Both boilers can burn it."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)Build the 3×3×6 $(l)Direct Reduction Furnace$() from fire bricks. Four iron concentrate give three sponge iron. Gas uses 500 mB at 30 kW and needs space for 250 mB of exhaust. Hydrogen uses 1,000 mB at 40 kW, beyond a single 32 kW LV circuit. Save nine sponge iron for 1,296 mB of steel in an arc furnace.$(li)$(l)Chromium and nickel$(): new deposits of chromite (deep), "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "pentlandite (mid-deep), cassiterite, magnetite (mid-deep), hematite (shallow), chalcopyrite, bituminous coal (shallow) and cryolite (small rare veins). Crushed chromite goes into the electric arc furnace with coke to make high-carbon ferrochrome; nickel ore is floated (copper concentrate as a byproduct) and electrowon into high-purity nickel ingots in the electrolysis plant."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)Stainless and alloy steel$(): electric arc furnace: 6 steel ingots + 2 ferrochrome + 1 nickel ingot → molten stainless steel; 8 steel ingots + 1 ferrochrome → molten alloy steel. Both go through the casting and rolling line into ingots, plates, rods and pipes, and scrap can be remelted; the machining center can mill stainless and alloy steel gears."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)Stainless steel pipe$(): ≤ 800 °C, 100 bar, 1500 mB/s, resists acid and alkali corrosion.$(li)$(l)Synthetic rubber$(): the chemical reactor (heating jacket) cracks naphtha + low-pressure steam into butadiene; butadiene polymerizes into synthetic rubber in the chemical reactor (agitator + cooling)."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)HV grid$(): HV ACSR cable (0.2 mΩ per block), HV energy port, HV circuit breaker; the HV substation is 3×3×5, HV ↔ MV, 20 MW, 98.5%% efficient, and its module slots take breakers and meters like the ordinary substation."
+    }
+  ]
+}

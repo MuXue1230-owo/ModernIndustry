@@ -30,6 +30,12 @@ neoForge {
             client()
             systemProperty 'mi.guiCheck', 'true'
             programArguments.addAll '--quickPlaySingleplayer', 'mi_guicheck'
+            if (System.getenv('MI_GUICHECK_SCENE') == 'manual') {
+                // Keep optional-dependency tests and generated gifts out of the shared GUI test world.
+                gameDirectory = layout.buildDirectory.dir(project.hasProperty('without_patchouli') ? 'no-patchouli-client' : 'guide-client')
+                // Reuse one offline player across launches to verify one-time book delivery.
+                programArguments.addAll '--username', 'MIReader', '--uuid', '3a427f29-368f-31c2-bf11-89603490ca15'
+            }
             // 截图尺寸：gradlew :mi-neoforge:runGuiCheck -Pmi_shot_size=1600x900
             if (project.hasProperty('mi_shot_size')) {
                 def wh = project.property('mi_shot_size').toString().split('x')
@@ -317,8 +323,9 @@ dependencies {
     } else {
         runtimeOnly "net.createmod.ponder:ponder-neoforge:${ponder_version}"
     }
-    // 帕秋莉手册：书页全是数据文件，不需要编译依赖
-    runtimeOnly "vazkii.patchouli:Patchouli:${patchouli_version}"
+    // 自绘代码页由 Patchouli 通过模板加载。服务端和未安装手册的客户端无需运行时依赖。
+    compileOnly("vazkii.patchouli:Patchouli:${patchouli_version}") { transitive = false }
+    if (!project.hasProperty('without_patchouli')) runtimeOnly "vazkii.patchouli:Patchouli:${patchouli_version}"
 }
 
 // 把通用模块的类与资源合并进同一个模组 jar（单一发布 jar，见主规格第七章）

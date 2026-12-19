@@ -12,10 +12,6 @@
       "text": "Turns coal into coke, with coal tar and coke oven gas on the side. The blast furnace only burns coke, so build this first, and add sections to speed it up."
     },
     {
-      "type": "patchouli:text",
-      "text": "Keep the coal tar: carbon anodes and electrodes need it later.$(li)Structure: Modular: head + chamber 1–12 + tail, cross-section 3×5; controller: Coke Oven Controller$(li)Ports: Item 0–6, Fluid 0–4, Heat 0–2$(li)Thermal: target 1050 °C, max heating 200 kW, fuel: Coal"
-    },
-    {
       "type": "patchouli:multiblock",
       "name": "Coke Oven",
       "enable_visualize": true,
@@ -57,7 +53,15 @@
           ]
         ]
       },
-      "text": "Port cells are drawn as casing; swap in ports as needed; 1 middle section drawn, up to 12 allowed."
+      "text": "Swap the shown casing for ports where needed; 1 middle section drawn, up to 12 allowed."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(l)First run$()$(br)Start with the shortest oven. Leave an item output for coke and separate fluid outlets for tar and gas. Keep the eight coal in the recipe separate from heating fuel.$(br2)At 1000 °C check for six coke, 250 mB of tar and 600 mB of gas per batch. If only the first batch works, drain both byproducts. Run two batches back to back before adding a section."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Keep the coal tar: carbon anodes and electrodes need it later.$(li)Structure: Modular: head + chamber 1–12 + tail, cross-section 3×5; controller: Coke Oven Controller$(li)Ports: Item 0–6, Fluid 0–4, Heat 0–2$(li)Thermal: target 1050 °C, max heating 200 kW, fuel: Coal"
     },
     {
       "type": "patchouli:text",

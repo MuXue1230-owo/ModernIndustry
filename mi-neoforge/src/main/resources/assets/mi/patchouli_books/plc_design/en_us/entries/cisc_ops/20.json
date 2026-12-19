@@ -1,0 +1,192 @@
+{
+  "name": "20 AND.M8 – OR.IW",
+  "icon": "mi:cisc_cpu_3",
+  "category": "mi:cisc_ops",
+  "sortnum": 2,
+  "pages": [
+    {
+      "type": "mi:opcodes",
+      "isa": "CISC",
+      "instructions": [
+        {
+          "opcode": "20",
+          "mnemonic": "AND.M8",
+          "form": "M8",
+          "args": "r/m8, r8",
+          "flags": "SZPCO",
+          "cycles": "1",
+          "checks": [
+            "address"
+          ]
+        },
+        {
+          "opcode": "21",
+          "mnemonic": "AND.MW",
+          "form": "MW",
+          "args": "r/mW, rW",
+          "flags": "SZPCO",
+          "cycles": "1",
+          "checks": [
+            "address"
+          ]
+        },
+        {
+          "opcode": "22",
+          "mnemonic": "AND.R8",
+          "form": "R8",
+          "args": "r8, r/m8",
+          "flags": "SZPCO",
+          "cycles": "1",
+          "checks": [
+            "address"
+          ]
+        },
+        {
+          "opcode": "23",
+          "mnemonic": "AND.RW",
+          "form": "RW",
+          "args": "rW, r/mW",
+          "flags": "SZPCO",
+          "cycles": "1",
+          "checks": [
+            "address"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "mi:opcodes",
+      "isa": "CISC",
+      "instructions": [
+        {
+          "opcode": "24",
+          "mnemonic": "AND.A8",
+          "form": "A8",
+          "args": "AL, imm8",
+          "flags": "SZPCO",
+          "cycles": "1",
+          "checks": []
+        },
+        {
+          "opcode": "25",
+          "mnemonic": "AND.AW",
+          "form": "AW",
+          "args": "AccW, immW",
+          "flags": "SZPCO",
+          "cycles": "1",
+          "checks": []
+        },
+        {
+          "opcode": "26",
+          "mnemonic": "AND.I8",
+          "form": "I8",
+          "args": "r8, imm8",
+          "flags": "SZPCO",
+          "cycles": "1",
+          "checks": []
+        },
+        {
+          "opcode": "27",
+          "mnemonic": "AND.IW",
+          "form": "IW",
+          "args": "rW, immW",
+          "flags": "SZPCO",
+          "cycles": "1",
+          "checks": []
+        }
+      ]
+    },
+    {
+      "type": "mi:opcodes",
+      "isa": "CISC",
+      "instructions": [
+        {
+          "opcode": "28",
+          "mnemonic": "OR.M8",
+          "form": "M8",
+          "args": "r/m8, r8",
+          "flags": "SZPCO",
+          "cycles": "1",
+          "checks": [
+            "address"
+          ]
+        },
+        {
+          "opcode": "29",
+          "mnemonic": "OR.MW",
+          "form": "MW",
+          "args": "r/mW, rW",
+          "flags": "SZPCO",
+          "cycles": "1",
+          "checks": [
+            "address"
+          ]
+        },
+        {
+          "opcode": "2A",
+          "mnemonic": "OR.R8",
+          "form": "R8",
+          "args": "r8, r/m8",
+          "flags": "SZPCO",
+          "cycles": "1",
+          "checks": [
+            "address"
+          ]
+        },
+        {
+          "opcode": "2B",
+          "mnemonic": "OR.RW",
+          "form": "RW",
+          "args": "rW, r/mW",
+          "flags": "SZPCO",
+          "cycles": "1",
+          "checks": [
+            "address"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "mi:opcodes",
+      "isa": "CISC",
+      "instructions": [
+        {
+          "opcode": "2C",
+          "mnemonic": "OR.A8",
+          "form": "A8",
+          "args": "AL, imm8",
+          "flags": "SZPCO",
+          "cycles": "1",
+          "checks": []
+        },
+        {
+          "opcode": "2D",
+          "mnemonic": "OR.AW",
+          "form": "AW",
+          "args": "AccW, immW",
+          "flags": "SZPCO",
+          "cycles": "1",
+          "checks": []
+        },
+        {
+          "opcode": "2E",
+          "mnemonic": "OR.I8",
+          "form": "I8",
+          "args": "r8, imm8",
+          "flags": "SZPCO",
+          "cycles": "1",
+          "checks": []
+        },
+        {
+          "opcode": "2F",
+          "mnemonic": "OR.IW",
+          "form": "IW",
+          "args": "rW, immW",
+          "flags": "SZPCO",
+          "cycles": "1",
+          "checks": []
+        }
+      ]
+    }
+  ]
+}

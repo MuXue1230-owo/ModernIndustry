@@ -1,0 +1,20 @@
+{
+  "name": "Labels & Fields",
+  "icon": "mi:data_cable",
+  "category": "mi:io",
+  "sortnum": 1,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Use the network monitor on a data cable. Look for $(#155A63)rig$() and $(#155A63)drain$(). Check wiring if one is missing. Give duplicates unique names. Sneak and use the monitor on the rig controller to see its fields.$(br2)Compare $(#155A63)rig.FLOODED$() and $(#155A63)drain.RUN$(). The first reports water. "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "The second requests a pump state. The part before the dot is a device label or alias. The part after it is a field. A running pump can still have a blocked inlet.$(br2)$(l)Keep spare picks$()$(br2)Read $(#155A63)rig.cutter_pick.remaining$() and $(#155A63)rig.cutter_pick.spares$(). A remaining fraction of 0.05 means 5%%. The second field counts spares at the maintenance port. "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Add picks and check that it rises.$(br2)Leave room for scrap. Check spare stock before sending one $(#155A63)rig.cutter_pick.replace$() request. Watch for maintenance, consumed parts and restored life before resuming. Try a manual change before automating it."
+    }
+  ]
+}

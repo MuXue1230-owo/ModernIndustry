@@ -1,0 +1,42 @@
+{
+  "name": "共用头文件",
+  "icon": "mi:rom_1",
+  "category": "mi:c",
+  "sortnum": 2,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "把启动延时交给现场人员设置。新建 UTF-8 文件 $(#155A63)plant.h$()，内容如下。拖进编辑器，在「头文件」中选它并点「引用」。"
+    },
+    {
+      "type": "mi:plc_code",
+      "language": "c",
+      "source": "#ifndef PLANT_H\n#define PLANT_H\n#define WET_TICKS 10\n#endif",
+      "trace": ""
+    },
+    {
+      "type": "patchouli:text",
+      "text": "在定时器程序顶部保留标准库，并在下方加一行本地引用。将 $(#155A63)mi_ton$() 最后一个参数改成 $(#155A63)WET_TICKS$()。编译并重复五次扫描的试验。"
+    },
+    {
+      "type": "mi:plc_code",
+      "language": "c",
+      "source": "#include <miplcstd.h>\n#include \"plant.h\"",
+      "trace": ""
+    },
+    {
+      "type": "patchouli:text",
+      "text": "把 10 改成 20，拖入同名文件，重新烧录。延时应变成一秒。点「复制包」会带上本地附件。分享前可在头文件列表移除未用文件。$(br2)$(l)整服共用$()$(br2)将同一份定义放在已启用数据包的 $(#155A63)data/factory/mi/plc_include/pumps.h$()。管理员重载数据包后，刷新头文件列表。把本地引用换成右页的名字。"
+    },
+    {
+      "type": "mi:plc_code",
+      "language": "c",
+      "source": "#include <factory:pumps.h>",
+      "trace": ""
+    },
+    {
+      "type": "patchouli:text",
+      "text": "请另一名玩家在同一服务器打开列表，确认能看见 pumps.h。当前已烧录的 ROM 不受文件更新影响。下次编译才会读新值。若换服缺库，补齐共享头文件后再编译。$(br2)单份上限 32 KiB。本地附件和服务器文件各最多 64 份，各合计 128 KiB。编辑器中，源文和编码后的本地附件还共用 32,000 字符。"
+    }
+  ]
+}

@@ -12,14 +12,6 @@
       "text": "Iron concentrate, coke and limestone go in; molten pig iron and slag come out."
     },
     {
-      "type": "patchouli:text",
-      "text": "Pair it with a hot blast stove that burns the furnace's own gas and blows hot air back in: the same charge runs half again as fast and uses one less coke. The refractory lining wears out over time, so keep spare bricks.$(li)Structure: 5×5×11 (W×D×H); controller: Blast Furnace Controller$(li)Ports: Item 0–4, Fluid 0–4, Heat 0–2, Maintenance 0–1$(li)Thermal: target 1500 °C, max heating 2000 kW, "
-    },
-    {
-      "type": "patchouli:text",
-      "text": "fuel: Coke$(li)Wear part: Refractory Bricks ×32, lasts 100 hours of running"
-    },
-    {
       "type": "patchouli:multiblock",
       "name": "Blast Furnace",
       "enable_visualize": true,
@@ -108,7 +100,23 @@
           ]
         ]
       },
-      "text": "Port cells are drawn as casing; swap in ports as needed."
+      "text": "Swap the shown casing for ports where needed."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(l)First run$()$(br)Use the unheated blast recipe until you have gas. Give pig iron and gas separate outlets. Clear the slag slot. Load eight iron concentrate, four coke and two limestone, plus separate heating coke. At 1200 °C expect 1,152 mB of pig iron.$(br2)Send the gas to a hot blast stove. For the next batch add 1,600 mB of blast at 800 °C or more. "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Keep the concentrate and limestone unchanged. Remove one recipe coke and compare batch times. Check pipe heat loss if the blast arrives too cold."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Pair it with a hot blast stove that burns the furnace's own gas and blows hot air back in: the same charge runs half again as fast and uses one less coke. The refractory lining wears out over time, so keep spare bricks.$(li)Structure: 5×5×11 (W×D×H); controller: Blast Furnace Controller$(li)Ports: Item 0–4, Fluid 0–4, Heat 0–2, Maintenance 0–1"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)Thermal: target 1500 °C, max heating 2000 kW, fuel: Coke$(li)Wear part: Refractory Bricks ×32, lasts 100 hours of running"
     },
     {
       "type": "patchouli:text",

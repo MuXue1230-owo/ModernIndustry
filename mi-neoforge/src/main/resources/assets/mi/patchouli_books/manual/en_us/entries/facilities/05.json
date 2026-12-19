@@ -12,10 +12,6 @@
       "text": "Melts its charge with electricity. Three main jobs: remelting scrap, making stainless and alloy steel, and melting aluminum."
     },
     {
-      "type": "patchouli:text",
-      "text": "It draws a lot of power, hundreds of kW for a heat of alloy steel, so check your grid before you start it.$(li)Structure: 5×5×5 (W×D×H); controller: Electric Arc Furnace Controller$(li)Ports: Item 0–4, Fluid 0–2, Energy 1–1, Maintenance 0–1$(li)Wear part: Carbon Electrode ×3, lasts 60 batches"
-    },
-    {
       "type": "patchouli:multiblock",
       "name": "Electric Arc Furnace",
       "enable_visualize": true,
@@ -63,7 +59,19 @@
           ]
         ]
       },
-      "text": "Port cells are drawn as casing; swap in ports as needed."
+      "text": "Swap the shown casing for ports where needed."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(l)First run$()$(br)Use an AC circuit capable of 500 kW. Disconnect large competing loads. Reserve outputs for liquid steel and slag. Check electrode life and load nine sponge iron."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Forty seconds at power should give 1,296 mB of steel and one slag. The process alone draws 20 MJ at 500 kW. A trip at startup points to insufficient power capacity. Stock three electrodes at the maintenance port before running continuously."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "It draws a lot of power, hundreds of kW for a heat of alloy steel, so check your grid before you start it.$(li)Structure: 5×5×5 (W×D×H); controller: Electric Arc Furnace Controller$(li)Ports: Item 0–4, Fluid 0–2, Energy 1–1, Maintenance 0–1$(li)Wear part: Carbon Electrode ×3, lasts 60 batches"
     },
     {
       "type": "patchouli:text",
@@ -71,35 +79,43 @@
     },
     {
       "type": "patchouli:text",
-      "text": "$(li)Bronze Scrap ×9 → Slag ×1 + Molten Bronze 1296 mB (40 s, 600 kW electric)$(li)Tungsten Carbide Powder ×4 + Steel Rod ×2 → Carbide Cutter Pick ×4 (20 s, 400 kW electric)$(li)Tungsten Carbide Powder ×6 + Nickel Dust ×1 + Steel Plate ×1 → Carbide Drawing Die ×2 (20 s, 400 kW electric)$(li)Tungsten Carbide Powder ×4 + Nickel Dust ×1 → Cemented Carbide Tool ×2 (20 s, 400 kW electric)"
+      "text": "$(li)Bronze Scrap ×9 → Slag ×1 + Molten Bronze 1296 mB (40 s, 600 kW electric)$(li)Tungsten Carbide Powder ×4 + Steel Rod ×2 → Carbide Cutter Pick ×4 (20 s, 400 kW electric)$(li)Tungsten Carbide Powder ×6 + Nickel Dust ×1 + Steel Plate ×1 → Carbide Drawing Die ×2 (20 s, 400 kW electric)"
     },
     {
       "type": "patchouli:text",
-      "text": "$(li)Copper Scrap ×9 → Molten Copper 1296 mB (20 s, 200 kW electric)$(li)Cryolite ×4 → Molten Cryolite 1000 mB (10 s, 60 kW electric)$(li)Crushed Chromite ×2 + Coal Coke ×1 → High-Carbon Ferrochrome ×1 + Slag ×1 (20 s, 400 kW electric)$(li)Coal Coke ×4 → Graphite ×2 (30 s, 500 kW electric)$(li)Iridium Dust ×4 → Iridium Ingot ×4 (20 s, 400 kW electric)"
+      "text": "$(li)Tungsten Carbide Powder ×4 + Nickel Dust ×1 → Cemented Carbide Tool ×2 (20 s, 400 kW electric)$(li)Copper Scrap ×9 → Molten Copper 1296 mB (20 s, 200 kW electric)$(li)Cryolite ×4 → Molten Cryolite 1000 mB (10 s, 60 kW electric)$(li)Crushed Chromite ×2 + Coal Coke ×1 → High-Carbon Ferrochrome ×1 + Slag ×1 (20 s, 400 kW electric)"
     },
     {
       "type": "patchouli:text",
-      "text": "$(li)Iron Scrap ×9 → Slag ×1 + Arc Furnace Dust ×1 (50%%) + Molten Iron 1296 mB (40 s, 600 kW electric)$(li)Quartz Sand ×4 + Coal Coke ×2 → Metallurgical Silicon ×2 (30 s, 500 kW electric)$(li)Pig Iron Scrap ×9 → Slag ×1 + Arc Furnace Dust ×1 (50%%) + Molten Pig Iron 1296 mB (40 s, 600 kW electric)$(li)Platinum Dust ×4 → Platinum Ingot ×4 (20 s, 400 kW electric)$(li)Nether Quartz ×4 → Fused Quartz Crucible ×1 (20 s, "
+      "text": "$(li)Coal Coke ×4 → Graphite ×2 (30 s, 500 kW electric)$(li)Iridium Dust ×4 → Iridium Ingot ×4 (20 s, 400 kW electric)$(li)Iron Scrap ×9 → Slag ×1 + Arc Furnace Dust ×1 (50%%) + Molten Iron 1296 mB (40 s, 600 kW electric)$(li)Quartz Sand ×4 + Coal Coke ×2 → Metallurgical Silicon ×2 (30 s, 500 kW electric)"
     },
     {
       "type": "patchouli:text",
-      "text": "400 kW electric)$(li)Rhodium Dust ×4 → Rhodium Ingot ×4 (20 s, 400 kW electric)$(li)Basalt ×4 + Limestone ×1 → Rock Wool ×8 (20 s, 400 kW electric)$(li)Sponge Iron (DRI) ×9 → Slag ×1 + Molten Steel 1296 mB (40 s, 500 kW electric)$(li)Steel Ingot ×6 + High-Carbon Ferrochrome ×2 + Nickel Ingot ×1 → Slag ×1 + Molten Stainless Steel 1296 mB (40 s, 600 kW electric)"
+      "text": "$(li)Pig Iron Scrap ×9 → Slag ×1 + Arc Furnace Dust ×1 (50%%) + Molten Pig Iron 1296 mB (40 s, 600 kW electric)$(li)Platinum Dust ×4 → Platinum Ingot ×4 (20 s, 400 kW electric)$(li)Nether Quartz ×4 → Fused Quartz Crucible ×1 (20 s, 400 kW electric)$(li)Rhodium Dust ×4 → Rhodium Ingot ×4 (20 s, 400 kW electric)"
     },
     {
       "type": "patchouli:text",
-      "text": "$(li)Stainless Steel Scrap ×9 → Slag ×1 + Molten Stainless Steel 1296 mB (40 s, 600 kW electric)$(li)Steel Scrap ×9 → Slag ×1 + Arc Furnace Dust ×1 (50%%) + Molten Steel 1296 mB (40 s, 600 kW electric)$(li)Nickel Ingot ×6 + High-Carbon Ferrochrome ×2 + Aluminum Ingot ×1 → Slag ×1 + Molten Superalloy 1296 mB (40 s, 600 kW electric)$(li)Superalloy Scrap ×9 → Molten Superalloy 1296 mB (40 s, 600 kW electric)"
+      "text": "$(li)Basalt ×4 + Limestone ×1 → Rock Wool ×8 (20 s, 400 kW electric)$(li)Sponge Iron (DRI) ×9 → Slag ×1 + Molten Steel 1296 mB (40 s, 500 kW electric)$(li)Steel Ingot ×6 + High-Carbon Ferrochrome ×2 + Nickel Ingot ×1 → Slag ×1 + Molten Stainless Steel 1296 mB (40 s, 600 kW electric)"
     },
     {
       "type": "patchouli:text",
-      "text": "$(li)Titanium Sponge ×2 + Tin Ingot ×1 + Copper Ingot ×1 → Ti-Sn Superconducting Wire ×4 (30 s, 600 kW electric)$(li)Tin Scrap ×9 → Slag ×1 + Molten Tin 1296 mB (40 s, 600 kW electric)$(li)Aluminum Dust ×2 + Titanium Tetrachloride 500 mB → Titanium Sponge ×2 + Slag ×1 (20 s, 400 kW electric)$(li)Tungsten Dust ×4 + Graphite ×1 → Tungsten Carbide Powder ×4 (20 s, 400 kW electric)"
+      "text": "$(li)Stainless Steel Scrap ×9 → Slag ×1 + Molten Stainless Steel 1296 mB (40 s, 600 kW electric)$(li)Steel Scrap ×9 → Slag ×1 + Arc Furnace Dust ×1 (50%%) + Molten Steel 1296 mB (40 s, 600 kW electric)$(li)Nickel Ingot ×6 + High-Carbon Ferrochrome ×2 + Aluminum Ingot ×1 → Slag ×1 + Molten Superalloy 1296 mB (40 s, 600 kW electric)"
     },
     {
       "type": "patchouli:text",
-      "text": "$(li)Tungsten Dust ×4 → Tungsten Ingot ×4 (20 s, 500 kW electric)$(li)Worn Cutter Pick ×4 → Slag ×1 + Molten Steel 288 mB (20 s, 600 kW electric)$(li)Worn Drawing Die ×4 → Slag ×1 + Molten Steel 288 mB (20 s, 600 kW electric)$(li)Worn Jaw Plate ×2 → Slag ×1 + Molten Steel 576 mB (20 s, 600 kW electric)$(li)Worn Machining Tool ×4 → Slag ×1 + Molten Steel 288 mB (20 s, 600 kW electric)"
+      "text": "$(li)Superalloy Scrap ×9 → Molten Superalloy 1296 mB (40 s, 600 kW electric)$(li)Titanium Sponge ×2 + Tin Ingot ×1 + Copper Ingot ×1 → Ti-Sn Superconducting Wire ×4 (30 s, 600 kW electric)$(li)Tin Scrap ×9 → Slag ×1 + Molten Tin 1296 mB (40 s, 600 kW electric)$(li)Aluminum Dust ×2 + Titanium Tetrachloride 500 mB → Titanium Sponge ×2 + Slag ×1 (20 s, 400 kW electric)"
     },
     {
       "type": "patchouli:text",
-      "text": "$(li)Worn Mill Roll ×2 → Slag ×1 + Molten Steel 576 mB (20 s, 600 kW electric)$(li)Worn Turbine Blade ×4 → Slag ×1 + Molten Steel 576 mB (20 s, 600 kW electric)$(li)Zinc Scrap ×9 → Slag ×1 + Molten Zinc 1296 mB (40 s, 600 kW electric)"
+      "text": "$(li)Tungsten Dust ×4 + Graphite ×1 → Tungsten Carbide Powder ×4 (20 s, 400 kW electric)$(li)Tungsten Dust ×4 → Tungsten Ingot ×4 (20 s, 500 kW electric)$(li)Worn Cutter Pick ×4 → Slag ×1 + Molten Steel 288 mB (20 s, 600 kW electric)$(li)Worn Drawing Die ×4 → Slag ×1 + Molten Steel 288 mB (20 s, 600 kW electric)"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)Worn Jaw Plate ×2 → Slag ×1 + Molten Steel 576 mB (20 s, 600 kW electric)$(li)Worn Machining Tool ×4 → Slag ×1 + Molten Steel 288 mB (20 s, 600 kW electric)$(li)Worn Mill Roll ×2 → Slag ×1 + Molten Steel 576 mB (20 s, 600 kW electric)$(li)Worn Turbine Blade ×4 → Slag ×1 + Molten Steel 576 mB (20 s, 600 kW electric)"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)Zinc Scrap ×9 → Slag ×1 + Molten Zinc 1296 mB (40 s, 600 kW electric)"
     }
   ]
 }

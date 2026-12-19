@@ -1,0 +1,20 @@
+{
+  "name": "标签与点名",
+  "icon": "mi:data_cable",
+  "category": "mi:io",
+  "sortnum": 1,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "把网络监视器对准数据线右击。先找 $(#155A63)rig$() 和 $(#155A63)drain$()。缺一台先查线，有重名先改名。潜行右击机组控制器，核对它公开的字段。$(br2)对照 $(#155A63)rig.FLOODED$() 和 $(#155A63)drain.RUN$()。前者问机组是否遇水，后者要求泵启停。点号左边是标签或绑定别名，右边是字段。泵收到了指令，接收口仍可能受阻。"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(l)给截齿留一份余量$()$(br2)观察 $(#155A63)rig.cutter_pick.remaining$() 和 $(#155A63)rig.cutter_pick.spares$()。前者是剩余比例，0.05 代表 5%%。后者是维护口里的备件数。放入截齿，先确认备件读数随之增加。"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "检修前留出废件空间。确认备件够用，再给 $(#155A63)rig.cutter_pick.replace$() 一次请求。看设备进入维护、备件减少和寿命恢复，再决定是否复工。现场手动换过一次后再接自动控制。"
+    }
+  ]
+}

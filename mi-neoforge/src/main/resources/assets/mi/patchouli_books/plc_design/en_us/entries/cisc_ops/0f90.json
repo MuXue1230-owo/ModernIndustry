@@ -1,0 +1,208 @@
+{
+  "name": "0F90 HW.TRIGP – HW.RS",
+  "icon": "mi:cisc_cpu_3",
+  "category": "mi:cisc_ops",
+  "sortnum": 13,
+  "pages": [
+    {
+      "type": "mi:opcodes",
+      "isa": "CISC",
+      "instructions": [
+        {
+          "opcode": "0F90",
+          "mnemonic": "HW.TRIGP",
+          "form": "FB",
+          "args": "m",
+          "flags": "RLO",
+          "cycles": "2",
+          "checks": [
+            "instance"
+          ]
+        },
+        {
+          "opcode": "0F91",
+          "mnemonic": "HW.TRIGN",
+          "form": "FB",
+          "args": "m",
+          "flags": "RLO",
+          "cycles": "2",
+          "checks": [
+            "instance"
+          ]
+        },
+        {
+          "opcode": "0F92",
+          "mnemonic": "HW.TON",
+          "form": "FB",
+          "args": "m",
+          "flags": "RLO",
+          "cycles": "4",
+          "checks": [
+            "instance"
+          ]
+        },
+        {
+          "opcode": "0F93",
+          "mnemonic": "HW.TOF",
+          "form": "FB",
+          "args": "m",
+          "flags": "RLO",
+          "cycles": "4",
+          "checks": [
+            "instance"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "mi:opcodes",
+      "isa": "CISC",
+      "instructions": [
+        {
+          "opcode": "0F94",
+          "mnemonic": "HW.TP",
+          "form": "FB",
+          "args": "m",
+          "flags": "RLO",
+          "cycles": "4",
+          "checks": [
+            "instance"
+          ]
+        },
+        {
+          "opcode": "0F95",
+          "mnemonic": "HW.CTU",
+          "form": "FB",
+          "args": "m",
+          "flags": "RLO",
+          "cycles": "4",
+          "checks": [
+            "instance"
+          ]
+        },
+        {
+          "opcode": "0F96",
+          "mnemonic": "HW.CTD",
+          "form": "FB",
+          "args": "m",
+          "flags": "RLO",
+          "cycles": "4",
+          "checks": [
+            "instance"
+          ]
+        },
+        {
+          "opcode": "0F97",
+          "mnemonic": "HW.PID",
+          "form": "FB",
+          "args": "m",
+          "flags": "RLO",
+          "cycles": "16",
+          "checks": [
+            "instance"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "mi:opcodes",
+      "isa": "CISC",
+      "instructions": [
+        {
+          "opcode": "0F98",
+          "mnemonic": "HW.ALARM",
+          "form": "FB",
+          "args": "m",
+          "flags": "RLO",
+          "cycles": "6",
+          "checks": [
+            "instance"
+          ]
+        },
+        {
+          "opcode": "0F99",
+          "mnemonic": "HW.RAMP",
+          "form": "FB",
+          "args": "m",
+          "flags": "RLO",
+          "cycles": "6",
+          "checks": [
+            "instance"
+          ]
+        },
+        {
+          "opcode": "0F9A",
+          "mnemonic": "HW.AVG",
+          "form": "FB",
+          "args": "m",
+          "flags": "RLO",
+          "cycles": "8",
+          "checks": [
+            "instance"
+          ]
+        },
+        {
+          "opcode": "0F9B",
+          "mnemonic": "HW.SCALE",
+          "form": "FB",
+          "args": "m",
+          "flags": "RLO",
+          "cycles": "6",
+          "checks": [
+            "instance"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "mi:opcodes",
+      "isa": "CISC",
+      "instructions": [
+        {
+          "opcode": "0F9C",
+          "mnemonic": "HW.MBOX",
+          "form": "FB",
+          "args": "m",
+          "flags": "RLO",
+          "cycles": "4",
+          "checks": [
+            "instance"
+          ]
+        },
+        {
+          "opcode": "0F9D",
+          "mnemonic": "HW.CTUD",
+          "form": "FB",
+          "args": "m",
+          "flags": "RLO",
+          "cycles": "4",
+          "checks": [
+            "instance"
+          ]
+        },
+        {
+          "opcode": "0F9E",
+          "mnemonic": "HW.SR",
+          "form": "FB",
+          "args": "m",
+          "flags": "RLO",
+          "cycles": "2",
+          "checks": [
+            "instance"
+          ]
+        },
+        {
+          "opcode": "0F9F",
+          "mnemonic": "HW.RS",
+          "form": "FB",
+          "args": "m",
+          "flags": "RLO",
+          "cycles": "2",
+          "checks": [
+            "instance"
+          ]
+        }
+      ]
+    }
+  ]
+}

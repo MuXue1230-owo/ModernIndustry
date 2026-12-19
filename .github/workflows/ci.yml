@@ -92,6 +92,10 @@ jobs:
         env:
           PYTHONIOENCODING: utf-8
         run: python tools/structure_check.py
+      - name: Check both translations and PLC guide examples
+        env:
+          PYTHONIOENCODING: utf-8
+        run: python tools/gen_patchouli.py --check
       # 模型：坐标越界、旋转角不合法、贴图 / 模型引用缺失，游戏里只会在日志报错、方块变紫黑格。
       - name: Model check
         env:
@@ -107,7 +111,7 @@ jobs:
       matrix:
         include:
           - combo: mi-only
-            args: ""
+            args: "-Pwithout_patchouli"
             min_runs: 0
           - combo: create
             args: "-Pwith_create"

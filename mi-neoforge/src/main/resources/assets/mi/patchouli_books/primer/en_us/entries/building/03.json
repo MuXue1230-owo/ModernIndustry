@@ -1,0 +1,20 @@
+{
+  "name": "Blueprints & Builders",
+  "icon": "mi:wrench",
+  "category": "mi:building",
+  "sortnum": 3,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "$(l)Engineering blueprint$(): right-click a controller holding an engineering blueprint (8 paper + 1 lapis) to project the whole structure. Missing cells show a small ghost block with a cyan frame, wrong cells a red frame; "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "aim at one and the action bar says \"Place here: Refractory Bricks\" or \"Wrong block: should be Refractory Bricks, found Stone\". Right-click the air to step through layers (all → bottom → … → top), sneak-right-click the air to turn the projection off. Modular structures project at their minimum length.$(br2)$(l)Auto builder$(): put it against a controller, "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "put a chest of blocks against it and give it LV power. It fills the structure bottom-up, one block every 5 ticks (1 kJ each), and the structure forms by itself once complete. It only places into empty cells and never breaks wrong blocks; cells it has no block for are skipped for now."
+    }
+  ]
+}

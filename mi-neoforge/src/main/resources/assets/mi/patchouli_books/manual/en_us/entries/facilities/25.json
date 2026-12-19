@@ -12,10 +12,6 @@
       "text": "Crude oil goes through the atmospheric still and the tray column, which separates naphtha, diesel, fuel oil and the other cuts; the head also cracks ethylene and propylene."
     },
     {
-      "type": "patchouli:text",
-      "text": "Each tray can have one side draw, so open an outlet at the tray for the cut you want.$(li)Structure: Modular: head + tray 1–16 + tail, cross-section 3×3; controller: Basic Petrochemical Plant Controller$(li)Ports: Item 0–4, Fluid 0–20"
-    },
-    {
       "type": "patchouli:multiblock",
       "name": "Petrochemical Plant",
       "enable_visualize": true,
@@ -50,7 +46,19 @@
           ]
         ]
       },
-      "text": "Port cells are drawn as casing; swap in ports as needed; 1 middle section drawn, up to 16 allowed."
+      "text": "Swap the shown casing for ports where needed; 1 middle section drawn, up to 16 allowed."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(l)First run$()$(br)Start with distillation. For diesel build five trays and separate side outlets. Supply crude and startup fuel. Heat the atmospheric stage above 350 °C. Feed 1,000 mB of crude and check the diesel outlet after about ten seconds.$(br2)Look in the internal feed tank for missing naphtha. The plant reserves it for cracking. Supply steam and check the coil. "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Cracking stops below 780 °C. If ethylene disappears, look for polymerization catalyst in the item input. The plant may be keeping it for polymerization."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Each tray can have one side draw, so open an outlet at the tray for the cut you want.$(li)Structure: Modular: head + tray 1–16 + tail, cross-section 3×3; controller: Basic Petrochemical Plant Controller$(li)Ports: Item 0–4, Fluid 0–20"
     }
   ]
 }

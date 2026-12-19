@@ -1,0 +1,30 @@
+{
+  "name": "A Pair of Jaws",
+  "icon": "mi:maintenance_port",
+  "category": "mi:handling",
+  "sortnum": 1,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Fit a maintenance port. Name the jaw crusher $(#155A63)crusher$(). Connect a test PLC. Let the batch finish and stop. Leave scrap space and stock two jaw plates.$(br2)Burn this ST. Step once. Below 10%% life, a swap uses both plates."
+    },
+    {
+      "type": "mi:plc_code",
+      "language": "st",
+      "source": "worn := crusher.jaw_plate.remaining < 0.1;\nready := crusher.jaw_plate.spares >= 2;\nIF worn AND ready THEN\n  crusher.jaw_plate.replace := 1;\nEND_IF;",
+      "trace": ""
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(l)Check the result.$() Read $(#155A63)crusher.maint$(). A 1 means service is in progress. After about 60 seconds look for two worn plates and restored life. Then restart. If the value stays at 0, check both conditions. A 2 means missing spares and 3 means the machine refused. Check whether it is still running.$(br2)Fit at most one maintenance port per machine. It has four spare slots and two scrap slots. "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Regular item inlets cannot supply replacements. Feed spares by arm and provide a return line for scrap. Stock a full set for each job.$(li)Mining rig needs 4 cutter picks.$(li)Jaw crusher needs 2 wear-resistant plates.$(li)Arc furnace needs 3 carbon electrodes.$(li)Clear the stand of stock, then fit 1 flat roll. The old roll retains its wear."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)Gas turbine blades and generator coils are separate 120-second jobs. Stock 16 superalloy blades and 8 copper coils."
+    }
+  ]
+}

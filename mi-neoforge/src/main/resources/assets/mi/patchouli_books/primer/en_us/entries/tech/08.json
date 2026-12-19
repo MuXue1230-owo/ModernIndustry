@@ -1,0 +1,48 @@
+{
+  "name": "Reverse Engineering Lab",
+  "icon": "mi:blast_furnace_controller",
+  "category": "mi:tech",
+  "sortnum": 8,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Build the 5×3×3 lab with a precision sectioning stage, a microscopy station and a composition spectrometer. Fit two roof filters or enclose it in a clean room to reach cleanliness 2. Connect an MV or higher energy port."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)Put one Nether Star and one intact sample in the controller's $(l)internal input$(). Open $(l)Lab$(), select a project and preview the cost. Confirm to dismantle the sample once for 100 kJ. The lab does not take materials from external ports."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)Click a red reading to jump to the first failure. Switch between the three instruments for clues. Left- and right-click parts to cycle in either direction. Select a probe, drag through the trace, use the arrow keys to step or press Space to play. $(l)Clone$() keeps an amber reference. Simulation, undo and imported designs are free."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)Place the trial materials in internal storage. Select $(l)Test kit$() to see the cost and prediction. A base trial requires one kit. Economy and fast trials require three each. Each kit costs 100 kJ. $(l)All trial materials are destroyed on success or failure.$() A pass delivers one matching dossier in the internal output. Click the receipt number to replay the last trial."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)Recipes stay visible. Leave the dossier in the wafer fab or the first assembly station. Collect finished goods from the production line. Copies cost 8 paper, 1 ink sac and 1 advanced control board. The original stays in place. Repeat the physical trial to replace a lost dossier."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)Cell · Battery module$(): Trace pulse voltage drops and redistribute load; 1 battery module, 2 nickel plates, 2 graphite, 1 advanced control board$(li)$(l)IGBT · Power valve$(): Eliminate switch overlap and keep enough active ticks; 1 power valve, 1 silicon wafer, 1 copper plate"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)Spindle · Milling machine$(): Avoid collisions within tolerance and time; 1 milling machine, 2 bearings, 2 alloy steel gears, 1 advanced control board$(li)$(l)CPU II · Integrated circuit$(): Write orders back on time and in order; 1 silicon wafer, 2 integrated circuits, 2 gold bonding wires"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)CPU III · Reuse the II prototype$(): Handle bursts and blocked writes; 1 advanced control board, 3 silicon wafers, 4 integrated circuits, 2 superconducting wires$(br2)Fast production of battery modules, IGBT valves and spindles takes 20%% less time per operation at 25%% more power. Economy routes make four per batch and save one nickel plate, "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "copper plate or alloy steel gear respectively. CPU II saves one gold bonding wire and CPU III saves one superconducting wire. Each route has a separate dossier.$(br2)Both architectures share each tier. $(l)Existing worlds$() can use the old high-speed processor dossier in internal input with $(l)Load II$() to restore a working prototype. The dossier stays intact. "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Making new tier III processors requires a stress trial with no extra star or sample. Existing parts and hardware still work. A paid, unfinished job becomes an open project. Completed jobs awaiting output deliver once when an internal slot is free. Keep a backup before upgrading.$(br2)All four projects work without a PLC. A PLC can repeat virtual tests and log the readings."
+    }
+  ]
+}

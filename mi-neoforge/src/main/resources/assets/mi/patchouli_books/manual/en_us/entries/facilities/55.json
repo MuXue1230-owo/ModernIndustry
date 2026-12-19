@@ -13,6 +13,14 @@
     },
     {
       "type": "patchouli:text",
+      "text": "$(l)First run$()$(br)Place the crusher where you can collect drops. Leave its top clear. Right-click with one cobblestone to load it and crank four times with an empty hand. A piece of gravel should pop from the top.$(br2)Now try raw iron and eight turns. One crushed iron is guaranteed, with a 50%% chance of a second. "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Count raw pieces and crushed drops separately over several runs. Bring food to offset the hunger cost."
+    },
+    {
+      "type": "patchouli:text",
       "text": "Automate it later with the jaw crusher."
     },
     {

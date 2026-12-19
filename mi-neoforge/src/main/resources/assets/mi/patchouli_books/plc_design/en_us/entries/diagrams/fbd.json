@@ -1,0 +1,26 @@
+{
+  "name": "Function Blocks",
+  "icon": "mi:level_sensor",
+  "category": "mi:diagrams",
+  "sortnum": 3,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Ignore short floods with an on-delay timer. Name the $(#155A63)TON$() instance $(#155A63)wet$(). Feed the signal to IN, set PT to one second and drive the pump from Q.$(br2)One second is 20 ticks. At four ticks per scan, count five wet samples starting in column 2. The pump starts in column 6."
+    },
+    {
+      "type": "mi:plc_code",
+      "language": "fbd",
+      "source": "#!MI-PLC 2\n#@language fbd\n#@name 排水联锁\n#@target plc\n#@bind rig : mi:mining_rig\n#@bind drain : pump\n\nwet := TON(IN := rig.FLOODED, PT := 1s)\ndrain.RUN := wet.Q\n",
+      "trace": "0111110000000100"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(l)Interrupt the delay$()$(br2)Keep the inlet blocked. Give the timer three wet scans. Force $(#155A63)rig.FLOODED=0$() and step once. Check that $(#155A63)wet.Q$() is still 0. Release the force and give it five wet samples. The full delay starts again.$(br2)Change PT to $(#155A63)400ms$(). Two wet scans should now be enough. If it still takes five, check the build result and the scan interval."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "For a delay after the input falls, try $(#155A63)TOF$(). For a fixed pulse, try $(#155A63)TP$(). Give each timer a separate instance name so they keep separate state."
+    }
+  ]
+}

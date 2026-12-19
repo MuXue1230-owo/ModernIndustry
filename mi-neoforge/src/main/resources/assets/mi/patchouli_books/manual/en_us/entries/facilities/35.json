@@ -12,10 +12,6 @@
       "text": "Large-scale storage: capacity depends on how much vanadium electrolyte you fill it with, up to 800 MJ per section."
     },
     {
-      "type": "patchouli:text",
-      "text": "It is a little less efficient than battery modules but holds much more. Make vanadium electrolyte in the chemical reactor from vanadium pentoxide and sulfuric acid.$(li)Structure: Modular: head + stack 1–16 + tail, cross-section 5×3; controller: Flow Battery Station Controller$(li)Ports: Energy 2–7, Fluid 1–2"
-    },
-    {
       "type": "patchouli:multiblock",
       "name": "Flow Battery Station",
       "enable_visualize": true,
@@ -47,7 +43,19 @@
           ]
         ]
       },
-      "text": "Port cells are drawn as casing; swap in ports as needed; 1 middle section drawn, up to 16 allowed."
+      "text": "Swap the shown casing for ports where needed; 1 middle section drawn, up to 16 allowed."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(l)First run$()$(br)Supply 1,000 mB of vanadium electrolyte. Check for a 50 MJ capacity increase. Then connect the DC charging side and watch stored energy rise. Adding electrolyte creates space. You still need to charge it."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "One section holds 16,000 mB for 800 MJ and can transfer up to 1 MW. Charging and discharging are each 90%% efficient. If an extension adds no runtime, check its electrolyte level and actual stored energy."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "It is a little less efficient than battery modules but holds much more. Make vanadium electrolyte in the chemical reactor from vanadium pentoxide and sulfuric acid.$(li)Structure: Modular: head + stack 1–16 + tail, cross-section 5×3; controller: Flow Battery Station Controller$(li)Ports: Energy 2–7, Fluid 1–2"
     }
   ]
 }

@@ -1,0 +1,20 @@
+{
+  "name": "Read the Traces",
+  "icon": "mi:program_card",
+  "category": "mi:diagrams",
+  "sortnum": 1,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "The teal line is the rig's $(#155A63)FLOODED$() signal. Purple is the pump's $(#155A63)RUN$() command. High means 1, low means 0. Hover over column 2 to read both values.$(br2)Each column is a scan. Scan 1 is dry. Water appears on scans 2 through 6. Scans 7 and 8 are dry. "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Cover the bottom line and predict when the pump will start.$(br2)To repeat this in a pit, make room for a bucket at the inlet. Aim the pump at the source, select pit drainage and authorize it locally. Once RUN goes high, watch $(#155A63)DRAINED$(). It changes only after a bucket arrives.$(br2)To compare commands without losing the water source, "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "leave less than a bucket of space in the inlet. The pump will be blocked. Restore free space, clear all forces and check the wiring when done."
+    }
+  ]
+}

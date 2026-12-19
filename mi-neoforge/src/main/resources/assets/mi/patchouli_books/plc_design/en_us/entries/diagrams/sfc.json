@@ -1,0 +1,26 @@
+{
+  "name": "Sequential Charts",
+  "icon": "mi:programmable_controller",
+  "category": "mi:diagrams",
+  "sortnum": 4,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Require two wet scans in a row. Begin in $(#155A63)dry$(). One wet sample moves to $(#155A63)check$(). Another moves to $(#155A63)pump$(). Losing the input returns to dry.$(br2)Watch the active step. Scan 2 checks, scan 3 starts the pump and scan 7 returns to dry. The new step acts in the scan that selected it."
+    },
+    {
+      "type": "mi:plc_code",
+      "language": "sfc",
+      "source": "#!MI-PLC 2\n#@language sfc\n#@name 排水联锁\n#@target plc\n#@bind rig : mi:mining_rig\n#@bind drain : pump\n\nSTEP dry INITIAL : drain.RUN := 0\nSTEP check : drain.RUN := 0\nSTEP pump : drain.RUN := 1\nTRANS dry -> check : rig.FLOODED\nTRANS check -> pump : rig.FLOODED\nTRANS check -> dry : NOT rig.FLOODED\nTRANS pump -> dry : NOT rig.FLOODED\n",
+      "trace": "0111110000111100"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(l)Try one wet scan$()$(br2)Stop and flash again to start in the INITIAL step. Force $(#155A63)rig.FLOODED=1$(). Step once, change it to 0 and step again. You should see dry, check, dry. RUN stays low.$(br2)Try two wet scans. Inspect $(#155A63)pump.X$() to see whether the pump step is active. $(#155A63)pump.T$() tracks seconds spent there. Ordinary actions reset on exit. Latched actions need an explicit reset."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "If the chart sticks at check, inspect both outgoing TRANS statements. One tests the flood signal and the other tests its inverse. Clear the force when done."
+    }
+  ]
+}

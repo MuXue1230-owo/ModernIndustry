@@ -12,10 +12,6 @@
       "text": "Alumina dissolves in molten cryolite, current runs through it, aluminum collects at the cathode and the carbon anode slowly burns away."
     },
     {
-      "type": "patchouli:text",
-      "text": "Production stops if the pot drops below 920 °C, so give it a steady supply or storage. Send the cell fumes to a flue gas scrubber.$(li)Structure: Modular: head + pot 2–16 + tail, cross-section 5×3; controller: Aluminum Reduction Potline Controller$(li)Ports: Item 0–2, Fluid 0–4, Energy 1–2, Heat 0–2$(li)Thermal: target 960 °C, max heating 120 kW, electric heating"
-    },
-    {
       "type": "patchouli:multiblock",
       "name": "Aluminum Potline",
       "enable_visualize": true,
@@ -49,7 +45,19 @@
           ]
         ]
       },
-      "text": "Port cells are drawn as casing; swap in ports as needed; 2 middle section drawn, up to 16 allowed."
+      "text": "Swap the shown casing for ports where needed; 2 middle section drawn, up to 16 allowed."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(l)First run$()$(br)Supply DC and enable heating. Wait until the bath holds above 920 °C. Separate the aluminum and exhaust outlets. Prepare eight alumina, one prebaked carbon anode and 40 mB of molten cryolite."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "The first batch runs for 160 seconds. Allow heating power in addition to the 60 kW process draw. Expect 576 mB of aluminum and 400 mB of exhaust. If temperature repeatedly falls below the limit, remove competing loads."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Production stops if the pot drops below 920 °C, so give it a steady supply or storage. Send the cell fumes to a flue gas scrubber.$(li)Structure: Modular: head + pot 2–16 + tail, cross-section 5×3; controller: Aluminum Reduction Potline Controller$(li)Ports: Item 0–2, Fluid 0–4, Energy 1–2, Heat 0–2$(li)Thermal: target 960 °C, max heating 120 kW, electric heating"
     },
     {
       "type": "patchouli:text",

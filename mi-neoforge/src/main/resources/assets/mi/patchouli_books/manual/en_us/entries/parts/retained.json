@@ -1,0 +1,24 @@
+{
+  "name": "Cut the Power",
+  "icon": "mi:fram_1",
+  "category": "mi:parts",
+  "sortnum": 1,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Fit a backplane and a FRAM chip in N1 on a test unit. Leave the UPS out. Step the green guide's Power Cut Test twice. With the controller stopped, note both the retained and ordinary counts.$(br2)Open the supply breaker. Wait for the chassis to report loss of power. "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Restore power and read before starting. The ordinary count should be zero and the retained count should match the last successful scan. Reloading a save does not simulate this cut.$(br2)$(l)Try EEPROM.$() Change the test value. Wait at least 20 powered ticks before cutting power. Each changed 16-byte page can take one million writes. An early cut can leave the old value. "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Prefer FRAM for changes on every scan.$(br2)$(l)Try the UPS.$() Let it charge and make a short cut. RAM stays live while the chassis has backup power. If neither count ever resets, check for another supply or remaining charge."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "N1 to N4 accept 1, 2, 4 and 8 KiB EEPROM or FRAM chips, up to 8 KiB total. When moving the machine, preserve chip order and variable names, types and lengths."
+    }
+  ]
+}

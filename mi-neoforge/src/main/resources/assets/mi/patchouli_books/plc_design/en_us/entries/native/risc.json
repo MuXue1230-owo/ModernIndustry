@@ -1,0 +1,30 @@
+{
+  "name": "RISC ASM",
+  "icon": "mi:risc_cpu_2",
+  "category": "mi:native",
+  "sortnum": 1,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Install a RISC processor and flash the $(#155A63).mrasm$() file. Find the line loading 57344 into R1. LDR fetches all 32 bits from input slot 0.$(br2)Test both 0 and 1. Start dry and confirm a zero output. When the rig reports water the output should become 1."
+    },
+    {
+      "type": "mi:plc_code",
+      "language": "risc_asm",
+      "source": "#!MI-PLC 2\n#@language risc_asm\n#@isa risc\n#@name 排水联锁\n#@target plc\n#@bind rig : mi:mining_rig\n#@bind drain : pump\n#@input 0 rig.FLOODED REAL\n#@output 0 drain.RUN BOOL\n\n.global main\nmain:\n    MOV R1, #57344\n    LDR R0, [R1]\n    MOV.S R0, R0, LSL #1\n    MOV R0, #0\n    MOVW.NE R0, #1\n    STR R0, [R1, #2048]\n    HLT\n",
+      "trace": "0111110001111100"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(l)Preserve the flags$()$(br2)Positive and negative floating-point zero differ in the sign bit. A left shift discards it. $(#155A63)MOV.S$() updates the zero flag. The next MOV clears R0 without S, leaving that flag intact.$(br2)$(#155A63)MOVW.NE$() writes 1 to R0 only for a nonzero reading. STR writes to R1 plus 2048. If the pump never starts, look for an extra S on the MOV that clears R0. "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "It would replace the flag you need.$(br2)Compute the output address from the STR offset. It should be 59392. Each RISC instruction uses four bytes. Numeric branches count words relative to the next instruction."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "R0 through R12 are general registers. R13 is the stack pointer, R14 holds the return address and R15 is the program counter. The drain program uses just R0 and R1."
+    }
+  ]
+}

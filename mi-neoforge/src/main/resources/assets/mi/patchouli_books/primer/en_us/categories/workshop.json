@@ -1,0 +1,6 @@
+{
+  "name": "PLC Workshop",
+  "description": "Start with a pump, try a power cut and take a steel line from ore to orders.",
+  "icon": "mi:programmable_controller",
+  "sortnum": 7
+}

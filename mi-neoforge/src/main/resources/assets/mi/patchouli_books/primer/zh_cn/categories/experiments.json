@@ -1,0 +1,6 @@
+{
+  "name": "逆向研发实操",
+  "description": "从一次失败的脉冲试验开始。找出瓶颈，改一个参数，重放同一工况。等曲线过线再投真料。",
+  "icon": "mi:reverse_engineering_lab_controller",
+  "sortnum": 8
+}

@@ -1,0 +1,16 @@
+{
+  "name": "共用 C 头文件",
+  "icon": "mi:program_card",
+  "category": "mi:workshop",
+  "sortnum": 3,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "切换到 C，打开「头文件」。选内置 $(#155A63)miplcstd.h$()，点「引用」。每次扫描都执行一次 $(#155A63)scan$()。$(br2)个人文件可把 UTF-8 的 $(#155A63)plant.h$() 拖进编辑器并引用。同名文件再次拖入会更新它。分享前检查附件，删除不想公开的文件。"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "服务器管理员可把 $(#155A63)pumps.h$() 放在世界数据包的 $(#155A63)data/factory/mi/plc_include/$() 目录下。执行 $(#155A63)/reload$() 并刷新列表后，玩家都能引用和查看它。引用写法见紫色手册。"
+    }
+  ]
+}

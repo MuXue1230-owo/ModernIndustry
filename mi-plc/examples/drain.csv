@@ -1,0 +1,11 @@
+file,cpu,FLOODED,RUN
+drain.ld,auto,01111100,01111100
+drain.fbd,auto,01111100,00000100
+drain.sfc,auto,01111100,00111100
+drain.st,auto,01111100,01111100
+drain.mipl,auto,01111100,01111100
+drain.rules,auto,01111100,01111100
+drain.c,auto,01111100,01111100
+drain.mrasm,auto,01111100,01111100
+drain.mcasm,cisc_2,01111100,01111100
+drain32.mcasm,cisc_3,01111100,01111100

@@ -12,10 +12,6 @@
       "text": "The last machine on the rolling line; it coils finished wire and pipe. A line that only makes ingots and plates can leave it out."
     },
     {
-      "type": "patchouli:text",
-      "text": "$(li)Structure: 3×3×4 (W×D×H); controller: Coiler Controller$(li)Ports: Line link 1–1, Item 0–2"
-    },
-    {
       "type": "patchouli:multiblock",
       "name": "Coiler",
       "enable_visualize": true,
@@ -48,7 +44,19 @@
           ]
         ]
       },
-      "text": "Port cells are drawn as casing; swap in ports as needed."
+      "text": "Swap the shown casing for ports where needed."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(l)First run$()$(br)Build a copper wire trial line. Place four grooved stands after the caster and connect the coiler directly at the end. Power every stand and add an item output to the coiler. Feed 144 mB of molten copper and 50 mB of water."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Follow the billet through the stations. Collect four wire at the end. For a queue before one stand, check its drive and links. For scrap at the output, check all four roll types and the pass count."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)Structure: 3×3×4 (W×D×H); controller: Coiler Controller$(li)Ports: Line link 1–1, Item 0–2"
     }
   ]
 }

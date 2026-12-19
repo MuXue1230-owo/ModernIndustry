@@ -1,6 +1,6 @@
 {
-  "name": "Facility Reference",
-  "description": "Numbers are generated from the structure and recipe data.",
+  "name": "Facility Trials",
+  "description": "Project a layout, then turn the page for a trial run. Check ports and recipes as you go.",
   "icon": "mi:wrench",
-  "sortnum": 6
+  "sortnum": 0
 }

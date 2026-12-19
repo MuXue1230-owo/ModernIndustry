@@ -1,0 +1,20 @@
+{
+  "name": "Ride Out a Cut",
+  "icon": "mi:lv_supercapacitor",
+  "category": "mi:power",
+  "sortnum": 1,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Connect an LV supercapacitor and an industrial chunk loader downstream of one breaker. Leave other loads off. Let the capacitor fill. Stay nearby and open the breaker. Charge should fall while the loader stays on.$(br2)The loader draws 2 kW of LV AC. "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "After ten seconds the load alone has taken 20 kJ. Compare charge before and after to include leakage and line losses. Close the breaker and let the store refill before leaving.$(br2)Four minutes takes at least 480 kJ. A full LV unit has only 500 kJ. Put pumps on a separate branch. Energy determines how long the reserve lasts. Its power rating limits what can run together."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)LV capacitor, 500 kJ at 30 kW$(li)MV capacitor, 5 MJ at 1 MW$(li)Shaft flywheel, 20 MJ at 100 kW$(br2)The loader covers its own chunk and eight neighbors. It releases them after 40 unpowered ticks. Check that the source, pumps and destination all lie inside the loaded area."
+    }
+  ]
+}

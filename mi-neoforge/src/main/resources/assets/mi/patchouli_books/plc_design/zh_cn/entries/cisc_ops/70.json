@@ -1,0 +1,208 @@
+{
+  "name": "70 JO.S – JG.S",
+  "icon": "mi:cisc_cpu_3",
+  "category": "mi:cisc_ops",
+  "sortnum": 7,
+  "pages": [
+    {
+      "type": "mi:opcodes",
+      "isa": "CISC",
+      "instructions": [
+        {
+          "opcode": "70",
+          "mnemonic": "JO.S",
+          "form": "REL8",
+          "args": "rel8",
+          "flags": "—",
+          "cycles": "1 / 跳转 2",
+          "checks": [
+            "address"
+          ]
+        },
+        {
+          "opcode": "71",
+          "mnemonic": "JNO.S",
+          "form": "REL8",
+          "args": "rel8",
+          "flags": "—",
+          "cycles": "1 / 跳转 2",
+          "checks": [
+            "address"
+          ]
+        },
+        {
+          "opcode": "72",
+          "mnemonic": "JB.S",
+          "form": "REL8",
+          "args": "rel8",
+          "flags": "—",
+          "cycles": "1 / 跳转 2",
+          "checks": [
+            "address"
+          ]
+        },
+        {
+          "opcode": "73",
+          "mnemonic": "JAE.S",
+          "form": "REL8",
+          "args": "rel8",
+          "flags": "—",
+          "cycles": "1 / 跳转 2",
+          "checks": [
+            "address"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "mi:opcodes",
+      "isa": "CISC",
+      "instructions": [
+        {
+          "opcode": "74",
+          "mnemonic": "JE.S",
+          "form": "REL8",
+          "args": "rel8",
+          "flags": "—",
+          "cycles": "1 / 跳转 2",
+          "checks": [
+            "address"
+          ]
+        },
+        {
+          "opcode": "75",
+          "mnemonic": "JNE.S",
+          "form": "REL8",
+          "args": "rel8",
+          "flags": "—",
+          "cycles": "1 / 跳转 2",
+          "checks": [
+            "address"
+          ]
+        },
+        {
+          "opcode": "76",
+          "mnemonic": "JBE.S",
+          "form": "REL8",
+          "args": "rel8",
+          "flags": "—",
+          "cycles": "1 / 跳转 2",
+          "checks": [
+            "address"
+          ]
+        },
+        {
+          "opcode": "77",
+          "mnemonic": "JA.S",
+          "form": "REL8",
+          "args": "rel8",
+          "flags": "—",
+          "cycles": "1 / 跳转 2",
+          "checks": [
+            "address"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "mi:opcodes",
+      "isa": "CISC",
+      "instructions": [
+        {
+          "opcode": "78",
+          "mnemonic": "JS.S",
+          "form": "REL8",
+          "args": "rel8",
+          "flags": "—",
+          "cycles": "1 / 跳转 2",
+          "checks": [
+            "address"
+          ]
+        },
+        {
+          "opcode": "79",
+          "mnemonic": "JNS.S",
+          "form": "REL8",
+          "args": "rel8",
+          "flags": "—",
+          "cycles": "1 / 跳转 2",
+          "checks": [
+            "address"
+          ]
+        },
+        {
+          "opcode": "7A",
+          "mnemonic": "JP.S",
+          "form": "REL8",
+          "args": "rel8",
+          "flags": "—",
+          "cycles": "1 / 跳转 2",
+          "checks": [
+            "address"
+          ]
+        },
+        {
+          "opcode": "7B",
+          "mnemonic": "JNP.S",
+          "form": "REL8",
+          "args": "rel8",
+          "flags": "—",
+          "cycles": "1 / 跳转 2",
+          "checks": [
+            "address"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "mi:opcodes",
+      "isa": "CISC",
+      "instructions": [
+        {
+          "opcode": "7C",
+          "mnemonic": "JL.S",
+          "form": "REL8",
+          "args": "rel8",
+          "flags": "—",
+          "cycles": "1 / 跳转 2",
+          "checks": [
+            "address"
+          ]
+        },
+        {
+          "opcode": "7D",
+          "mnemonic": "JGE.S",
+          "form": "REL8",
+          "args": "rel8",
+          "flags": "—",
+          "cycles": "1 / 跳转 2",
+          "checks": [
+            "address"
+          ]
+        },
+        {
+          "opcode": "7E",
+          "mnemonic": "JLE.S",
+          "form": "REL8",
+          "args": "rel8",
+          "flags": "—",
+          "cycles": "1 / 跳转 2",
+          "checks": [
+            "address"
+          ]
+        },
+        {
+          "opcode": "7F",
+          "mnemonic": "JG.S",
+          "form": "REL8",
+          "args": "rel8",
+          "flags": "—",
+          "cycles": "1 / 跳转 2",
+          "checks": [
+            "address"
+          ]
+        }
+      ]
+    }
+  ]
+}

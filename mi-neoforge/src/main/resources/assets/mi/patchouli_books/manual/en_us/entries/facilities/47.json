@@ -12,10 +12,6 @@
       "text": "Cleans waste water, oily water and spent cutting fluid back into water, with sludge for the tailings pond."
     },
     {
-      "type": "patchouli:text",
-      "text": "Clean water goes back to the boilers and flotation, so your water use can run in a loop.$(li)Structure: 5×3×3 (W×D×H); controller: Water Treatment Plant Controller$(li)Ports: Item 0–3, Fluid 0–4, Energy 1–1"
-    },
-    {
       "type": "patchouli:multiblock",
       "name": "Water Treatment Plant",
       "enable_visualize": true,
@@ -43,15 +39,27 @@
           ]
         ]
       },
-      "text": "Port cells are drawn as casing; swap in ports as needed."
+      "text": "Swap the shown casing for ports where needed."
     },
     {
       "type": "patchouli:text",
-      "text": "$(l)Recipes$()$(li)Caustic Soda Solution 500 mB + Sulfuric Acid 100 mB → Sludge ×1 + Water 550 mB (5 s, 2 kW electric)$(li)Crude Oil 1000 mB → Sludge ×2 + Water 600 mB (10 s, 3 kW electric)$(li)Cutting Fluid 1000 mB → Sludge ×1 + Water 800 mB (5 s, 2 kW electric)$(li)Fuel Oil 1000 mB → Sludge ×2 + Water 600 mB (10 s, 3 kW electric)$(li)Heavy Oil 1000 mB → Sludge ×2 + Water 600 mB (10 s, "
+      "text": "$(l)First run$()$(br)Give cutting fluid a dedicated branch. Feed 1,000 mB. Send water to a tank and sludge to a chest. At 2 kW expect 800 mB of water and one sludge after about five seconds."
     },
     {
       "type": "patchouli:text",
-      "text": "3 kW electric)$(li)Limestone ×1 + Sulfuric Acid 500 mB → Gypsum ×1 + Water 450 mB (5 s, 2 kW electric)"
+      "text": "Allow 200 mB of makeup water per bucket. If output is blocked, inspect the sludge path as well as the water tank. Save four sludge, send them to the tailings pond and check the extra water recovered."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Clean water goes back to the boilers and flotation, so your water use can run in a loop.$(li)Structure: 5×3×3 (W×D×H); controller: Water Treatment Plant Controller$(li)Ports: Item 0–3, Fluid 0–4, Energy 1–1"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(l)Recipes$()$(li)Caustic Soda Solution 500 mB + Sulfuric Acid 100 mB → Sludge ×1 + Water 550 mB (5 s, 2 kW electric)$(li)Crude Oil 1000 mB → Sludge ×2 + Water 600 mB (10 s, 3 kW electric)$(li)Cutting Fluid 1000 mB → Sludge ×1 + Water 800 mB (5 s, 2 kW electric)$(li)Fuel Oil 1000 mB → Sludge ×2 + Water 600 mB (10 s, 3 kW electric)"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)Heavy Oil 1000 mB → Sludge ×2 + Water 600 mB (10 s, 3 kW electric)$(li)Limestone ×1 + Sulfuric Acid 500 mB → Gypsum ×1 + Water 450 mB (5 s, 2 kW electric)"
     }
   ]
 }

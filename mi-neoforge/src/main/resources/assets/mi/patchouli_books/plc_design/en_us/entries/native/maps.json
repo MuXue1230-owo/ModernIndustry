@@ -1,0 +1,22 @@
+{
+  "name": "Find Slot Zero",
+  "icon": "mi:data_cable",
+  "category": "mi:native",
+  "sortnum": 0,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Inputs and outputs each have 512 slots of four bytes. Inputs begin at $(#155A63)0xE000$() and outputs at $(#155A63)0xE800$(). Add $(#155A63)4 × n$() to the base for slot n.$(br2)Select Full on an assembly page. In the header check slot 0, both aliases, point names and types."
+    },
+    {
+      "type": "mi:plc_code",
+      "language": "io",
+      "source": "#@input 0 rig.FLOODED REAL\n#@output 0 drain.RUN BOOL",
+      "trace": ""
+    },
+    {
+      "type": "patchouli:text",
+      "text": "In decimal, input 0 is 57344 and output 0 is 59392. They differ by 2048. For slot 1 use 57348 and 59396. Change both the declarations and the addresses in the program.$(br2)Input is a snapshot at the start of a scan. Writes go to an output area and reach the pump after a successful scan. HLT ends the scan. Check the pump itself to see how much water moved."
+    }
+  ]
+}

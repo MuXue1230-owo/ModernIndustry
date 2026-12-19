@@ -1,0 +1,26 @@
+{
+  "name": "基础规则",
+  "icon": "minecraft:redstone",
+  "category": "mi:text",
+  "sortnum": 2,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "换到基础控制器。它自带 CPU 和存储器。给机组和泵贴上 $(#155A63)rig$()、$(#155A63)drain$() 标签，接好数据线。选择排水模式后先别授权。$(br2)复制右页的 $(#155A63).rules$() 到基础控制器。也可把正文抄进书与笔，用书右击控制器。手册曲线的每列仍是一次扫描。"
+    },
+    {
+      "type": "mi:plc_code",
+      "language": "basic",
+      "source": "#!MI-PLC 2\n#@language basic\n#@name 排水联锁\n#@target basic\n#@bind rig : mi:mining_rig\n#@bind drain : pump\n\nIF rig.FLOODED > 0 THEN START drain ELSE STOP drain\n",
+      "trace": "0111110001111100"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(l)验证现场许可$()$(br2)默认基础控制器每 10 刻扫描。让机组遇水，等两次扫描。此时 START 指令会被未授权的泵拒绝。到泵边核对水源、吸水面和接收口，点「授权排水」。$(br2)再等一轮。看到泵开启后看接收口。收到一桶水、机组解除涌水后，下一次扫描应执行 STOP。$(br2)$(l)断线练习$()"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "先在设备处停泵，再断开机组数据线。控制器应报告找不到该测点。这条规则连 ELSE 也会跳过，不能靠它在断线时强制停机。接回数据线，确认故障消失。$(br2)想先用灯代替泵调试，可把两个动作换成 $(#155A63)SIGNAL 15$() 和 $(#155A63)SIGNAL 0$()，在控制器旁放红石灯。若程序目标不匹配，检查是否误用了 PLC 机箱。"
+    }
+  ]
+}

@@ -2,7 +2,7 @@
   "name": "mi.manual.name",
   "landing_text": "mi.manual.landing",
   "subtitle": "mi.manual.subtitle",
-  "version": 1,
+  "version": 0,
   "i18n": true,
   "use_resource_pack": true,
   "show_progress": false,

@@ -1,0 +1,23 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "patchouli"
+    }
+  ],
+  "criteria": {
+    "first_tick": {
+      "trigger": "minecraft:tick"
+    }
+  },
+  "rewards": {
+    "loot": [
+      "mi:gift/primer"
+    ],
+    "recipes": [
+      "mi:primer",
+      "mi:manual",
+      "mi:plc_design"
+    ]
+  }
+}

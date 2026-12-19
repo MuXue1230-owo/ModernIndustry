@@ -1,0 +1,22 @@
+{
+  "name": "Power Cut Test",
+  "icon": "mi:fram_1",
+  "category": "mi:workshop",
+  "sortnum": 2,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Stop the PLC. Fit a backplane in BP and FRAM in N1. Burn this ST program."
+    },
+    {
+      "type": "mi:plc_code",
+      "language": "st",
+      "source": "VAR RETAIN\n  n : INT := 5;\nEND_VAR\nn := n + 1;\ntemp := temp + 1;",
+      "trace": ""
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Step twice. Check that n is 7 and temp is 2. Disconnect power. Let any backup run down, wait for the power fault and reconnect. With the PLC stopped, n should still be 7 and temp should be 0. Reloading a save preserves memory."
+    }
+  ]
+}

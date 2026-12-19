@@ -12,10 +12,6 @@
       "text": "Builds integrated circuits, LED chips and high-speed processors on silicon wafers; the heart of the electronics industry."
     },
     {
-      "type": "patchouli:text",
-      "text": "High-end chips need the matching technical dossier, which is not used up.$(li)Structure: Modular: head + bay 1–8 + tail, cross-section 5×3; controller: Wafer Fab Controller$(li)Ports: Item 0–4, Fluid 0–3, Energy 1–2$(li)1 module slot(s): HEPA Filter Unit"
-    },
-    {
       "type": "patchouli:multiblock",
       "name": "Wafer Fab",
       "enable_visualize": true,
@@ -47,19 +43,35 @@
           ]
         ]
       },
-      "text": "Port cells are drawn as casing; swap in ports as needed; 1 middle section drawn, up to 8 allowed."
+      "text": "Swap the shown casing for ports where needed; 1 middle section drawn, up to 8 allowed."
     },
     {
       "type": "patchouli:text",
-      "text": "$(l)Recipes$()$(li)Advanced Control Board ×1 + Integrated Circuit ×4 + Ti-Sn Superconducting Wire ×2 + Gold Bonding Wire ×2 + Technical Dossier (Processor III) (not consumed) ×1 → CISC CPU III ×1 (70 s, 48 kW electric)$(li)Advanced Control Board ×4 + Integrated Circuit ×16 + Ti-Sn Superconducting Wire ×7 + Gold Bonding Wire ×8 + Technical Dossier (Processor III · Economy) (not consumed) "
+      "text": "$(l)First run$()$(br)Install filters to reach cleanliness 2. Slice one single-crystal silicon rod with one diamond wire saw. Expect eight wafers in 20 seconds. Remove spare inputs before another parallel section starts.$(br2)Raise cleanliness to 4 for circuits. Prepare a wafer, electronic-grade copper and a gold bonding wire. Supply 50 mB each of photoresist and sulfuric acid. "
     },
     {
       "type": "patchouli:text",
-      "text": "×1 → CISC CPU III ×4 (280 s, 48 kW electric)$(li)Silicon Wafer ×1 + Integrated Circuit ×1 + Gold Bonding Wire ×1 + Electronic Component ×2 → 1 KiB EEPROM ×1 (12 s, 12 kW electric)$(li)Silicon Wafer ×1 + Integrated Circuit ×2 + Gold Bonding Wire ×2 + Electronic Component ×2 → 2 KiB EEPROM ×1 (20 s, 18 kW electric)"
+      "text": "Expect four circuits in 30 seconds at 20 kW. For a purity fault check material grades. Adding filters raises cleanliness only."
     },
     {
       "type": "patchouli:text",
-      "text": "$(li)Silicon Wafer ×2 + Integrated Circuit ×3 + Gold Bonding Wire ×3 + Electronic Component ×2 → 4 KiB EEPROM ×1 (28 s, 24 kW electric)$(li)Silicon Wafer ×2 + Integrated Circuit ×4 + Gold Bonding Wire ×4 + Electronic Component ×2 → 8 KiB EEPROM ×1 (36 s, 30 kW electric)$(li)Silicon Wafer ×2 + Advanced Control Board ×1 + Ti-Sn Superconducting Wire ×1 + Gold Bonding Wire ×2 → 1 KiB FRAM ×1 (26 s, 24 kW electric)"
+      "text": "High-end chips need the matching technical dossier, which is not used up.$(li)Structure: Modular: head + bay 1–8 + tail, cross-section 5×3; controller: Wafer Fab Controller$(li)Ports: Item 0–4, Fluid 0–3, Energy 1–2$(li)1 module slot(s): HEPA Filter Unit"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(l)Recipes$()$(li)Advanced Control Board ×1 + Integrated Circuit ×4 + Ti-Sn Superconducting Wire ×2 + Gold Bonding Wire ×2 + Technical Dossier (Processor III) (not consumed) ×1 → CISC CPU III ×1 (70 s, 48 kW electric)"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)Advanced Control Board ×4 + Integrated Circuit ×16 + Ti-Sn Superconducting Wire ×7 + Gold Bonding Wire ×8 + Technical Dossier (Processor III · Economy) (not consumed) ×1 → CISC CPU III ×4 (280 s, 48 kW electric)$(li)Silicon Wafer ×1 + Integrated Circuit ×1 + Gold Bonding Wire ×1 + Electronic Component ×2 → 1 KiB EEPROM ×1 (12 s, 12 kW electric)"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)Silicon Wafer ×1 + Integrated Circuit ×2 + Gold Bonding Wire ×2 + Electronic Component ×2 → 2 KiB EEPROM ×1 (20 s, 18 kW electric)$(li)Silicon Wafer ×2 + Integrated Circuit ×3 + Gold Bonding Wire ×3 + Electronic Component ×2 → 4 KiB EEPROM ×1 (28 s, 24 kW electric)"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)Silicon Wafer ×2 + Integrated Circuit ×4 + Gold Bonding Wire ×4 + Electronic Component ×2 → 8 KiB EEPROM ×1 (36 s, 30 kW electric)$(li)Silicon Wafer ×2 + Advanced Control Board ×1 + Ti-Sn Superconducting Wire ×1 + Gold Bonding Wire ×2 → 1 KiB FRAM ×1 (26 s, 24 kW electric)"
     },
     {
       "type": "patchouli:text",
@@ -67,27 +79,35 @@
     },
     {
       "type": "patchouli:text",
-      "text": "$(li)Silicon Wafer ×5 + Advanced Control Board ×2 + Ti-Sn Superconducting Wire ×4 + Gold Bonding Wire ×5 → 8 KiB FRAM ×1 (77 s, 54 kW electric)$(li)Silicon Wafer ×1 + Gallium ×1 + Ammonia 100 mB + Hydrogen 50 mB → GaN LED Chip ×16 (20 s, 8 kW electric)$(li)Silicon Wafer ×1 + Integrated Circuit ×2 + Gold Bonding Wire ×2 + Technical Dossier (Processor II) (not consumed) ×1 → High-Speed Processor ×1 (60 s, "
+      "text": "$(li)Silicon Wafer ×5 + Advanced Control Board ×2 + Ti-Sn Superconducting Wire ×4 + Gold Bonding Wire ×5 → 8 KiB FRAM ×1 (77 s, 54 kW electric)$(li)Silicon Wafer ×1 + Gallium ×1 + Ammonia 100 mB + Hydrogen 50 mB → GaN LED Chip ×16 (20 s, 8 kW electric)"
     },
     {
       "type": "patchouli:text",
-      "text": "30 kW electric)$(li)Silicon Wafer ×4 + Integrated Circuit ×8 + Gold Bonding Wire ×7 + Technical Dossier (Processor II · Economy) (not consumed) ×1 → High-Speed Processor ×4 (240 s, 30 kW electric)$(li)Power Valve ×1 + Silicon Wafer ×1 + Copper Plate ×1 + Technical Dossier (High-Power IGBT Module) (not consumed) ×1 → High-Power IGBT Valve ×1 (30 s, 20 kW electric)"
+      "text": "$(li)Silicon Wafer ×1 + Integrated Circuit ×2 + Gold Bonding Wire ×2 + Technical Dossier (Processor II) (not consumed) ×1 → High-Speed Processor ×1 (60 s, 30 kW electric)$(li)Silicon Wafer ×4 + Integrated Circuit ×8 + Gold Bonding Wire ×7 + Technical Dossier (Processor II · Economy) (not consumed) ×1 → High-Speed Processor ×4 (240 s, 30 kW electric)"
     },
     {
       "type": "patchouli:text",
-      "text": "$(li)Power Valve ×4 + Silicon Wafer ×4 + Copper Plate ×3 + Technical Dossier (High-power IGBT · Economy) (not consumed) ×1 → High-Power IGBT Valve ×4 (120 s, 20 kW electric)$(li)Power Valve ×1 + Silicon Wafer ×1 + Copper Plate ×1 + Technical Dossier (High-power IGBT · High throughput) (not consumed) ×1 → High-Power IGBT Valve ×1 (24 s, 25 kW electric)"
+      "text": "$(li)Power Valve ×1 + Silicon Wafer ×1 + Copper Plate ×1 + Technical Dossier (High-Power IGBT Module) (not consumed) ×1 → High-Power IGBT Valve ×1 (30 s, 20 kW electric)$(li)Power Valve ×4 + Silicon Wafer ×4 + Copper Plate ×3 + Technical Dossier (High-power IGBT · Economy) (not consumed) ×1 → High-Power IGBT Valve ×4 (120 s, 20 kW electric)"
     },
     {
       "type": "patchouli:text",
-      "text": "$(li)Silicon Wafer ×1 + Copper Ingot ×1 + Gold Bonding Wire ×1 + Photoresist 50 mB + Sulfuric Acid 50 mB → Integrated Circuit ×4 (30 s, 20 kW electric)$(li)Silicon Wafer ×2 + Integrated Circuit ×3 + Gold Bonding Wire ×2 → 128 KiB SRAM ×1 (36 s, 32 kW electric)$(li)Silicon Wafer ×1 + Integrated Circuit ×2 + Gold Bonding Wire ×1 → RAM II (Data Memory) ×1 (25 s, 24 kW electric)"
+      "text": "$(li)Power Valve ×1 + Silicon Wafer ×1 + Copper Plate ×1 + Technical Dossier (High-power IGBT · High throughput) (not consumed) ×1 → High-Power IGBT Valve ×1 (24 s, 25 kW electric)$(li)Silicon Wafer ×1 + Copper Ingot ×1 + Gold Bonding Wire ×1 + Photoresist 50 mB + Sulfuric Acid 50 mB → Integrated Circuit ×4 (30 s, 20 kW electric)"
     },
     {
       "type": "patchouli:text",
-      "text": "$(li)Advanced Control Board ×1 + Silicon Wafer ×2 + Integrated Circuit ×3 + Ti-Sn Superconducting Wire ×1 → RAM III (Data Memory) ×1 (45 s, 40 kW electric)$(li)Silicon Wafer ×1 + Integrated Circuit ×1 + Gold Bonding Wire ×1 → 32 KiB SRAM ×1 (15 s, 18 kW electric)$(li)Silicon Wafer ×2 + Polysilicon ×2 + Integrated Circuit ×1 + Gold Bonding Wire ×2 + Technical Dossier (Processor II) (not consumed) ×1 → RISC CPU II ×1 (50 s, "
+      "text": "$(li)Silicon Wafer ×2 + Integrated Circuit ×3 + Gold Bonding Wire ×2 → 128 KiB SRAM ×1 (36 s, 32 kW electric)$(li)Silicon Wafer ×1 + Integrated Circuit ×2 + Gold Bonding Wire ×1 → RAM II (Data Memory) ×1 (25 s, 24 kW electric)"
     },
     {
       "type": "patchouli:text",
-      "text": "28 kW electric)$(li)Silicon Wafer ×8 + Polysilicon ×8 + Integrated Circuit ×4 + Gold Bonding Wire ×7 + Technical Dossier (Processor II · Economy) (not consumed) ×1 → RISC CPU II ×4 (200 s, 28 kW electric)$(li)Advanced Control Board ×1 + Silicon Wafer ×3 + Polysilicon ×4 + Ti-Sn Superconducting Wire ×2 + Technical Dossier (Processor III) (not consumed) ×1 → RISC CPU III ×1 (70 s, 44 kW electric)"
+      "text": "$(li)Advanced Control Board ×1 + Silicon Wafer ×2 + Integrated Circuit ×3 + Ti-Sn Superconducting Wire ×1 → RAM III (Data Memory) ×1 (45 s, 40 kW electric)$(li)Silicon Wafer ×1 + Integrated Circuit ×1 + Gold Bonding Wire ×1 → 32 KiB SRAM ×1 (15 s, 18 kW electric)"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)Silicon Wafer ×2 + Polysilicon ×2 + Integrated Circuit ×1 + Gold Bonding Wire ×2 + Technical Dossier (Processor II) (not consumed) ×1 → RISC CPU II ×1 (50 s, 28 kW electric)$(li)Silicon Wafer ×8 + Polysilicon ×8 + Integrated Circuit ×4 + Gold Bonding Wire ×7 + Technical Dossier (Processor II · Economy) (not consumed) ×1 → RISC CPU II ×4 (200 s, 28 kW electric)"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)Advanced Control Board ×1 + Silicon Wafer ×3 + Polysilicon ×4 + Ti-Sn Superconducting Wire ×2 + Technical Dossier (Processor III) (not consumed) ×1 → RISC CPU III ×1 (70 s, 44 kW electric)"
     },
     {
       "type": "patchouli:text",
@@ -95,11 +115,11 @@
     },
     {
       "type": "patchouli:text",
-      "text": "$(li)Advanced Control Board ×1 + Silicon Wafer ×2 + Ti-Sn Superconducting Wire ×1 → ROM III (Program Memory) ×1 (40 s, 36 kW electric)$(li)ROM III (Program Memory) ×1 + Advanced Control Board ×1 + Ti-Sn Superconducting Wire ×2 → ROM IV (Program Memory) ×1 (60 s, 52 kW electric)$(li)Silicon Wafer ×4 + Advanced Control Board ×2 + Integrated Circuit ×8 + Ti-Sn Superconducting Wire ×4 → ROM V (Program Memory) "
+      "text": "$(li)Advanced Control Board ×1 + Silicon Wafer ×2 + Ti-Sn Superconducting Wire ×1 → ROM III (Program Memory) ×1 (40 s, 36 kW electric)$(li)ROM III (Program Memory) ×1 + Advanced Control Board ×1 + Ti-Sn Superconducting Wire ×2 → ROM IV (Program Memory) ×1 (60 s, 52 kW electric)"
     },
     {
       "type": "patchouli:text",
-      "text": "×1 (80 s, 68 kW electric)$(li)Monocrystalline Silicon Boule ×1 + Diamond Wire Saw ×1 → Silicon Wafer ×8 (20 s, 8 kW electric)"
+      "text": "$(li)Silicon Wafer ×4 + Advanced Control Board ×2 + Integrated Circuit ×8 + Ti-Sn Superconducting Wire ×4 → ROM V (Program Memory) ×1 (80 s, 68 kW electric)$(li)Monocrystalline Silicon Boule ×1 + Diamond Wire Saw ×1 → Silicon Wafer ×8 (20 s, 8 kW electric)"
     }
   ]
 }

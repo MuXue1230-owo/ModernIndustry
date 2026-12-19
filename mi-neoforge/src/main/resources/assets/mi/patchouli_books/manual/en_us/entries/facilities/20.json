@@ -12,10 +12,6 @@
       "text": "Makes 40 bar superheated high-pressure steam for the steam turbine generator. High-pressure steam needs steel pipe; copper pipe will burst."
     },
     {
-      "type": "patchouli:text",
-      "text": "Use treated water from the water treatment plant if you can.$(li)Structure: 5×5×9 (W×D×H); controller: Large Coal Boiler Controller$(li)Ports: Item 0–3, Fluid 0–6, Heat 0–2$(li)Thermal: target 410 °C, max heating 3000 kW, fuel: Coal, Charcoal, Coke"
-    },
-    {
       "type": "patchouli:multiblock",
       "name": "Large Coal Boiler",
       "enable_visualize": true,
@@ -92,19 +88,31 @@
           ]
         ]
       },
-      "text": "Port cells are drawn as casing; swap in ports as needed."
+      "text": "Swap the shown casing for ports where needed."
     },
     {
       "type": "patchouli:text",
-      "text": "$(l)Recipes$()$(li)Blast Furnace Gas 3000 mB + Water 800 mB → High-Pressure Superheated Steam 800 mB @40 bar (1 s, ≥390 °C)$(li)Charcoal ×1 + Water 1067 mB → Ash ×1 (50%%) + High-Pressure Superheated Steam 1067 mB @40 bar (1.3 s, ≥390 °C)$(li)Coal ×1 + Water 1067 mB → Ash ×1 (50%%) + High-Pressure Superheated Steam 1067 mB @40 bar (1.3 s, ≥390 °C)$(li)Coal Coke ×1 + Water 1333 mB → Ash ×1 (25%%) "
+      "text": "$(l)First run$()$(br)Isolate the old low-pressure copper piping. Connect a steam line rated for 40 bar and a suitable consumer. Establish a steady water supply and stock heating fuel. At 390 °C try 3,000 mB of blast furnace gas and 800 mB of water.$(br2)Expect 800 mB of superheated steam. If temperature drops as the turbine connects, "
     },
     {
       "type": "patchouli:text",
-      "text": "+ High-Pressure Superheated Steam 1333 mB @40 bar (1.65 s, ≥390 °C)$(li)Coke Oven Gas 1500 mB + Water 800 mB → High-Pressure Superheated Steam 800 mB @40 bar (1 s, ≥390 °C)$(li)Fuel Gas 750 mB + Water 800 mB → High-Pressure Superheated Steam 800 mB @40 bar (1 s, ≥390 °C)$(li)Fuel Oil 75 mB + Water 800 mB → High-Pressure Superheated Steam 800 mB @40 bar (1 s, ≥390 °C)"
+      "text": "reduce demand and check makeup water and heat separately. For a full outlet inspect downstream valves and flow."
     },
     {
       "type": "patchouli:text",
-      "text": "$(li)Natural Gas 375 mB + Water 800 mB → High-Pressure Superheated Steam 800 mB @40 bar (1 s, ≥390 °C)$(li)Refinery Gas 750 mB + Water 800 mB → High-Pressure Superheated Steam 800 mB @40 bar (1 s, ≥390 °C)"
+      "text": "Use treated water from the water treatment plant if you can.$(li)Structure: 5×5×9 (W×D×H); controller: Large Coal Boiler Controller$(li)Ports: Item 0–3, Fluid 0–6, Heat 0–2$(li)Thermal: target 410 °C, max heating 3000 kW, fuel: Coal, Charcoal, Coke"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(l)Recipes$()$(li)Blast Furnace Gas 3000 mB + Water 800 mB → High-Pressure Superheated Steam 800 mB @40 bar (1 s, ≥390 °C)$(li)Charcoal ×1 + Water 1067 mB → Ash ×1 (50%%) + High-Pressure Superheated Steam 1067 mB @40 bar (1.3 s, ≥390 °C)$(li)Coal ×1 + Water 1067 mB → Ash ×1 (50%%) + High-Pressure Superheated Steam 1067 mB @40 bar (1.3 s, ≥390 °C)"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)Coal Coke ×1 + Water 1333 mB → Ash ×1 (25%%) + High-Pressure Superheated Steam 1333 mB @40 bar (1.65 s, ≥390 °C)$(li)Coke Oven Gas 1500 mB + Water 800 mB → High-Pressure Superheated Steam 800 mB @40 bar (1 s, ≥390 °C)$(li)Fuel Gas 750 mB + Water 800 mB → High-Pressure Superheated Steam 800 mB @40 bar (1 s, ≥390 °C)"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)Fuel Oil 75 mB + Water 800 mB → High-Pressure Superheated Steam 800 mB @40 bar (1 s, ≥390 °C)$(li)Natural Gas 375 mB + Water 800 mB → High-Pressure Superheated Steam 800 mB @40 bar (1 s, ≥390 °C)$(li)Refinery Gas 750 mB + Water 800 mB → High-Pressure Superheated Steam 800 mB @40 bar (1 s, ≥390 °C)"
     }
   ]
 }

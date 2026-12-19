@@ -1,0 +1,27 @@
+{
+  "name": "CPU I",
+  "icon": "mi:cpu_1",
+  "category": "mi:processors",
+  "sortnum": 0,
+  "pages": [
+    {
+      "type": "patchouli:spotlight",
+      "item": "mi:cpu_1",
+      "title": "CPU I",
+      "text": "$(#155A63)risc_1$()$(br)8 bit$(br)Software float",
+      "link_recipe": false
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(l)Cycles per scan$()$(br)PLC 4,096$(br)Central 16,384$(br2)$(l)Power$()$(br)Idle 100 W$(br)Full load 500 W"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(l)Test CPU I with one pump$()$(br2)Fit main ROM and S1 in a PLC. Wire and authorize the green guide's First Pump Test. Burn the ST program for $(#155A63)risc_1$(). Leave a bucket of space at the outlet. A single step really drives the pump.$(br2)Step while the rig reports a flood. Expect $(#155A63)RUN$() to be 1. After the source is gone and the rig is dry, step again. Expect 0. "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "If a device is missing, fix the labels and bindings before changing chips.$(br2)Record image size and cycles used. Try adding temperature conversion or a long counter in a copy. Run the busiest scan before deciding on an upgrade."
+    }
+  ]
+}

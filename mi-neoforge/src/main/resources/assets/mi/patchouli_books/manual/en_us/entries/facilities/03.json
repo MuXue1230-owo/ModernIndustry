@@ -12,10 +12,6 @@
       "text": "The blast furnace's partner. It burns blast furnace gas and sends hot blast back into the furnace. It makes nothing on its own; it just makes the furnace faster and cheaper on coke."
     },
     {
-      "type": "patchouli:text",
-      "text": "Spare gas can go to a boiler.$(li)Structure: 3×3×7 (W×D×H); controller: Hot Blast Stove Controller$(li)Ports: Fluid 0–4"
-    },
-    {
       "type": "patchouli:multiblock",
       "name": "Hot Blast Stove",
       "enable_visualize": true,
@@ -62,7 +58,19 @@
           ]
         ]
       },
-      "text": "Port cells are drawn as casing; swap in ports as needed."
+      "text": "Swap the shown casing for ports where needed."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(l)First run$()$(br)Connect the blast furnace gas outlet to the stove inlet. Use a short return line for hot air. Feed 1,000 mB of gas. Expect 1,000 mB of hot air after four seconds. Keep the two pipe networks separate."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "The concentrate recipe needs 1,600 mB of blast. Store two batches first. Check temperature at the furnace inlet. If it is below 800 °C, shorten or insulate the return and check that the hot recipe is available."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Spare gas can go to a boiler.$(li)Structure: 3×3×7 (W×D×H); controller: Hot Blast Stove Controller$(li)Ports: Fluid 0–4"
     },
     {
       "type": "patchouli:text",

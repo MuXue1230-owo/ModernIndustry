@@ -1,0 +1,49 @@
+{
+  "name": "0FF0 PROBE – REP STOSD",
+  "icon": "mi:cisc_cpu_3",
+  "category": "mi:cisc_ops",
+  "sortnum": 14,
+  "pages": [
+    {
+      "type": "mi:opcodes",
+      "isa": "CISC",
+      "instructions": [
+        {
+          "opcode": "0FF0",
+          "mnemonic": "PROBE",
+          "form": "IMM16",
+          "args": "imm16",
+          "flags": "—",
+          "cycles": "0",
+          "checks": []
+        },
+        {
+          "opcode": "F3A5",
+          "mnemonic": "REP MOVSD",
+          "form": "NONE",
+          "args": "",
+          "flags": "—",
+          "cycles": "2 + N",
+          "checks": [
+            "block"
+          ]
+        },
+        {
+          "opcode": "F3AB",
+          "mnemonic": "REP STOSD",
+          "form": "NONE",
+          "args": "",
+          "flags": "—",
+          "cycles": "2 + N",
+          "checks": [
+            "block"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(l)先复制，再填充$()$(br2)同一片工作区有 8 个双字。要把原数据搬过去，查 $(#155A63)REP MOVSD$()。下一轮要把同一个值写满这片区域，查 $(#155A63)REP STOSD$()。$(br2)两条的基本执行费都是 2 加 N。N 为 8 时各算 10 周期。比较前先确认操作的是 8 个双字，共 32 字节。两次测量还应使用相同的内存配置。"
+    }
+  ]
+}

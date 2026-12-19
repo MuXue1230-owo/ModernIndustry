@@ -12,10 +12,6 @@
       "text": "Six anvils press graphite with an iron-nickel catalyst at high temperature to make industrial diamond, and the catalyst often survives."
     },
     {
-      "type": "patchouli:text",
-      "text": "Diamond goes into drawing dies, wire saws and tools.$(li)Structure: 3×3×3 (W×D×H); controller: Cubic Press Controller$(li)Ports: Item 0–2, Energy 1–1, Heat 0–2$(li)Thermal: target 1550 °C, max heating 60 kW, electric heating"
-    },
-    {
       "type": "patchouli:multiblock",
       "name": "Cubic Press",
       "enable_visualize": true,
@@ -43,7 +39,19 @@
           ]
         ]
       },
-      "text": "Port cells are drawn as casing; swap in ports as needed."
+      "text": "Swap the shown casing for ports where needed."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(l)First run$()$(br)Check that all six heads face the center. Preheat, then load one graphite and one iron-nickel catalyst. Hold above 1500 °C. Allow 200 kW for processing in addition to electric heating."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "After 30 seconds of processing expect one industrial diamond. Catalyst recovery is 80%%, so stock spares for continuous work. If temperature falls under pressure, check the other large loads sharing the supply."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Diamond goes into drawing dies, wire saws and tools.$(li)Structure: 3×3×3 (W×D×H); controller: Cubic Press Controller$(li)Ports: Item 0–2, Energy 1–1, Heat 0–2$(li)Thermal: target 1550 °C, max heating 60 kW, electric heating"
     },
     {
       "type": "patchouli:text",

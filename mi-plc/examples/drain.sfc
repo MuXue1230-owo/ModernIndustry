@@ -1,0 +1,14 @@
+#!MI-PLC 2
+#@language sfc
+#@name 排水联锁
+#@target plc
+#@bind rig : mi:mining_rig
+#@bind drain : pump
+
+STEP dry INITIAL : drain.RUN := 0
+STEP check : drain.RUN := 0
+STEP pump : drain.RUN := 1
+TRANS dry -> check : rig.FLOODED
+TRANS check -> pump : rig.FLOODED
+TRANS check -> dry : NOT rig.FLOODED
+TRANS pump -> dry : NOT rig.FLOODED

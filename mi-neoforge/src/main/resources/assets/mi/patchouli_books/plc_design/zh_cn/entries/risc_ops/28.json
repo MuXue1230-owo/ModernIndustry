@@ -1,0 +1,119 @@
+{
+  "name": "28 FADD – FROUND",
+  "icon": "mi:risc_cpu_3",
+  "category": "mi:risc_ops",
+  "sortnum": 3,
+  "pages": [
+    {
+      "type": "mi:opcodes",
+      "isa": "RISC",
+      "instructions": [
+        {
+          "opcode": "28",
+          "mnemonic": "FADD",
+          "form": "A",
+          "args": "Rd, Rn, Rm",
+          "flags": "—",
+          "cycles": "4",
+          "checks": [
+            "fpu"
+          ]
+        },
+        {
+          "opcode": "29",
+          "mnemonic": "FSUB",
+          "form": "A",
+          "args": "Rd, Rn, Rm",
+          "flags": "—",
+          "cycles": "4",
+          "checks": [
+            "fpu"
+          ]
+        },
+        {
+          "opcode": "2A",
+          "mnemonic": "FMUL",
+          "form": "A",
+          "args": "Rd, Rn, Rm",
+          "flags": "—",
+          "cycles": "5",
+          "checks": [
+            "fpu"
+          ]
+        },
+        {
+          "opcode": "2B",
+          "mnemonic": "FDIV",
+          "form": "A",
+          "args": "Rd, Rn, Rm",
+          "flags": "—",
+          "cycles": "12",
+          "checks": [
+            "fpu"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "mi:opcodes",
+      "isa": "RISC",
+      "instructions": [
+        {
+          "opcode": "2C",
+          "mnemonic": "FSQRT",
+          "form": "A",
+          "args": "Rd, Rm",
+          "flags": "—",
+          "cycles": "16",
+          "checks": [
+            "fpu"
+          ]
+        },
+        {
+          "opcode": "2D",
+          "mnemonic": "FCMP",
+          "form": "A",
+          "args": "Rn, Rm",
+          "flags": "NZCV",
+          "cycles": "4",
+          "checks": [
+            "fpu"
+          ]
+        },
+        {
+          "opcode": "2E",
+          "mnemonic": "I2F",
+          "form": "A",
+          "args": "Rd, Rm",
+          "flags": "—",
+          "cycles": "4",
+          "checks": [
+            "fpu"
+          ]
+        },
+        {
+          "opcode": "2F",
+          "mnemonic": "F2I",
+          "form": "A",
+          "args": "Rd, Rm",
+          "flags": "—",
+          "cycles": "4",
+          "checks": [
+            "fpu"
+          ]
+        },
+        {
+          "opcode": "30",
+          "mnemonic": "FROUND",
+          "form": "A",
+          "args": "Rd, Rm",
+          "flags": "—",
+          "cycles": "4",
+          "checks": [
+            "fpu"
+          ]
+        }
+      ]
+    }
+  ]
+}

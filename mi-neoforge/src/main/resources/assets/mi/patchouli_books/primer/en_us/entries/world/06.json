@@ -1,0 +1,20 @@
+{
+  "name": "Known Limitations",
+  "icon": "mi:sphalerite_ore",
+  "category": "mi:world",
+  "sortnum": 6,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "$(li)The chemical reactor can still be built on its own for titanium, catalysts, reagents, copper-clad boards and other chemicals; polymerization is now part of the petrochemical plant."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)Structured Text has no user-defined functions or string variables: reuse logic through function blocks and write device names straight into the program. The diagram view shows only the first line of an ST block.$(li)Ilmenite, rutile and zircon come from MI: Physics; titanium in Core comes only from vanadium-titanium slag."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)There are no item pipes (items move by conveyor, robotic arm and hopper), and AC grid frequency follows generator speed without simulating frequency swings under sudden load changes.$(li)No built-in production planning, scheduling or ready-made control programs: the factory controller only provides data and instructions."
+    }
+  ]
+}

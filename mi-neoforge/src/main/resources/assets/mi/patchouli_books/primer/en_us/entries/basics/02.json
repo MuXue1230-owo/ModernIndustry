@@ -1,0 +1,16 @@
+{
+  "name": "Step 2: Brick Furnace",
+  "icon": "minecraft:book",
+  "category": "mi:basics",
+  "sortnum": 2,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Build a 3×3×3 brick furnace. Center the controller on the front. Add two item ports or use internal storage. Heat with coal or charcoal. Above 1100 °C one crushed iron takes about 10 seconds to smelt.$(br2)Put coal in the fuel slot and verify that the temperature rises. "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Load just one crushed iron and start timing at 1100 °C. After collecting the iron, load copper and tin together in a three-to-one ratio. Expect four bronze ingots. If single-metal ingots appear, stop, prepare both inputs and select the bronze recipe explicitly.$(br2)The goal here is a stock of iron and bronze ingots: the coke oven and blast furnace need a lot of casings and ports."
+    }
+  ]
+}

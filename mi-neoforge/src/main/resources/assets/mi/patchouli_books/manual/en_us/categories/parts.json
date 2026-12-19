@@ -1,0 +1,6 @@
+{
+  "name": "Controller Hardware",
+  "description": "Use a stopped test unit. Back up production programs before changing chips, wiring or power.",
+  "icon": "mi:plc_backplane",
+  "sortnum": 3
+}

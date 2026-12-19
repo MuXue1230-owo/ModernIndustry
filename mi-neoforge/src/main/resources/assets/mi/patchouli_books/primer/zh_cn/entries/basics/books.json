@@ -1,0 +1,20 @@
+{
+  "name": "三本手册",
+  "icon": "minecraft:book",
+  "category": "mi:basics",
+  "sortnum": -1,
+  "pages": [
+    {
+      "type": "patchouli:crafting",
+      "recipe": "mi:primer",
+      "recipe2": "mi:manual",
+      "title": "入门与工程"
+    },
+    {
+      "type": "patchouli:crafting",
+      "recipe": "mi:plc_design",
+      "title": "PLC 设计",
+      "text": "绿色查步骤，蓝色查设备和投影，紫色查编程语言与接口。首次进入世界时会收到一本绿色手册。"
+    }
+  ]
+}

@@ -12,10 +12,6 @@
       "text": "The earliest engine: takes low- or high-pressure steam and outputs mechanical power at its shaft port, just right for a jaw crusher or a DC generator."
     },
     {
-      "type": "patchouli:text",
-      "text": "It isn't very efficient, and most of the exhaust steam condenses to water you can send back to the boiler.$(li)Structure: 3×2×3 (W×D×H); controller: Small Steam Engine Controller$(li)Ports: Fluid 1–2, Shaft 1–1"
-    },
-    {
       "type": "patchouli:multiblock",
       "name": "Small Steam Engine",
       "enable_visualize": true,
@@ -40,7 +36,19 @@
           ]
         ]
       },
-      "text": "Port cells are drawn as casing; swap in ports as needed."
+      "text": "Swap the shown casing for ports where needed."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(l)First run$()$(br)Feed low-pressure steam from a small boiler. Align the shaft port with the shaft and collect condensate in a tank. Start with just one jaw crusher attached. Rated speed is 120 rpm with up to 20 kW of mechanical output.$(br2)Check unloaded speed and then feed raw iron. Crushed ore and rising condensate confirm work under load. "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "About 80%% of steam returns as water. A boiler using that return still needs makeup water."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "It isn't very efficient, and most of the exhaust steam condenses to water you can send back to the boiler.$(li)Structure: 3×2×3 (W×D×H); controller: Small Steam Engine Controller$(li)Ports: Fluid 1–2, Shaft 1–1"
     }
   ]
 }

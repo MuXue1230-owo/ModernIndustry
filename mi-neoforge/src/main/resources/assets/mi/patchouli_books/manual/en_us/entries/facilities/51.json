@@ -12,10 +12,6 @@
       "text": "At cleanliness 2, open an intact sample with a Nether Star. Tune the prototype and simulate for free. A physical trial consumes all kits. Passing earns a reusable production dossier."
     },
     {
-      "type": "patchouli:text",
-      "text": "$(li)Structure: 5×3×3 (W×D×H); controller: Reverse Engineering Lab Controller$(li)Ports: Item 0–3, Energy 1–1$(li)4 module slot(s): HEPA Filter Unit, Microscopy Station, Precision Sectioning Stage, Composition Spectrometer"
-    },
-    {
       "type": "patchouli:multiblock",
       "name": "Reverse Engineering Lab",
       "enable_visualize": true,
@@ -47,7 +43,19 @@
           ]
         ]
       },
-      "text": "Port cells are drawn as casing; swap in ports as needed."
+      "text": "Swap the shown casing for ports where needed."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(l)First run$()$(br)Install all three analysis devices and fit roof filters. Check cleanliness of at least 2 and connect MV or higher power. Open the controller with an empty hand. Enter the lab and read the sample requirement before loading anything.$(br2)Use the internal input slots for the Nether Star, whole sample and physical trial materials. "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Check these slots if external ports are full but the preview reports a shortage. Leave room for a dossier internally. The green guide has four worked experiments."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)Structure: 5×3×3 (W×D×H); controller: Reverse Engineering Lab Controller$(li)Ports: Item 0–3, Energy 1–1$(li)4 module slot(s): HEPA Filter Unit, Microscopy Station, Precision Sectioning Stage, Composition Spectrometer"
     }
   ]
 }

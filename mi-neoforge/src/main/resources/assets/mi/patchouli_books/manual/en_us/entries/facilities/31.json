@@ -12,10 +12,6 @@
       "text": "One layer of battery modules per section."
     },
     {
-      "type": "patchouli:text",
-      "text": "It charges when power is available and discharges when it isn't, which protects facilities like the aluminum potline from outages and helps with peak demand. The controller reads state of charge in %%.$(li)Structure: Modular: head + rack 1–16 + tail, cross-section 5×3; controller: Battery Storage Station Controller$(li)Ports: Energy 2–7"
-    },
-    {
       "type": "patchouli:multiblock",
       "name": "Battery Storage Station",
       "enable_visualize": true,
@@ -46,7 +42,19 @@
           ]
         ]
       },
-      "text": "Port cells are drawn as casing; swap in ports as needed; 1 middle section drawn, up to 16 allowed."
+      "text": "Swap the shown casing for ports where needed; 1 middle section drawn, up to 16 allowed."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(l)First run$()$(br)Start with one ordinary battery section. Feed its charging side from a rectifier and leave the discharge side unloaded. Watch charge rise. Add a small DC load and disconnect charging. The percentage should fall."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "An ordinary section stores 100 MJ at up to 250 kW. Compare demand with that discharge limit before adding sections. If a charged bank cannot drive an AC pump, inspect the output inverter. An isolated grid needs a grid-forming source."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "It charges when power is available and discharges when it isn't, which protects facilities like the aluminum potline from outages and helps with peak demand. The controller reads state of charge in %%.$(li)Structure: Modular: head + rack 1–16 + tail, cross-section 5×3; controller: Battery Storage Station Controller$(li)Ports: Energy 2–7"
     }
   ]
 }

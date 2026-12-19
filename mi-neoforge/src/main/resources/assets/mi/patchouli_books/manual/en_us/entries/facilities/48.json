@@ -12,10 +12,6 @@
       "text": "Stores tailings, red mud, ash, arc furnace dust and other waste, slowly releasing a little water. Without one, that waste fills your chests or piles up on the ground."
     },
     {
-      "type": "patchouli:text",
-      "text": "$(li)Structure: 5×5×2 (W×D×H); controller: Tailings Pond Controller$(li)Ports: Item 0–2, Fluid 0–2"
-    },
-    {
       "type": "patchouli:multiblock",
       "name": "Tailings Pond",
       "enable_visualize": true,
@@ -42,7 +38,19 @@
           ]
         ]
       },
-      "text": "Port cells are drawn as casing; swap in ports as needed."
+      "text": "Swap the shown casing for ports where needed."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(l)First run$()$(br)Bring four tailings from flotation to the item input and leave a fluid outlet for recovered water. Disconnect automatic feed for the first trial. After about ten seconds check for 200 mB of water.$(br2)Repeat with four sludge. The same time yields only 100 mB. Test ash separately so you can distinguish the batches. "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "For a backlog check for a complete set of one material, then check water drainage."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)Structure: 5×5×2 (W×D×H); controller: Tailings Pond Controller$(li)Ports: Item 0–2, Fluid 0–2"
     },
     {
       "type": "patchouli:text",

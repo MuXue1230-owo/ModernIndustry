@@ -1,0 +1,26 @@
+{
+  "name": "Read an Order",
+  "icon": "mi:inventory_sensor",
+  "category": "mi:io",
+  "sortnum": 3,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Enter $(#155A63)mi:steel_plate 9 1 12$() on a Factory Controller. Order nine plates at priority 1, due in twelve minutes. Keep the machines stopped.$(br2)Run this mixed program. CALL results arrive across scans. Check COUNT, then wait for head.OK before trusting a zero."
+    },
+    {
+      "type": "mi:plc_code",
+      "language": "mixed",
+      "source": "orders := CALL(\"mi:order_count\");\nIF orders.COUNT > 0 THEN\n  head := CALL(\"mi:order_read\", INDEX := 0);\n  IF head.OK THEN\n    need := head.REMAIN;\n    due := head.DEADLINE;\n  END_IF;\nEND_IF;",
+      "trace": ""
+    },
+    {
+      "type": "patchouli:text",
+      "text": "With just that order, need should read 9. The seconds in due should fall. Add a higher priority order and watch the head change. Save the original ID before a delivery so it cannot go to the next order by mistake.$(br2)$(l)Check physical stock$()$(br2)Point an inventory sensor named $(#155A63)dock$() at the finished goods barrel. Query plates with $(#155A63)mi:inventory_count$(). Once COUNT is sufficient, "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "pass ID and QTY to $(#155A63)mi:order_deliver$(). Wait for its response before crediting the shipment.$(br2)For a full delivery, check both OK and FINISHED. Plates remain in the barrel. Subtract previously credited stock on the next order. Follow the Starter Guide's steel line exercise twice. The second order should wait for 18 plates in total."
+    }
+  ]
+}

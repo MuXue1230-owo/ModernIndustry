@@ -12,10 +12,6 @@
       "text": "Leaches alumina out of bauxite concentrate with caustic soda and steam, leaving red mud."
     },
     {
-      "type": "patchouli:text",
-      "text": "It also makes cryolite from fluorite, alumina and sulfuric acid, which the aluminum potline needs as flux. Send the red mud to a tailings pond.$(li)Structure: Modular: head + digester 1–4 + tail, cross-section 5×3; controller: Alumina Refinery Controller$(li)Ports: Item 0–4, Fluid 0–4, Energy 1–1"
-    },
-    {
       "type": "patchouli:multiblock",
       "name": "Alumina Refinery",
       "enable_visualize": true,
@@ -47,7 +43,19 @@
           ]
         ]
       },
-      "text": "Port cells are drawn as casing; swap in ports as needed; 1 middle section drawn, up to 4 allowed."
+      "text": "Swap the shown casing for ports where needed; 1 middle section drawn, up to 4 allowed."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(l)First run$()$(br)Feed four bauxite concentrate, 250 mB of caustic solution and 1,000 mB of low-pressure steam. Check for at least 10 bar at the inlet and 16 kW of power. Reserve an outlet for recovered caustic and a slot for red mud."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "After 20 seconds check for two alumina, one red mud and 200 mB of caustic. Return it to the feed and add 50 mB per cycle. If the steam volume is sufficient, check inlet pressure."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "It also makes cryolite from fluorite, alumina and sulfuric acid, which the aluminum potline needs as flux. Send the red mud to a tailings pond.$(li)Structure: Modular: head + digester 1–4 + tail, cross-section 5×3; controller: Alumina Refinery Controller$(li)Ports: Item 0–4, Fluid 0–4, Energy 1–1"
     },
     {
       "type": "patchouli:text",

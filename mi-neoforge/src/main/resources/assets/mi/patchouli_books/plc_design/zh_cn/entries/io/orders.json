@@ -1,0 +1,26 @@
+{
+  "name": "读取第一张订单",
+  "icon": "mi:inventory_sensor",
+  "category": "mi:io",
+  "sortnum": 3,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "在工厂中控的订单页输入 $(#155A63)mi:steel_plate 9 1 12$()。这张单要 9 张钢板，优先级 1，期限 12 分钟。先只读订单，不启动设备。$(br2)把右页放进中控的混合程序。CALL 的结果要跨扫描返回。先看 COUNT，再等队首读取成功。刚提交请求就读到的 0 可能还是上一次的结果。"
+    },
+    {
+      "type": "mi:plc_code",
+      "language": "mixed",
+      "source": "orders := CALL(\"mi:order_count\");\nIF orders.COUNT > 0 THEN\n  head := CALL(\"mi:order_read\", INDEX := 0);\n  IF head.OK THEN\n    need := head.REMAIN;\n    due := head.DEADLINE;\n  END_IF;\nEND_IF;",
+      "trace": ""
+    },
+    {
+      "type": "patchouli:text",
+      "text": "若只有这张单，need 应为 9，due 是递减的剩余秒数。再加一张更高优先级的单，观察队首编号改变。若打算交付，保存原来的 ID，别把下一张单当成它。$(br2)$(l)核对实物$()$(br2)给成品桶装库存传感器，起名 $(#155A63)dock$()。用 $(#155A63)mi:inventory_count$() 查钢板，确认 COUNT 足够后，用 $(#155A63)mi:order_deliver$() 传订单 ID 和 QTY。等待这次请求返回，避免重复报交。"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "整单交付成功要看到 OK 和 FINISHED。钢板仍在桶里，下一单要扣除已报交的数量。照《入门手册》的钢板线练习连做两单，检查第二单是否等到累计 18 张才完成。"
+    }
+  ]
+}

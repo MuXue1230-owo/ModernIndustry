@@ -12,14 +12,6 @@
       "text": "A modular multiblock miner positioned beside an ore deposit."
     },
     {
-      "type": "patchouli:text",
-      "text": "Configure its box via PLC ($(2).x0$()/$(2).x1$()/$(2).z0$()/$(2).z1$() up to ±16 blocks, $(2).ymin$()/$(2).ymax$() down to bedrock) and mode ($(2).mode = 0$() selective mining of $(2)#c:ores$() and limestone; $(2).mode = 1$() full excavation routing waste rock to the byproduct output port). Installing 1–4 drill segments sets the break rate (1–4 blocks/tick). Draws electric or mechanical energy by block hardness, wears cutter picks replaced through a maintenance port, "
-    },
-    {
-      "type": "patchouli:text",
-      "text": "and halts with a flooded alert on fluid sources until drained.$(li)Structure: Modular: head + drill 1–4 + tail, cross-section 3×3; controller: Stationary Mining Rig Controller$(li)Ports: Item 1–3, Energy 0–1, Shaft 0–1, Maintenance 0–1, Data 0–1$(li)Wear part: Cutter Pick ×4, lasts 1000 batches"
-    },
-    {
       "type": "patchouli:multiblock",
       "name": "Stationary Mining Rig",
       "enable_visualize": true,
@@ -51,7 +43,23 @@
           ]
         ]
       },
-      "text": "Port cells are drawn as casing; swap in ports as needed; 1 middle section drawn, up to 4 allowed."
+      "text": "Swap the shown casing for ports where needed; 1 middle section drawn, up to 4 allowed."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(l)First run$()$(br)Start with one drill section. Provide separate empty containers for ore and waste. Supply either electricity or shaft power. Name the rig $(#155A63)rig$(). Start in selective mode in a small, inspected test area.$(br2)$(#155A63)X0$(), $(#155A63)X1$(), $(#155A63)Z0$() and $(#155A63)Z1$() are offsets from the controller within 16 blocks either way. $(#155A63)YMIN$() and $(#155A63)YMAX$() are world heights. "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Set all four horizontal offsets to zero to test one column directly below. Expand one block at a time.$(br2)On a flood, read $(#155A63)FLOODED$() and locate the source. Follow the green guide's pump exercise. Stock four cutter picks and room for scrap at the maintenance port. Check boundaries before full excavation, which removes ordinary blocks too."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Configure its box via PLC ($(#155A63).x0$()/$(#155A63).x1$()/$(#155A63).z0$()/$(#155A63).z1$() up to ±16 blocks, $(#155A63).ymin$()/$(#155A63).ymax$() down to bedrock) and mode ($(#155A63).mode = 0$() selective mining of $(#155A63)#c:ores$() and limestone; $(#155A63).mode = 1$() full excavation routing waste rock to the byproduct output port). Installing 1–4 drill segments sets the break rate (1–4 blocks/tick). Draws electric or mechanical energy by block hardness, wears cutter picks replaced through a maintenance port, "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "and halts with a flooded alert on fluid sources until drained.$(li)Structure: Modular: head + drill 1–4 + tail, cross-section 3×3; controller: Stationary Mining Rig Controller$(li)Ports: Item 1–3, Energy 0–1, Shaft 0–1, Maintenance 0–1, Data 0–1$(li)Wear part: Cutter Pick ×4, lasts 1000 batches"
     }
   ]
 }

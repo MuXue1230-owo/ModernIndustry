@@ -1,0 +1,208 @@
+{
+  "name": "0F70 JO.L – JG.L",
+  "icon": "mi:cisc_cpu_3",
+  "category": "mi:cisc_ops",
+  "sortnum": 11,
+  "pages": [
+    {
+      "type": "mi:opcodes",
+      "isa": "CISC",
+      "instructions": [
+        {
+          "opcode": "0F70",
+          "mnemonic": "JO.L",
+          "form": "REL16",
+          "args": "rel16",
+          "flags": "—",
+          "cycles": "1 / taken 2",
+          "checks": [
+            "address"
+          ]
+        },
+        {
+          "opcode": "0F71",
+          "mnemonic": "JNO.L",
+          "form": "REL16",
+          "args": "rel16",
+          "flags": "—",
+          "cycles": "1 / taken 2",
+          "checks": [
+            "address"
+          ]
+        },
+        {
+          "opcode": "0F72",
+          "mnemonic": "JB.L",
+          "form": "REL16",
+          "args": "rel16",
+          "flags": "—",
+          "cycles": "1 / taken 2",
+          "checks": [
+            "address"
+          ]
+        },
+        {
+          "opcode": "0F73",
+          "mnemonic": "JAE.L",
+          "form": "REL16",
+          "args": "rel16",
+          "flags": "—",
+          "cycles": "1 / taken 2",
+          "checks": [
+            "address"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "mi:opcodes",
+      "isa": "CISC",
+      "instructions": [
+        {
+          "opcode": "0F74",
+          "mnemonic": "JE.L",
+          "form": "REL16",
+          "args": "rel16",
+          "flags": "—",
+          "cycles": "1 / taken 2",
+          "checks": [
+            "address"
+          ]
+        },
+        {
+          "opcode": "0F75",
+          "mnemonic": "JNE.L",
+          "form": "REL16",
+          "args": "rel16",
+          "flags": "—",
+          "cycles": "1 / taken 2",
+          "checks": [
+            "address"
+          ]
+        },
+        {
+          "opcode": "0F76",
+          "mnemonic": "JBE.L",
+          "form": "REL16",
+          "args": "rel16",
+          "flags": "—",
+          "cycles": "1 / taken 2",
+          "checks": [
+            "address"
+          ]
+        },
+        {
+          "opcode": "0F77",
+          "mnemonic": "JA.L",
+          "form": "REL16",
+          "args": "rel16",
+          "flags": "—",
+          "cycles": "1 / taken 2",
+          "checks": [
+            "address"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "mi:opcodes",
+      "isa": "CISC",
+      "instructions": [
+        {
+          "opcode": "0F78",
+          "mnemonic": "JS.L",
+          "form": "REL16",
+          "args": "rel16",
+          "flags": "—",
+          "cycles": "1 / taken 2",
+          "checks": [
+            "address"
+          ]
+        },
+        {
+          "opcode": "0F79",
+          "mnemonic": "JNS.L",
+          "form": "REL16",
+          "args": "rel16",
+          "flags": "—",
+          "cycles": "1 / taken 2",
+          "checks": [
+            "address"
+          ]
+        },
+        {
+          "opcode": "0F7A",
+          "mnemonic": "JP.L",
+          "form": "REL16",
+          "args": "rel16",
+          "flags": "—",
+          "cycles": "1 / taken 2",
+          "checks": [
+            "address"
+          ]
+        },
+        {
+          "opcode": "0F7B",
+          "mnemonic": "JNP.L",
+          "form": "REL16",
+          "args": "rel16",
+          "flags": "—",
+          "cycles": "1 / taken 2",
+          "checks": [
+            "address"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "mi:opcodes",
+      "isa": "CISC",
+      "instructions": [
+        {
+          "opcode": "0F7C",
+          "mnemonic": "JL.L",
+          "form": "REL16",
+          "args": "rel16",
+          "flags": "—",
+          "cycles": "1 / taken 2",
+          "checks": [
+            "address"
+          ]
+        },
+        {
+          "opcode": "0F7D",
+          "mnemonic": "JGE.L",
+          "form": "REL16",
+          "args": "rel16",
+          "flags": "—",
+          "cycles": "1 / taken 2",
+          "checks": [
+            "address"
+          ]
+        },
+        {
+          "opcode": "0F7E",
+          "mnemonic": "JLE.L",
+          "form": "REL16",
+          "args": "rel16",
+          "flags": "—",
+          "cycles": "1 / taken 2",
+          "checks": [
+            "address"
+          ]
+        },
+        {
+          "opcode": "0F7F",
+          "mnemonic": "JG.L",
+          "form": "REL16",
+          "args": "rel16",
+          "flags": "—",
+          "cycles": "1 / taken 2",
+          "checks": [
+            "address"
+          ]
+        }
+      ]
+    }
+  ]
+}

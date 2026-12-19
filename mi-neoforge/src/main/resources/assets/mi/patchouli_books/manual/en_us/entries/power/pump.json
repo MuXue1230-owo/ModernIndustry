@@ -1,0 +1,26 @@
+{
+  "name": "Time One Bucket",
+  "icon": "mi:water_pump",
+  "category": "mi:power",
+  "sortnum": 3,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Put a standard pump beside a still water source and an empty fluid inlet. Connect LV AC. Use normal mode at 100%%. Expect 1,000 mB in about 20 ticks. The source stays in place.$(br2)Each mB takes 4 J. At 4 kW the pump moves up to 50 mB per tick. Label it $(#155A63)pump$() and connect a test PLC. "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Step this ST program once. Now a bucket should take about 40 ticks. Let the 1,000 mB buffer drain before timing."
+    },
+    {
+      "type": "mi:plc_code",
+      "language": "st",
+      "source": "pump.SPEED := 50;",
+      "trace": ""
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Change 50 back to 100, burn and step again. Check that flow recovers. Leave enough room in the inlet and use a test line.$(br2)$(l)To remove a source$(), see First Pump Test in the green guide. Choose an intake face and authorize drainage at the pump. Keep room for a whole bucket. Check that the source vanishes and $(#155A63)DRAINED$() rises even if $(#155A63)RUN$() already reads one."
+    }
+  ]
+}

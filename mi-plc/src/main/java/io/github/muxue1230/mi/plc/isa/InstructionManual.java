@@ -17,7 +17,7 @@ public final class InstructionManual {
         var out = new StringBuilder("""
                 # PLC 汇编指令速查
 
-                [CPU 选型](plc.md) · [RISC 排水示例](../mi-plc/examples/drain.mrasm) · [CISC 排水示例](../mi-plc/examples/drain.mcasm)
+                [CPU 选型](plc.md) · [RISC 排水示例](../mi-plc/examples/drain.mrasm) · [CISC II 排水示例](../mi-plc/examples/drain.mcasm) · [CISC III 排水示例](../mi-plc/examples/drain32.mcasm)
 
                 从 `.global main` 和 `main:` 开始，每次扫描用 `HLT` 结束。输入、输出各有 512 个 4 字节槽。第 n 个输入地址是 `0xE000 + 4 × n`，输出是 `0xE800 + 4 × n`。在文件头用 `#@input 0 rig.FLOODED REAL` 和 `#@output 0 drain.RUN BOOL` 绑定示例中的第 0 号槽。
 

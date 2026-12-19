@@ -1,0 +1,6 @@
+{
+  "name": "控制器硬件",
+  "description": "用停机的试验机验证装片、断电、降温和读数。先备份自己的程序，再动生产线。",
+  "icon": "mi:plc_backplane",
+  "sortnum": 3
+}

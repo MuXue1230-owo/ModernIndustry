@@ -12,10 +12,6 @@
       "text": "Reduces iron concentrate to sponge iron with hydrogen or natural gas, with no blast furnace and no coke; the sponge iron then goes to the arc furnace."
     },
     {
-      "type": "patchouli:text",
-      "text": "It also reduces tungsten oxide to tungsten powder. This is the second steelmaking route, and far cleaner.$(li)Structure: 3×3×6 (W×D×H); controller: Direct Reduction Furnace Controller$(li)Ports: Item 0–3, Fluid 0–3, Energy 1–1"
-    },
-    {
       "type": "patchouli:multiblock",
       "name": "Direct Reduction Furnace",
       "enable_visualize": true,
@@ -58,7 +54,19 @@
           ]
         ]
       },
-      "text": "Port cells are drawn as casing; swap in ports as needed."
+      "text": "Swap the shown casing for ports where needed."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(l)First run$()$(br)Begin with four iron concentrate and 500 mB of natural gas. Leave room for 250 mB of exhaust. At 30 kW check for three sponge iron after 15 seconds. Three batches supply one arc furnace charge."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Clear the old feed before switching to hydrogen. Each batch takes 1,000 mB of hydrogen and 40 kW. If it stalls after the change, inspect the electrical supply. A single LV circuit carries only 32 kW. Try an adequate MV feed."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "It also reduces tungsten oxide to tungsten powder. This is the second steelmaking route, and far cleaner.$(li)Structure: 3×3×6 (W×D×H); controller: Direct Reduction Furnace Controller$(li)Ports: Item 0–3, Fluid 0–3, Energy 1–1"
     },
     {
       "type": "patchouli:text",

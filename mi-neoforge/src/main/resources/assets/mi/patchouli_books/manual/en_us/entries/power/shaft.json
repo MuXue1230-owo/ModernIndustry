@@ -1,0 +1,20 @@
+{
+  "name": "Gear a Motor",
+  "icon": "mi:electric_motor",
+  "category": "mi:power",
+  "sortnum": 2,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Run a motor on LV AC. Take a shaft to the back of a gearbox and a separate shaft from the front to a machine's shaft port. Leave the machine empty. Check for around 120 rpm at the input. Use the wrench to change gears.$(br2)Compare $(#155A63)RATIO$() settings 0 and 2. At 120 rpm in, "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "expect about 240 and 60 rpm out. If only the input turns, check which side faces the load. Keep the shafts separate around the gearbox.$(br2)$(l)Try a load.$() Put one raw iron into a jaw crusher. If the high gear stalls under load, disconnect other loads and try reduction. More speed costs torque. Look for crushed ore. A spinning idle shaft alone proves little."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "The motor takes up to 10 kW at 90%% efficiency, giving about 9 kW at its shaft. The gearbox is 97%% efficient with a 2,000 N·m output limit. Settings 0, 1, 2 and 3 multiply speed by 2, 4, 0.5 and 0.25."
+    }
+  ]
+}

@@ -1,0 +1,24 @@
+{
+  "name": "Service & Spares",
+  "icon": "mi:wrench",
+  "category": "mi:building",
+  "sortnum": 2,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "$(l)Wear parts and maintenance ports$(): jaw plates, blast furnace lining, EAF carbon electrodes, machining tools, drawing dies, rolls, turbine blades and catalyst beds wear out with use and stop the facility when worn through. You can still right-click the controller holding a replacement to swap manually; "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "for unattended replacement, fit a $(l)maintenance port$() in a port slot (at most 1 per structure), feed matching spares into its 4 spare slots with a robotic arm or conveyor, and pull scrap from its 2 scrap slots (worn jaw plates, tools, dies, rolls and turbine blades can be remelted in the electric arc furnace). Spares placed in an item input port are never used for maintenance. "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Trigger automatic swaps from a PLC ($(#155A63)<dev>.<part>.replace := 1$()), basic controller ($(#155A63)REPLACE <dev> <part>$()), or factory controller ($(#155A63)CALL(\"mi:maintain\", <dev>, <part>)$()), monitoring $(#155A63)<dev>.maint$() (0 idle / 1 swapping / 2 missing spares / 3 rejected by safety condition) and $(#155A63)<dev>.<part>.spares$(). Machining tools, drawing dies and catalyst beds hot-swap in 2–5 s without stopping; jaw plates, electrodes, furnace lining, rolls, "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "turbine blades and windings require the facility to be stopped and safe (e.g. blast furnace below 600 °C, turbines below 300 rpm), entering maintenance mode until done. Writing $(#155A63)<stand>.roll := 1/2/3$() on a rolling stand swaps roll profiles via the maintenance port while returning the old roll with its remaining durability intact."
+    }
+  ]
+}

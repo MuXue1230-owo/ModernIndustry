@@ -1,0 +1,6 @@
+{
+  "name": "Power & Drives",
+  "description": "Test an isolated branch. Measure the load first, then try storage, gearing and chunk loading.",
+  "icon": "mi:lv_cable",
+  "sortnum": 2
+}

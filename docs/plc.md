@@ -23,6 +23,20 @@ drain.RUN := rig.FLOODED <> 0
 
 也可以用[离线编译器](../mi-plc/README.md)在接线前测试输出，或查看[手册](manual.md#可编程控制器t4)里的触点自锁、延时、PID 和分步进料示例。
 
+### 换种语言跑同一场排水试验
+
+紫色《现代工业PLC设计手册》把下面的源码和八次扫描的波形放在一起。每列代表一次扫描，`FLOODED` 从第 2 列到第 6 列为 1。先猜泵会在哪一列启动，再把鼠标移到波形上核对。书里显示的是这组固定输入的试跑记录。要观察自己的矿坑，接好数据线后在控制器上查看实际读数。
+
+| 练习 | 程序 | 应观察到的结果 |
+|---|---|---|
+| 直接开停 | [梯形图](../mi-plc/examples/drain.ld)、[结构化文本](../mi-plc/examples/drain.st)、[混合程序](../mi-plc/examples/drain.mipl)、[C](../mi-plc/examples/drain.c) | 第 2 次扫描启泵，第 7 次停泵 |
+| 过滤短时涌水 | [功能块图](../mi-plc/examples/drain.fbd) | 每 4 刻扫描，连续五次涌水后才满 1 秒，只有第 6 列开泵 |
+| 先确认再抽水 | [顺序功能图](../mi-plc/examples/drain.sfc) | 进入确认步，再进入抽水步，第 3 列开泵 |
+| 无须装片的控制器 | [基础规则](../mi-plc/examples/drain.rules) | 用基础控制器试，仍需在泵旁授权 |
+| 检查同一对输入输出槽 | [RISC ASM](../mi-plc/examples/drain.mrasm)、[CISC II](../mi-plc/examples/drain.mcasm)、[CISC III](../mi-plc/examples/drain32.mcasm) | 三份程序都跟随涌水信号，CISC II 用 AX，III 用 EAX |
+
+点「全文」可以看到文件头与绑定。即使只展开了一部分，点「复制」也会取得整份程序。示例里已有绑定别名，烧录前把它们指向本地的机组和泵。更换例程前，先让泵停机、备份原程序。
+
 ## 让钢板线按单开炉
 
 启用内置数据包「现代工业 · 官方 PLC 示例程序包」（`mi_examples`），把采掘、破碎、浮选、直接还原、电弧炉、连铸、平辊机架和飞剪接成一条线。让飞剪把钢板送进专用空桶，库存传感器对着桶。先接通数据线和电源，再按下表加载程序。设备标签可以自取，在编辑器里把每个别名绑定到实际标签。
@@ -125,6 +139,7 @@ volatileCount := volatileCount + 1;
 ## 扩容和排查停机
 
 - **ROM** 可选 16、32、64、128、256 KiB。中控的 **LIB** 槽可装库片或恢复片，手持 ROM 潜行右键切换用途。主程序需要库时请用库片，副槽不会扩大主片容量。
+- **中控的 B 槽**是自定义 BIOS 预留位，当前锁定，装背板也不会解锁。普通 PLC 没有该槽。两种机箱都由内置 BIOS 做开机自检。
 - **S1–S4** 安装 16、32、64、128、256 KiB 的 SRAM，合计最多 656 KiB。普通 PLC 从 S2 开始要背板，中控从 S3 开始要背板。拆背板前先取下扩展芯片。
 - **N1–N4** 安装 1、2、4、8 KiB 的 EEPROM 或 FRAM，合计最多 8 KiB。显示保持存储器不足时请检查总容量。
 - **温度过高** 时移开相邻热源。超过 85 °C 后扫描预算减半，超过 105 °C 会停机。降温后手动启动。
@@ -171,6 +186,6 @@ C 项目可在 `include` 列出本地头文件目录，在 `dataPacks` 列出服
 | 选项 | 目标 | 同一个联锁的源码 |
 |---|---|---|
 | RISC ASM | CPU I、RISC II / III | [drain.mrasm](../mi-plc/examples/drain.mrasm) |
-| CISC ASM | 高速数据处理器、CISC III | [drain.mcasm](../mi-plc/examples/drain.mcasm) |
+| CISC ASM | 高速数据处理器、CISC III | [16 位 AX 版](../mi-plc/examples/drain.mcasm) · [32 位 EAX 版](../mi-plc/examples/drain32.mcasm) |
 
-两个示例按 II 级编写。高层程序可以重新编译到另一种 CPU。手写汇编换家族时需要改写指令。查看[指令速查表](plc-asm.md)可查寄存器、操作数和周期。
+RISC 示例可直接用于三个等级。CISC II 用 AX 分两次读高低半字，CISC III 用 EAX 一次读完。高层程序换 CPU 后可以重新编译。手写汇编换家族时需要改写指令。查看[指令速查表](plc-asm.md)可查寄存器、操作数和周期。

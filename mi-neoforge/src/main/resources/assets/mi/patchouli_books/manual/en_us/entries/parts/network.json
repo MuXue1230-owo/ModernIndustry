@@ -1,0 +1,20 @@
+{
+  "name": "Read a Chest",
+  "icon": "mi:data_cable",
+  "category": "mi:parts",
+  "sortnum": 3,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Click an empty chest's side to place an inventory sensor. Open it with an empty hand and label it $(#155A63)stock$(). Connect data cable to a controller. Read the sensor locally, then right-click the cable with a network monitor to find that label.$(br2)Put in 8 iron ingots and 3 copper. "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "The count should be 11. Remove 2 iron. Expect 9 in both places. To count copper alone use an item query on a central controller, or sort it into its own chest.$(br2)$(l)No local reading?$() Check that the sensor faces the chest. $(l)Missing on the network?$() Check for cable gaps, duplicate labels and wrong bindings. Test one device with one cable first, then restore one section at a time. "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Each search covers up to 4,096 cable blocks.$(br2)Try level, temperature and pressure sensors on a fluid inlet. Give each a distinct label. Add a bucket of water. The level should rise by 1,000 mB. For the amount delivered per second add a flow sensor."
+    }
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "name": "Mekanism",
+  "icon": "mi:sphalerite_ore",
+  "category": "mi:world",
+  "sortnum": 2,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)Chemicals$(): Modern Industry's fluid ports are also Mekanism chemical handlers. Hydrogen, chlorine, sulfur dioxide, sulfuric acid, ethylene (ethene), brine and steam (Modern Industry's low-pressure steam) exchange 1 mB for 1 mB, "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "so pressurized tubes can pull from and push into fluid ports directly.$(li)$(l)Energy$(): connect Mekanism universal cables through the grid-tie converter.$(li)$(l)Materials$(): tin, copper, fluorite, salt and so on are shared through common tags. Galena concentrate from sphalerite flotation smelts into Mekanism's lead ingot or enriches into lead dust."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)MI Balanced$(): ore processing at 2× / 3× / 4× / 5× becomes 1.5× / 2× / 2.5× / 3× per ore (raw ore and raw blocks scaled to match), so advanced processing still pays off without making Modern Industry's finite deposits pointless."
+    }
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "name": "Three Guides",
+  "icon": "minecraft:book",
+  "category": "mi:basics",
+  "sortnum": -1,
+  "pages": [
+    {
+      "type": "patchouli:crafting",
+      "recipe": "mi:primer",
+      "recipe2": "mi:manual",
+      "title": "Guides & Hardware"
+    },
+    {
+      "type": "patchouli:crafting",
+      "recipe": "mi:plc_design",
+      "title": "PLC Design",
+      "text": "Green covers setup. Blue has hardware and projections. Purple covers PLC languages. Each player receives the green guide on joining a world."
+    }
+  ]
+}

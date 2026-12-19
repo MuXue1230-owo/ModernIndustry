@@ -1,0 +1,36 @@
+{
+  "name": "Building Multiblocks",
+  "icon": "mi:wrench",
+  "category": "mi:building",
+  "sortnum": 0,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "$(li)Lay out the casing to the size given in the Facility Reference and put the controller in the middle of the front face (facing outwards).$(li)Replace casing cells with the ports you need: item input / output, fluid input / output, LV / MV energy, shaft. "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Ports only go where the structure allows them, and each type has a minimum and maximum count. Item and fluid ports are optional: every facility has a small internal storage (9 input and 9 output item slots, plus 3 output tanks on facilities with no fluid ports), so it forms without them, but items in that storage can only be moved by hand in the screen, "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "and fluids and gases cannot get in or out at all without ports (the facility stops once its internal output tanks are full). Add ports to automate or to handle fluids.$(li)Once every block is in place the structure forms by itself. You can also right-click any block of the structure with a wrench (controller, casing or port) to check and form it right away; if it does not form, "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "chat lists the first wrong cell and why. While a structure is not formed, right-clicking the controller with an empty hand opens no screen and only reports what is missing. Blocks with their own wrench action, such as breakers, gearboxes and valves, keep that action; click another block to form. Sneak-right-clicking the controller with a wrench rotates it."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)Ports open only after forming. Output ports push products into an adjacent container, pipe, conveyor or another facility's input port automatically; when they are full, products go into the internal storage. The internal storage never pushes out on its own; breaking the controller drops its items and loses its fluids."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Modular structures (coke oven, flotation, electrolysis plant, alumina refinery, aluminum smelter, distillation column, assembly line, fluid tank, steam turbine) are made of \"head + some sections + tail\". The number of sections sets the throughput; the maximum is in the reference.$(br2)$(l)Module slots$(): some structures leave gaps that only work with a matching module block. "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "The acid plant needs a catalyst bed; the machining center's 4 stations take a lathe / milling machine / drill press / grinder, and a recipe needs every machine for the operations it lists; the chemical reactor's 2 slots take an agitator / heating jacket / cooling coil / catalyst bed, and what you install decides which reactions it can run."
+    }
+  ]
+}

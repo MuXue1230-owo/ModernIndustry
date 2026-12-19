@@ -1,0 +1,182 @@
+{
+  "name": "0F80 RLO.LD – JNR",
+  "icon": "mi:cisc_cpu_3",
+  "category": "mi:cisc_ops",
+  "sortnum": 12,
+  "pages": [
+    {
+      "type": "mi:opcodes",
+      "isa": "CISC",
+      "instructions": [
+        {
+          "opcode": "0F80",
+          "mnemonic": "RLO.LD",
+          "form": "BIT",
+          "args": "r/m8",
+          "flags": "RLO",
+          "cycles": "1",
+          "checks": [
+            "address"
+          ]
+        },
+        {
+          "opcode": "0F81",
+          "mnemonic": "RLO.LDN",
+          "form": "BIT",
+          "args": "r/m8",
+          "flags": "RLO",
+          "cycles": "1",
+          "checks": [
+            "address"
+          ]
+        },
+        {
+          "opcode": "0F82",
+          "mnemonic": "RLO.AND",
+          "form": "BIT",
+          "args": "r/m8",
+          "flags": "RLO",
+          "cycles": "1",
+          "checks": [
+            "address"
+          ]
+        },
+        {
+          "opcode": "0F83",
+          "mnemonic": "RLO.ANDN",
+          "form": "BIT",
+          "args": "r/m8",
+          "flags": "RLO",
+          "cycles": "1",
+          "checks": [
+            "address"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "mi:opcodes",
+      "isa": "CISC",
+      "instructions": [
+        {
+          "opcode": "0F84",
+          "mnemonic": "RLO.OR",
+          "form": "BIT",
+          "args": "r/m8",
+          "flags": "RLO",
+          "cycles": "1",
+          "checks": [
+            "address"
+          ]
+        },
+        {
+          "opcode": "0F85",
+          "mnemonic": "RLO.ORN",
+          "form": "BIT",
+          "args": "r/m8",
+          "flags": "RLO",
+          "cycles": "1",
+          "checks": [
+            "address"
+          ]
+        },
+        {
+          "opcode": "0F86",
+          "mnemonic": "RLO.ST",
+          "form": "BIT",
+          "args": "r/m8",
+          "flags": "—",
+          "cycles": "1",
+          "checks": [
+            "address"
+          ]
+        },
+        {
+          "opcode": "0F87",
+          "mnemonic": "RLO.SET",
+          "form": "BIT",
+          "args": "r/m8",
+          "flags": "—",
+          "cycles": "1",
+          "checks": [
+            "address"
+          ]
+        },
+        {
+          "opcode": "0F88",
+          "mnemonic": "RLO.RST",
+          "form": "BIT",
+          "args": "r/m8",
+          "flags": "—",
+          "cycles": "1",
+          "checks": [
+            "address"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "mi:opcodes",
+      "isa": "CISC",
+      "instructions": [
+        {
+          "opcode": "0F89",
+          "mnemonic": "RLO.PUSH",
+          "form": "NONE",
+          "args": "",
+          "flags": "—",
+          "cycles": "2",
+          "checks": [
+            "stack"
+          ]
+        },
+        {
+          "opcode": "0F8A",
+          "mnemonic": "RLO.POP",
+          "form": "NONE",
+          "args": "",
+          "flags": "RLO",
+          "cycles": "2",
+          "checks": [
+            "stack"
+          ]
+        },
+        {
+          "opcode": "0F8B",
+          "mnemonic": "SETCC",
+          "form": "CONDITION",
+          "args": "cc",
+          "flags": "RLO",
+          "cycles": "1",
+          "checks": []
+        },
+        {
+          "opcode": "0F8C",
+          "mnemonic": "JR",
+          "form": "REL16",
+          "args": "rel16",
+          "flags": "—",
+          "cycles": "1 / 跳转 2",
+          "checks": [
+            "address"
+          ]
+        },
+        {
+          "opcode": "0F8D",
+          "mnemonic": "JNR",
+          "form": "REL16",
+          "args": "rel16",
+          "flags": "—",
+          "cycles": "1 / 跳转 2",
+          "checks": [
+            "address"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(l)涌水信号去了哪里？$()$(br2)翻回「CISC ASM」。执行 $(#155A63)SETCC NE$() 时，非零条件写进 RLO。下一步把目标寄存器清空，再用 $(#155A63)RLO.ST$() 写低字节。$(br2)假设输入为 1。若 RLO 为 1 而最终的泵命令不对，先查是否把低字节写回了正确的寄存器，再核对输出槽地址。"
+    }
+  ]
+}

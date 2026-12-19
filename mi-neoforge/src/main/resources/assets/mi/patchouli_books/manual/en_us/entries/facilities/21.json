@@ -12,10 +12,6 @@
       "text": "Turns boiler steam into electricity and is the main power source of most factories. More rotor stages mean more power. Forged steel rotors are stronger and spin faster than iron ones."
     },
     {
-      "type": "patchouli:text",
-      "text": "It produces MV power, so you need a substation to step it down for ordinary facilities.$(li)Structure: Modular: head + stage 1–8 + tail, cross-section 3×3; controller: Steam Turbine Generator Controller$(li)Ports: Fluid 2–3, Energy 0–1, Shaft 0–1, Maintenance 0–1"
-    },
-    {
       "type": "patchouli:multiblock",
       "name": "Steam Turbine Generator",
       "enable_visualize": true,
@@ -50,7 +46,19 @@
           ]
         ]
       },
-      "text": "Port cells are drawn as casing; swap in ports as needed; 1 middle section drawn, up to 8 allowed."
+      "text": "Swap the shown casing for ports where needed; 1 middle section drawn, up to 8 allowed."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(l)First run$()$(br)Start with the shortest rotor. Align its axis through the entire projection. Connect steam, exhaust and an MV output feeding a small load through a substation. Keep automatic governing and raise steam supply gradually.$(br2)Rated speed is 3,000 rpm. Look for power above about 90%% speed. If acceleration stops, check steam pressure and flow. "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "A full output makes the governor reduce admission. Shut off steam and wait for less than 300 rpm before service."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "It produces MV power, so you need a substation to step it down for ordinary facilities.$(li)Structure: Modular: head + stage 1–8 + tail, cross-section 3×3; controller: Steam Turbine Generator Controller$(li)Ports: Fluid 2–3, Energy 0–1, Shaft 0–1, Maintenance 0–1"
     }
   ]
 }

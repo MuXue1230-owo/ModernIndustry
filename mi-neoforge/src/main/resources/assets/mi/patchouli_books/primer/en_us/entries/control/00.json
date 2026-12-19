@@ -1,0 +1,58 @@
+{
+  "name": "Control",
+  "icon": "mi:programmable_controller",
+  "category": "mi:control",
+  "sortnum": 0,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "The basic controller (MVP) controls devices on the data network with a rule table; the T4 programmable controller and the T6 factory controller are covered in the second half of this section."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)Connect the basic controller to the devices you want with $(l)data cable$() (a device touching the cable or the controller is enough): sensors, facility controllers, valves.$(br2)Distant devices can be linked with a pair of $(l)microwave relays$(): the antenna faces the way you look when placing it, and the first relay facing back within 256 blocks along that direction is its peer; "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "the data cables touching each end join one network. It needs line of sight: any opaque block in between blocks it, and it cannot link into an unloaded chunk. Right-click with an empty hand to see whether it is linked. Recipe: 4 aluminum plates + 1 ender frequency reference + 1 integrated circuit + 1 machine casing → 2 relays."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)Right-click a device with a renamed $(l)name tag$() to give it a name. Without a name it uses its default: sensors use their type (temperature, pressure, level, inventory, power), facilities their structure name (for example small_boiler) and valves \"valve\".$(li)Attach $(l)sensors$() to what they measure (the face you click when placing one is the measured object):"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)Temperature$(): A facility's furnace / bath temperature, or the temperature of the fluid in a fluid port (°C), up to 600 °C; above that it reads 600$(li)$(l)High-range temperature$(): The same, up to 1300 °C (blaze thermoelectric leg)$(li)$(l)Pt-Rh temperature$(): The same, up to 1800 °C"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)Optical pyrometer$(): Facility furnace temperatures only, not fluid ports, up to 1300 °C in 10 °C steps (a spyglass, Overworld materials only)$(li)$(l)Vibration$(): On a facility controller: vibration velocity (mm/s) from its most worn wear part, about 0.5 when new and 10.5 when worn out, 0 when not running; steps of 1, reads 0 below 2"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)High-sensitivity vibration$(): The same in steps of 0.01 with no threshold of 2, so wear trends show earlier (echo shard)$(li)$(l)Pressure$(): The pressure of the fluid in a fluid port (bar)$(li)$(l)Level$(): The fluid amount in a fluid port or tank (mB)$(li)$(l)Inventory$(): Total item count in a container"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)Power$(): Actual power through a cable / shaft network (W), or an energy port's buffered energy (J)$(li)$(l)Flow$(): The pipe network's flow from the last solve (mB/s)$(li)$(l)RPM$(): The shaft network's speed (rpm)$(li)$(l)Counter$(): Items moved so far by a conveyor, robotic arm or funnel$(li)$(l)Structure$(): 0 unformed, 1 stopped, 2 idle, 3 running, 4 blocked, 5 fault"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)Write rules in a book and quill and right-click the basic controller with it to load them (the book is not used up). Right-click the controller with an empty hand to see the rule count, error lines, names it cannot find and the devices on the network."
+    },
+    {
+      "type": "mi:plc_code",
+      "language": "basic",
+      "source": "# Boiler overheat protection\nIF temperature > 300 THEN STOP small_boiler; SIGNAL 15 ELSE START small_boiler; SIGNAL 0\n# Close the inlet valve when the tank is nearly full\nIF level >= 15000 THEN VALVE inlet 0 ELSE VALVE inlet 100\n# Chinese keywords work too\n如果 液位 < 1000 并且 redstone = 0 则 启动 水泵站 否则 停止 水泵站",
+      "trace": ""
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)Conditions: $(#155A63)name operator number$(), operators $(#155A63)> < >= <= = !=$(), several conditions joined with $(#155A63)AND$() / $(#155A63)OR$() (evaluated left to right). $(#155A63)redstone$() is the redstone signal the controller itself receives.$(li)Actions: $(#155A63)START name$(), $(#155A63)STOP name$(), $(#155A63)VALVE name opening(0–100)$(), $(#155A63)SIGNAL 0–15$() (the controller's own redstone output); separate several actions with semicolons."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)The basic controller includes a RISC I, 16 KiB of ROM and 16 KiB of RAM. It scans every 10 ticks by default. A missing sensor skips the whole rule, including its ELSE branch. Independent rules still run."
+    }
+  ]
+}

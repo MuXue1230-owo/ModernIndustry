@@ -12,10 +12,6 @@
       "text": "Splits brine into caustic soda, chlorine and hydrogen, and refines crude copper anodes into high-purity copper."
     },
     {
-      "type": "patchouli:text",
-      "text": "The chlor-alkali trio feeds the rest of the chemistry: caustic to the alumina refinery, hydrogen to direct reduction and ammonia.$(li)Structure: Modular: head + cell 1–8 + tail, cross-section 5×3; controller: Electrolysis Plant Controller$(li)Ports: Item 0–4, Fluid 0–6, Energy 1–2"
-    },
-    {
       "type": "patchouli:multiblock",
       "name": "Electrolysis Plant",
       "enable_visualize": true,
@@ -46,15 +42,27 @@
           ]
         ]
       },
-      "text": "Port cells are drawn as casing; swap in ports as needed; 1 middle section drawn, up to 8 allowed."
+      "text": "Swap the shown casing for ports where needed; 1 middle section drawn, up to 8 allowed."
     },
     {
       "type": "patchouli:text",
-      "text": "$(l)Recipes$()$(li)Brine 1000 mB → Caustic Soda Solution 250 mB + Chlorine 250 mB + Hydrogen 250 mB (20 s, 20 kW electric)$(li)Blister Copper Anode ×1 + Sulfuric Acid 5 mB → Copper Ingot ×1 (20 s, 12 kW electric)$(li)Steel Wire ×4 + Diamond Dust ×1 + Sulfuric Acid 50 mB → Diamond Wire Saw ×4 (20 s, 12 kW electric)$(li)Copper Ingot ×1 + Sulfuric Acid 10 mB → Copper Ingot ×1 (30 s, 16 kW electric)"
+      "text": "$(l)First run$()$(br)Use one cell for a chloralkali test. Connect DC from a rectifier. Reserve three separate fluid outlets and load 1,000 mB of brine. Allow 20 kW for the batch.$(br2)After 20 seconds expect 250 mB each of caustic solution, chlorine and hydrogen. If the cell heats without producing anything, check for AC on the input. "
     },
     {
       "type": "patchouli:text",
-      "text": "$(li)Gallium Slag ×4 + Caustic Soda Solution 250 mB → Gallium ×1 (20 s, 16 kW electric)$(li)Nickel Concentrate ×2 + Sulfuric Acid 100 mB → Nickel Ingot ×1 (20 s, 18 kW electric)$(li)Zinc Calcine ×2 + Sulfuric Acid 100 mB → Zinc Ingot ×1 (20 s, 16 kW electric)"
+      "text": "Draining only the caustic will eventually fill the gas outlets. Connect tanks before continuous operation."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "The chlor-alkali trio feeds the rest of the chemistry: caustic to the alumina refinery, hydrogen to direct reduction and ammonia.$(li)Structure: Modular: head + cell 1–8 + tail, cross-section 5×3; controller: Electrolysis Plant Controller$(li)Ports: Item 0–4, Fluid 0–6, Energy 1–2"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(l)Recipes$()$(li)Brine 1000 mB → Caustic Soda Solution 250 mB + Chlorine 250 mB + Hydrogen 250 mB (20 s, 20 kW electric)$(li)Blister Copper Anode ×1 + Sulfuric Acid 5 mB → Copper Ingot ×1 (20 s, 12 kW electric)$(li)Steel Wire ×4 + Diamond Dust ×1 + Sulfuric Acid 50 mB → Diamond Wire Saw ×4 (20 s, 12 kW electric)"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)Copper Ingot ×1 + Sulfuric Acid 10 mB → Copper Ingot ×1 (30 s, 16 kW electric)$(li)Gallium Slag ×4 + Caustic Soda Solution 250 mB → Gallium ×1 (20 s, 16 kW electric)$(li)Nickel Concentrate ×2 + Sulfuric Acid 100 mB → Nickel Ingot ×1 (20 s, 18 kW electric)$(li)Zinc Calcine ×2 + Sulfuric Acid 100 mB → Zinc Ingot ×1 (20 s, 16 kW electric)"
     }
   ]
 }

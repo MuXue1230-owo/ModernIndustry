@@ -1,0 +1,26 @@
+{
+  "name": "接通延时",
+  "icon": "mi:temperature_sensor",
+  "category": "mi:c",
+  "sortnum": 1,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "用 C 重做延时联锁。保留排水示例的文件头，把正文换成右页。$(#155A63)MI_SCAN(2)$() 请求每 2 刻扫描，$(#155A63)mi_ton$() 的预设值 10 按刻计。$(br2)先让输入保持为真。连续五次扫描后才开泵。把预设值改成 20，重新烧录，应等十次。"
+    },
+    {
+      "type": "mi:plc_code",
+      "language": "c",
+      "source": "#include <miplcstd.h>\nMI_SCAN(2);\nstatic mi_timer delay;\n\nvoid scan(void) {\n  bool wet = mi_valid(\"rig.FLOODED\")\n    && mi_read_bool(\"rig.FLOODED\");\n  mi_write_bool(\"drain.RUN\",\n    mi_ton(&delay, wet, 10));\n}",
+      "trace": ""
+    },
+    {
+      "type": "patchouli:text",
+      "text": "延时器放在函数外，能把已走过的时间带到下一轮。若把 delay 每轮清零，输入一直为真也等不到十刻。试在第 4 轮先断开输入一次，计时会从头开始。$(br2)一台泵配一份 $(#155A63)mi_timer$()。不同信号共用同一份状态会互相改写累计时间。需要断开延时可选 $(#155A63)mi_tof$()，固定脉冲用 $(#155A63)mi_tp$()。$(br2)只在上升沿计数时，给每一路信号一份 $(#155A63)mi_edge$()，传给 $(#155A63)mi_rising$()。"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "一连串 1 只计一次。模拟量读写用 $(#155A63)mi_read$() 和 $(#155A63)mi_write$()，整数用带 $(#155A63)_i32$() 的版本。用 $(#155A63)mi_clamp$() 先把速度限制到 0 至 100。"
+    }
+  ]
+}

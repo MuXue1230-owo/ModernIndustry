@@ -12,10 +12,6 @@
       "text": "Your first steam: burns coal, charcoal or blast furnace gas and makes 10 bar low-pressure steam."
     },
     {
-      "type": "patchouli:text",
-      "text": "Low-pressure steam drives the small steam engine, which is where hand cranking ends and automation starts. Copper pipe is fine for it.$(li)Structure: 3×3×5 (W×D×H); controller: Small Coal Boiler Controller$(li)Ports: Item 0–2, Fluid 0–4, Heat 0–2$(li)Thermal: target 185 °C, max heating 300 kW, fuel: Coal, Charcoal, Coke"
-    },
-    {
       "type": "patchouli:multiblock",
       "name": "Small Coal Boiler",
       "enable_visualize": true,
@@ -53,19 +49,31 @@
           ]
         ]
       },
-      "text": "Port cells are drawn as casing; swap in ports as needed."
+      "text": "Swap the shown casing for ports where needed."
     },
     {
       "type": "patchouli:text",
-      "text": "$(l)Recipes$()$(li)Blast Furnace Gas 1000 mB + Water 400 mB → Low-Pressure Steam 400 mB @10 bar (3.35 s, ≥170 °C)$(li)Charcoal ×1 + Water 1600 mB → Ash ×1 (50%%) + Low-Pressure Steam 1600 mB @10 bar (13 s, ≥170 °C)$(li)Coal ×1 + Water 1600 mB → Ash ×1 (50%%) + Low-Pressure Steam 1600 mB @10 bar (13 s, ≥170 °C)$(li)Coal Coke ×1 + Water 2000 mB → Ash ×1 (25%%) "
+      "text": "$(l)First run$()$(br)Separate the water and fuel feeds. Connect the steam outlet to a steam hammer. Allow for heating fuel and ash. Once the boiler reaches 170 °C, run one coal with 1,600 mB of water."
     },
     {
       "type": "patchouli:text",
-      "text": "+ Low-Pressure Steam 2000 mB @10 bar (16.65 s, ≥170 °C)$(li)Coke Oven Gas 1000 mB + Water 800 mB → Low-Pressure Steam 800 mB @10 bar (6.65 s, ≥170 °C)$(li)Fuel Gas 500 mB + Water 800 mB → Low-Pressure Steam 800 mB @10 bar (6.65 s, ≥170 °C)$(li)Fuel Oil 50 mB + Water 800 mB → Low-Pressure Steam 800 mB @10 bar (6.65 s, ≥170 °C)"
+      "text": "Check for 1,600 mB of low-pressure steam at 10 bar in about 13 seconds. If the hammer sits idle, inspect volume and pressure at its inlet. If the boiler heats without steam, check whether heating consumed the coal intended for the recipe."
     },
     {
       "type": "patchouli:text",
-      "text": "$(li)Natural Gas 250 mB + Water 800 mB → Low-Pressure Steam 800 mB @10 bar (6.65 s, ≥170 °C)$(li)Refinery Gas 500 mB + Water 800 mB → Low-Pressure Steam 800 mB @10 bar (6.65 s, ≥170 °C)"
+      "text": "Low-pressure steam drives the small steam engine, which is where hand cranking ends and automation starts. Copper pipe is fine for it.$(li)Structure: 3×3×5 (W×D×H); controller: Small Coal Boiler Controller$(li)Ports: Item 0–2, Fluid 0–4, Heat 0–2$(li)Thermal: target 185 °C, max heating 300 kW, fuel: Coal, Charcoal, Coke"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(l)Recipes$()$(li)Blast Furnace Gas 1000 mB + Water 400 mB → Low-Pressure Steam 400 mB @10 bar (3.35 s, ≥170 °C)$(li)Charcoal ×1 + Water 1600 mB → Ash ×1 (50%%) + Low-Pressure Steam 1600 mB @10 bar (13 s, ≥170 °C)$(li)Coal ×1 + Water 1600 mB → Ash ×1 (50%%) + Low-Pressure Steam 1600 mB @10 bar (13 s, ≥170 °C)"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)Coal Coke ×1 + Water 2000 mB → Ash ×1 (25%%) + Low-Pressure Steam 2000 mB @10 bar (16.65 s, ≥170 °C)$(li)Coke Oven Gas 1000 mB + Water 800 mB → Low-Pressure Steam 800 mB @10 bar (6.65 s, ≥170 °C)$(li)Fuel Gas 500 mB + Water 800 mB → Low-Pressure Steam 800 mB @10 bar (6.65 s, ≥170 °C)"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)Fuel Oil 50 mB + Water 800 mB → Low-Pressure Steam 800 mB @10 bar (6.65 s, ≥170 °C)$(li)Natural Gas 250 mB + Water 800 mB → Low-Pressure Steam 800 mB @10 bar (6.65 s, ≥170 °C)$(li)Refinery Gas 500 mB + Water 800 mB → Low-Pressure Steam 800 mB @10 bar (6.65 s, ≥170 °C)"
     }
   ]
 }

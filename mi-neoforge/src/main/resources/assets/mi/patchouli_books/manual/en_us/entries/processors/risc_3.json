@@ -1,0 +1,27 @@
+{
+  "name": "RISC CPU III",
+  "icon": "mi:risc_cpu_3",
+  "category": "mi:processors",
+  "sortnum": 4,
+  "pages": [
+    {
+      "type": "patchouli:spotlight",
+      "item": "mi:risc_cpu_3",
+      "title": "RISC CPU III",
+      "text": "$(#155A63)risc_3$()$(br)32 bit$(br)Hardware FPU",
+      "link_recipe": false
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(l)Cycles per scan$()$(br)PLC 49,152$(br)Central 196,608$(br2)$(l)Power$()$(br)Idle 600 W$(br)Full load 3,000 W"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(l)Read the first order$()$(br2)Fit $(#155A63)risc_3$() to a factory controller. Burn the mixed program in Read an Order in the purple guide. Start with an empty queue and wait for a reply. Add an order for 9 steel plates. After a few scans the head should request 9.$(br2)A zero on the first scan may be an old result. Wait for the request to return. Check the chassis. "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "A chip upgrade alone cannot give a regular PLC the order interface. Add a higher priority order and check the head and time left.$(br2)If device calls run out first, split inventory work across several scans. Keep pump interlocks in every scan. Check temperature and power under the busiest load and leave headroom for throttling."
+    }
+  ]
+}

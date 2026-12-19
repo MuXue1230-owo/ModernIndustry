@@ -12,10 +12,6 @@
       "text": "Blows compressed air through molten pig iron to burn off the carbon, which gives you molten steel and your first steel ingot. Add a piece or two of scrap to get more steel per blow."
     },
     {
-      "type": "patchouli:text",
-      "text": "Send the steel on to the casting and rolling line for ingots, plates, rods, wire and pipe.$(li)Structure: 5×5×6 (W×D×H); controller: Converter Controller$(li)Ports: Item 0–3, Fluid 0–5"
-    },
-    {
       "type": "patchouli:multiblock",
       "name": "Converter",
       "enable_visualize": true,
@@ -69,15 +65,27 @@
           ]
         ]
       },
-      "text": "Port cells are drawn as casing; swap in ports as needed."
+      "text": "Swap the shown casing for ports where needed."
     },
     {
       "type": "patchouli:text",
-      "text": "$(l)Recipes$()$(li)Molten Pig Iron 1296 mB (≥1200 °C) + Compressed Air 4000 mB → Steel Slag ×1 + Molten Steel 1296 mB (20 s)$(li)Steel Scrap ×1 + Molten Pig Iron 1296 mB (≥1200 °C) + Compressed Air 4000 mB → Steel Slag ×1 + Molten Steel 1440 mB (20 s)$(li)Steel Scrap ×2 + Molten Pig Iron 1296 mB (≥1200 °C) + Compressed Air 4000 mB → Steel Slag ×1 + Molten Steel 1584 mB (20 s)"
+      "text": "$(l)First run$()$(br)Use separate pig iron and air inlets. Put an LV AC blower against the air port. Accumulate 4,000 mB of air and feed 1,296 mB of pig iron at 1200 °C or hotter. Reserve room for slag."
     },
     {
       "type": "patchouli:text",
-      "text": "$(li)Molten Pig Iron 1152 mB (≥1200 °C) + Compressed Air 4500 mB → Iron Ingot ×8 + Steel Slag ×1 (20 s)"
+      "text": "After 20 seconds, expect 1,296 mB of steel and one steel slag. Add one scrap steel to the next batch and check for 1,440 mB. If both volumes look right but blowing never starts, read the pig iron temperature at the converter."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Send the steel on to the casting and rolling line for ingots, plates, rods, wire and pipe.$(li)Structure: 5×5×6 (W×D×H); controller: Converter Controller$(li)Ports: Item 0–3, Fluid 0–5"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(l)Recipes$()$(li)Molten Pig Iron 1296 mB (≥1200 °C) + Compressed Air 4000 mB → Steel Slag ×1 + Molten Steel 1296 mB (20 s)$(li)Steel Scrap ×1 + Molten Pig Iron 1296 mB (≥1200 °C) + Compressed Air 4000 mB → Steel Slag ×1 + Molten Steel 1440 mB (20 s)"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)Steel Scrap ×2 + Molten Pig Iron 1296 mB (≥1200 °C) + Compressed Air 4000 mB → Steel Slag ×1 + Molten Steel 1584 mB (20 s)$(li)Molten Pig Iron 1152 mB (≥1200 °C) + Compressed Air 4500 mB → Iron Ingot ×8 + Steel Slag ×1 (20 s)"
     }
   ]
 }

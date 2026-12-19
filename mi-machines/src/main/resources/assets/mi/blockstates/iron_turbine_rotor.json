@@ -1,9 +1,9 @@
 {
   "variants": {
-    "horizontal_axis=x": {
+    "axis=x": {
       "model": "mi:block/iron_turbine_rotor"
     },
-    "horizontal_axis=z": {
+    "axis=z": {
       "model": "mi:block/iron_turbine_rotor",
       "y": 90
     }

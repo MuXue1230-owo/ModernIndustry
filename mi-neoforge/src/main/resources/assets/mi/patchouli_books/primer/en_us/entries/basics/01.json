@@ -1,0 +1,16 @@
+{
+  "name": "Step 1: Hand Crusher",
+  "icon": "minecraft:book",
+  "category": "mi:basics",
+  "sortnum": 1,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Craft a hand crusher from vanilla materials. Bring food, as cranking costs hunger. Right-click with the ore to load it and with an empty hand to crank.$(br2)Start with one raw iron. Clear the space above the crusher and crank eight times with an empty hand. "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Pick up the crushed iron before loading another piece. One drop is a success. A second is a bonus. Save three crushed copper and one crushed tin for bronze.$(br2)Raw iron gives one ingot when smelted directly and averages 1.5 after crushing. Try raw copper, sphalerite, bauxite, cassiterite, magnetite, hematite or chalcopyrite next. Cobblestone also crushes into gravel, then sand."
+    }
+  ]
+}

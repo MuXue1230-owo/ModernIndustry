@@ -1,0 +1,9 @@
+#!MI-PLC 2
+#@language fbd
+#@name 排水联锁
+#@target plc
+#@bind rig : mi:mining_rig
+#@bind drain : pump
+
+wet := TON(IN := rig.FLOODED, PT := 1s)
+drain.RUN := wet.Q
