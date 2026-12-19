@@ -33,7 +33,7 @@ import java.util.List;
  * 工位之间靠连接口面对面相邻传递工件（出口贴下一个工位的入口），玩家自己决定排几个工位、什么顺序。
  * <ul>
  *   <li>没有入口连接口的工位是线头：从自己的物品进料口取基件开新工件；</li>
- *   <li>工件到了一个工位：下一道工序正好是这个工位的工具，就从本工位进料口取这道的零件、做一道（每道工序配方给定时长，4 kW）；
+ *   <li>工件到了一个工位：下一道工序正好是这个工位的工具，就从本工位进料口取这道的零件、做一道（功率和时长按配方计算）；
  *       否则直接往下传。每个工位每件只做一道，所以满线时每道工序的时间出一件；</li>
  *   <li>工序做完的工件遇到带物品出料口的工位就出成品；传到线尾还没做完就停住，报「装配线缺工位」。</li>
  * </ul>
@@ -131,13 +131,21 @@ public final class AssemblyStationLogic implements StructureLogic {
                 }
                 partTaken = true;
             }
-            int ticks = ports.affordableTicks(EnergyMedium.ELECTRIC, power, dt);
+            // 每个工位按同一配方计价。高速工序 64 刻，末次调度只取剩余 4 刻的电。
+            long watts = power;
+            for (ProcessRecipe.EnergyUse use : r.energy()) {
+                if (use.medium().equals(EnergyMedium.ELECTRIC)) {
+                    watts = io.github.muxue1230.mi.api.unit.FixedMath.mulDiv(power, use.power(), 4000);
+                    break;
+                }
+            }
+            int ticks = ports.affordableTicks(EnergyMedium.ELECTRIC, watts, Math.min(dt, op.duration() - progress));
             if (ticks <= 0) {
                 ctx.blocked(ReasonCode.NO_ENERGY);
                 ctx.setActive(false);
                 return;
             }
-            ports.drawEnergy(EnergyMedium.ELECTRIC, io.github.muxue1230.mi.api.unit.FixedMath.mulDiv(power, ticks, 20));
+            ports.drawEnergy(EnergyMedium.ELECTRIC, io.github.muxue1230.mi.api.unit.FixedMath.mulDiv(watts, ticks, 20));
             progress += ticks;
             if (progress >= op.duration()) {
                 step++;
@@ -155,7 +163,7 @@ public final class AssemblyStationLogic implements StructureLogic {
             ItemStack out = AssemblyRecipes.result(r);
             if (PortSet.itemsFit(ports.itemTargets(false), List.of(out))) {
                 PortSet.insertItem(ports.itemTargets(false), out);
-                produced++;
+                produced += out.getCount();
                 clear();
                 ctx.markDirty();
                 ctx.running();

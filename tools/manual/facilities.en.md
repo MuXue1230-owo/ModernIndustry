@@ -208,7 +208,7 @@ A full wall of seaglass intake screens on the back sits in the sea; with all 9 s
 
 ## Reverse Engineering Lab
 
-Takes a Nether Star and a real object and, through sectioning, microscopy and spectrometry, produces the matching technical dossier. Every dossier that high-end recipes need starts here. Each run uses a lot of power.
+At cleanliness 2, open an intact sample with a Nether Star. Tune the prototype and simulate for free. A physical trial consumes all kits. Passing earns a reusable production dossier.
 
 ## Small Steam Engine
 

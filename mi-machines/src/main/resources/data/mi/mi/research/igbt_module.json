@@ -3,5 +3,11 @@
   "icon": "mi:igbt_valve",
   "unlocks": [
     "mi:igbt_valve"
-  ]
+  ],
+  "sample": "mi:power_valve",
+  "trial": {
+    "mi:power_valve": 1,
+    "mi:silicon_wafer": 1,
+    "mi:copper_plate": 1
+  }
 }

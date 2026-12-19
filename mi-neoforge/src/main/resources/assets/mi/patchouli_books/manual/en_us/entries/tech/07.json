@@ -22,19 +22,7 @@
     },
     {
       "type": "patchouli:text",
-      "text": "EHV circuit breaker; the EHV substation is 5×3×5, EHV ↔ HV, 200 MW, 99%% efficient.$(li)$(l)Reverse Engineering Lab$(): 5×3×3, three required analysis module slots (precision sectioning stage, microscopy station, composition spectrometer) and two clean-filter slots in the roof; needs cleanliness ≥ 2 (two filters, or build it inside a cleanroom). A nether star + one research sample → one $(l)technical dossier$() "
-    },
-    {
-      "type": "patchouli:text",
-      "text": "with a research topic, 20 minutes at 200 kW. Research locks no recipe: recipes are always visible, and the dossier is just one $(l)non-consumed$() input that sits in the facility (in the head station of an assembly line) and stays there when the recipe finishes. Copy a dossier on an assembly line: 8 paper + ink sac + advanced control board, and the original stays.$(li2)High-density energy cell (sample: battery module) "
-    },
-    {
-      "type": "patchouli:text",
-      "text": "→ high-density battery module: counts as two in a battery bank, and mixes with ordinary modules.$(li2)High-power IGBT module (sample: power valve) → IGBT valve: made in the wafer fab, replaces a converter station's power valves; with all of them replaced the station loses half as much.$(li2)Five-axis spindle (sample: milling machine) "
-    },
-    {
-      "type": "patchouli:text",
-      "text": "→ five-axis spindle: goes in a machining center's station slot and counts as two milling machines.$(li2)Use an integrated circuit as the high-speed processor sample. The resulting documentation lets you make CISC II, RISC II, CISC III and RISC III on the wafer line. The high-speed data processor fits the PLC CPU slot as CISC II."
+      "text": "EHV circuit breaker; the EHV substation is 5×3×5, EHV ↔ HV, 200 MW, 99%% efficient."
     }
   ]
 }

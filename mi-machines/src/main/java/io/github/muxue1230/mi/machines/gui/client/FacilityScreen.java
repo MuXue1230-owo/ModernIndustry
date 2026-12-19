@@ -25,7 +25,8 @@ import java.util.Locale;
 /** 多方块设施界面（见 {@link FacilityMenu}）。主面板 176×186，右侧附加信息栏。 */
 public class FacilityScreen extends AbstractContainerScreen<FacilityMenu> {
     static final int SIDE_W = 118;
-    private Button prevIn, nextIn, prevOut, nextOut, power;
+    private Button prevIn, nextIn, prevOut, nextOut, power, lab;
+    private ResearchScreen workbench;
     /** 侧栏里可悬停的区域与提示。 */
     private final List<Hover> hovers = new ArrayList<>();
 
@@ -59,6 +60,11 @@ public class FacilityScreen extends AbstractContainerScreen<FacilityMenu> {
         nextIn = addRenderableWidget(small(">", leftPos + 52, FacilityMenu.BTN_NEXT_IN));
         prevOut = addRenderableWidget(small("<", leftPos + 116, FacilityMenu.BTN_PREV_OUT));
         nextOut = addRenderableWidget(small(">", leftPos + 160, FacilityMenu.BTN_NEXT_OUT));
+        lab = addRenderableWidget(Button.builder(Component.translatable("mi.lab.open"), b -> {
+            if (workbench == null) workbench = new ResearchScreen(this);
+            minecraft.setScreen(workbench);
+        }).bounds(leftPos + 64, topPos + 43, 48, 18).build());
+        lab.visible = formed() && data().contains("lab");
         power = addRenderableWidget(Button.builder(Component.empty(), b -> click(FacilityMenu.BTN_POWER))
                 .bounds(compact() ? leftPos + imageWidth - 46 : leftPos + 75, compact() ? topPos + 4 : topPos + 70,
                         compact() ? 30 : 26, compact() ? 12 : 14).build());
@@ -88,6 +94,7 @@ public class FacilityScreen extends AbstractContainerScreen<FacilityMenu> {
         prevIn.visible = nextIn.visible = f && d.getInt("in") > 1;
         prevOut.visible = nextOut.visible = f && d.getInt("out") > 1;
         power.visible = f;
+        lab.visible = f && d.contains("lab");
         boolean off = "off".equals(d.getString("status"));
         power.setMessage(Component.translatable(off ? "mi.gui.power_on" : "mi.gui.power_off"));
     }
@@ -120,7 +127,7 @@ public class FacilityScreen extends AbstractContainerScreen<FacilityMenu> {
         }
         if (formed()) {
             double p = d.contains("progress") ? d.getDouble("progress") : -1;
-            GuiDraw.arrow(g, x + 77, y + 46, Math.max(0, p), 0xFFFFFFFF);
+            if (!d.contains("lab")) GuiDraw.arrow(g, x + 77, y + 46, Math.max(0, p), 0xFFFFFFFF);
             pageLabel(g, d, "in", x + 35, y + 86);
             pageLabel(g, d, "out", x + 143, y + 86);
         }
@@ -282,7 +289,7 @@ public class FacilityScreen extends AbstractContainerScreen<FacilityMenu> {
                 break;
             }
         }
-        if (formed() && !compact() && mouseX >= leftPos + 77 && mouseX < leftPos + 99 && mouseY >= topPos + 46 && mouseY < topPos + 61) {
+        if (formed() && !compact() && !data().contains("lab") && mouseX >= leftPos + 77 && mouseX < leftPos + 99 && mouseY >= topPos + 46 && mouseY < topPos + 61) {
             double p = data().contains("progress") ? data().getDouble("progress") : -1;
             if (p >= 0) g.renderTooltip(font, Component.literal(Math.round(p * 100) + "%"), mouseX, mouseY);
         }

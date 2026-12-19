@@ -1,0 +1,16 @@
+{
+  "field": "automation",
+  "icon": "mi:cisc_cpu_3",
+  "unlocks": [
+    "mi:cisc_cpu_3",
+    "mi:risc_cpu_3"
+  ],
+  "sample": "mi:integrated_circuit",
+  "trial": {
+    "mi:advanced_control_board": 1,
+    "mi:silicon_wafer": 3,
+    "mi:integrated_circuit": 4,
+    "mi:superconducting_wire": 2
+  },
+  "requires": "mi:high_speed_processor"
+}

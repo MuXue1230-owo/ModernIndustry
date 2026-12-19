@@ -1,0 +1,91 @@
+{
+  "type": "mi:process",
+  "process": "mi:assembly",
+  "item_inputs": [
+    {
+      "ingredient": {
+        "item": "mi:milling_machine"
+      },
+      "count": 4
+    },
+    {
+      "ingredient": {
+        "item": "mi:bearing"
+      },
+      "count": 8
+    },
+    {
+      "ingredient": {
+        "tag": "c:gears/alloy_steel"
+      },
+      "count": 7
+    },
+    {
+      "ingredient": {
+        "item": "mi:advanced_control_board"
+      },
+      "count": 4
+    },
+    {
+      "ingredient": {
+        "type": "neoforge:components",
+        "items": "mi:technical_dossier",
+        "components": {
+          "mi:research_topic": "mi:five_axis_spindle_eco"
+        }
+      },
+      "count": 1,
+      "consumed": false
+    }
+  ],
+  "item_outputs": [
+    {
+      "result": {
+        "id": "mi:five_axis_spindle",
+        "count": 4
+      },
+      "byproduct": false
+    }
+  ],
+  "duration": 320,
+  "energy": {
+    "medium": "mi:electric",
+    "power": 4000
+  },
+  "operations": [
+    {
+      "operation": "mi:fastening",
+      "duration": 320,
+      "part": {
+        "ingredient": {
+          "item": "mi:bearing"
+        },
+        "count": 8
+      }
+    },
+    {
+      "operation": "mi:fastening",
+      "duration": 320,
+      "part": {
+        "ingredient": {
+          "tag": "c:gears/alloy_steel"
+        },
+        "count": 7
+      }
+    },
+    {
+      "operation": "mi:soldering",
+      "duration": 320,
+      "part": {
+        "ingredient": {
+          "item": "mi:advanced_control_board"
+        },
+        "count": 4
+      }
+    },
+    {
+      "operation": "mi:testing",
+      "duration": 320
+    }
+  ]
+}

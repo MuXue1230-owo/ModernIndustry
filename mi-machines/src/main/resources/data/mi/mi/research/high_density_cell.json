@@ -3,5 +3,12 @@
   "icon": "mi:high_density_battery_module",
   "unlocks": [
     "mi:high_density_battery_module"
-  ]
+  ],
+  "sample": "mi:battery_module",
+  "trial": {
+    "mi:battery_module": 1,
+    "mi:nickel_plate": 2,
+    "mi:graphite": 2,
+    "mi:advanced_control_board": 1
+  }
 }

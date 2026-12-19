@@ -1,0 +1,91 @@
+{
+  "type": "mi:process",
+  "process": "mi:assembly",
+  "item_inputs": [
+    {
+      "ingredient": {
+        "item": "mi:battery_module"
+      },
+      "count": 4
+    },
+    {
+      "ingredient": {
+        "tag": "c:plates/nickel"
+      },
+      "count": 7
+    },
+    {
+      "ingredient": {
+        "item": "mi:graphite"
+      },
+      "count": 8
+    },
+    {
+      "ingredient": {
+        "item": "mi:advanced_control_board"
+      },
+      "count": 4
+    },
+    {
+      "ingredient": {
+        "type": "neoforge:components",
+        "items": "mi:technical_dossier",
+        "components": {
+          "mi:research_topic": "mi:high_density_cell_eco"
+        }
+      },
+      "count": 1,
+      "consumed": false
+    }
+  ],
+  "item_outputs": [
+    {
+      "result": {
+        "id": "mi:high_density_battery_module",
+        "count": 4
+      },
+      "byproduct": false
+    }
+  ],
+  "duration": 320,
+  "energy": {
+    "medium": "mi:electric",
+    "power": 4000
+  },
+  "operations": [
+    {
+      "operation": "mi:fastening",
+      "duration": 320,
+      "part": {
+        "ingredient": {
+          "tag": "c:plates/nickel"
+        },
+        "count": 7
+      }
+    },
+    {
+      "operation": "mi:fastening",
+      "duration": 320,
+      "part": {
+        "ingredient": {
+          "item": "mi:graphite"
+        },
+        "count": 8
+      }
+    },
+    {
+      "operation": "mi:soldering",
+      "duration": 320,
+      "part": {
+        "ingredient": {
+          "item": "mi:advanced_control_board"
+        },
+        "count": 4
+      }
+    },
+    {
+      "operation": "mi:testing",
+      "duration": 320
+    }
+  ]
+}

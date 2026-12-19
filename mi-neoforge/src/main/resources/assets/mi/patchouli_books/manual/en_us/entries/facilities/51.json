@@ -9,11 +9,11 @@
       "item": "mi:reverse_engineering_lab_controller",
       "title": "Reverse Engineering Lab",
       "link_recipe": false,
-      "text": "Takes a Nether Star and a real object and, through sectioning, microscopy and spectrometry, produces the matching technical dossier."
+      "text": "At cleanliness 2, open an intact sample with a Nether Star. Tune the prototype and simulate for free. A physical trial consumes all kits. Passing earns a reusable production dossier."
     },
     {
       "type": "patchouli:text",
-      "text": "Every dossier that high-end recipes need starts here. Each run uses a lot of power.$(li)Structure: 5×3×3 (W×D×H); controller: Reverse Engineering Lab Controller$(li)Ports: Item 0–3, Energy 1–1$(li)4 module slot(s): HEPA Filter Unit, Microscopy Station, Precision Sectioning Stage, Composition Spectrometer"
+      "text": "$(li)Structure: 5×3×3 (W×D×H); controller: Reverse Engineering Lab Controller$(li)Ports: Item 0–3, Energy 1–1$(li)4 module slot(s): HEPA Filter Unit, Microscopy Station, Precision Sectioning Stage, Composition Spectrometer"
     },
     {
       "type": "patchouli:multiblock",
@@ -48,14 +48,6 @@
         ]
       },
       "text": "Port cells are drawn as casing; swap in ports as needed."
-    },
-    {
-      "type": "patchouli:text",
-      "text": "$(l)Recipes$()$(li)Nether Star ×1 + Milling Machine ×1 → Technical Dossier ×1 (1200 s, 200 kW electric, sectioning stage, microscopy station, spectrometer)$(li)Nether Star ×1 + Battery Module ×1 → Technical Dossier ×1 (1200 s, 200 kW electric, sectioning stage, microscopy station, spectrometer)$(li)Nether Star ×1 + Integrated Circuit ×1 → Technical Dossier ×1 (1200 s, "
-    },
-    {
-      "type": "patchouli:text",
-      "text": "200 kW electric, sectioning stage, microscopy station, spectrometer)$(li)Nether Star ×1 + Power Valve ×1 → Technical Dossier ×1 (1200 s, 200 kW electric, sectioning stage, microscopy station, spectrometer)"
     }
   ]
 }

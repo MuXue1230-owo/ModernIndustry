@@ -3,6 +3,7 @@ package io.github.muxue1230.mi.machines;
 import io.github.muxue1230.mi.api.MiApi;
 import io.github.muxue1230.mi.core.MiCore;
 import io.github.muxue1230.mi.machines.logic.ProcessMachineLogic;
+import io.github.muxue1230.mi.machines.logic.ResearchLabLogic;
 import io.github.muxue1230.mi.energy.MiEnergy;
 import io.github.muxue1230.mi.logistics.MiLogistics;
 import io.github.muxue1230.mi.material.MiMaterials;
@@ -24,6 +25,7 @@ public final class MiCommon {
         MiEnergy.init();
         MiLogistics.init();
         MiApi.structures().registerLogicType(ProcessMachineLogic.TYPE, ProcessMachineLogic::new);
+        MiApi.structures().registerLogicType(ResearchLabLogic.TYPE, ResearchLabLogic::new);
         io.github.muxue1230.mi.machines.control.plc.MiDataCommands.register();
         io.github.muxue1230.mi.machines.control.plc.PlcScans.register();
         MiApi.structures().registerLogicType(io.github.muxue1230.mi.machines.logic.FluidTankLogic.TYPE, io.github.muxue1230.mi.machines.logic.FluidTankLogic::new);

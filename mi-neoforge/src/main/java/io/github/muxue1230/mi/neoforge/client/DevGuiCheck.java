@@ -78,7 +78,8 @@ public final class DevGuiCheck {
             autoCreateWorld(mc);
             return;
         }
-        if (mc.getOverlay() != null && "plc_editor".equals(System.getenv("MI_GUICHECK_SCENE"))) return;
+        if (mc.getOverlay() != null && ("plc_editor".equals(System.getenv("MI_GUICHECK_SCENE"))
+                || "lab".equals(System.getenv("MI_GUICHECK_SCENE")))) return;
         tick++;
         mc.options.pauseOnLostFocus = false;
         String lang = System.getenv("MI_GUICHECK_LANG");  // 例如 en_us：截图前切换语言
@@ -89,6 +90,10 @@ public final class DevGuiCheck {
         }
         if ("transport".equals(System.getenv("MI_GUICHECK_SCENE"))) {
             transportScene(mc);
+            return;
+        }
+        if ("lab".equals(System.getenv("MI_GUICHECK_SCENE"))) {
+            labScene(mc);
             return;
         }
         if ("plc_editor".equals(System.getenv("MI_GUICHECK_SCENE"))) {
@@ -235,6 +240,84 @@ public final class DevGuiCheck {
             case 128 -> shot("transport_3");
             case 131 -> shot("transport_4");
             case 160 -> mc.stop();
+            default -> {}
+        }
+    }
+
+    /** Exercise a real menu, both confirmations and the three cable changes on the client. */
+    private static void labScene(Minecraft mc) {
+        mc.getToasts().clear();
+        var screen = mc.screen;
+        int w = Math.min(mc.getWindow().getGuiScaledWidth() - 6, 500);
+        int h = Math.min(mc.getWindow().getGuiScaledHeight() - 6, 344);
+        int x = (mc.getWindow().getGuiScaledWidth() - w) / 2, y = (mc.getWindow().getGuiScaledHeight() - h) / 2;
+        switch (tick) {
+            case 35 -> server((level, sp) -> {
+                sp.setGameMode(GameType.CREATIVE);
+                base = sp.blockPosition().offset(0, 0, -5);
+                var def = StructureRegistry.INSTANCE.get(MiConstants.id("reverse_engineering_lab")).orElseThrow();
+                var t = new Transform(Direction.NORTH, false);
+                level.setBlock(base, Blocks.AIR.defaultBlockState(), 3);
+                for (Cell cell : def.layout(new int[0])) level.setBlock(t.apply(base, cell.x(), cell.y(), cell.z()),
+                        galleryState(cell.matcher(), Direction.NORTH), 3);
+                var at = t.apply(base, 2, 0, 0);
+                level.setBlock(at, MiPower.MV_ENERGY_PORT.get().defaultBlockState(), 3);
+                var be = (ControllerBlockEntity) level.getBlockEntity(base);
+                if (!be.tryForm(null, true)) throw new IllegalStateException(be.lastErrors().toString());
+                ((io.github.muxue1230.mi.machines.power.EnergyPortBlockEntity) level.getBlockEntity(at)).buffer().insert(900_000, false);
+                var lab = (io.github.muxue1230.mi.machines.logic.ResearchLabLogic) be.logic();
+                for (var s : io.github.muxue1230.mi.machines.research.Prototype.Subject.values()) {
+                    if (s.ordinal() != 0) lab.project(s).start();
+                }
+                var in = io.github.muxue1230.mi.machines.logic.FacilityStorage.of(level, base).itemIn();
+                in.setItem(0, new ItemStack(net.minecraft.world.item.Items.NETHER_STAR));
+                in.setItem(1, new ItemStack(io.github.muxue1230.mi.machines.MiBlocks.BATTERY_MODULE.get(), 2));
+                in.setItem(2, new ItemStack(net.minecraft.core.registries.BuiltInRegistries.ITEM.get(MiConstants.id("nickel_plate")), 2));
+                in.setItem(3, new ItemStack(net.minecraft.core.registries.BuiltInRegistries.ITEM.get(MiConstants.id("graphite")), 2));
+                in.setItem(4, new ItemStack(MiItems.ADVANCED_CONTROL_BOARD.get()));
+                ControllerBlockEntity.menuOpener.accept(sp, be);
+            });
+            case 70 -> shot("lab_storage");
+            case 75 -> press(mc, Component.translatable("mi.lab.open").getString());
+            case 86 -> shot("lab_sample");
+            case 90, 158 -> screen.mouseClicked(x + w - 28, y + h - 14, 0);
+            case 106, 177 -> {
+                int ph = tick == 106 ? 163 : 203;
+                screen.mouseClicked(x + w / 2 + 70, y + (h - ph) / 2 + ph - 15, 0);
+            }
+            case 120 -> shot("lab_cell");
+            case 123 -> screen.keyPressed(66, 0, 0);
+            case 128, 132, 136 -> {
+                int lw = w - Math.clamp(w / 3, 98, 153) - 20;
+                int rail = Math.clamp(lw / 6, 31, 48);
+                int ch = (Math.clamp((h - 91) * 54 / 100, 70, h - 156) - 9) / 2;
+                int col = (tick - 128) / 4;
+                screen.mouseClicked(x + 7 + rail + 11 + col * ((lw - 2 * rail - 12) / 3), y + 65 + 2 * ch - 2, 0);
+            }
+            case 141 -> {
+                screen.keyPressed(268, 0, 0);
+                for (int i = 0; i < 4; i++) screen.keyPressed(262, 0, 0);
+            }
+            case 150 -> shot("lab_overlay");
+            case 172 -> shot("lab_confirm");
+            case 191 -> shot("lab_verified");
+            case 196 -> screen.keyPressed(50, 0, 0);
+            case 210 -> shot("lab_igbt");
+            case 215 -> screen.keyPressed(51, 0, 0);
+            case 230 -> shot("lab_spindle");
+            case 235 -> screen.keyPressed(52, 0, 0);
+            case 239 -> screen.keyPressed(77, 0, 0);
+            case 254 -> shot("lab_cpu");
+            case 260 -> {
+                screen.onClose();
+                server((level, sp) -> {
+                    var fs = io.github.muxue1230.mi.machines.logic.FacilityStorage.of(level, base);
+                    System.out.println("[mi-guicheck] Lab " + w + "x" + h + " spent=" + fs.itemIn().isEmpty()
+                            + " dossier=" + fs.itemOut().getItem(0).get(io.github.muxue1230.mi.core.registry.MiDataComponents.RESEARCH_TOPIC.get()));
+                });
+            }
+            case 278 -> shot("lab_output");
+            case 286 -> mc.stop();
             default -> {}
         }
     }

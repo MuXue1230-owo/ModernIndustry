@@ -223,11 +223,29 @@ The wafer fab's cleanliness = the number of HEPA filter units; if a recipe's inp
 - **Superconductors**: electric arc furnace: titanium tetrachloride + aluminum powder → titanium sponge; titanium sponge + tin + copper → titanium-tin superconducting wire; superconducting cable has zero resistance (EHV tier).
 - **Flow Battery**: modular; each section is a layer of flow stack (1 MW) and a 16 m³ electrolyte tank; capacity = vanadium electrolyte filled × 50 kJ/mB (at most 800 MJ per section), 90% each way. Vanadium electrolyte is made in the chemical reactor from vanadium pentoxide + sulfuric acid.
 - **EHV grid**: EHV bundled conductor (0.05 mΩ per block), EHV energy port, EHV circuit breaker; the EHV substation is 5×3×5, EHV ↔ HV, 200 MW, 99% efficient.
-- **Reverse Engineering Lab**: 5×3×3, three required analysis module slots (precision sectioning stage, microscopy station, composition spectrometer) and two clean-filter slots in the roof; needs cleanliness ≥ 2 (two filters, or build it inside a cleanroom). A nether star + one research sample → one **technical dossier** with a research topic, 20 minutes at 200 kW. Research locks no recipe: recipes are always visible, and the dossier is just one **non-consumed** input that sits in the facility (in the head station of an assembly line) and stays there when the recipe finishes. Copy a dossier on an assembly line: 8 paper + ink sac + advanced control board, and the original stays.
-  - High-density energy cell (sample: battery module) → high-density battery module: counts as two in a battery bank, and mixes with ordinary modules.
-  - High-power IGBT module (sample: power valve) → IGBT valve: made in the wafer fab, replaces a converter station's power valves; with all of them replaced the station loses half as much.
-  - Five-axis spindle (sample: milling machine) → five-axis spindle: goes in a machining center's station slot and counts as two milling machines.
-  - Use an integrated circuit as the high-speed processor sample. The resulting documentation lets you make CISC II, RISC II, CISC III and RISC III on the wafer line. The high-speed data processor fits the PLC CPU slot as CISC II.
+
+### Reverse Engineering Lab
+
+Build the 5×3×3 lab with a precision sectioning stage, a microscopy station and a composition spectrometer. Fit two roof filters or enclose it in a clean room to reach cleanliness 2. Connect an MV or higher energy port.
+
+1. Put one Nether Star and one intact sample in the controller's **internal input**. Open **Lab**, select a project and preview the cost. Confirm to dismantle the sample once for 100 kJ. The lab does not take materials from external ports.
+2. Click a red reading to jump to the first failure. Switch between the three instruments for clues. Left- and right-click parts to cycle in either direction. Select a probe, drag through the trace, use the arrow keys to step or press Space to play. **Clone** keeps an amber reference. Simulation, undo and imported designs are free.
+3. Place the trial materials in internal storage. Select **Test kit** to see the cost and prediction. A base trial requires one kit. Economy and fast trials require three each. Each kit costs 100 kJ. **All trial materials are destroyed on success or failure.** A pass delivers one matching dossier in the internal output. Click the receipt number to replay the last trial.
+4. Recipes stay visible. Leave the dossier in the wafer fab or the first assembly station. Collect finished goods from the production line. Copies cost 8 paper, 1 ink sac and 1 advanced control board. The original stays in place. Repeat the physical trial to replace a lost dossier.
+
+| Project and sample | Challenge | Materials per kit |
+| --- | --- | --- |
+| Cell · Battery module | Trace pulse voltage drops and redistribute load | 1 battery module, 2 nickel plates, 2 graphite, 1 advanced control board |
+| IGBT · Power valve | Eliminate switch overlap and keep enough active ticks | 1 power valve, 1 silicon wafer, 1 copper plate |
+| Spindle · Milling machine | Avoid collisions within tolerance and time | 1 milling machine, 2 bearings, 2 alloy steel gears, 1 advanced control board |
+| CPU II · Integrated circuit | Write orders back on time and in order | 1 silicon wafer, 2 integrated circuits, 2 gold bonding wires |
+| CPU III · Reuse the II prototype | Handle bursts and blocked writes | 1 advanced control board, 3 silicon wafers, 4 integrated circuits, 2 superconducting wires |
+
+Fast production of battery modules, IGBT valves and spindles takes 20% less time per operation at 25% more power. Economy routes make four per batch and save one nickel plate, copper plate or alloy steel gear respectively. CPU II saves one gold bonding wire and CPU III saves one superconducting wire. Each route has a separate dossier.
+
+Both architectures share each tier. **Existing worlds** can use the old high-speed processor dossier in internal input with **Load II** to restore a working prototype. The dossier stays intact. Making new tier III processors requires a stress trial with no extra star or sample. Existing parts and hardware still work. A paid, unfinished job becomes an open project. Completed jobs awaiting output deliver once when an internal slot is free. Keep a backup before upgrading.
+
+All four projects work without a PLC. A PLC can repeat virtual tests and log the readings.
 
 ### Milestones (advancements)
 

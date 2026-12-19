@@ -22,6 +22,7 @@ SCAN_DIRS = [
 
 # 结构 JSON 的 logic 字段 → 对应 Java 类（相对仓库根）
 LOGIC_CLASS_BY_TYPE = {
+    "mi:research_lab": "mi-machines/src/main/java/io/github/muxue1230/mi/machines/logic/ResearchLabLogic.java",
     "mi:process_machine": "mi-machines/src/main/java/io/github/muxue1230/mi/machines/logic/ProcessMachineLogic.java",
     "mi:petrochemical_plant": "mi-machines/src/main/java/io/github/muxue1230/mi/machines/logic/PetrochemicalPlantLogic.java",
     "mi:fluid_tank": "mi-machines/src/main/java/io/github/muxue1230/mi/machines/logic/FluidTankLogic.java",
@@ -33,6 +34,7 @@ LOGIC_CLASS_BY_TYPE = {
 
 # 内置控制回路登记表：logic → (必需可写字段集合, 必需只读数据点集合, 是否支持 defaultControllerOff)
 CONTROL_LOOPS = {
+    "mi:research_lab": (["LAB_TEST"], ["lab_run", "lab_pass", "lab_step", "lab_probe", "lab_value", "lab_metric"], False),
     "mi:process_machine": (["SP", "HEAT", "RELIEF"], ["sp", "heat", "auto", "relief"], True),
     "mi:petrochemical_plant": (["COIL_SP", "TOWER_SP", "TOWER_HEAT", "OPEN"], ["coil_sp", "tower_sp", "tower_heat", "auto", "tower_auto"], True),
     "mi:fluid_tank": (["SP", "HEAT", "RELIEF"], ["sp", "heat", "auto", "relief"], True),

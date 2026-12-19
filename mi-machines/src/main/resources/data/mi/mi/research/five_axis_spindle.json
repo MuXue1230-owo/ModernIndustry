@@ -3,5 +3,12 @@
   "icon": "mi:five_axis_spindle",
   "unlocks": [
     "mi:five_axis_spindle"
-  ]
+  ],
+  "sample": "mi:milling_machine",
+  "trial": {
+    "mi:milling_machine": 1,
+    "mi:bearing": 2,
+    "mi:alloy_steel_gear": 2,
+    "mi:advanced_control_board": 1
+  }
 }

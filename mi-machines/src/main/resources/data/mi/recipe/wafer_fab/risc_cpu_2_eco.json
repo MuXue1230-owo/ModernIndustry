@@ -1,0 +1,58 @@
+{
+  "type": "mi:process",
+  "process": "mi:wafer_fab",
+  "item_inputs": [
+    {
+      "ingredient": {
+        "item": "mi:silicon_wafer"
+      },
+      "count": 8
+    },
+    {
+      "ingredient": {
+        "item": "mi:polysilicon"
+      },
+      "count": 8
+    },
+    {
+      "ingredient": {
+        "item": "mi:integrated_circuit"
+      },
+      "count": 4
+    },
+    {
+      "ingredient": {
+        "item": "mi:gold_bonding_wire"
+      },
+      "count": 7
+    },
+    {
+      "ingredient": {
+        "type": "neoforge:components",
+        "items": "mi:technical_dossier",
+        "components": {
+          "mi:research_topic": "mi:high_speed_processor_eco"
+        }
+      },
+      "count": 1,
+      "consumed": false
+    }
+  ],
+  "item_outputs": [
+    {
+      "result": {
+        "id": "mi:risc_cpu_2",
+        "count": 4
+      },
+      "byproduct": false
+    }
+  ],
+  "conditions": {
+    "cleanliness": 4
+  },
+  "duration": 4000,
+  "energy": {
+    "medium": "mi:electric",
+    "power": 28000
+  }
+}

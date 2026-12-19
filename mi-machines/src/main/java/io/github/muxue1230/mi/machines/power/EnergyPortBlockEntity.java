@@ -264,6 +264,13 @@ public class EnergyPortBlockEntity extends PortBlockEntity implements EnergyEndp
         return n;
     }
 
+    /** 同一服务器刻内一次性取电，全额不足时保持原样。 */
+    public boolean drawExact(long joules) {
+        if (joules <= 0 || isProducer()) return false;
+        resetIfNewTick();
+        return buffer.extract(joules, true) == joules && draw(joules) == joules;
+    }
+
     /** 缓冲的每 tick 进出上限按游戏刻重置。 */
     private void resetIfNewTick() {
         if (level != null && level.getGameTime() != lastReset) {

@@ -89,7 +89,7 @@ def recipe(process, name, items_in=(), fluids_in=(), items_out=(), fluids_out=()
 
 
 # 设施自带少量存储（FacilityStorage）：用到它的逻辑，物品 / 流体口都不是成型必需的
-STORAGE_LOGICS = {"mi:process_machine", "mi:machining_center", "mi:assembly_station", "mi:copper_zinc_plant",
+STORAGE_LOGICS = {"mi:process_machine", "mi:research_lab", "mi:machining_center", "mi:assembly_station", "mi:copper_zinc_plant",
                   "mi:petrochemical_plant", "mi:oil_pump", "mi:line_station"}
 
 
@@ -360,7 +360,7 @@ structure("assembly_station", {
     "parameters": {"power": 4000}})
 
 
-def assembly(name, base, steps, result, keep=()):
+def assembly(name, base, steps, result, keep=(), ticks=80, watts=4000):
     """装配配方：基件 + 有序工序。steps: (零件或 None, 工序)；零件缺省工序为紧固。
     item_inputs = 基件 + 各道零件（手工装配台只做全是紧固的配方，每道 20 s）；装配线每道 4 s。
     keep：不消耗的输入（技术资料），放在线头工位里，配方做完留在原位；有它的配方手工装配台不做。"""
@@ -368,11 +368,11 @@ def assembly(name, base, steps, result, keep=()):
     parts = [p for p, _ in steps if p]
     ops = []
     for p, op in steps:
-        o = {"operation": f"mi:{op}", "duration": 80}
+        o = {"operation": f"mi:{op}", "duration": ticks}
         if p:
             o["part"] = {"ingredient": item(p[0]), "count": p[1]}
         ops.append(o)
-    recipe("assembly", name, [base] + parts + [(k[0], k[1], False) for k in keep], [], [result], duration=80, energy=("electric", 4000),
+    recipe("assembly", name, [base] + parts + [(k[0], k[1], False) for k in keep], [], [result], duration=ticks, energy=("electric", watts),
            extra={"operations": ops})
 
 
@@ -1221,11 +1221,7 @@ structure("reverse_engineering_lab", {
                {"rows": ["PP@PP", "G...G", "C123C"]},
                {"rows": ["CCCCC", "CHCHC", "CCCCC"]}],
     "ports": {"item": {"min": 1, "max": 3}, "energy": {"min": 1, "max": 1}},
-    "logic": "mi:process_machine",
-    "parameters": {"process": "mi:reverse_engineering", "tick_interval": 10}})
-
-ANALYSIS = {"capabilities": {"mi:analysis/sectioning": 1, "mi:analysis/microscopy": 1, "mi:analysis/spectrometry": 1},
-            "cleanliness": 2}
+    "logic": "mi:research_lab", "parameters": {}})
 
 
 def dossier(topic):
@@ -1234,38 +1230,68 @@ def dossier(topic):
             {"type": "neoforge:components", "items": "mi:technical_dossier", "components": {"mi:research_topic": f"mi:{topic}"}})
 
 
-# 主题 → (研究方向样件, 领域, 成果)。样件和下界之星一起分析，决定资料写的是哪个方向；样件会被拆掉
-RESEARCH = {"high_density_cell": ("mi:battery_module", "energy", "mi:high_density_battery_module"),
-            "igbt_module": ("mi:power_valve", "power", "mi:igbt_valve"),
-            "five_axis_spindle": ("mi:milling_machine", "machining", "mi:five_axis_spindle"),
-            "high_speed_processor": ("mi:integrated_circuit", "automation", "mi:high_speed_processor")}
-for _topic, (_sample, _field, _product) in RESEARCH.items():
-    _out, _ing = dossier(_topic)
-    write(f"mi/research/{_topic}.json", {"field": _field, "icon": _product, "unlocks": [_product]})
-    # 数周的分析压缩成 20 分钟，200 kW
-    recipe("reverse_engineering", _topic, [("minecraft:nether_star", 1), (_sample, 1)], [], [(_out, 1)],
-           duration=24000, energy=("electric", 200000), conditions=ANALYSIS)
-    # 复印：纸 ×8 + 墨囊 + 高级控制板，原件留在线头工位
-    assembly(f"dossier_copy_{_topic}", ("minecraft:paper", 8),
-             [("minecraft:ink_sac", 1), (("mi:advanced_control_board", 1), "soldering"), (None, "testing")],
-             (_out, 1), keep=[(_ing, 1)])
+# 课题只列出每套试验料与可用配方。立项、模拟和破坏性验证由实验室处理，不能由普通工艺机代跑。
+# 主课题 → (样品、领域、首项产物、每套试验料、省料时每四件少用的一份材料)
+RESEARCH = {
+    "high_density_cell": ("battery_module", "energy", "high_density_battery_module",
+                          {"battery_module": 1, "nickel_plate": 2, "graphite": 2, "advanced_control_board": 1}, "nickel_plate"),
+    "igbt_module": ("power_valve", "power", "igbt_valve",
+                    {"power_valve": 1, "silicon_wafer": 1, "copper_plate": 1}, "copper_plate"),
+    "five_axis_spindle": ("milling_machine", "machining", "five_axis_spindle",
+                          {"milling_machine": 1, "bearing": 2, "alloy_steel_gear": 2, "advanced_control_board": 1}, "alloy_steel_gear"),
+    "high_speed_processor": ("integrated_circuit", "automation", "high_speed_processor",
+                             {"silicon_wafer": 1, "integrated_circuit": 2, "gold_bonding_wire": 2}, "gold_bonding_wire"),
+    "high_speed_processor_3": ("integrated_circuit", "automation", "cisc_cpu_3",
+                               {"advanced_control_board": 1, "silicon_wafer": 3, "integrated_circuit": 4,
+                                "superconducting_wire": 2}, "superconducting_wire")}
+# 两种架构共享同级验证，量产成本仍各自独立。
+CHIPS = {
+    "high_speed_processor": (1200, 30000, RESEARCH["high_speed_processor"][3]),
+    "risc_cpu_2": (1000, 28000, {"silicon_wafer": 2, "polysilicon": 2, "integrated_circuit": 1, "gold_bonding_wire": 2}),
+    "cisc_cpu_3": (1400, 48000, {"advanced_control_board": 1, "integrated_circuit": 4, "superconducting_wire": 2,
+                                 "gold_bonding_wire": 2}),
+    "risc_cpu_3": (1400, 44000, {"advanced_control_board": 1, "silicon_wafer": 3, "polysilicon": 4, "superconducting_wire": 2})}
 
-# 高能量密度储能电芯：储能站里一块顶两块电池模块
-assembly("high_density_battery_module", ("mi:battery_module", 1),
-         [("mi:nickel_plate", 2), ("mi:graphite", 2), (("mi:advanced_control_board", 1), "soldering"), (None, "testing")],
-         ("mi:high_density_battery_module", 1), keep=[(dossier("high_density_cell")[1], 1)])
-# 大功率 IGBT 模块：功率阀组换芯，全换上时变换站损耗减半
-recipe("wafer_fab", "igbt_valve", [("mi:power_valve", 1), ("mi:silicon_wafer", 1), ("mi:copper_plate", 1),
-                                   (dossier("igbt_module")[1], 1, False)], [], [("mi:igbt_valve", 1)],
-       duration=600, energy=("electric", 20000), conditions={"cleanliness": 2})
-# 五轴联动主轴：一台顶两台铣床
-assembly("five_axis_spindle", ("mi:milling_machine", 1),
-         [("mi:bearing", 2), ("mi:alloy_steel_gear", 2), (("mi:advanced_control_board", 1), "soldering"), (None, "testing")],
-         ("mi:five_axis_spindle", 1), keep=[(dossier("five_axis_spindle")[1], 1)])
-# 高速数据处理器：PLC 每周期指令预算 ×2
-recipe("wafer_fab", "high_speed_processor", [("mi:silicon_wafer", 1), ("mi:integrated_circuit", 2), ("mi:gold_bonding_wire", 2),
-                                             (dossier("high_speed_processor")[1], 1, False)], [], [("mi:high_speed_processor", 1)],
-       duration=1200, energy=("electric", 30000), conditions={"cleanliness": 4})
+
+def research_line(base, route, spec):
+    sample, field, product, kit, saving = spec
+    topic = base + route
+    out, ing = dossier(topic)
+    products = [product]
+    if field == "automation":
+        products.append("risc_cpu_3" if base.endswith("_3") else "risc_cpu_2")
+    data = {"field": field, "icon": "mi:" + product, "unlocks": ["mi:" + p for p in products],
+            "sample": "mi:" + sample, "trial": {"mi:" + k: v for k, v in kit.items()}}
+    if route:
+        data["requires"] = "mi:" + base
+    elif base.endswith("_3"):
+        data["requires"] = "mi:high_speed_processor"
+    write(f"mi/research/{topic}.json", data)
+    assembly(f"dossier_copy_{topic}", ("minecraft:paper", 8),
+             [("minecraft:ink_sac", 1), (("mi:advanced_control_board", 1), "soldering"), (None, "testing")],
+             (out, 1), keep=[(ing, 1)])
+
+    def materials(parts):
+        return [("mi:" + k, n * count - int(count == 4 and k == saving)) for k, n in parts.items()]
+
+    count = 4 if route == "_eco" else 1
+    for p in products:
+        if p in CHIPS or p == "igbt_valve":
+            ticks, watts, parts = CHIPS.get(p, (600, 20000, kit))
+            if route == "_fast":
+                ticks, watts = ticks * 4 // 5, watts * 5 // 4
+            recipe("wafer_fab", p + route, materials(parts) + [(ing, 1, False)], [], [("mi:" + p, count)],
+                   duration=ticks * count, energy=("electric", watts), conditions={"cleanliness": 4 if p in CHIPS else 2})
+        else:
+            first, a, b, board = materials(kit)
+            assembly(p + route, first, [a, b, (board, "soldering"), (None, "testing")],
+                     ("mi:" + p, count), keep=[(ing, 1)], ticks=64 if route == "_fast" else 80 * count,
+                     watts=5000 if route == "_fast" else 4000)
+
+
+for _topic, _spec in RESEARCH.items():
+    for _route in (("", "_eco") if _spec[1] == "automation" else ("", "_eco", "_fast")):
+        research_line(_topic, _route, _spec)
 
 
 # 手写的结构定义（MVP 早期）：只补交直流参数

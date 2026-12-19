@@ -1,0 +1,58 @@
+{
+  "type": "mi:process",
+  "process": "mi:wafer_fab",
+  "item_inputs": [
+    {
+      "ingredient": {
+        "item": "mi:advanced_control_board"
+      },
+      "count": 4
+    },
+    {
+      "ingredient": {
+        "item": "mi:silicon_wafer"
+      },
+      "count": 12
+    },
+    {
+      "ingredient": {
+        "item": "mi:polysilicon"
+      },
+      "count": 16
+    },
+    {
+      "ingredient": {
+        "item": "mi:superconducting_wire"
+      },
+      "count": 7
+    },
+    {
+      "ingredient": {
+        "type": "neoforge:components",
+        "items": "mi:technical_dossier",
+        "components": {
+          "mi:research_topic": "mi:high_speed_processor_3_eco"
+        }
+      },
+      "count": 1,
+      "consumed": false
+    }
+  ],
+  "item_outputs": [
+    {
+      "result": {
+        "id": "mi:risc_cpu_3",
+        "count": 4
+      },
+      "byproduct": false
+    }
+  ],
+  "conditions": {
+    "cleanliness": 4
+  },
+  "duration": 5600,
+  "energy": {
+    "medium": "mi:electric",
+    "power": 44000
+  }
+}

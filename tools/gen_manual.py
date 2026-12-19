@@ -156,6 +156,9 @@ def generate(code):
         outs = []
         for o in r.get("item_outputs", []):
             s = f"{name(o['result']['id'])} ×{o['result']['count']}"
+            topic = o["result"].get("components", {}).get("mi:research_topic")
+            if topic:
+                s += t["paren"].format(LANG.get("research." + topic.replace(":", "."), topic))
             treat = o["result"].get("components", {}).get("mi:heat_treatment")
             if treat:
                 s += t["paren"].format(LANG.get(f"mi.heat_treatment.{treat}", str(treat)))

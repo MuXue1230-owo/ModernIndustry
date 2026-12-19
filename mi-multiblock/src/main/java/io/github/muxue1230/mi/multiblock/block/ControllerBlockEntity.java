@@ -261,10 +261,12 @@ public class ControllerBlockEntity extends BlockEntity implements io.github.muxu
         definitionHash = def.hash();
         mirror = r.transform().mirror();
         segmentCounts = r.segmentCounts().clone();
-        if (logic == null || !sameDefinition) {
-            logic = StructureApiImpl.INSTANCE.createLogic(def);
+        if (!sameDefinition) {
+            logic = null;
             pendingLogicTag = null;
         }
+        // An invalidated structure can reload without an active instance. Keep its saved work on repair.
+        ensureLogic(def);
         world.unwatch(worldPosition);
         world.index().setMembers(instanceId, r.members().keySet());
         instance = new StructureInstance(instanceId, this, r, level.getGameTime());

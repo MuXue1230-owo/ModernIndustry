@@ -1,0 +1,52 @@
+{
+  "type": "mi:process",
+  "process": "mi:wafer_fab",
+  "item_inputs": [
+    {
+      "ingredient": {
+        "item": "mi:power_valve"
+      },
+      "count": 4
+    },
+    {
+      "ingredient": {
+        "item": "mi:silicon_wafer"
+      },
+      "count": 4
+    },
+    {
+      "ingredient": {
+        "tag": "c:plates/copper"
+      },
+      "count": 3
+    },
+    {
+      "ingredient": {
+        "type": "neoforge:components",
+        "items": "mi:technical_dossier",
+        "components": {
+          "mi:research_topic": "mi:igbt_module_eco"
+        }
+      },
+      "count": 1,
+      "consumed": false
+    }
+  ],
+  "item_outputs": [
+    {
+      "result": {
+        "id": "mi:igbt_valve",
+        "count": 4
+      },
+      "byproduct": false
+    }
+  ],
+  "conditions": {
+    "cleanliness": 2
+  },
+  "duration": 2400,
+  "energy": {
+    "medium": "mi:electric",
+    "power": 20000
+  }
+}

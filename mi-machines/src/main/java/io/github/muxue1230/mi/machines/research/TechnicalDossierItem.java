@@ -11,7 +11,7 @@ import net.minecraft.world.item.TooltipFlag;
 import java.util.List;
 
 /**
- * 技术资料（开发规格 v1 §4.5）：逆向工程实验室拆解下界之星写出来，带研究主题 {@code mi:research_topic}。
+ * 技术资料由逆向工程实验室实体验证通过后写出，带研究主题 {@code mi:research_topic}。
  * 是一批高科技配方的不消耗输入（像模具一样放在设施里）；在装配工位可以用纸、墨囊和高级控制板复印。
  */
 public class TechnicalDossierItem extends Item {

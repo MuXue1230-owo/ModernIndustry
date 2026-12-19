@@ -1,0 +1,134 @@
+package io.github.muxue1230.mi.machines.research;
+
+import java.util.List;
+
+/** Complete bounded virtual wiring. The code contains no sample, material, progress or reward. */
+public record Prototype(Subject subject, int code) {
+    public static final int RULES = 1;
+
+    public enum Subject {
+        CELL("high_density_cell", "battery_module", 7, 186624),
+        IGBT("igbt_module", "power_valve", 4, 84),
+        SPINDLE("five_axis_spindle", "milling_machine", 3, 324),
+        CPU("high_speed_processor", "integrated_circuit", 4, 168);
+
+        public final String id, sample;
+        public final int probes, combinations;
+
+        Subject(String id, String sample, int probes, int combinations) {
+            this.id = id;
+            this.sample = sample;
+            this.probes = probes;
+            this.combinations = combinations;
+        }
+
+        public List<Mode> modes() {
+            return this == CPU ? List.of(Mode.STANDARD, Mode.STRESS, Mode.ECO, Mode.STRESS_ECO)
+                    : List.of(Mode.STANDARD, Mode.ECO, Mode.FAST);
+        }
+
+        public Prototype original() {
+            return switch (this) {
+                case CELL, IGBT -> new Prototype(this, 0);
+                case SPINDLE -> of(this, 1, 1, 0, 0, 1, 1);
+                case CPU -> of(this, 0, 2, 0, 0, 0);
+            };
+        }
+
+        public int controls() {
+            return switch (this) {
+                case CELL -> 14; // Six cell types, six taps, two busbars.
+                case IGBT -> 4; // Two gaps, common driver, compensation.
+                case SPINDLE -> 6; // Clamps, route, lift, feed for both zones.
+                case CPU -> 5; // Pipeline, interval, queue, backpressure, forwarding.
+            };
+        }
+
+        public int options(int index) {
+            if (index < 0 || index >= controls()) throw new IllegalArgumentException("Control index");
+            return switch (this) {
+                case CELL -> index < 6 ? 3 : 2;
+                case IGBT -> index < 2 ? 6 : 2;
+                case SPINDLE -> index == 2 || index == 3 ? 2 : 3;
+                case CPU -> index == 1 ? 3 : index == 2 ? 7 : 2;
+            };
+        }
+    }
+
+    public enum Mode {
+        STANDARD("", 1), ECO("_eco", 3), FAST("_fast", 3), STRESS("_3", 1), STRESS_ECO("_3_eco", 3);
+
+        public final String suffix;
+        public final int sets;
+        Mode(String suffix, int sets) { this.suffix = suffix; this.sets = sets; }
+        public boolean pressure() { return this == STRESS || this == STRESS_ECO; }
+        public boolean economy() { return this == ECO || this == STRESS_ECO; }
+        public int bit() { return 1 << ordinal(); }
+        public int prerequisite() {
+            return switch (this) {
+                case STANDARD -> 0;
+                case STRESS_ECO -> STRESS.bit();
+                default -> STANDARD.bit();
+            };
+        }
+    }
+
+    public Prototype {
+        if (code < 0 || code >= subject.combinations) throw new IllegalArgumentException("Invalid prototype");
+    }
+
+    public static Prototype of(Subject subject, int... controls) {
+        if (controls.length != subject.controls()) throw new IllegalArgumentException("Wrong control count");
+        int code = 0;
+        for (int i = controls.length - 1; i >= 0; i--) {
+            int radix = subject.options(i);
+            if (controls[i] < 0 || controls[i] >= radix) throw new IllegalArgumentException("Invalid control");
+            code = code * radix + controls[i];
+        }
+        if (subject == Subject.IGBT) {
+            int pair = controls[2] == 1 ? controls[0] : 6 + controls[0] * 6 + controls[1];
+            code = 42 * controls[3] + pair;
+        }
+        return new Prototype(subject, code);
+    }
+
+    public int get(int index) {
+        int radix = subject.options(index);
+        if (subject == Subject.IGBT) {
+            int pair = code % 42;
+            return switch (index) {
+                case 0 -> pair < 6 ? pair : (pair - 6) / 6;
+                case 1 -> pair % 6;
+                case 2 -> pair < 6 ? 1 : 0;
+                default -> code / 42;
+            };
+        }
+        int n = code;
+        for (int i = 0; i < index; i++) n /= subject.options(i);
+        return n % radix;
+    }
+
+    public Prototype with(int index, int value) {
+        int[] controls = new int[subject.controls()];
+        for (int i = 0; i < controls.length; i++) controls[i] = get(i);
+        if (subject == Subject.IGBT && index == 1 && get(2) == 1) index = 0;
+        if (index < 0 || index >= controls.length) throw new IllegalArgumentException("Control index");
+        controls[index] = value;
+        return of(subject, controls);
+    }
+
+    public Prototype cycle(int index, int by) {
+        return with(index, Math.floorMod(get(index) + by, subject.options(index)));
+    }
+
+    public String share() { return "MI-LAB" + RULES + "/" + subject.id + "/" + code; }
+
+    public static Prototype parse(String text) {
+        if (text.length() > 80) throw new IllegalArgumentException("Invalid prototype");
+        var parts = text.strip().split("/", -1);
+        if (parts.length == 3 && parts[0].equals("MI-LAB" + RULES)) {
+            for (Subject s : Subject.values()) if (s.id.equals(parts[1])) return new Prototype(s, Integer.parseInt(parts[2]));
+        }
+        throw new IllegalArgumentException("Invalid prototype");
+    }
+}

@@ -187,6 +187,8 @@ def main():
     gap = sorted((targets & full.have) - auto.have)
     maint_errors, maint_hosts = check_maintenance(auto)
     mining_errors = check_mining(auto)
+    studies = sum(t.startswith("study:") for t in auto.have)
+    print(f"   研发原件 {studies} 项需手动验证，仅将产线复印的资料计入自动化产物")
     print(f"== 可自动化：第 4 轮能做的 {len(targets & full.have)} 项 MI 产物里，自动化做得出 {len(targets & auto.have)} 项")
     print(f"   做不出 {len(gap)} 项" + ("" if gap else "，通过"))
     for t in gap:

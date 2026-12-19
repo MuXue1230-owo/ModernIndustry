@@ -1,0 +1,15 @@
+{
+  "field": "automation",
+  "icon": "mi:high_speed_processor",
+  "unlocks": [
+    "mi:high_speed_processor",
+    "mi:risc_cpu_2"
+  ],
+  "sample": "mi:integrated_circuit",
+  "trial": {
+    "mi:silicon_wafer": 1,
+    "mi:integrated_circuit": 2,
+    "mi:gold_bonding_wire": 2
+  },
+  "requires": "mi:high_speed_processor"
+}

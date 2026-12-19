@@ -51,15 +51,43 @@
     },
     {
       "type": "patchouli:text",
-      "text": "$(li)Paper ×8 + Ink Sac ×1 + Advanced Control Board ×1 + Technical Dossier (Five-Axis Machining) (not consumed) ×1 → Technical Dossier ×1 (4 s, 4 kW electric)$(li)Paper ×8 + Ink Sac ×1 + Advanced Control Board ×1 + Technical Dossier (High-Density Energy Cell) (not consumed) ×1 → Technical Dossier ×1 (4 s, 4 kW electric)$(li)Paper ×8 + Ink Sac ×1 + Advanced Control Board ×1 + Technical Dossier (High-Speed Data Processor) "
+      "text": "$(li)Paper ×8 + Ink Sac ×1 + Advanced Control Board ×1 + Technical Dossier (Five-Axis Machining) (not consumed) ×1 → Technical Dossier ×1 (Five-Axis Machining) (4 s, 4 kW electric)$(li)Paper ×8 + Ink Sac ×1 + Advanced Control Board ×1 + Technical Dossier (Five-axis spindle · Economy) (not consumed) ×1 → Technical Dossier ×1 (Five-axis spindle · Economy) (4 s, 4 kW electric)"
     },
     {
       "type": "patchouli:text",
-      "text": "(not consumed) ×1 → Technical Dossier ×1 (4 s, 4 kW electric)$(li)Paper ×8 + Ink Sac ×1 + Advanced Control Board ×1 + Technical Dossier (High-Power IGBT Module) (not consumed) ×1 → Technical Dossier ×1 (4 s, 4 kW electric)$(li)Milling Machine ×1 + Bearing ×2 + Alloy Steel Gear ×2 + Advanced Control Board ×1 + Technical Dossier (Five-Axis Machining) (not consumed) ×1 → Five-Axis Spindle ×1 (4 s, 4 kW electric)"
+      "text": "$(li)Paper ×8 + Ink Sac ×1 + Advanced Control Board ×1 + Technical Dossier (Five-axis spindle · High throughput) (not consumed) ×1 → Technical Dossier ×1 (Five-axis spindle · High throughput) (4 s, 4 kW electric)$(li)Paper ×8 + Ink Sac ×1 + Advanced Control Board ×1 + Technical Dossier (High-Density Energy Cell) (not consumed) ×1 → Technical Dossier ×1 (High-Density Energy Cell) (4 s, 4 kW electric)"
     },
     {
       "type": "patchouli:text",
-      "text": "$(li)Battery Module ×1 + Nickel Plate ×2 + Graphite ×2 + Advanced Control Board ×1 + Technical Dossier (High-Density Energy Cell) (not consumed) ×1 → High-Density Battery Module ×1 (4 s, 4 kW electric)$(li)Motor Housing ×1 + Copper Coil ×2 + Machined Shaft ×1 + Bearing ×2 + Bolt ×4 → Motor Assembly ×1 (4 s, 4 kW electric)"
+      "text": "$(li)Paper ×8 + Ink Sac ×1 + Advanced Control Board ×1 + Technical Dossier (Energy cell · Economy) (not consumed) ×1 → Technical Dossier ×1 (Energy cell · Economy) (4 s, 4 kW electric)$(li)Paper ×8 + Ink Sac ×1 + Advanced Control Board ×1 + Technical Dossier (Energy cell · High throughput) (not consumed) ×1 → Technical Dossier ×1 (Energy cell · High throughput) (4 s, 4 kW electric)"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)Paper ×8 + Ink Sac ×1 + Advanced Control Board ×1 + Technical Dossier (Processor II) (not consumed) ×1 → Technical Dossier ×1 (Processor II) (4 s, 4 kW electric)$(li)Paper ×8 + Ink Sac ×1 + Advanced Control Board ×1 + Technical Dossier (Processor III) (not consumed) ×1 → Technical Dossier ×1 (Processor III) (4 s, 4 kW electric)"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)Paper ×8 + Ink Sac ×1 + Advanced Control Board ×1 + Technical Dossier (Processor III · Economy) (not consumed) ×1 → Technical Dossier ×1 (Processor III · Economy) (4 s, 4 kW electric)$(li)Paper ×8 + Ink Sac ×1 + Advanced Control Board ×1 + Technical Dossier (Processor II · Economy) (not consumed) ×1 → Technical Dossier ×1 (Processor II · Economy) (4 s, 4 kW electric)"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)Paper ×8 + Ink Sac ×1 + Advanced Control Board ×1 + Technical Dossier (High-Power IGBT Module) (not consumed) ×1 → Technical Dossier ×1 (High-Power IGBT Module) (4 s, 4 kW electric)$(li)Paper ×8 + Ink Sac ×1 + Advanced Control Board ×1 + Technical Dossier (High-power IGBT · Economy) (not consumed) ×1 → Technical Dossier ×1 (High-power IGBT · Economy) (4 s, 4 kW electric)"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)Paper ×8 + Ink Sac ×1 + Advanced Control Board ×1 + Technical Dossier (High-power IGBT · High throughput) (not consumed) ×1 → Technical Dossier ×1 (High-power IGBT · High throughput) (4 s, 4 kW electric)$(li)Milling Machine ×1 + Bearing ×2 + Alloy Steel Gear ×2 + Advanced Control Board ×1 + Technical Dossier (Five-Axis Machining) (not consumed) ×1 → Five-Axis Spindle ×1 (4 s, 4 kW electric)"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)Milling Machine ×4 + Bearing ×8 + Alloy Steel Gear ×7 + Advanced Control Board ×4 + Technical Dossier (Five-axis spindle · Economy) (not consumed) ×1 → Five-Axis Spindle ×4 (16 s, 4 kW electric)$(li)Milling Machine ×1 + Bearing ×2 + Alloy Steel Gear ×2 + Advanced Control Board ×1 + Technical Dossier (Five-axis spindle · High throughput) (not consumed) ×1 → Five-Axis Spindle ×1 (3.2 s, 5 kW electric)"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)Battery Module ×1 + Nickel Plate ×2 + Graphite ×2 + Advanced Control Board ×1 + Technical Dossier (High-Density Energy Cell) (not consumed) ×1 → High-Density Battery Module ×1 (4 s, 4 kW electric)$(li)Battery Module ×4 + Nickel Plate ×7 + Graphite ×8 + Advanced Control Board ×4 + Technical Dossier (Energy cell · Economy) (not consumed) ×1 → High-Density Battery Module ×4 (16 s, 4 kW electric)"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)Battery Module ×1 + Nickel Plate ×2 + Graphite ×2 + Advanced Control Board ×1 + Technical Dossier (Energy cell · High throughput) (not consumed) ×1 → High-Density Battery Module ×1 (3.2 s, 5 kW electric)$(li)Motor Housing ×1 + Copper Coil ×2 + Machined Shaft ×1 + Bearing ×2 + Bolt ×4 → Motor Assembly ×1 (4 s, 4 kW electric)"
     },
     {
       "type": "patchouli:text",

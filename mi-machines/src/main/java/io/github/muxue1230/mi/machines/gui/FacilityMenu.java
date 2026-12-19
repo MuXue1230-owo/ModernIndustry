@@ -6,6 +6,8 @@ import io.github.muxue1230.mi.api.multiblock.PortInfo;
 import io.github.muxue1230.mi.api.multiblock.PortRole;
 import io.github.muxue1230.mi.api.multiblock.StructureState;
 import io.github.muxue1230.mi.logistics.port.ItemPortBlockEntity;
+import io.github.muxue1230.mi.machines.logic.LabSession;
+import io.github.muxue1230.mi.machines.logic.ResearchLabLogic;
 import io.github.muxue1230.mi.multiblock.block.ControllerBlockEntity;
 import io.github.muxue1230.mi.platform.MiPlatform;
 import net.minecraft.core.BlockPos;
@@ -40,6 +42,9 @@ public class FacilityMenu extends AbstractContainerMenu implements SyncedMenu {
     private int selIn, selOut;
     private CompoundTag data = new CompoundTag();
     private int tick;
+    private final @Nullable LabSession lab;
+    private long lastRequest;
+    private int requests;
     private final GuiLayout layout;
 
     /** 客户端。 */
@@ -76,7 +81,13 @@ public class FacilityMenu extends AbstractContainerMenu implements SyncedMenu {
         this.pos = pos;
         this.be = be;
         this.player = inv.player instanceof ServerPlayer sp ? sp : null;
+        this.lab = be != null && be.logic() instanceof ResearchLabLogic logic ? new LabSession(be, logic) : null;
         if (be != null) collectPorts();
+        if (lab != null) {
+            // Open at the controller's own staging inventory, never a network-fed port.
+            selIn = Math.max(0, inPorts.size() - 1);
+            selOut = Math.max(0, outPorts.size() - 1);
+        }
         Container inC = be != null ? new PortSlotContainer(() -> pick(inPorts, selIn)) : new SimpleContainer(9);
         Container outC = be != null ? new PortSlotContainer(() -> pick(outPorts, selOut)) : new SimpleContainer(9);
         for (int r = 0; r < 3; r++) {
@@ -151,6 +162,21 @@ public class FacilityMenu extends AbstractContainerMenu implements SyncedMenu {
         return true;
     }
 
+    public void research(ServerPlayer sender, LabPayload packet) {
+        if (lab == null || player != sender || packet.containerId() != containerId || sender.containerMenu != this
+                || !packet.valid() || !stillValid(sender) || sender.isSpectator() || !sender.mayBuild()
+                || !sender.level().mayInteract(sender, pos)) return;
+        long now = sender.level().getGameTime();
+        if (lastRequest != now) {
+            requests = 0;
+            lastRequest = now;
+        }
+        if (++requests > 4) return;
+        lab.handle(packet);
+        tick = 0;
+        broadcastChanges();
+    }
+
     private static int cycle(int i, int d, int n) {
         return n <= 0 ? 0 : Math.floorMod(i + d, n);
     }
@@ -168,6 +194,7 @@ public class FacilityMenu extends AbstractContainerMenu implements SyncedMenu {
         tag.putInt("sel_out", selOut);
         var fs = io.github.muxue1230.mi.machines.logic.FacilityStorage.of(be.getLevel(), be.getBlockPos());
         tag.putBoolean("internal", fs != null && fs.hasItems());
+        if (lab != null && be.state() == StructureState.FORMED) tag.put("lab", lab.view());
         MiPlatform.get().sendToPlayer(player, new FacilitySyncPayload(containerId, tag));
     }
 
@@ -200,7 +227,9 @@ public class FacilityMenu extends AbstractContainerMenu implements SyncedMenu {
     @Override
     public boolean stillValid(Player p) {
         if (be == null) return true;
-        return !be.isRemoved() && p.distanceToSqr(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5) <= 64;
+        return !be.isRemoved() && be.getLevel() == p.level() && p.level().getBlockEntity(pos) == be
+                && (lab == null || be.state() == StructureState.FORMED)
+                && p.distanceToSqr(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5) <= 64;
     }
 
     /** 端口槽：没有对应端口时隐藏；出料口只能取不能放。 */

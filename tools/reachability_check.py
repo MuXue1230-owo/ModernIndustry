@@ -149,6 +149,9 @@ def ingredient_options(ing):
     if ing.get("type") == "neoforge:compound":
         return ingredient_options(ing.get("children", ing.get("ingredients", [])))
     if ing.get("type") == "neoforge:components":
+        topic = ing.get("components", {}).get("mi:research_topic")
+        if topic and ing.get("items") == "mi:technical_dossier":
+            return ["study:" + topic, "mi:technical_dossier@" + topic]
         items = ing["items"]
         ids = expand(items[1:], ITEM_TAGS) if isinstance(items, str) and items.startswith("#") else (
             [items] if isinstance(items, str) else items)
@@ -209,10 +212,23 @@ def read_recipes():
             outs = []
             for o in d.get("item_outputs", []):
                 r = o["result"]
-                outs.append(r["id"] + ("@ht" if r.get("components", {}).get("mi:heat_treatment") == 1 else ""))
+                components = r.get("components", {})
+                suffix = "@ht" if components.get("mi:heat_treatment") == 1 else ""
+                if "mi:research_topic" in components:
+                    suffix = "@" + components["mi:research_topic"]
+                outs.append(r["id"] + suffix)
             outs += ["fluid:" + f["fluid"] for f in d.get("fluid_outputs", [])]
             needs = [("process", d["process"], d)]
             recipes.append(Recipe(rid, inputs, outs, needs))
+    # 一次性的手动验证给出原件。只有生产线复印的副本计入可自动生产的物品。
+    for path in sorted(glob.glob(os.path.join(DATA, "mi", "mi", "research", "*.json"))):
+        d = load(path)
+        if "trial" not in d:
+            continue
+        topic = "mi:" + os.path.splitext(os.path.basename(path))[0]
+        inputs = [[i] for i in d["trial"]]
+        inputs += [["study:" + d["requires"]]] if "requires" in d else [["minecraft:nether_star"], [d["sample"]]]
+        recipes.append(Recipe("mi:study/" + topic[3:], inputs, ["study:" + topic], [("lab",)]))
     for out, inputs in VANILLA_RECIPES.items():
         recipes.append(Recipe("vanilla:" + out.split(":")[1], inputs, [out], []))
     recipes += alloy_charge_recipes()
@@ -444,6 +460,10 @@ class World:
             return False
         return True
 
+    def lab_ready(self):
+        return (self.electric() and self.built("reverse_engineering_lab")
+                and self.ok("mi:hepa_filter") and STRUCTURES["reverse_engineering_lab"]["logic"] == "mi:research_lab")
+
     def process_ok(self, proc, d):
         e = d.get("energy")
         es = e if isinstance(e, list) else ([e] if e else [])
@@ -509,6 +529,8 @@ class World:
                 for n in r.needs:
                     if n[0] == "furnace":
                         ok = self.ok("minecraft:furnace")
+                    elif n[0] == "lab":
+                        ok = self.lab_ready()
                     elif n[0] == "process":
                         ok = self.process_ok(n[1], n[2])
                     if not ok:
@@ -532,6 +554,8 @@ class World:
             for n in r.needs:
                 if n[0] == "process" and not self.process_ok(n[1], n[2]):
                     miss.append(f"设施（{n[1]}）")
+                if n[0] == "lab" and not self.lab_ready():
+                    miss.append("洁净逆向工程实验室")
                 if n[0] == "furnace" and not self.ok("minecraft:furnace"):
                     miss.append("熔炉")
             reasons.append(f"{r.id}: 缺 {', '.join(miss) or '?'}")

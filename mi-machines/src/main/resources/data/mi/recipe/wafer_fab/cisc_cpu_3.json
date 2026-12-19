@@ -31,7 +31,7 @@
         "type": "neoforge:components",
         "items": "mi:technical_dossier",
         "components": {
-          "mi:research_topic": "mi:high_speed_processor"
+          "mi:research_topic": "mi:high_speed_processor_3"
         }
       },
       "count": 1,

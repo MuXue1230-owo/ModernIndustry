@@ -188,7 +188,7 @@ public final class ResearchGameTests {
         h.succeed();
     }
 
-    /** 逆向工程实验室：缺分析模块不成型；三台齐全、两台过滤单元后开工，吃掉下界之星和样件。 */
+    /** 逆向工程实验室：缺分析模块不成型；三台齐全、两台过滤单元后等待玩家确认。 */
     @GameTest(template = TEMPLATE, timeoutTicks = 200)
     public static void reverseEngineeringLabStarts(GameTestHelper h) {
         BlockPos ctrl = new BlockPos(4, 1, 1);
@@ -205,7 +205,13 @@ public final class ResearchGameTests {
         form(h, be, "逆向工程实验室");
         in.setItem(0, new ItemStack(Items.NETHER_STAR, 1));
         in.setItem(1, new ItemStack(MiBlocks.BATTERY_MODULE.get().asItem(), 1));
-        h.succeedWhen(() -> check(h, in.count(s -> s.is(Items.NETHER_STAR)) == 0 && in.count(s -> s.is(MiBlocks.BATTERY_MODULE.get().asItem())) == 0,
-                "应开始分析（吃掉下界之星和电池模块），状态 " + reason(be)));
+        h.runAfterDelay(35, () -> {
+            check(h, in.count(s -> s.is(Items.NETHER_STAR)) == 1
+                    && in.count(s -> s.is(MiBlocks.BATTERY_MODULE.get().asItem())) == 1,
+                    "端口有材料时也不能自动拆样 " + reason(be));
+            check(h, h.getLevel().getRecipeManager().byKey(MiConstants.id("reverse_engineering/high_density_cell")).isEmpty(),
+                    "不得保留旧计时配方");
+            h.succeed();
+        });
     }
 }

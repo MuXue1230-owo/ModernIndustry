@@ -4,7 +4,9 @@ import com.google.gson.Gson;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import io.github.muxue1230.mi.core.MiCore;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.Items;
 import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.server.packs.resources.SimpleJsonResourceReloadListener;
 import net.minecraft.util.profiling.ProfilerFiller;
@@ -27,7 +29,16 @@ import java.util.Optional;
 public final class ResearchTopics extends SimpleJsonResourceReloadListener {
     public static final ResearchTopics INSTANCE = new ResearchTopics();
 
-    public record Topic(ResourceLocation id, String field, Optional<ResourceLocation> icon, List<ResourceLocation> unlocks) {}
+    public record Material(ResourceLocation item, int count) {}
+
+    public record Topic(ResourceLocation id, String field, Optional<ResourceLocation> icon, List<ResourceLocation> unlocks,
+                        Optional<ResourceLocation> sample, List<Material> trial) {}
+
+    private static ResourceLocation item(String key) {
+        ResourceLocation id = ResourceLocation.parse(key);
+        if (BuiltInRegistries.ITEM.get(id) == Items.AIR) throw new IllegalArgumentException("Unknown item " + id);
+        return id;
+    }
 
     private volatile Map<ResourceLocation, Topic> topics = Map.of();
 
@@ -48,7 +59,16 @@ public final class ResearchTopics extends SimpleJsonResourceReloadListener {
                     ResourceLocation u = ResourceLocation.tryParse(e.getAsString());
                     if (u != null) unlocks.add(u);
                 }
-                out.put(id, new Topic(id, field, icon, List.copyOf(unlocks)));
+                Optional<ResourceLocation> sample = o.has("sample") ? Optional.of(item(o.get("sample").getAsString())) : Optional.empty();
+                List<Material> trial = new java.util.ArrayList<>();
+                if (o.has("trial")) {
+                    for (var entry : o.getAsJsonObject("trial").entrySet()) {
+                        int count = entry.getValue().getAsBigDecimal().intValueExact();
+                        if (count < 1 || count > 21 || trial.size() >= 9) throw new IllegalArgumentException("Invalid trial kit");
+                        trial.add(new Material(item(entry.getKey()), count));
+                    }
+                }
+                out.put(id, new Topic(id, field, icon, List.copyOf(unlocks), sample, List.copyOf(trial)));
             } catch (RuntimeException e) {
                 MiCore.LOGGER.error("研究主题 {} 解析失败：{}", id, e.getMessage());
             }

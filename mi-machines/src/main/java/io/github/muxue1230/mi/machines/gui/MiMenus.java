@@ -30,6 +30,9 @@ public final class MiMenus {
                 menu.receiveFirmware(player, p);
         });
         MiPlatform.get().registerClientbound(ProgramTransferPayloads.ProgramChunkS2CPayload.TYPE, ProgramTransferPayloads.ProgramChunkS2CPayload.CODEC);
+        MiPlatform.get().registerServerbound(LabPayload.TYPE, LabPayload.CODEC, (p, player) -> {
+            if (player.containerMenu instanceof FacilityMenu m) m.research(player, p);
+        });
         MiPlatform.get().registerServerbound(DeviceTextPayload.TYPE, DeviceTextPayload.CODEC, (p, player) -> {
             if (player.containerMenu.containerId == p.containerId() && player.containerMenu instanceof DeviceMenu m) m.text(player, p.id(), p.text());
         });
