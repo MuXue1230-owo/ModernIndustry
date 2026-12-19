@@ -38,7 +38,15 @@ neoForge {
         }
         gameTestServer {
             type = 'gameTestServer'
-            systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
+            // A separate namespace keeps unrelated GameTests out of the idle and factory samples.
+            def soak = project.findProperty('mi_factory_ticks')
+            systemProperty 'neoforge.enabledGameTestNamespaces', soak == null ? project.mod_id : 'mi_soak'
+            if (soak != null) {
+                if (!(soak in ['24000', '240000'])) throw new GradleException('mi_factory_ticks must be 24000 or 240000')
+                gameDirectory = layout.buildDirectory.dir('factory-server')
+                systemProperty 'mi.factoryTicks', soak
+                systemProperty 'mi.factorySamples', layout.buildDirectory.dir('factory-test').get().asFile.absolutePath
+            }
             systemProperty 'mi.m6Fixtures', rootProject.file('mi-machines/src/test/resources/plc/m6').absolutePath
             if (project.hasProperty('record_m6')) {
                 systemProperty 'mi.recordM6', layout.buildDirectory.dir('m6-capture').get().asFile.absolutePath
@@ -320,7 +328,7 @@ tasks.named('jar', Jar) {
     }
     duplicatesStrategy = DuplicatesStrategy.EXCLUDE
     // 游戏内测试与性能基准只在开发环境跑，不进发布的 jar
-    exclude 'io/github/muxue1230/mi/neoforge/gametest/**'
+    exclude 'io/github/muxue1230/mi/neoforge/gametest/**', 'data/mi_soak/**'
     exclude 'io/github/muxue1230/mi/plc/cli/**'
 }
 
@@ -341,4 +349,16 @@ var generateModMetadata = tasks.register('generateModMetadata', ProcessResources
     into 'build/generated/sources/modMetadata'
 }
 sourceSets.main.resources.srcDir generateModMetadata
+
+if (project.hasProperty('mi_factory_ticks')) {
+    // The deposit coordinates are seed-based. A previous run's forced chunks and machines would
+    // contaminate the idle baseline. Only discard this task's disposable world and sample directory.
+    def resetFactoryTest = tasks.register('resetFactoryTest', Delete) {
+        delete layout.buildDirectory.dir('factory-server/world'), layout.buildDirectory.dir('factory-test')
+    }
+    tasks.named('runGameTestServer') { dependsOn resetFactoryTest }
+    tasks.named('processResources') {
+        from('src/main/resources/data/mi/structure/empty_9x9.nbt') { into 'data/mi_soak/structure' }
+    }
+}
 neoForge.ideSyncTask generateModMetadata

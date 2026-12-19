@@ -424,7 +424,11 @@ public final class LineNetworks {
             ElectricGridSolver.Result r = ElectricGridSolver.solve(deliverable, req);
             long delivered = 0;
             for (ElectricGridSolver.Allocation a : r.allocations()) {
-                if (a.granted() > 0) delivered += consumers.get(a.id()).accept(a.granted(), rpm);
+                // A full shaft port still rotates. Without the RPM update an idle, full buffer
+                // goes stale, and the first recipe can never start to draw from it.
+                if (a.granted() > 0 || (type.isShaft() && supply > 0)) {
+                    delivered += consumers.get(a.id()).accept(a.granted(), rpm);
+                }
             }
             long toTake = delivered + (delivered > 0 ? io.github.muxue1230.mi.api.unit.FixedMath.mulDiv(loss, delivered, Math.max(1, supply - loss)) : 0);
             for (EnergyEndpoint e : producers) {

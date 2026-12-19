@@ -578,7 +578,7 @@ public final class ProcessGameTests {
         ControllerBlockEntity be = build(helper, "jaw_crusher", ctrl, f, new int[0]);
         ItemPortBlockEntity in = place(helper, at(helper, ctrl, f, 0, 2, 1), MiLogistics.ITEM_INPUT_PORT.get(), ItemPortBlockEntity.class);
         ItemPortBlockEntity out = place(helper, at(helper, ctrl, f, 0, -1, 0), MiLogistics.ITEM_OUTPUT_PORT.get(), ItemPortBlockEntity.class);
-        place(helper, at(helper, ctrl, f, -1, -1, 1), MiPower.SHAFT_PORT.get(), EnergyPortBlockEntity.class);
+        var shaft = place(helper, at(helper, ctrl, f, -1, -1, 1), MiPower.SHAFT_PORT.get(), EnergyPortBlockEntity.class);
         check(helper, be.tryForm(null, true), "颚式破碎机应当成型：" + be.lastErrors());
         BlockPos shaftPos = at(helper, ctrl, f, -2, -1, 1);
         Direction.Axis axis = new Transform(f, false).apply(BlockPos.ZERO, 1, 0, 0).getX() != 0 ? Direction.Axis.X : Direction.Axis.Z;
@@ -587,7 +587,11 @@ public final class ProcessGameTests {
         put(helper, at(helper, ctrl, f, -3, -1, 2), MiPower.LV_CABLE.get().defaultBlockState());
         put(helper, at(helper, ctrl, f, -3, -1, 3), MiPower.LV_CABLE.get().defaultBlockState());
         put(helper, at(helper, ctrl, f, -3, -1, 4), MiPower.CREATIVE_GENERATOR.get().defaultBlockState());
-        in.setItem(0, new ItemStack(Items.RAW_IRON, 8));
+        // Leave the motor spinning at zero demand well past the port's stale-RPM timeout.
+        helper.runAfterDelay(160, () -> {
+            check(helper, shaft.demand() == 0 && shaft.rpm() > 0, "满缓冲轴口空转后应保持转速");
+            in.setItem(0, new ItemStack(Items.RAW_IRON, 8));
+        });
         helper.succeedWhen(() -> {
             int crushed = out.count(s -> s.is(MiItems.CRUSHED_IRON_ORE.get()));
             check(helper, crushed == 16, "电动机经传动轴带动破碎机，8 粗铁应出 16 碎铁矿，实际 " + crushed

@@ -85,6 +85,7 @@ public final class ScanBatch<T> implements AutoCloseable {
         final long started = System.nanoTime();
         volatile boolean exited;
         volatile long finished;
+        long workStart;
         T value;
         RuntimeException error;
         Status rejected;
@@ -97,7 +98,10 @@ public final class ScanBatch<T> implements AutoCloseable {
 
         @Override public void run() {
             try {
-                if (!cancel.get()) value = Objects.requireNonNull(job.work.run(cancel::get));
+                if (!cancel.get()) {
+                    workStart = System.nanoTime();
+                    value = Objects.requireNonNull(job.work.run(cancel::get));
+                }
             } catch (RuntimeException e) {
                 error = e;
             } finally {
@@ -192,6 +196,15 @@ public final class ScanBatch<T> implements AutoCloseable {
         }
 
         public boolean direct() { return direct; }
+
+        /** Wall time spent in completed jobs, summed across workers. Excludes time in the queue. */
+        public long executionNanos() {
+            long total = 0;
+            for (var job : jobs) {
+                if (job.exited && job.workStart != 0) total += job.finished - job.workStart;
+            }
+            return total;
+        }
 
         /** A single timed wait. Even a job that finishes while results are being collected must meet the original deadline. */
         public List<Result<T>> post() {

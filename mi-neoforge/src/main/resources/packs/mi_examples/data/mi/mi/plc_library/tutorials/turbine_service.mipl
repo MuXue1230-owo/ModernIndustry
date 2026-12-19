@@ -1,0 +1,21 @@
+#!MI-PLC 2
+#@name     蓄能供电期间检修燃气轮机
+#@author   Modern Industry
+#@license  CC0-1.0
+#@target   plc
+#@requires mi >= 0.4
+#@bind drive : mi:gas_turbine "四级燃气轮机"
+#@param LIMIT := 0.05 "检修阈值"
+
+SCAN 10
+IF drive.maint = 1 THEN
+    drive.run := 0;
+ELSIF drive.blades.remaining < LIMIT AND drive.blades.spares >= 16 THEN
+    drive.run := 0;
+    drive.blades.replace := 1;
+ELSIF drive.generator.remaining < LIMIT AND drive.generator.spares >= 8 THEN
+    drive.run := 0;
+    drive.generator.replace := 1;
+ELSE
+    drive.run := 1;
+END_IF;

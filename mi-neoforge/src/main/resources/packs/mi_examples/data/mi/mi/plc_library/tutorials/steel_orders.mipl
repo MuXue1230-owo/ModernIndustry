@@ -1,0 +1,45 @@
+#!MI-PLC 2
+#@name     钢板交付与电弧炉排产
+#@author   Modern Industry
+#@license  CC0-1.0
+#@target   central
+#@requires mi >= 0.4
+#@bind furnace : mi:electric_arc_furnace "海绵铁炼钢"
+#@bind stand : mi:rolling_stand "平辊机架"
+#@bind dock : * "成品库的库存传感器"
+#@param LEAD := 220 "提前开炉秒数"
+
+SCAN 20
+IF furnace.electrodes.remaining < 0.05 AND furnace.electrodes.spares >= 3 THEN
+    furnace.electrodes.replace := 1;
+END_IF;
+IF stand.roll.remaining < 0.05 AND stand.roll.spares >= 1 AND stand.holding = 0 THEN
+    stand.run := 0;
+    stand.roll.replace := 1;
+ELSIF stand.maint = 0 AND stand.roll.remaining >= 0.05 THEN
+    stand.run := 1;
+END_IF;
+
+orders := CALL("mi:order_count");
+IF waiting THEN
+    furnace.run := 0;
+    IF delivery.OK AND delivery.FINISHED THEN
+        committed := committed + shipment;
+        waiting := 0;
+    ELSIF delivery.ERR THEN
+        waiting := 0;
+    END_IF;
+ELSIF orders.COUNT > 0 THEN
+    head := CALL("mi:order_read", INDEX := 0);
+    stock := CALL("mi:inventory_count", DEVICE := "dock", ITEM := "mi:steel_plate");
+    IF head.OK AND stock.OK AND stock.COUNT >= committed + head.REMAIN AND head.REMAIN > 0 THEN
+        furnace.run := 0;
+        shipment := head.REMAIN;
+        delivery := CALL("mi:order_deliver", ID := head.ID, QTY := shipment);
+        waiting := 1;
+    ELSE
+        furnace.run := head.OK AND head.DEADLINE <= LEAD;
+    END_IF;
+ELSE
+    furnace.run := 0;
+END_IF;

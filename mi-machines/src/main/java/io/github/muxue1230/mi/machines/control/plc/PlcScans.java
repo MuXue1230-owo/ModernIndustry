@@ -19,6 +19,20 @@ public final class PlcScans {
 
     private PlcScans() {}
 
+    /** Optional level-thread telemetry. Pre is input capture; Post includes the shared barrier.
+     * Worker time is summed across completed jobs and can overlap the server tick. */
+    public record Sample(long preNanos, long executionNanos, long postNanos, long waitNanos,
+                         int jobs, int queued, int timeouts, int failed, boolean direct, long cycles) {}
+
+    public static AutoCloseable observe(ServerLevel level, java.util.function.Consumer<Sample> observer) {
+        if (!level.getServer().isSameThread()) throw new IllegalStateException("Level thread required");
+        var server = SERVERS.computeIfAbsent(level.getServer(), key -> new PlcScans());
+        var world = server.worlds.computeIfAbsent(level, key -> server.new World());
+        if (world.observer != null) throw new IllegalStateException("Already observing scans");
+        world.observer = Objects.requireNonNull(observer);
+        return () -> { if (world.observer == observer) world.observer = null; };
+    }
+
     public static void register() {
         var events = MiPlatform.get().events();
         events.onLevelTickStart(level -> {
@@ -92,10 +106,14 @@ public final class PlcScans {
         final List<PlcBlockEntity> active = new ArrayList<>();
         final Map<UUID, PlcBlockEntity.Prepared> scans = new HashMap<>();
         ScanBatch<PlcMachine.Scan>.Pending pending;
+        java.util.function.Consumer<Sample> observer;
+        long preNanos;
 
         void pre(ServerLevel level) {
             if (pending != null) cancel();
+            preNanos = 0;
             if (loaded.isEmpty()) return;
+            long start = observer == null ? 0 : System.nanoTime();
             active.clear();
             for (var plc : loaded) if (ticking(level, plc)) active.add(plc);
             active.sort(Comparator.comparing(PlcBlockEntity::chassisId));
@@ -112,12 +130,18 @@ public final class PlcScans {
                 }
                 jobs.add(scan.job());
             }
+            if (observer != null) preNanos = System.nanoTime() - start;
             if (!jobs.isEmpty()) pending = pool.pre(jobs);
         }
 
         void post(ServerLevel level) {
-            if (pending != null) {
-                for (var result : pending.post()) {
+            var probe = observer;
+            long start = probe == null ? 0 : System.nanoTime();
+            var batch = pending;
+            List<ScanBatch.Result<PlcMachine.Scan>> results = List.of();
+            if (batch != null) {
+                results = batch.post();
+                for (var result : results) {
                     var scan = scans.get(result.event().id());
                     var plc = scan.plc();
                     if (!result.exited().getAsBoolean()) quarantine.put(result.event().id(), result.exited());
@@ -128,6 +152,21 @@ public final class PlcScans {
             }
             for (var plc : active) if (ticking(level, plc)) plc.checkpoint();
             active.clear();
+            if (probe != null) {
+                long post = System.nanoTime() - start;
+                long wait = 0, cycles = 0;
+                int queued = 0, timeouts = 0, failed = 0;
+                for (var result : results) {
+                    var event = result.event();
+                    wait = Math.max(wait, event.waited());
+                    queued = Math.max(queued, event.queueDepth());
+                    if (event.status() == ScanBatch.Status.TIMEOUT) timeouts++;
+                    if (!result.success() || !result.value().success()) failed++;
+                    if (result.success()) cycles += result.value().cycles();
+                }
+                probe.accept(new Sample(preNanos, batch == null ? 0 : batch.executionNanos(), post, wait,
+                        results.size(), queued, timeouts, failed, batch == null || batch.direct(), cycles));
+            }
         }
 
         void cancel() {
