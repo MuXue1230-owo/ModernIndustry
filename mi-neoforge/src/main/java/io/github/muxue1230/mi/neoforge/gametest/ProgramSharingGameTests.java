@@ -192,4 +192,46 @@ public final class ProgramSharingGameTests {
         check(h, !meta.toString().contains("SCAN 10"), "程序库元数据同步包不得携带程序正文");
         h.succeed();
     }
+    @GameTest(template = TEMPLATE)
+    public static void cHeaderSourcesLinkOnceAndSurviveBinaryOnlyReboot(GameTestHelper h) {
+        var level = h.getLevel();
+        var headers = io.github.muxue1230.mi.machines.control.plc.PlcHeaders.INSTANCE;
+        String shared = "mi:control/hysteresis.h";
+        check(h, headers.files().containsKey(shared) && headers.index().contains(shared + " ")
+                && !headers.index().contains("static inline"), "头文件索引应只有名称和摘要");
+        var valvePos = h.absolutePos(new BlockPos(4, 2, 3));
+        put(h, valvePos, MiLogistics.VALVE.get().defaultBlockState());
+        var valve = (ValveBlock.ValveBlockEntity) level.getBlockEntity(valvePos);
+        valve.setLabel("west");
+        valve.setOpening(25);
+        put(h, h.absolutePos(new BlockPos(4, 2, 2)), MiControl.DATA_CABLE.get().defaultBlockState());
+        String source = """
+                #!MI-PLC 2
+                #@language c
+                #@target plc
+                #include <mi:control/hysteresis.h>
+                #include "plant.h"
+                static bool enabled;
+                void scan(void) {
+                    enabled = mi_hysteresis(enabled, mi_read("west.open"), 5.f, HIGH);
+                    mi_write("west.open", enabled ? 84.f : 0.f);
+                }
+                """;
+        String packed = new io.github.muxue1230.mi.plc.c.CProject(source, Map.of("plant.h", "#define HIGH 20.f")).pack();
+        var plc = PlcGameTests.plc(h, new BlockPos(4, 2, 1), packed);
+        plc.setRunning(false);
+        check(h, plc.step(level) && valve.opening() == 84, "本地阈值与共享回差控制应联动实际阀门 "
+                + valve.opening() + " " + plc.missing() + " " + plc.fault());
+        byte[] image = plc.installedImage();
+        check(h, !plc.writeProgramToRom(source) && plc.buildError().contains("plant.h")
+                && !plc.writeProgramToRom(packed.replace(shared, "other:missing.h"))
+                && plc.buildError().contains("other:missing.h"), "缺少头文件应报告具体名称");
+        check(h, java.util.Arrays.equals(plc.installedImage(), image) && plc.programSource().equals(packed),
+                "编译失败应保留上次成功的 ROM 和附件");
+        check(h, plc.installImage(image).isEmpty(), "安装独立 MIRM");
+        plc.loadWithComponents(plc.saveWithFullMetadata(level.registryAccess()), level.registryAccess());
+        valve.setOpening(4);
+        check(h, plc.programSource().isEmpty() && plc.step(level) && valve.opening() == 0, "无源码、无本地附件仍可冷启动");
+        h.succeed();
+    }
 }

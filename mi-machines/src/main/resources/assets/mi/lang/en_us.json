@@ -2130,5 +2130,18 @@
   "mi.lab.tool.0": "Sectioning",
   "mi.lab.tool.1": "Microscope",
   "mi.lab.tool.2": "Spectrometer",
-  "mi.lab.cost": "100 kJ to open, cleanliness 2"
+  "mi.lab.cost": "100 kJ to open, cleanliness 2",
+  "mi.plc.editor.tab_headers": "Headers",
+  "mi.plc.editor.refresh": "Refresh",
+  "mi.plc.editor.header_hint": "Drop .h files, then click Include.",
+  "mi.plc.editor.header_use": "Include",
+  "mi.plc.editor.header_view": "View",
+  "mi.plc.editor.header_copy": "Copy",
+  "mi.plc.editor.header_shared": "Server",
+  "mi.plc.editor.header_local": "Local",
+  "mi.plc.editor.header_builtin": "Built-in",
+  "mi.plc.editor.header_changed": "Server headers changed. List refreshed.",
+  "mi.plc.editor.header_attached": "%s attached. Building and sharing include local files.",
+  "mi.plc.editor.header_error": "Check .h names, UTF-8 encoding and package size.",
+  "mi.plc.editor.header_copied": "Header copied."
 }

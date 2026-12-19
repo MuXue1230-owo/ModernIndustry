@@ -816,7 +816,7 @@ public class PlcBlock extends Block implements EntityBlock {
                     }
                 }
                 byte[] image = text.isEmpty() ? new byte[0] : PlcToolchain.compile(cpu.hardware, language, text,
-                        IoCatalog.offline(), params, this::resolveLibrary).image();
+                        IoCatalog.offline(), params, this::resolveLibrary, PlcHeaders.INSTANCE.files()).image();
                 if (image.length > romCapacity()) {
                     romOverflowCost = image.length;
                     return reject("ROM_INSUFFICIENT " + image.length + " / " + romCapacity() + " B");
@@ -914,8 +914,8 @@ public class PlcBlock extends Block implements EntityBlock {
         /** Lazy, read-only source view for the circuit diagram. Never consulted by POST or scan. */
         public PlcProgram program() {
             if (diagramProgram == null) {
-                diagramProgram = !pkg.language().isEmpty() && (pkg.language().endsWith("_asm")
-                        || pkg.language().endsWith("asm")) ? PlcProgram.EMPTY : PlcProgram.parse(source, this::resolveLibrary);
+                diagramProgram = pkg.language().equals("c") || pkg.language().endsWith("asm")
+                        ? PlcProgram.EMPTY : PlcProgram.parse(source, this::resolveLibrary);
             }
             return diagramProgram;
         }

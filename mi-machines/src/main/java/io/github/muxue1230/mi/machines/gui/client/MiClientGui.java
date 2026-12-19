@@ -55,6 +55,8 @@ public final class MiClientGui {
             if (screen instanceof PlcEditorScreen editor) {
                 if (p.kind() == io.github.muxue1230.mi.machines.gui.ProgramTransferPayloads.S2C_SOURCE) editor.receiveSource(full);
                 else if (p.kind() == io.github.muxue1230.mi.machines.gui.ProgramTransferPayloads.S2C_LIBRARY_BODY) editor.receiveLibraryBody(full);
+                else if (p.kind() == io.github.muxue1230.mi.machines.gui.ProgramTransferPayloads.S2C_HEADERS) editor.receiveHeaders(full);
+                else if (p.kind() == io.github.muxue1230.mi.machines.gui.ProgramTransferPayloads.S2C_HEADER_BODY) editor.receiveHeader(full);
                 else if (p.kind() == io.github.muxue1230.mi.machines.gui.ProgramTransferPayloads.S2C_RESULT) editor.receiveResult(full);
             }
         });

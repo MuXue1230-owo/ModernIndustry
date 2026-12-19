@@ -92,12 +92,68 @@ final class RiscBackend extends AssemblyBackend {
         if (value instanceof Literal l) line("MOV " + reg + ", " + (l.bits() == 0 ? "R7" : "#" + l.bits()));
         else {
             Slot slot = (Slot) value;
-            line((slot.bytes() == 1 ? "LDRB " : "LDR ") + reg + ", " + address(slot));
+            line(read(slot.bytes(), slot.unsigned() || slot.type() == io.github.muxue1230.mi.plc.ir.Scalar.Type.BOOL) + reg + ", " + address(slot));
         }
     }
 
     private void store(Slot slot, String reg) {
-        line((slot.bytes() == 1 ? "STRB " : "STR ") + reg + ", " + address(slot));
+        line(write(slot.bytes()) + reg + ", " + address(slot));
+    }
+
+    private static String read(int width, boolean unsigned) {
+        return width == 4 ? "LDR " : width == 2 ? unsigned ? "LDRH " : "LDRSH " : unsigned ? "LDRB " : "LDRSB ";
+    }
+
+    private static String write(int width) {
+        return width == 4 ? "STR " : width == 2 ? "STRH " : "STRB ";
+    }
+
+    @Override void address(Address address) {
+        Slot s = address.object();
+        line("MOV R0, #" + s.offset());
+        if (s.space() == Space.FRAME) line("ADDA R0, R11, R0");
+        store(address.dst(), "R0");
+    }
+
+    private void below(int limit, String label) {
+        line("MOV R1, #" + limit);
+        if (target.bits() == 32) {
+            line("CMP R4, R1");
+            line("BCC " + label);
+        } else {
+            line("MOV R0, R4");
+            line("BL mi_ucmp32");
+            line("MOV.S R0, R0");
+            line("BMI " + label);
+        }
+    }
+
+    @Override void bounds(Bounds b) {
+        load("R4", b.index());
+        String ok = fresh();
+        below(b.count(), ok);
+        faultIndex();
+        mark(ok);
+    }
+
+    @Override void indirect(Indirect m) {
+        // C pointers may address RAM and retained data, never MMIO or code.
+        load("R4", m.pointer());
+        String ok = fresh(), bad = fresh();
+        below(Region.LOW_RAM.base, bad);
+        below(Region.NVRAM.end - m.width() + 1, ok);
+        below(Region.EXT_RAM.base, bad);
+        below(Region.EXT_RAM.end - m.width() + 1, ok);
+        mark(bad);
+        faultIndex();
+        mark(ok);
+        if (m.dst() == null) {
+            load("R0", m.src());
+            line(write(m.width()) + "R0, [R4]");
+        } else {
+            line(read(m.width(), m.unsigned()) + "R0, [R4]");
+            store(m.dst(), "R0");
+        }
     }
 
     @Override void jump(String label) { line("B " + label); }
@@ -210,8 +266,8 @@ final class RiscBackend extends AssemblyBackend {
 
     private void arithmetic(Op op) {
         if (target.bits() == 32) {
-            if (op == MOD) {
-                line("SDIV R2, R0, R1");
+            if (op == MOD || op == UMOD) {
+                line((op == MOD ? "SDIV" : "UDIV") + " R2, R0, R1");
                 line("MUL R2, R2, R1");
                 line("SUB R0, R0, R2");
             } else line((op == DIV ? "SDIV" : op.name()) + " R0, R0, R1");
@@ -220,6 +276,43 @@ final class RiscBackend extends AssemblyBackend {
         } else {
             wide.add(op);
             line("BL " + WideInteger.symbol(op));
+        }
+    }
+
+    private void logic(Compute op) {
+        String mnemonic = switch (op.op()) {
+            case AND -> "AND";
+            case OR -> "ORR";
+            default -> "EOR";
+        };
+        if (target.bits() == 32 || op.dst().type() == io.github.muxue1230.mi.plc.ir.Scalar.Type.BOOL) {
+            line(mnemonic + " R0, R0, R1");
+            return;
+        }
+        // Narrow ALUs operate one lane at a time. MOV shifts the full register container.
+        line("PUSH {R0}");
+        for (int lane = 0; lane < 32; lane += target.bits()) {
+            line(mnemonic + " R2, R0, R1");
+            line(write(target.busBytes()) + "R2, [SP, #" + lane / 8 + "]");
+            if (lane + target.bits() < 32) {
+                line("MOV R0, R0, LSR #" + target.bits());
+                line("MOV R1, R1, LSR #" + target.bits());
+            }
+        }
+        line("POP {R0}");
+    }
+
+    private void shift(Compute op) {
+        String kind = switch (op.op()) { case SHL -> "LSL"; case SAR -> "ASR"; default -> "LSR"; };
+        if (op.b() instanceof Literal l && l.bits() >= 0 && l.bits() < 32) {
+            if (l.bits() != 0) line("MOV R0, R0, " + kind + " #" + l.bits());
+        } else if (target.bits() == 32) {
+            line("MOV.S R2, R1, LSR #5");
+            line("SVC.NE #243");
+            line(kind + " R0, R0, R1");
+        } else {
+            wide.add(op.op());
+            line("BL " + WideInteger.symbol(op.op()));
         }
     }
 
@@ -239,12 +332,9 @@ final class RiscBackend extends AssemblyBackend {
                 line("MOV.S R0, R0" + (real ? ", LSL #1" : ""));
                 predicate(op.op() == NOT ? "EQ" : "NE");
             }
-            case AND, OR, XOR -> line(switch (op.op()) {
-                case AND -> "AND R0, R0, R1";
-                case OR -> "ORR R0, R0, R1";
-                default -> "EOR R0, R0, R1";
-            });
-            case ADD, SUB, MUL, DIV, MOD -> {
+            case AND, OR, XOR -> logic(op);
+            case SHL, SHR, SAR -> shift(op);
+            case ADD, SUB, MUL, DIV, MOD, UDIV, UMOD -> {
                 if (real) floating(SoftFloat.Op.valueOf("F" + op.op()));
                 else arithmetic(op.op());
             }

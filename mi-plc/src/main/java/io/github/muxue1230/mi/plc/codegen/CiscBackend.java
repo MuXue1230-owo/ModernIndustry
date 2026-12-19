@@ -1,6 +1,7 @@
 package io.github.muxue1230.mi.plc.codegen;
 
 import io.github.muxue1230.mi.plc.Target;
+import io.github.muxue1230.mi.plc.bus.Region;
 import io.github.muxue1230.mi.plc.ir.MiIr.*;
 
 import static io.github.muxue1230.mi.plc.ir.MiIr.Op.*;
@@ -71,10 +72,8 @@ final class CiscBackend extends AssemblyBackend {
     }
 
     private void load(Value v) {
-        if (v instanceof Slot s && s.bytes() == 1) {
-            line("MOV " + ax + ", 0");
-            line("MOV AL, " + address(s, 0));
-            if (narrow) line("MOV DX, 0");
+        if (v instanceof Slot s && s.bytes() < 4) {
+            readSmall(address(s, 0), s.bytes() == 2 && !narrow ? address(s, 1) : null, s.bytes(), s.unsigned() || s.type() == BOOL);
         } else {
             line("MOV " + ax + ", " + part(v, 0));
             if (narrow) line("MOV DX, " + part(v, 2));
@@ -82,8 +81,91 @@ final class CiscBackend extends AssemblyBackend {
     }
 
     private void store(Slot s) {
-        line("MOV " + address(s, 0) + ", " + (s.bytes() == 1 ? "AL" : ax));
+        line("MOV " + address(s, 0) + ", " + (s.bytes() < target.bits() / 8 ? "AL" : ax));
+        if (!narrow && s.bytes() == 2) line("MOV " + address(s, 1) + ", AH");
         if (narrow && s.bytes() == 4) line("MOV " + address(s, 2) + ", DX");
+    }
+
+    private void readSmall(String memory, String highByte, int width, boolean unsigned) {
+        line("MOV " + ax + ", 0");
+        line("MOV " + (width == 1 || highByte != null ? "AL" : ax) + ", " + memory);
+        if (highByte != null) line("MOV AH, " + highByte);
+        if (unsigned) {
+            if (narrow) line("MOV DX, 0");
+            return;
+        }
+        int shift = target.bits() - width * 8;
+        if (shift > 0) {
+            line("MOV " + cx + ", " + shift);
+            line("SHL " + ax + ", " + cx);
+            line("SAR " + ax + ", " + cx);
+        }
+        if (narrow) {
+            line("MOV DX, AX");
+            line("MOV CX, 15");
+            line("SAR DX, CX");
+        }
+    }
+
+    @Override void address(Address address) {
+        var slot = address.object();
+        if (slot.offset() > target.addressLimit()) throw issue("link.unreachable", Integer.toString(slot.offset()));
+        line("MOV " + ax + ", " + slot.offset());
+        if (slot.space() == Space.FRAME) line("ADD " + ax + ", " + bp);
+        if (narrow) line("MOV DX, 0");
+        store(address.dst());
+    }
+
+    @Override void bounds(Bounds b) {
+        load(b.index());
+        String fail = fresh(), valid = fresh();
+        if (narrow) {
+            line("CMP DX, 0");
+            line("JNE " + fail);
+        }
+        line("CMP " + ax + ", " + b.count());
+        line("JB " + valid);
+        mark(fail);
+        faultIndex();
+        mark(valid);
+    }
+
+    @Override void indirect(Indirect m) {
+        load(m.pointer());
+        String ok = fresh(), bad = fresh();
+        if (narrow) {
+            line("CMP DX, 0");
+            line("JNE " + bad);
+        }
+        line("CMP " + ax + ", " + Region.LOW_RAM.base);
+        line("JB " + bad);
+        line("CMP " + ax + ", " + (Region.NVRAM.end - m.width() + 1));
+        line("JB " + ok);
+        if (!narrow) {
+            line("CMP EAX, " + Region.EXT_RAM.base);
+            line("JB " + bad);
+            line("CMP EAX, " + (Region.EXT_RAM.end - m.width() + 1));
+            line("JB " + ok);
+        }
+        mark(bad);
+        faultIndex();
+        mark(ok);
+        if (m.dst() == null) {
+            line("PUSH " + ax);
+            load(m.src());
+            line("POP " + cx);
+            line("MOV [" + cx + "], " + (m.width() < target.bits() / 8 ? "AL" : ax));
+            if (!narrow && m.width() == 2) line("MOV [ECX+1], AH");
+            if (narrow && m.width() == 4) line("MOV [CX+2], DX");
+        } else {
+            line("MOV " + cx + ", " + ax);
+            if (m.width() != 4) readSmall("[" + cx + "]", !narrow && m.width() == 2 ? "[ECX+1]" : null, m.width(), m.unsigned());
+            else {
+                line("MOV " + ax + ", [" + cx + "]");
+                if (narrow) line("MOV DX, [CX+2]");
+            }
+            store(m.dst());
+        }
     }
 
     @Override void jump(String label) { line("JMP " + label); }
@@ -264,9 +346,10 @@ final class CiscBackend extends AssemblyBackend {
         }
         load(op.a());
         line("MOV ECX, " + part(op.b(), 0));
-        if (op.op() == MOD) line("MOV EDX, EAX");
-        line((op.op() == MUL ? "MUL" : "SDIV") + " EAX, ECX");
-        if (op.op() == MOD) {
+        boolean remainder = op.op() == MOD || op.op() == UMOD;
+        if (remainder) line("MOV EDX, EAX");
+        line((op.op() == MUL ? "MUL" : op.op() == DIV || op.op() == MOD ? "SDIV" : "UDIV") + " EAX, ECX");
+        if (remainder) {
             line("MUL EAX, ECX");
             line("SUB EDX, EAX");
             line("MOV EAX, EDX");
@@ -286,6 +369,7 @@ final class CiscBackend extends AssemblyBackend {
                 load(op.a());
                 String dest = op.b() instanceof Slot s && s.bytes() == 1 ? "AL" : ax;
                 line(op.op().name() + " " + dest + ", " + part(op.b(), 0));
+                if (narrow && op.dst().type() != BOOL) line(op.op().name() + " DX, " + part(op.b(), 2));
             }
             case LT, LE, GT, GE, EQ, NE -> compare(op, real);
             case NEG, ABS -> {
@@ -305,7 +389,20 @@ final class CiscBackend extends AssemblyBackend {
                     if (op.op() == ABS) mark(done);
                 }
             }
-            case ADD, SUB, MUL, DIV, MOD -> {
+            case SHL, SHR, SAR -> {
+                if (narrow) product(op);
+                else {
+                    load(op.a());
+                    line("MOV ECX, " + part(op.b(), 0));
+                    String valid = fresh();
+                    line("CMP ECX, 32");
+                    line("JB " + valid);
+                    faultIndex();
+                    mark(valid);
+                    line(op.op().name() + " EAX, ECX");
+                }
+            }
+            case ADD, SUB, MUL, DIV, MOD, UDIV, UMOD -> {
                 if (real) math(op, SoftFloat.Op.valueOf("F" + op.op()));
                 else if (op.op() == ADD || op.op() == SUB) {
                     load(op.a());

@@ -2130,5 +2130,18 @@
   "mi.lab.tool.0": "精密切片台",
   "mi.lab.tool.1": "显微观察台",
   "mi.lab.tool.2": "成分分析仪",
-  "mi.lab.cost": "拆样耗电 100 kJ，需洁净度 2"
+  "mi.lab.cost": "拆样耗电 100 kJ，需洁净度 2",
+  "mi.plc.editor.tab_headers": "头文件",
+  "mi.plc.editor.refresh": "刷新",
+  "mi.plc.editor.header_hint": "拖入 .h 添加附件，点引用插入 #include。",
+  "mi.plc.editor.header_use": "引用",
+  "mi.plc.editor.header_view": "查看",
+  "mi.plc.editor.header_copy": "复制",
+  "mi.plc.editor.header_shared": "服务器",
+  "mi.plc.editor.header_local": "本地",
+  "mi.plc.editor.header_builtin": "内置",
+  "mi.plc.editor.header_changed": "服务器头文件已变动，列表已刷新。",
+  "mi.plc.editor.header_attached": "已添加 %s 个本地头文件。烧录或分享时会附带文件内容。",
+  "mi.plc.editor.header_error": "导入失败。请检查 .h 文件名、UTF-8 编码和程序包大小。",
+  "mi.plc.editor.header_copied": "已复制头文件内容。"
 }

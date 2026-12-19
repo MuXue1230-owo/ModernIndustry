@@ -377,16 +377,61 @@ public final class DevGuiCheck {
                 System.out.println("[mi-guicheck] same ROM=" + java.util.Arrays.equals(editorImage, plc.installedImage())
                         + " source=" + plc.programSource().length() + " running=" + plc.running());
             });
-            case 282 -> mc.stop();
+            case 279 -> press(mc, "C");
+            case 285 -> {
+                try {
+                    var dir = java.nio.file.Files.createTempDirectory("mi-gui-");
+                    var file = dir.resolve("plant.h");
+                    try {
+                        java.nio.file.Files.writeString(file, "#define HIGH 20.f\n");
+                        mc.screen.onFilesDrop(java.util.List.of(file));
+                    } finally {
+                        java.nio.file.Files.deleteIfExists(file);
+                        java.nio.file.Files.deleteIfExists(dir);
+                    }
+                } catch (java.io.IOException ex) { throw new RuntimeException(ex); }
+            }
+            case 307 -> shot("editor_headers");
+            case 311 -> press(mc, Component.translatable("mi.plc.editor.header_use").getString());
+            case 316 -> press(mc, Component.translatable("mi.plc.editor.tab_headers").getString());
+            case 333 -> press(mc, Component.translatable("mi.plc.editor.header_view").getString(), 1);
+            case 351 -> shot("editor_header_view");
+            case 356 -> mc.screen.keyPressed(org.lwjgl.glfw.GLFW.GLFW_KEY_ESCAPE, 0, 0);
+            case 362 -> press(mc, Component.translatable("mi.plc.editor.header_use").getString(), 1);
+            case 368 -> {
+                for (var child : mc.screen.children()) {
+                    if (child instanceof net.minecraft.client.gui.components.MultiLineEditBox edit) {
+                        edit.setValue(edit.getValue().replace("void scan(void) {\n    \n}", """
+                                static bool running;
+                                void scan(void) {
+                                    float level = mi_read("tank.level");
+                                    running = mi_hysteresis(running, level, 5.f, HIGH);
+                                    mi_write_bool("pump.run", running);
+                                }"""));
+                    }
+                }
+            }
+            case 374 -> press(mc, Component.translatable("mi.plc.editor.build").getString());
+            case 395 -> shot("editor_c");
+            case 405 -> server((level, sp) -> {
+                var plc = (io.github.muxue1230.mi.machines.control.plc.PlcBlock.PlcBlockEntity) level.getBlockEntity(base);
+                var project = io.github.muxue1230.mi.plc.c.CProject.unpack(plc.programSource());
+                System.out.println("[mi-guicheck] C bytes=" + plc.romUsed() + " local=" + project.local().keySet()
+                        + " shared=" + project.source().contains("mi:control/hysteresis.h")
+                        + " program=" + project.source().contains("mi_hysteresis(") + " error=" + plc.buildError());
+            });
+            case 416 -> mc.stop();
             default -> {}
         }
     }
 
-    private static void press(Minecraft mc, String label) {
+    private static void press(Minecraft mc, String label) { press(mc, label, 0); }
+
+    private static void press(Minecraft mc, String label, int skip) {
         if (mc.screen != null) {
             for (var child : mc.screen.children()) {
                 if (child instanceof net.minecraft.client.gui.components.Button button && button.active && button.visible
-                        && label.equals(button.getMessage().getString())) {
+                        && label.equals(button.getMessage().getString()) && skip-- == 0) {
                     button.onPress();
                     return;
                 }

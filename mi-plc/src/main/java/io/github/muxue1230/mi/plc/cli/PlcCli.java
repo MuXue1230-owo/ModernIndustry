@@ -45,8 +45,9 @@ public final class PlcCli {
               world-check WORLD [--cpu MODEL]      Preview conversion of a closed world
               migrate WORLD -o NEW_WORLD           Upgrade a separate copy, never overwrite
             CPUs    risc_1  cisc_2  risc_2  cisc_3  risc_3
-            Inputs  --lang mixed|ld|fbd|sfc|st|basic|risc_asm|cisc_asm  --param NAME=VALUE
+            Inputs  --lang mixed|ld|fbd|sfc|st|c|basic|risc_asm|cisc_asm  --param NAME=VALUE
                     --lib NAME=PATH  --external NAME=PATH  --input NAME=VALUE  --scans N
+            C       -I INCLUDE_DIR  --header NAME=PATH  --pack DIR_OR_ZIP  --module FILE.mrasm|FILE.mcasm
             Machine --central  --rom BYTES  --ram BYTES  --nvram BYTES
             """;
     private final Options options = new Options();
@@ -87,6 +88,7 @@ public final class PlcCli {
 
     private void diagnostic(PlcDiagnostic d) {
         String file = d.source().isEmpty() || d.source().startsWith("program.") ? options.input().toString() : d.source();
+        if (options.headers.paths.containsKey(file)) file = options.headers.paths.get(file).toString();
         err.printf("%s:%d:%d: %s %s%n", file, d.line(), d.column(), d.code(), String.join(" ", d.arguments()));
     }
 
@@ -146,8 +148,14 @@ public final class PlcCli {
         if (action.equals("assemble")) return assemble(source, language);
         Map<Target.Isa, NativeProgram> programs = new EnumMap<>(Target.Isa.class);
         for (var model : options.models) {
+            List<ObjectFile> modules = new ArrayList<>();
+            for (Path path : options.modules) {
+                var asm = SourceLanguage.fromFile(path.toString());
+                if (!asm.assembly() || !asm.accepts(model.hardware)) throw new IllegalArgumentException("Wrong assembly target " + path);
+                modules.add(Assembler.assemble(model.hardware, path.getFileName().toString(), Options.source(path)));
+            }
             var build = PlcToolchain.compile(model.hardware, language, source,
-                    IoCatalog.offline(), options.parameters, options.libraries::get);
+                    IoCatalog.offline(), options.parameters, options.libraries::get, options.headers.sources, modules);
             if (build.ir() != null) build.ir().warnings().forEach(this::diagnostic);
             programs.put(model.hardware.isa(), build);
             if (action.equals("ir")) {
@@ -176,7 +184,11 @@ public final class PlcCli {
             if (options.listing != null) options.checkPath(options.listing, first.linked().target().isa().sourceExtension);
             if (options.map != null) options.checkPath(options.map, "map");
             if (options.listing != null) Options.save(options.listing, first.assembly().getBytes(UTF_8));
-            if (options.map != null) Options.save(options.map, first.linked().map().getBytes(UTF_8));
+            if (options.map != null) {
+                var report = new StringBuilder(first.linked().map());
+                first.headers().forEach((name, digest) -> report.append("\nHEADER ").append(name).append(' ').append(digest));
+                Options.save(options.map, report.toString().getBytes(UTF_8));
+            }
             Options.save(file, image);
             out.println(file);
         }

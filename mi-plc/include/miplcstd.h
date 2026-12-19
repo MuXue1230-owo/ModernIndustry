@@ -1,0 +1,91 @@
+#ifndef MIPLCSTD_H
+#define MIPLCSTD_H
+#include <stdint.h>
+#include <stdbool.h>
+
+/* A program has one void scan(void) or int main(void) entry. The controller
+ * calls it once per scan. Static storage persists until STOP/reset or power loss.
+ * Use MI_RETAIN on globals backed by a fitted EEPROM/FRAM. */
+#define MI_RETAIN __mi_retain
+#define MI_SCAN(ticks) __mi_scan(ticks)
+
+/* A point is a string literal such as "rig.FLOODED" or "drain.RUN".
+ * Reads see the scan snapshot. Writes update the output shadow table. */
+bool  mi_valid(const char *point);
+float mi_read(const char *point);
+int   mi_read_i32(const char *point);
+bool  mi_read_bool(const char *point);
+void  mi_write(const char *point, float value);
+void  mi_write_i32(const char *point, int value);
+void  mi_write_bool(const char *point, bool value);
+int   mi_scan_ticks(void);
+
+typedef struct {
+    int elapsed;
+    bool active;
+} mi_timer;
+
+typedef struct {
+    bool previous;
+} mi_edge;
+
+typedef struct {
+    float sum;
+    float previous;
+    bool initialized;
+} mi_pid_state;
+
+static inline float mi_clamp(float x, float low, float high) {
+    return x < low ? low : (x > high ? high : x);
+}
+
+static inline bool mi_rising(mi_edge *edge, bool input) {
+    bool pulse = input && !edge->previous;
+    edge->previous = input;
+    return pulse;
+}
+
+static inline bool mi_falling(mi_edge *edge, bool input) {
+    bool pulse = !input && edge->previous;
+    edge->previous = input;
+    return pulse;
+}
+
+/* Call once per scan. Presets are in game ticks. */
+static inline bool mi_ton(mi_timer *timer, bool input, int preset) {
+    if (!input) timer->elapsed = 0;
+    else if (timer->elapsed < preset) {
+        int remaining = preset - timer->elapsed;
+        timer->elapsed += remaining < mi_scan_ticks() ? remaining : mi_scan_ticks();
+    }
+    timer->active = input && timer->elapsed >= preset;
+    return timer->active;
+}
+
+static inline bool mi_tof(mi_timer *timer, bool input, int preset) {
+    if (input) {
+        timer->elapsed = 0;
+        timer->active = true;
+    } else if (timer->active) {
+        int remaining = preset - timer->elapsed;
+        if (remaining > 0) timer->elapsed += remaining < mi_scan_ticks() ? remaining : mi_scan_ticks();
+        timer->active = timer->elapsed < preset;
+    }
+    return timer->active;
+}
+
+/* Time in seconds. Freeze the integral while saturation would increase. */
+static inline float mi_pid(mi_pid_state *state, float setpoint, float actual,
+                           float kp, float ki, float kd, float low, float high) {
+    float dt = mi_scan_ticks() * 0.05f;
+    float e = setpoint - actual;
+    float delta = state->initialized ? (e - state->previous) / dt : 0.0f;
+    float next = state->sum + ki * e * dt;
+    float out = kp * e + next + kd * delta;
+    if (!((out > high && e > 0) || (out < low && e < 0))) state->sum = next;
+    state->previous = e;
+    state->initialized = true;
+    return mi_clamp(out, low, high);
+}
+
+#endif

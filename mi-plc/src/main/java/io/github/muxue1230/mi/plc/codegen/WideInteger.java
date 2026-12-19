@@ -25,7 +25,8 @@ final class WideInteger {
             w.enter(true);
             switch (op) {
                 case MUL -> product(w);
-                case DIV, MOD -> divide(w, op == Op.MOD);
+                case DIV, MOD, UDIV, UMOD -> divide(w, op == Op.MOD || op == Op.UMOD, op == Op.DIV || op == Op.MOD);
+                case SHL, SHR, SAR -> shift(w, op);
                 default -> throw new IllegalArgumentException(op.name());
             }
             w.finish();
@@ -58,13 +59,34 @@ final class WideInteger {
         w.mark(nonnegative);
     }
 
-    private static void divide(WordAssembly w, boolean mod) {
+    private static void shift(WordAssembly w, Op op) {
+        String ok = w.label(), loop = w.label(), end = w.label();
+        w.branch(B, LO, 32, ok);
+        w.fault(0xf3);
+        w.mark(ok);
+        w.branch(B, EQ, 0, end);
+        w.mark(loop);
+        if (op == Op.SAR) {
+            String positive = w.label();
+            w.copy(M, A);
+            w.shift(A, A, -1);
+            w.branch(M, GE, 0, positive);
+            w.add(A, Integer.MIN_VALUE);
+            w.mark(positive);
+        } else w.shift(A, A, op == Op.SHL ? 1 : -1);
+        w.countDown(B, loop);
+        w.mark(end);
+    }
+
+    private static void divide(WordAssembly w, boolean mod, boolean signed) {
         String ok = w.label(), loop = w.label(), zero = w.label(), skip = w.label(), finish = w.label();
         w.branch(B, NE, 0, ok);
         w.fault(0xf1);
         w.mark(ok);
-        magnitude(w, A, S);
-        magnitude(w, B, T);
+        if (signed) {
+            magnitude(w, A, S);
+            magnitude(w, B, T);
+        }
         w.set(M, 0);
         w.set(P, 32);
         w.mark(loop);
@@ -78,6 +100,10 @@ final class WideInteger {
         w.add(A, 1);
         w.mark(skip);
         w.countDown(P, loop);
+        if (!signed) {
+            if (mod) w.copy(A, M);
+            return;
+        }
         if (mod) {
             w.copy(A, M);
             w.branch(S, EQ, 0, finish);

@@ -218,7 +218,7 @@ Windows 控制台需要先设 `PYTHONIOENCODING=utf-8`。改数值时改脚本�
 
 ## 可编程控制器
 
-给**可编程控制器**装好 CPU、ROM 和 RAM。编辑器支持混写 LD、FBD、SFC、ST，也可选 RISC ASM 或 CISC ASM。按 Ctrl+S 把程序编译成二进制镜像并烧录到 ROM。[排水联锁与 CPU 选型](docs/plc.md)介绍了接线、单步和镜像导入。
+给**可编程控制器**装好 CPU、ROM 和 RAM。编辑器支持混写 LD、FBD、SFC、ST，也可选 [C 和共享头文件](docs/plc.md#用-c-编写控制程序)、RISC ASM 或 CISC ASM。按 Ctrl+S 把程序编译成二进制镜像并烧录到 ROM。[排水联锁与 CPU 选型](docs/plc.md)介绍了接线、单步和镜像导入。
 
 ```
 SCAN 4                                         # 扫描周期 1–20 tick

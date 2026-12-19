@@ -14,6 +14,41 @@ drain.RUN := rig.FLOODED <> 0
 - **泵已启动却不出水**　检查供电、吸水面、出水方向和管路。启动命令只控制开关。
 - **不想写文本逻辑**　[手册](manual.md#可编程控制器t4)里有触点自锁、延时、PID 和分步进料示例。
 
+## 用 C 编写控制程序
+
+在 PLC 或工厂中控的编辑器选 **C**，保留自动生成的包头。每到一次扫描，控制器就调用一次 `scan`。下面的联锁每 2 刻检查一次，连续涌水 10 刻才开泵。涌水消失或测点断开时，输出关闭并清零延时。
+
+```c
+#include <miplcstd.h>
+MI_SCAN(2);
+static mi_timer delay;
+
+void scan(void) {
+    bool wet = mi_valid("rig.FLOODED") && mi_read_bool("rig.FLOODED");
+    mi_write_bool("drain.RUN", mi_ton(&delay, wet, 10));
+}
+```
+
+测点名写成字符串常量，点号前是设备标签或绑定别名。输入在扫描开始时采样，输出在本轮成功后提交。状态要跨扫描保留时用全局变量或 `static`，需要掉电保持时再选用 `MI_RETAIN` 和存储芯片。基础控制器仍用规则语言。
+
+| 想实现的行为 | [miplcstd.h](../mi-plc/include/miplcstd.h) 里的函数 |
+|---|---|
+| 检查测点能否读取 | `mi_valid` |
+| 读取或写入数值 | 浮点用 `mi_read` / `mi_write`，整数用 `mi_read_i32` / `mi_write_i32`，开关用 `mi_read_bool` / `mi_write_bool` |
+| 接通或断开后延时 | `mi_ton`、`mi_tof`，预设值按游戏刻计算 |
+| 只在开关变化时触发一次 | `mi_rising`、`mi_falling`，每个信号使用独立的 `mi_edge` |
+| 调节连续输出 | `mi_clamp` 限幅，`mi_pid` 使用独立的 `mi_pid_state` |
+
+### 共用头文件
+
+点「头文件」查看可用文件和内容。点「引用」把 `#include` 插入源码。可以用[回差控制示例](../mi-plc/examples/tank.c)试试，液位达到上限开泵，降到下限关泵，在两者之间保持原状态。将示例的 `tank.LEVEL` 换成自己的读数。
+
+- **个人参数**　把 [plant.h](../mi-plc/examples/include/plant.h) 等 UTF-8 文件拖进编辑器，再引用 `#include "plant.h"`。重新拖入同名文件可更新附件。烧录、复制程序包和生成分享码时会带上本地附件，分享前可点 × 移除不用的文件。只想分发运行版本时，导出 `.mirm`。
+- **服务器共用**　把文件放进世界数据包的 `data/factory/mi/plc_include/pumps.h`，执行 `/reload` 并在编辑器刷新，用 `#include <factory:pumps.h>` 引用。可按需更换 `factory` 命名空间。玩家都能查看共享源码。子目录也可用，游戏内自带的例子是 `<mi:control/hysteresis.h>`。
+- **更新和迁移**　数据包变化在下次编译时生效。搬运可编辑程序时，目标服务器也要提供用到的共享头文件。缺库会停止本次编译，保留原 ROM。已烧录镜像可以独立运行。
+
+单份头文件上限 32 KiB，服务器和本地各最多 64 个文件、合计各 128 KiB。游戏内的源码和编码后的本地附件合用 32,000 字符。更多用法见[离线编译和 C 接口](../mi-plc/README.md#编译-c-程序)。
+
 ## 保存和搬运程序
 
 | 想做什么 | 在编辑器里怎么做 |

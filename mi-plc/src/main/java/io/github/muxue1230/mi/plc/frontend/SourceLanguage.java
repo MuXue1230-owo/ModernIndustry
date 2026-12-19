@@ -7,7 +7,7 @@ import java.util.Locale;
 /** The language identifies the source entry point. The chassis and CPU are selected separately. */
 public enum SourceLanguage {
     MIXED("mipl", null), LADDER("ld", null), FBD("fbd", null), SFC("sfc", null), ST("st", null),
-    BASIC("rules", null), RISC_ASM("mrasm", Target.Isa.RISC), CISC_ASM("mcasm", Target.Isa.CISC);
+    BASIC("rules", null), RISC_ASM("mrasm", Target.Isa.RISC), CISC_ASM("mcasm", Target.Isa.CISC), C("c", null);
 
     private final String extension;
     private final Target.Isa isa;

@@ -6,19 +6,19 @@
   "pages": [
     {
       "type": "patchouli:text",
-      "text": "Install a CPU, program ROM and data RAM in the $(l)programmable controller$(). Enter a program on the screen or right-click with a book and quill. You can mix ladder diagrams, function blocks, sequential function charts and structured text. For assembly, select RISC ASM or CISC ASM to match your CPU. "
+      "text": "Install a CPU, program ROM and data RAM in the $(l)programmable controller$(). Enter a program on the screen or right-click with a book and quill. You can mix ladder diagrams, function blocks, sequential function charts and structured text. For C, select C and include $(2)miplcstd.h$(). Open $(l)Headers$() "
     },
     {
       "type": "patchouli:text",
-      "text": "Press Ctrl+S to build and install the program. $(l)Export ROM$() saves the installed binary in the game's $(2)mi-plc$() folder. Drop one $(2).mirm$() file into the editor and select $(l)Burn ROM$() to replace the image and source, leaving the PLC stopped. Back up your source first.$(br2)To keep a counter through a power cut, fit a backplane in BP and insert FRAM in N1. Declare the counter with $(2)VAR RETAIN$(). "
+      "text": "to browse server libraries or drag a local $(2).h$() into the editor. Local headers travel with your editable source. For assembly, select RISC ASM or CISC ASM to match your CPU. Press Ctrl+S to build and install the program. $(l)Export ROM$() saves the installed binary in the game's $(2)mi-plc$() folder. Drop one $(2).mirm$() file into the editor and select $(l)Burn ROM$() to replace the image and source, leaving the PLC stopped. Back up your source first."
     },
     {
       "type": "patchouli:text",
-      "text": "FRAM saves every successful scan. EEPROM checks for changes every 20 powered ticks. The four N slots share an 8 KiB limit. A charged UPS keeps ordinary RAM alive during short outages. Above 85 °C the cycle budget halves. Above 105 °C the PLC stops. Cool it down and restart it manually.$(br2)$(2)SCAN 4  # scan period 1–20 ticks$(br)([start] | [running]) "
+      "text": "To keep a counter through a power cut, fit a backplane in BP and insert FRAM in N1. Declare the counter with $(2)VAR RETAIN$(). FRAM saves every successful scan. EEPROM checks for changes every 20 powered ticks. The four N slots share an 8 KiB limit. A charged UPS keeps ordinary RAM alive during short outages. Above 85 °C the cycle budget halves. Above 105 °C the PLC stops. Cool it down and restart it manually."
     },
     {
       "type": "patchouli:text",
-      "text": "[/stop] [/fault.Q] -> (running) (pump.run)  # ladder: seal-in$(br)[tank.level < 1000] -> {TON refill_delay PT := 5s}  # power flow into a timer$(br)[refill_delay.Q] -> (S refill) (inlet_valve.open := 100)$(br)temp_ctl := PID(PV := boiler, SP := 300, KP := 2, KI := 0.1) "
+      "text": "$(2)SCAN 4  # scan period 1–20 ticks$(br)([start] | [running]) [/stop] [/fault.Q] -> (running) (pump.run)  # ladder: seal-in$(br)[tank.level < 1000] -> {TON refill_delay PT := 5s}  # power flow into a timer$(br)[refill_delay.Q] -> (S refill) (inlet_valve.open := 100)$(br)temp_ctl := PID(PV := boiler, SP := 300, KP := 2, KI := 0.1) "
     },
     {
       "type": "patchouli:text",

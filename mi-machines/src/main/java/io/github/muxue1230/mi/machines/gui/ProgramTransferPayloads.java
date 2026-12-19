@@ -32,12 +32,16 @@ public final class ProgramTransferPayloads {
     public static final byte C2S_INSTALL = 5;
     public static final byte C2S_EXPORT = 6;
     public static final byte C2S_LIBRARY = 7;
+    public static final byte C2S_HEADERS = 8;
+    public static final byte C2S_HEADER_BODY = 9;
 
     /** S2C kind 常量。 */
     public static final byte S2C_SOURCE = 0;
     public static final byte S2C_LIBRARY_BODY = 1;
     public static final byte S2C_LIBRARY_META = 2;
     public static final byte S2C_RESULT = 3;
+    public static final byte S2C_HEADERS = 4;
+    public static final byte S2C_HEADER_BODY = 5;
 
     private static final AtomicInteger NEXT_ID = new AtomicInteger(1);
 

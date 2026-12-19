@@ -37,7 +37,7 @@ import java.util.Set;
  * </ul>
  */
 public class PlcEditorScreen extends Screen {
-    private enum Tab { CODE, BINDINGS, LIBRARY }
+    private enum Tab { CODE, BINDINGS, LIBRARY, HEADERS }
 
     private final DeviceScreen parent;
     private Tab tab = Tab.CODE;
@@ -127,7 +127,12 @@ public class PlcEditorScreen extends Screen {
 
     public void receiveSource(String full) {
         if (sourceLoaded || full == null || full.length() > ProgramCardItem.MAX_LENGTH) return;
-        sourceText = full;
+        try {
+            sourceText = headers.load(full);
+        } catch (IllegalArgumentException invalid) {
+            sourceText = full;
+            setStatus(invalid.getMessage(), 0xFFFF7777);
+        }
         sourceLoaded = true;
         syncDraftsFromMeta();
         rebuildWidgets();
@@ -179,9 +184,9 @@ public class PlcEditorScreen extends Screen {
         if (!sourceLoaded || pendingImage != null || saving) return;
         try {
             String decoded = ProgramPackage.decodeClipboard(raw);
-            this.sourceText = decoded;
+            this.sourceText = headers.load(decoded);
             this.sourceLoaded = true;
-            if (editor != null) editor.setValue(decoded);
+            if (editor != null) editor.setValue(sourceText);
             ProgramPackage pkg = ProgramPackage.parse(decoded);
             draftBindings.clear();
             draftBindings.putAll(ProgramPackage.autoMatch(pkg.binds(), networkDevices()));
@@ -225,26 +230,33 @@ public class PlcEditorScreen extends Screen {
         addToolButton(x + w - 44, top, 44, Component.translatable("gui.back"), this::onClose);
         int row = top + 19;
         bx = x;
+        int tabs = basic() ? 3 : 4;
+        int tabWidth = Math.min(56, (w - (basic() ? 76 : 106)) / tabs - 3);
         for (Tab page : Tab.values()) {
+            if (basic() && page == Tab.HEADERS) continue;
             String key = switch (page) {
                 case CODE -> "tab_code";
                 case BINDINGS -> "tab_binds";
                 case LIBRARY -> "tab_library";
+                case HEADERS -> "tab_headers";
             };
+            int size = page == Tab.CODE && !basic() && w < 350 ? tabWidth - 13 : tabWidth;
             var button = addRenderableWidget(Button.builder(Component.translatable("mi.plc.editor." + key),
                     b -> {
                         saveCurrentEdit();
                         this.page = 0;
+                        headers.close();
                         tab = page;
+                        if (page == Tab.HEADERS) requestHeaders();
                         rebuildWidgets();
-                    }).bounds(bx, row, 56, 16).build());
+                    }).bounds(bx, row, size, 16).build());
             button.active = tab != page && pendingImage == null;
-            bx += 59;
+            bx += size + 3;
         }
         if (basic()) {
             addToolButton(x + w - 70, row, 70, Component.translatable("mi.plc.editor.export"), this::exportImage);
         } else {
-            int actionWidth = Math.min(70, (w - 180) / 2);
+            int actionWidth = Math.min(70, (x + w - bx - 3) / 2);
             addToolButton(x + w - 2 * actionWidth - 3, row, actionWidth, Component.translatable(
                     pendingImage == null ? "mi.plc.editor.export" : "gui.cancel"), this::exportOrCancel);
             addToolButton(x + w - actionWidth, row, actionWidth, Component.translatable(
@@ -303,6 +315,8 @@ public class PlcEditorScreen extends Screen {
                 collectParamBoxes();
                 saveAll();
             }).bounds(x, Math.min(ry + 6, bodyY + bodyH - 18), 110, 16).build());
+        } else if (tab == Tab.HEADERS) {
+            headerWidgets(x, bodyY, w, bodyH);
         } else if (tab == Tab.LIBRARY) {
             if (!libraryRequested) {
                 libraryRequested = true;
@@ -321,6 +335,103 @@ public class PlcEditorScreen extends Screen {
                 }).bounds(x + w - 58, ry, 56, 16).build());
                 ry += 20;
             }
+        }
+    }
+
+    private final PlcHeaderDraft headers = new PlcHeaderDraft();
+
+    private void requestHeaders() {
+        headers.close();
+        ProgramTransferPayloads.sendToServer(parent.getMenu().containerId, ProgramTransferPayloads.C2S_HEADERS, "");
+    }
+
+    public void receiveHeaders(String index) {
+        headers.server(index);
+        if (tab == Tab.HEADERS) rebuildWidgets();
+    }
+
+    public void receiveHeader(String body) {
+        if (tab != Tab.HEADERS || headers.viewing == null) return;
+        if (!headers.receive(body)) {
+            setStatus(Component.translatable("mi.plc.editor.header_changed").getString(), 0xFFFFAA55);
+            requestHeaders();
+        }
+        rebuildWidgets();
+    }
+
+    private void headerWidgets(int x, int y, int w, int h) {
+        if (headers.viewing != null) {
+            addToolButton(x, y, 47, Component.translatable("gui.back"), () -> {
+                headers.close();
+                rebuildWidgets();
+            });
+            if (headers.preview == null) return;
+            addToolButton(x + w - 50, y, 50, Component.translatable("mi.plc.editor.header_copy"), () -> {
+                minecraft.keyboardHandler.setClipboard(headers.preview);
+                setStatus(Component.translatable("mi.plc.editor.header_copied").getString(), 0xFF55FF55);
+            });
+            var view = new CodeBox(font, x, y + 21, w, h - 21, Component.empty());
+            view.setCharacterLimit(io.github.muxue1230.mi.plc.c.CHeaders.MAX_FILE);
+            view.setValue(headers.preview);
+            view.active = false;
+            addRenderableWidget(view);
+            return;
+        }
+        addToolButton(x + w - 53, y, 53, Component.translatable("mi.plc.editor.refresh"), this::requestHeaders);
+        paginate(x, y + 20, w, h - 20, headers.entries().size());
+        int row = y + 23;
+        for (var entry : headers.entries().subList(pageStart, pageEnd)) {
+            var include = addRenderableWidget(Button.builder(Component.translatable("mi.plc.editor.header_use"), b -> {
+                try {
+                    sourceText = headers.include(sourceText, entry);
+                    generatedTemplate = null;
+                    tab = Tab.CODE;
+                    rebuildWidgets();
+                } catch (IllegalArgumentException tooLarge) {
+                    setStatus(tooLarge.getMessage(), 0xFFFF7777);
+                }
+            }).bounds(x + w - 116, row, 48, 16).build());
+            include.active = sourceLoaded && !saving;
+            addToolButton(x + w - 66, row, 43, Component.translatable("mi.plc.editor.header_view"), () -> {
+                headers.view(entry);
+                if (headers.preview == null) ProgramTransferPayloads.sendToServer(parent.getMenu().containerId,
+                        ProgramTransferPayloads.C2S_HEADER_BODY, entry.name());
+                rebuildWidgets();
+            });
+            if (entry.kind() == PlcHeaderDraft.Kind.LOCAL) {
+                addToolButton(x + w - 21, row, 21, Component.literal("×"), () -> {
+                    headers.remove(entry);
+                    rebuildWidgets();
+                });
+            }
+            row += 20;
+        }
+    }
+
+    private void drawHeaders(GuiGraphics g, int x, int y, int w) {
+        if (headers.viewing != null) {
+            String title = headers.viewing.name() + "  " + headers.viewing.digest().substring(0, 12);
+            g.drawString(font, font.plainSubstrByWidth(title, w - 110), x + 53, y + 4, 0xFFE0E0E0, false);
+            return;
+        }
+        String hint = Component.translatable("mi.plc.editor.header_hint").getString();
+        g.drawString(font, font.plainSubstrByWidth(hint, w - 60), x + 3, y + 4, 0xFFCCCCCC, false);
+        int row = y + 27;
+        for (var entry : headers.entries().subList(pageStart, pageEnd)) {
+            String kind = switch (entry.kind()) {
+                case SHARED -> "header_shared";
+                case LOCAL -> "header_local";
+                case STANDARD -> "header_builtin";
+            };
+            int color = switch (entry.kind()) {
+                case SHARED -> 0xFF77DDFF;
+                case LOCAL -> 0xFFFFD67B;
+                case STANDARD -> 0xFFA3E097;
+            };
+            String label = Component.translatable("mi.plc.editor." + kind).getString();
+            g.drawString(font, label, x + 3, row, color, false);
+            g.drawString(font, font.plainSubstrByWidth(entry.name(), w - 175), x + 51, row, 0xFFEEEEEE, false);
+            row += 20;
         }
     }
 
@@ -382,6 +493,19 @@ public class PlcEditorScreen extends Screen {
         if (basic() || saving || exporting || !sourceLoaded) return;
         pendingImage = null;
         saveCurrentEdit();
+        if (!files.isEmpty() && files.stream().allMatch(p -> p.getFileName() != null && p.getFileName().toString().endsWith(".h"))) {
+            try {
+                headers.attach(sourceText, files);
+                tab = Tab.HEADERS;
+                page = 0;
+                requestHeaders();
+                setStatus(Component.translatable("mi.plc.editor.header_attached", files.size()).getString(), 0xFFFFD67B);
+            } catch (java.io.IOException | IllegalArgumentException invalid) {
+                setStatus(Component.translatable("mi.plc.editor.header_error").getString(), 0xFFFF7777);
+            }
+            rebuildWidgets();
+            return;
+        }
         try {
             if (files.size() != 1 || !Files.isRegularFile(files.getFirst())
                     || !files.getFirst().getFileName().toString().toLowerCase(java.util.Locale.ROOT).endsWith(".mirm"))
@@ -418,14 +542,15 @@ public class PlcEditorScreen extends Screen {
 
     private void addLanguages(int x, int y, int width) {
         var languages = List.of(SourceLanguage.MIXED, SourceLanguage.LADDER, SourceLanguage.FBD, SourceLanguage.SFC,
-                SourceLanguage.ST, SourceLanguage.RISC_ASM, SourceLanguage.CISC_ASM);
+                SourceLanguage.ST, SourceLanguage.C, SourceLanguage.RISC_ASM, SourceLanguage.CISC_ASM);
         SourceLanguage selected;
         try {
             selected = ProgramPackage.parse(sourceText).sourceLanguage();
         } catch (IllegalArgumentException bad) {
             selected = null;
         }
-        int extra = Math.max(0, (width - 272) / languages.size());
+        int extra = Math.max(0, width - 285);
+        int count = languages.size();
         for (var lang : languages) {
             Component label = switch (lang) {
                 case MIXED -> Component.translatable("mi.plc.editor.mixed");
@@ -433,7 +558,8 @@ public class PlcEditorScreen extends Screen {
                 case CISC_ASM -> Component.literal("CISC ASM");
                 default -> Component.literal(lang.extension().toUpperCase(java.util.Locale.ROOT));
             };
-            int size = (lang.assembly() ? 58 : lang == SourceLanguage.MIXED ? 36 : 27) + extra;
+            int size = (lang.assembly() ? 55 : lang == SourceLanguage.MIXED ? 36 : 25) + extra / count;
+            extra -= extra / count--;
             var button = addRenderableWidget(Button.builder(label, b -> selectLanguage(lang))
                     .bounds(x, y, size, 16).build());
             button.active = sourceLoaded && pendingImage == null && selected != lang;
@@ -446,9 +572,9 @@ public class PlcEditorScreen extends Screen {
         try {
             String current = currentSource();
             boolean generated = current.equals(generatedTemplate);
-            if (generated && !lang.assembly()) current = beforeTemplate;
+            if (generated) current = beforeTemplate;
             String next = ProgramPackage.selectLanguage(current, lang);
-            if (lang.assembly() && (generated || current.lines().allMatch(s -> s.isBlank() || s.stripLeading().startsWith("#")))) {
+            if ((lang.assembly() || lang == SourceLanguage.C) && (generated || current.lines().allMatch(s -> s.isBlank() || s.stripLeading().startsWith("#")))) {
                 if (!generated) beforeTemplate = current;
                 generatedTemplate = next;
             } else generatedTemplate = null;
@@ -471,6 +597,7 @@ public class PlcEditorScreen extends Screen {
                 return;
             }
             String text = ProgramPackage.exportWithBindings(sourceText, meta().getString("target"), draftBindings, draftParams);
+            text = headers.pack(text);
             minecraft.keyboardHandler.setClipboard(shareCode ? ProgramPackage.encodeShareCode(text) : text);
             setStatus(Component.translatable(shareCode ? "mi.plc.editor.copied_code" : "mi.plc.editor.copied")
                     .getString(), 0xFF55FF55);
@@ -487,6 +614,11 @@ public class PlcEditorScreen extends Screen {
 
     @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        if (tab == Tab.HEADERS && headers.viewing != null && keyCode == org.lwjgl.glfw.GLFW.GLFW_KEY_ESCAPE) {
+            headers.close();
+            rebuildWidgets();
+            return true;
+        }
         if (pendingImage != null && keyCode == org.lwjgl.glfw.GLFW.GLFW_KEY_ESCAPE) {
             exportOrCancel();
             return true;
@@ -537,7 +669,7 @@ public class PlcEditorScreen extends Screen {
                 setStatus(Component.translatable("mi.plc.editor.invalid_param").getString(), 0xFFFF5555);
                 return;
             }
-            var draft = new ProgramHost.Draft(sourceText, draftBindings, draftParams);
+            var draft = new ProgramHost.Draft(headers.pack(sourceText), draftBindings, draftParams);
             ProgramTransferPayloads.sendToServer(parent.getMenu().containerId, ProgramTransferPayloads.C2S_INSTALL, draft.encode());
             saving = true;
             setStatus(Component.translatable("mi.plc.editor.building").getString(), 0xFFAAAAAA);
@@ -550,7 +682,7 @@ public class PlcEditorScreen extends Screen {
         if (!saving && !exporting) return;
         saving = exporting = false;
         if (installingImage && error.isEmpty()) {
-            sourceText = "";
+            sourceText = headers.load("");
             draftBindings.clear();
             draftParams.clear();
             pendingImage = null;
@@ -622,6 +754,8 @@ public class PlcEditorScreen extends Screen {
                 }
                 ry += 20;
             }
+        } else if (tab == Tab.HEADERS) {
+            drawHeaders(g, x, bodyY, w);
         } else if (tab == Tab.LIBRARY) {
             int ry = bodyY + 8;
             int shown = 0;

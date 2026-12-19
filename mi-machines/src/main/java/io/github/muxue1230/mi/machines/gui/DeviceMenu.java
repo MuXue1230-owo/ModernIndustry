@@ -202,6 +202,17 @@ public class DeviceMenu extends AbstractContainerMenu implements SyncedMenu {
             case ProgramTransferPayloads.C2S_REQUEST_SOURCE -> {
                 ProgramTransferPayloads.sendToPlayer(p, containerId, ProgramTransferPayloads.S2C_SOURCE, host.programSource());
             }
+            case ProgramTransferPayloads.C2S_HEADERS -> {
+                if ("basic".equals(host.programTarget())) return;
+                ProgramTransferPayloads.sendToPlayer(p, containerId, ProgramTransferPayloads.S2C_HEADERS,
+                        io.github.muxue1230.mi.machines.control.plc.PlcHeaders.INSTANCE.index());
+            }
+            case ProgramTransferPayloads.C2S_HEADER_BODY -> {
+                if ("basic".equals(host.programTarget()) || full.length() > 160) return;
+                String body = io.github.muxue1230.mi.machines.control.plc.PlcHeaders.INSTANCE.files().get(full);
+                ProgramTransferPayloads.sendToPlayer(p, containerId, ProgramTransferPayloads.S2C_HEADER_BODY,
+                        body == null ? "" : full + "\n" + body);
+            }
             case ProgramTransferPayloads.C2S_LIBRARY -> {
                 var library = io.github.muxue1230.mi.machines.control.plc.PlcLibrary.INSTANCE;
                 for (String page : library.metadataPages(host.programTarget())) {

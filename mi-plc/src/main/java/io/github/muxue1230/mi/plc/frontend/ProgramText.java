@@ -184,9 +184,11 @@ public class ProgramText {
         String text = source;
         String entry = ".global main\nmain:\n    HLT";
         String body = source.replaceAll("(?m)^[\\t ]*#[^\\r\\n]*", "").strip();
-        if (language.assembly() && body.isEmpty()) {
+        if (language == SourceLanguage.C && body.isEmpty()) {
+            String include = source.contains("miplcstd.h") ? "" : "#include <miplcstd.h>\n";
+            text = source.stripTrailing() + (source.isBlank() ? "" : "\n") + include + "\nvoid scan(void) {\n    \n}\n";
+        } else if (language.assembly() && body.isEmpty()) {
             text = source.stripTrailing() + (source.isBlank() ? "" : "\n\n") + entry;
-
         }
         return withLanguage(text, language);
     }

@@ -1,6 +1,7 @@
 package io.github.muxue1230.mi.plc.codegen;
 
 import io.github.muxue1230.mi.plc.Target;
+import io.github.muxue1230.mi.plc.c.CCompiler;
 import io.github.muxue1230.mi.plc.frontend.ParsedProgram;
 import io.github.muxue1230.mi.plc.frontend.ProgramText;
 import io.github.muxue1230.mi.plc.frontend.SourceLanguage;
@@ -34,6 +35,19 @@ public final class PlcToolchain {
     public static NativeProgram compile(Target target, SourceLanguage language, String source,
                                         IoCatalog points, Map<String, Double> parameters,
                                         ParsedProgram.LibraryResolver libraries) {
+        return compile(target, language, source, points, parameters, libraries, Map.of());
+    }
+
+    public static NativeProgram compile(Target target, SourceLanguage language, String source,
+                                        IoCatalog points, Map<String, Double> parameters,
+                                        ParsedProgram.LibraryResolver libraries, Map<String, String> headers) {
+        return compile(target, language, source, points, parameters, libraries, headers, List.of());
+    }
+
+    public static NativeProgram compile(Target target, SourceLanguage language, String source,
+                                        IoCatalog points, Map<String, Double> parameters,
+                                        ParsedProgram.LibraryResolver libraries, Map<String, String> headers,
+                                        List<ObjectFile> modules) {
         var pkg = ProgramText.parse(source);
         if (pkg.formatVersion() > 2) throw new BuildException("plc.package_version", Integer.toString(pkg.formatVersion()));
         if (!pkg.language().isBlank()) {
@@ -45,6 +59,22 @@ public final class PlcToolchain {
                 && !pkg.isa().equalsIgnoreCase(target.isa().name())) {
             throw new BuildException("asm.target", language.id(), target.isa().name());
         }
+        if (language == SourceLanguage.C) {
+            var exported = new java.util.LinkedHashSet<String>();
+            for (ObjectFile module : modules) {
+                if (!module.target().runsOn(target)) throw new BuildException("asm.target", module.source());
+                // C owns the layout of mutable data and retained fields. Pass their addresses as arguments.
+                if (module.bss() != 0 || module.size(ObjectFile.Segment.DATA) != 0
+                        || module.size(ObjectFile.Segment.RETAIN) != 0)
+                    throw new BuildException("c.module_data", module.source());
+                for (var symbol : module.symbols()) {
+                    if (symbol.global() && symbol.segment() == ObjectFile.Segment.TEXT) exported.add(symbol.name());
+                }
+            }
+            var c = CCompiler.compile(target, source, points, pkg.resolveParams(parameters), headers, exported);
+            return backend(target, c.ir()).build(c.ir(), Map.of(), contract(pkg), modules).withHeaders(c.headers());
+        }
+        if (!modules.isEmpty()) throw new BuildException("c.module_language", language.id());
         if (language.assembly()) {
             String file = "program." + language.extension();
             return assemble(target, file, source, AssemblyIo.parse(file, source, points));
@@ -78,11 +108,14 @@ public final class PlcToolchain {
 
     private static NativeProgram generate(Target target, MiIr program, Map<String, String> libraries,
                                           ProgramLayout.Contract contract) {
-        AssemblyBackend emitter = switch (target.isa()) {
+        return backend(target, program).build(program, libraries, contract, List.of());
+    }
+
+    private static AssemblyBackend backend(Target target, MiIr program) {
+        return switch (target.isa()) {
             case RISC -> new RiscBackend(target, program);
             case CISC -> new CiscBackend(target);
         };
-        return emitter.build(program, libraries, contract);
     }
 
     public static NativeProgram assemble(Target target, String file, String source, Metadata metadata) {

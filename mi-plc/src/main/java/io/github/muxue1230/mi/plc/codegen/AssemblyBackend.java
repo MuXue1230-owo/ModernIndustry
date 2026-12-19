@@ -52,6 +52,9 @@ abstract class AssemblyBackend {
     abstract void jump(String label);
     abstract void branch(Value test, boolean when, String destination);
     abstract void faultIndex();
+    abstract void address(Address address);
+    abstract void indirect(Indirect memory);
+    abstract void bounds(Bounds bounds);
     boolean nativeBlock(Block block, Slot descriptor) { return false; }
     void publish(Block block, Array staged) { throw new AssertionError("No staged COPY backend"); }
 
@@ -79,14 +82,24 @@ abstract class AssemblyBackend {
         return target.isa() == Target.Isa.RISC ? MaskRom.code(target).exports() : Map.of();
     }
 
-    final NativeProgram build(MiIr ir, Map<String, String> libraries, ProgramLayout.Contract contract) {
-        for (var r : ir.routines()) symbols.put(r.name(), r.kind() == Kind.SCAN ? "main" : "sub_" + symbols.size());
+    final NativeProgram build(MiIr ir, Map<String, String> libraries, ProgramLayout.Contract contract,
+                              List<ObjectFile> modules) {
+        for (var r : ir.routines()) {
+            String name = modules.isEmpty() ? "sub_" + symbols.size() : r.name();
+            symbols.put(r.name(), r.kind() == Kind.SCAN ? "main" : name);
+        }
+        for (var module : modules) for (var symbol : module.symbols()) {
+            if (symbol.global() && symbol.segment() == ObjectFile.Segment.TEXT)
+                symbols.putIfAbsent(symbol.name(), symbol.name());
+        }
         for (var r : ir.routines()) routine(r);
         data(ir);
         String source = assembly.toString(), unit = "generated." + target.isa().sourceExtension;
         var object = Assembler.assemble(target, unit, source);
         var objects = new ArrayList<ObjectFile>();
         objects.add(object);
+        objects.addAll(modules);
+        int programBytes = objects.stream().mapToInt(o -> o.size(ObjectFile.Segment.TEXT)).sum();
         if (!analogue.isEmpty()) {
             var lib = RiscAnalog.build(target, analogue);
             floating.addAll(lib.required());
@@ -111,7 +124,7 @@ abstract class AssemblyBackend {
             locations.add(new LinkedProgram.Location(where.address(), where.end(), span.source(),
                     new ObjectFile.Line(where.line().offset(), span.line(), span.column(), span.endColumn())));
         }
-        var layout = new ProgramLayout(ir.scanTicks(), object.size(ObjectFile.Segment.TEXT), ir.symbols(),
+        var layout = new ProgramLayout(ir.scanTicks(), programBytes, ir.symbols(),
                 ir.arrays(), ir.tasks(), ir.commands(), entries, checkpoints, libraries, contract);
         var raw = extended(ir, linked.firmware());
         var sections = new ArrayList<>(raw.sections());
@@ -143,6 +156,9 @@ abstract class AssemblyBackend {
             origin = row.at();
             switch (row.instruction()) {
                 case Compute op -> compute(op);
+                case Address a -> address(a);
+                case Indirect i -> indirect(i);
+                case Bounds b -> bounds(b);
                 case Load load -> access(load.array(), load.index(), load.dst(), null);
                 case Store store -> access(store.array(), store.index(), null, store.value());
                 case Industrial block -> industrial(block);

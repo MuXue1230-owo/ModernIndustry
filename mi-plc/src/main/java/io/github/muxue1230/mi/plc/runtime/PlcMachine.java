@@ -8,6 +8,7 @@ import io.github.muxue1230.mi.plc.cpu.Processor.Request;
 import io.github.muxue1230.mi.plc.image.*;
 import io.github.muxue1230.mi.plc.ir.MiIr.Command;
 import io.github.muxue1230.mi.plc.ir.MiIr.Slot;
+import io.github.muxue1230.mi.plc.ir.Scalar;
 import io.github.muxue1230.mi.plc.profile.CpuProfile;
 import io.github.muxue1230.mi.plc.profile.CpuProfiles;
 
@@ -134,7 +135,22 @@ public final class PlcMachine {
     public Map<String, Double> safeOutputs() { return io.safe(); }
 
     public double inspect(Slot s) {
-        return ScanIo.number(s.type(), bus.inspect(s.offset(), s.bytes()));
+        int value = bus.inspect(s.offset(), s.bytes());
+        if (s.unsigned()) return Integer.toUnsignedLong(value);
+        if (s.type() == Scalar.Type.INT && s.bytes() < 4)
+            return s.bytes() == 1 ? (byte) value : (short) value;
+        return ScanIo.number(s.type(), value);
+    }
+
+    private static int encode(Slot s, double value) {
+        if (s.unsigned() || s.bytes() < 4 && s.type() == Scalar.Type.INT) {
+            long span = 1L << (s.bytes() * 8);
+            long min = s.unsigned() ? 0 : -(span / 2);
+            if (!Double.isFinite(value) || value != Math.rint(value) || value < min || value >= min + span)
+                throw new IllegalArgumentException("Value does not fit the declared integer");
+            return (int) (long) value;
+        }
+        return ScanIo.encode(s.type(), value);
     }
 
     /** Debugger access is restricted to named variables and declared array elements. */
@@ -170,7 +186,7 @@ public final class PlcMachine {
         io.clearPins();
         for (var entry : values.entrySet()) {
             var slot = variable(entry.getKey());
-            if (slot != null) io.pin(slot.offset(), slot.bytes(), ScanIo.encode(slot.type(), entry.getValue()));
+            if (slot != null) io.pin(slot.offset(), slot.bytes(), encode(slot, entry.getValue()));
         }
     }
 
@@ -180,7 +196,7 @@ public final class PlcMachine {
         return inspect(slot);
     }
 
-    void supply(Slot s, double value) { bus.supply(s.offset(), s.bytes(), ScanIo.encode(s.type(), value)); }
+    void supply(Slot s, double value) { bus.supply(s.offset(), s.bytes(), encode(s, value)); }
     void peak() { stackPeak = Math.max(stackPeak, cpu.stackUsed()); }
 
     public Scan scan(long tick, Map<String, Double> inputs, CpuProfiles profiles) {

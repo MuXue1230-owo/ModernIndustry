@@ -11,7 +11,8 @@ import java.nio.file.*;
 import java.util.*;
 
 final class Options {
-    final List<Path> inputs = new ArrayList<>();
+    final List<Path> inputs = new ArrayList<>(), modules = new ArrayList<>();
+    final HeaderFiles headers = new HeaderFiles();
     final List<CpuModel> models = new ArrayList<>();
     final Map<String, ParsedProgram.LibrarySource> libraries = new LinkedHashMap<>();
     final Map<String, Double> parameters = new LinkedHashMap<>(), readings = new LinkedHashMap<>(), expected = new LinkedHashMap<>();
@@ -39,6 +40,9 @@ final class Options {
             String value = args[i];
             switch (option) {
                 case "-o", "--output" -> output = Path.of(value);
+                case "-I", "--include" -> headers.include(Path.of(value));
+                case "--pack" -> headers.pack(Path.of(value));
+                case "--module" -> modules.add(Path.of(value));
                 case "--map" -> map = Path.of(value);
                 case "--asm" -> listing = Path.of(value);
                 case "--lang" -> language = SourceLanguage.parse(value);
@@ -55,11 +59,12 @@ final class Options {
                 case "--rom" -> rom = Integer.parseInt(value);
                 case "--ram" -> ram = Integer.parseInt(value);
                 case "--nvram" -> nvram = Integer.parseInt(value);
-                case "--param", "--input", "--expect", "--lib", "--external" -> {
+                case "--param", "--input", "--expect", "--lib", "--external", "--header" -> {
                     int eq = value.indexOf('=');
                     if (eq <= 0 || eq + 1 >= value.length()) throw new IllegalArgumentException("Expected NAME=VALUE");
                     String name = value.substring(0, eq), data = value.substring(eq + 1);
-                    if (option.equals("--lib") || option.equals("--external")) {
+                    if (option.equals("--header")) headers.add(name, Path.of(data));
+                    else if (option.equals("--lib") || option.equals("--external")) {
                         var lib = new ParsedProgram.LibrarySource(source(Path.of(data)), option.equals("--external"));
                         if (libraries.put(name, lib) != null) throw new IllegalArgumentException("Duplicate library " + name);
                     } else {
@@ -117,7 +122,9 @@ final class Options {
         if (!dest.getFileName().toString().toLowerCase(Locale.ROOT).endsWith("." + ext)) {
             throw new IllegalArgumentException("Output must end in ." + ext);
         }
-        for (var input : inputs) if (Files.exists(dest) && Files.isSameFile(input, dest)) {
+        var sources = new ArrayList<>(inputs);
+        sources.addAll(modules);
+        for (var input : sources) if (Files.exists(dest) && Files.isSameFile(input, dest)) {
             throw new IllegalArgumentException("Output would overwrite input " + input);
         }
     }

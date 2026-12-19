@@ -39,15 +39,19 @@ public record MiIr(int scanTicks, List<Routine> routines, List<Task> tasks, List
     }
 
     /** Absolute guest address except for FRAME, which is relative to the current private frame. */
-    public record Slot(Space space, int offset, Type type, int bytes) implements Value {
+    public record Slot(Space space, int offset, Type type, int bytes, boolean unsigned) implements Value {
+        public Slot(Space space, int offset, Type type, int bytes) { this(space, offset, type, bytes, false); }
         public Slot {
             Objects.requireNonNull(space);
-            if (offset < 0 || (bytes != type.bytes() && bytes != 4) || (offset & (bytes - 1)) != 0) {
+            Objects.requireNonNull(type);
+            boolean narrow = type == Type.INT && (bytes == 1 || bytes == 2);
+            if (offset < 0 || (unsigned && type != Type.INT) || (!narrow && bytes != type.bytes() && bytes != 4)
+                    || (offset & (bytes - 1)) != 0) {
                 throw new IllegalArgumentException("Invalid slot");
             }
         }
 
-        public Slot plus(int delta) { return new Slot(space, Math.addExact(offset, delta), type, bytes); }
+        public Slot plus(int delta) { return new Slot(space, Math.addExact(offset, delta), type, bytes, unsigned); }
     }
 
     public record Initial(Slot slot, int bits) {}
@@ -83,15 +87,25 @@ public record MiIr(int scanTicks, List<Routine> routines, List<Task> tasks, List
 
     public enum Op {
         MOVE, TRUTH, TO_INT, TO_REAL, NEG, NOT, ABS, SQRT, ROUND,
-        ADD, SUB, MUL, DIV, MOD, AND, OR, XOR, EQ, NE, LT, LE, GT, GE
+        ADD, SUB, MUL, DIV, MOD, AND, OR, XOR, EQ, NE, LT, LE, GT, GE,
+        UDIV, UMOD, SHL, SHR, SAR
     }
 
     public sealed interface Instruction permits Compute, Load, Store, Block, Industrial, Invoke,
-            Label, Jump, Branch, Boundary {}
+            Label, Jump, Branch, Boundary, Address, Indirect, Bounds {}
 
     /** For unary operations b is null. Slots holding a predicate contain canonical 0 or 1. */
     public record Compute(Op op, Slot dst, Value a, Value b) implements Instruction {}
     public record Load(Slot dst, Array array, Value index) implements Instruction {}
+    public record Address(Slot dst, Slot object) implements Instruction {}
+    /** A guest data address, never a host pointer. Exactly one side is present. */
+    public record Indirect(Value pointer, int width, boolean unsigned, Slot dst, Value src) implements Instruction {
+        public Indirect {
+            if ((dst == null) == (src == null) || (width != 1 && width != 2 && width != 4))
+                throw new IllegalArgumentException("Invalid indirect operation");
+        }
+    }
+    public record Bounds(Value index, int count) implements Instruction {}
     public record Store(Array array, Value index, Value value) implements Instruction {}
 
     public enum BlockOp { SUM, FIND, COPY }

@@ -86,4 +86,39 @@ class PlcCliTest {
         Files.writeString(src, "WHILE 1 DO x := 1; END_WHILE;");
         assertTrue(run(2, "simulate", src.toString()).contains("FAULT_WATCHDOG"));
     }
+    @Test void cProgramImportsLocalAndServerHeadersFromDirectoryOrZip() throws IOException {
+        Path main = dir.resolve("controller.c");
+        Files.writeString(main, """
+                #include <factory:pump.h>
+                #include "config.h"
+                int target;
+                void scan(void) { target = adjust(SPEED); }
+                """);
+        Path includes = Files.createDirectories(dir.resolve("include"));
+        Path header = includes.resolve("config.h");
+        Files.writeString(header, "#define SPEED 60");
+        Path pack = dir.resolve("factory"), zip = dir.resolve("factory.zip");
+        String path = "data/factory/mi/plc_include/pump.h";
+        Files.createDirectories(pack.resolve(path).getParent());
+        Files.writeString(pack.resolve(path), "static int adjust(int speed){return speed-4;}");
+        try (var archive = new java.util.zip.ZipOutputStream(Files.newOutputStream(zip))) {
+            archive.putNextEntry(new java.util.zip.ZipEntry(path));
+            Files.copy(pack.resolve(path), archive);
+            archive.closeEntry();
+        }
+        Path map = dir.resolve("release.map");
+        run(0, "build", main.toString(), "--pack", pack.toString(), "-I", includes.toString(), "--map", map.toString());
+        String manifest = Files.readString(map);
+        assertTrue(manifest.contains("HEADER config.h ") && manifest.contains("HEADER factory:pump.h "));
+        Path binary = dir.resolve("controller.mirm");
+        byte[] first = Files.readAllBytes(binary);
+        run(0, "build", main.toString(), "--pack", zip.toString(), "--header", "config.h=" + header);
+        assertArrayEquals(first, Files.readAllBytes(binary));
+        run(0, "test", binary.toString(), "--expect", "target=56");
+        assertTrue(run(1, "build", main.toString(), "--pack", zip.toString()).contains("config.h"));
+        assertArrayEquals(first, Files.readAllBytes(binary));
+        Files.writeString(header, "#error choose operating speed");
+        assertTrue(run(1, "check", main.toString(), "--pack", pack.toString(), "-I", includes.toString())
+                .contains(header + ":1:"));
+    }
 }

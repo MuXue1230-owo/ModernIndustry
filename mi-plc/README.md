@@ -5,7 +5,7 @@
 
 ## 测试一个排水联锁
 
-[ST](examples/drain.st)、[RISC ASM](examples/drain.mrasm) 和 [CISC ASM](examples/drain.mcasm) 三份程序做同一件事。采掘机组报告涌水时打开水泵，涌水消失时关闭。测试只检查控制信号。
+[ST](examples/drain.st)、[C](examples/drain.c)、[RISC ASM](examples/drain.mrasm) 和 [CISC ASM](examples/drain.mcasm) 四份程序做同一件事。采掘机组报告涌水时打开水泵，涌水消失时关闭。测试只检查控制信号。
 
 ```sh
 java -jar build/libs/mi-plc-cli.jar build examples/drain.st --cpu "risc_2,cisc_2" -o drain.mirm
@@ -29,7 +29,40 @@ java -jar build/libs/mi-plc-cli.jar simulate pump-r.mirm --scans 2 --input rig.F
 - `cycles` 显示扫描用量和上限。`missing` 列出读过但没有提供的输入。若泵没开，先查这里，再核对 `writes`。
 - `check` 只做检查。`verify` 校验镜像。`--help` 列出链接、参数、库和容量选项。
 
-支持混合源码 `.mipl`、梯形图 `.ld`、功能块图 `.fbd`、顺序功能图 `.sfc`、结构化文本 `.st`、基础控制器规则 `.rules`、[两种汇编](../docs/plc-asm.md)。C 语言在后续规划中，当前编译器不接受 `.c` 文件。
+支持混合源码 `.mipl`、梯形图 `.ld`、功能块图 `.fbd`、顺序功能图 `.sfc`、结构化文本 `.st`、基础控制器规则 `.rules`、C `.c` 和[两种汇编](../docs/plc-asm.md)。
+
+## 编译 C 程序
+
+C 入口为 `void scan(void)` 或 `int main(void)`，每次扫描调用一次。默认每刻扫描，使用 `MI_SCAN(1)` 到 `MI_SCAN(20)` 设置间隔。控制库是 [miplcstd.h](include/miplcstd.h)。[设备读写与延时示例](../docs/plc.md#用-c-编写控制程序)说明了如何在游戏里使用。
+
+```sh
+java -jar build/libs/mi-plc-cli.jar build examples/drain.c --cpu "risc_2,cisc_2" -o drain.mirm
+java -jar build/libs/mi-plc-cli.jar test drain.mirm --input rig.FLOODED=1 --expect drain.RUN=1
+java -jar build/libs/mi-plc-cli.jar build examples/tank.c -I examples/include --pack ../mi-machines/src/main/resources --map tank.map -o tank.mirm
+java -jar build/libs/mi-plc-cli.jar test tank.mirm --input tank.LEVEL=22 --expect pump.RUN=1
+```
+
+[tank.c](examples/tank.c) 同时用到三个来源。内置库随编译器提供。`-I` 添加本地目录，也可以用 `--header plant.h=examples/include/plant.h` 指定单个文件。`--pack` 接受含有 `data/` 的文件夹或 ZIP，服主可以直接给玩家同一份数据包。用 `--map` 查看实际引用的头文件及其 SHA-256。编译器将换行统一为 LF，并去掉 UTF-8 BOM。若出现差异，请先核对服务器「头文件 → 查看」显示的摘要前缀。
+
+### C 类型和调用约定
+
+这是面向 MI 控制器的独立运行环境。支持基本运算、分支、循环、函数与递归、数组、数据指针、枚举、结构体、联合体、`typedef` 和常用预处理指令。使用 `stdint.h`、`stdbool.h`、`stddef.h`、`limits.h`、`stdarg.h` 和 `math.h` 的内置定义。没有操作系统、动态堆或宿主标准库。请用 `float`，不支持 `double`、`long long`、变长数组及函数指针。
+
+| 类型 | 大小及自然对齐 |
+|---|---|
+| `_Bool`、`char`、`signed char` | 1 字节，普通 `char` 无符号 |
+| `short`、`unsigned short` | 2 字节 |
+| `int`、`long`、枚举、`float`、指针 | 4 字节，浮点为 binary32，指针保存 24 位客户机总线地址 |
+
+小端存储。结构体成员按自然边界排列，末尾补齐到最大成员对齐。联合体成员共享起点。指针仅能解引用 RAM 与保持区，CPU 实际可达范围仍取决于型号。已知长度的数组会检查下标。退化为指针后，调用者负责传递和校验元素个数。
+
+### 从 C 调用汇编
+
+用 `--module path/to/file.mrasm` 或 `--module path/to/file.mcasm` 追加同架构模块。模块用 `.global` 导出函数，在 C 里用同名原型声明。汇编也可调用同一源文件中的 C 函数。模块可有代码和只读常量，变量在 C 中分配并通过参数传递。此接口只链接 MI 目标代码。
+
+- **RISC**　前四个参数用 R0–R3，其余从入口 SP 起按序排列。结果用 R0。保留 R4–R11 和 SP。嵌套调用前用 `PUSH {LR}` 保存返回地址，返回时用 `POP {PC}`。
+- **CISC**　调用者从右向左压入参数并负责清栈。CISC II 的首参在入口 SP + 2，结果用 DX:AX。CISC III 的首参在 ESP + 4，结果用 EAX。保留 BP、SP 及其 32 位对应寄存器。
+- **参数**　每个槽 4 字节，窄整数先扩展，浮点传原始位。传值的结构体或联合体由调用者复制后传地址。返回聚合值时第一个参数为调用者提供的结果地址。可变实参按标量提升后放进连续槽，固定参数之后追加槽首地址和个数。`va_arg` 按提升后的类型取值，浮点仍取 `float`。
 
 ## 升级旧世界
 

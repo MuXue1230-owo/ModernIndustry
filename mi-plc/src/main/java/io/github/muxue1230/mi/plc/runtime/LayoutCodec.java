@@ -31,14 +31,24 @@ final class LayoutCodec {
 
     private static void slot(Writer w, Slot s) {
         w.i32(s.offset());
-        w.u8(s.type().ordinal() | (s.space() == Space.RETAIN ? 16 : 0) | (s.bytes() == 4 ? 32 : 0));
+        // Existing BOOL/word records keep their exact bytes. C subwords have an explicit width marker.
+        int width = s.bytes() == 4 ? 32 : s.type() == Type.INT ? (s.bytes() == 2 ? 72 : 64) : 0;
+        w.u8(s.type().ordinal() | (s.space() == Space.RETAIN ? 16 : 0) | width | (s.unsigned() ? 128 : 0));
     }
 
     private static Slot slot(Reader r) {
         int offset = r.i32(), tag = r.u8();
-        if ((tag & ~0x37) != 0 || (tag & 7) >= Type.values().length) throw invalid("Slot type");
-        return new Slot((tag & 16) == 0 ? Space.RAM : Space.RETAIN, offset, Type.values()[tag & 7],
-                (tag & 32) == 0 ? 1 : 4);
+        Type type = Type.values()[tag & 7];
+        int width = switch (tag & 0x68) {
+            case 0 -> type == Type.BOOL ? 1 : -1;
+            case 32 -> 4;
+            case 64 -> type == Type.INT ? 1 : -1;
+            case 72 -> type == Type.INT ? 2 : -1;
+            default -> -1;
+        };
+        boolean unsigned = (tag & 128) != 0;
+        if (width < 0 || (unsigned && type != Type.INT)) throw invalid("Slot type");
+        return new Slot((tag & 16) == 0 ? Space.RAM : Space.RETAIN, offset, type, width, unsigned);
     }
 
     private static <T> void write(Writer w, Map<String, T> map, Consumer<T> writer) {

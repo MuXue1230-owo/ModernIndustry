@@ -20,6 +20,11 @@ tasks.register('checkPlcClasspath') {
 tasks.named('test') { dependsOn 'checkPlcClasspath' }
 tasks.named('unitTest') { dependsOn 'checkPlcClasspath' }
 
+// One copy of the target headers feeds the in-game compiler, CLI and language tools.
+tasks.named('processResources') {
+    from('include') { into 'mi-plc/include' }
+}
+
 tasks.register('cliJar', Jar) {
     group = 'build'
     description = '可独立运行的 MI PLC 工具链，使用 Java 21'
