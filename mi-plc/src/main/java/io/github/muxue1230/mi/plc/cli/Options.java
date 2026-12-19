@@ -1,0 +1,136 @@
+package io.github.muxue1230.mi.plc.cli;
+
+import io.github.muxue1230.mi.plc.frontend.ParsedProgram;
+import io.github.muxue1230.mi.plc.frontend.ProgramText;
+import io.github.muxue1230.mi.plc.frontend.SourceLanguage;
+import io.github.muxue1230.mi.plc.profile.CpuModel;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.*;
+import java.util.*;
+
+final class Options {
+    final List<Path> inputs = new ArrayList<>();
+    final List<CpuModel> models = new ArrayList<>();
+    final Map<String, ParsedProgram.LibrarySource> libraries = new LinkedHashMap<>();
+    final Map<String, Double> parameters = new LinkedHashMap<>(), readings = new LinkedHashMap<>(), expected = new LinkedHashMap<>();
+    Path output, map, listing;
+    SourceLanguage language;
+    boolean central;
+    int scans = 1, rom = 262144, ram = 65536, nvram = 8192;
+
+    void parse(String[] args) throws IOException {
+        for (int i = 1; i < args.length; i++) {
+            String option = args[i];
+            if (!option.startsWith("-")) {
+                inputs.add(Path.of(option));
+                continue;
+            }
+            if (option.equals("--central")) {
+                central = true;
+                continue;
+            }
+            if (++i == args.length) throw new IllegalArgumentException("Missing value for " + option);
+            String value = args[i];
+            switch (option) {
+                case "-o", "--output" -> output = Path.of(value);
+                case "--map" -> map = Path.of(value);
+                case "--asm" -> listing = Path.of(value);
+                case "--lang" -> language = SourceLanguage.parse(value);
+                case "--cpu" -> {
+                    for (String id : value.split(",", -1)) {
+                        var model = CpuModel.fromId(id.toLowerCase(Locale.ROOT).replace('-', '_'));
+                        if (models.stream().anyMatch(m -> m.hardware.isa() == model.hardware.isa())) {
+                            throw new IllegalArgumentException("Choose one CPU per ISA");
+                        }
+                        models.add(model);
+                    }
+                }
+                case "--scans" -> scans = Integer.parseInt(value);
+                case "--rom" -> rom = Integer.parseInt(value);
+                case "--ram" -> ram = Integer.parseInt(value);
+                case "--nvram" -> nvram = Integer.parseInt(value);
+                case "--param", "--input", "--expect", "--lib", "--external" -> {
+                    int eq = value.indexOf('=');
+                    if (eq <= 0 || eq + 1 >= value.length()) throw new IllegalArgumentException("Expected NAME=VALUE");
+                    String name = value.substring(0, eq), data = value.substring(eq + 1);
+                    if (option.equals("--lib") || option.equals("--external")) {
+                        var lib = new ParsedProgram.LibrarySource(source(Path.of(data)), option.equals("--external"));
+                        if (libraries.put(name, lib) != null) throw new IllegalArgumentException("Duplicate library " + name);
+                    } else {
+                        var table = option.equals("--param") ? parameters : option.equals("--input") ? readings : expected;
+                        double n = Double.parseDouble(data);
+                        if (!Double.isFinite(n) || table.put(name, n) != null) throw new IllegalArgumentException(value);
+                    }
+                }
+                default -> throw new IllegalArgumentException("Unknown option " + option);
+            }
+        }
+        if (scans < 1 || scans > 1_000_000) throw new IllegalArgumentException("Scans must be in 1..1000000");
+        if (inputs.isEmpty()) throw new IllegalArgumentException("Missing input file");
+        if (inputs.size() > 1 && !args[0].equals("link")) throw new IllegalArgumentException("Expected one input");
+        if (models.size() > 1 && !Set.of("build", "check").contains(args[0])) {
+            throw new IllegalArgumentException("Multiple CPUs only supported by build/check");
+        }
+        if (models.size() > 1 && (listing != null || map != null)) {
+            throw new IllegalArgumentException("Request each ASM listing and map in a single-target build");
+        }
+        if (output != null && !Set.of("build", "assemble", "link").contains(args[0])) {
+            throw new IllegalArgumentException("This command does not produce a binary file");
+        }
+        if ((listing != null || map != null) && !args[0].equals("build")) {
+            throw new IllegalArgumentException("Use build for a map or listing");
+        }
+    }
+
+    Path input() { return inputs.getFirst(); }
+
+    static byte[] bytes(Path path, int limit) throws IOException {
+        try (var input = Files.newInputStream(path)) {
+            byte[] bytes = input.readNBytes(limit + 1);
+            if (bytes.length > limit) throw new IllegalArgumentException("Input too large " + path);
+            return bytes;
+        }
+    }
+
+    static String source(Path path) throws IOException {
+        String text = StandardCharsets.UTF_8.newDecoder().decode(java.nio.ByteBuffer.wrap(
+                bytes(path, ProgramText.MAX_UNCOMPRESSED_BYTES))).toString();
+        if (text.startsWith("\ufeff")) text = text.substring(1);
+        return ProgramText.decodeClipboard(text);
+    }
+
+    Path destination(String ext) throws IOException {
+        String name = input().getFileName().toString();
+        int dot = name.lastIndexOf('.');
+        var dest = output == null ? input().resolveSibling((dot < 0 ? name : name.substring(0, dot)) + "." + ext) : output;
+        checkPath(dest, ext);
+        return dest;
+    }
+
+    void checkPath(Path dest, String ext) throws IOException {
+        if (!dest.getFileName().toString().toLowerCase(Locale.ROOT).endsWith("." + ext)) {
+            throw new IllegalArgumentException("Output must end in ." + ext);
+        }
+        for (var input : inputs) if (Files.exists(dest) && Files.isSameFile(input, dest)) {
+            throw new IllegalArgumentException("Output would overwrite input " + input);
+        }
+    }
+
+    static void save(Path file, byte[] data) throws IOException {
+        var dir = file.toAbsolutePath().normalize().getParent();
+        Files.createDirectories(dir);
+        var temp = Files.createTempFile(dir, ".mi-plc-", ".tmp");
+        try {
+            Files.write(temp, data);
+            try {
+                Files.move(temp, file, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+            } catch (AtomicMoveNotSupportedException ex) {
+                Files.move(temp, file, StandardCopyOption.REPLACE_EXISTING);
+            }
+        } finally {
+            Files.deleteIfExists(temp);
+        }
+    }
+}

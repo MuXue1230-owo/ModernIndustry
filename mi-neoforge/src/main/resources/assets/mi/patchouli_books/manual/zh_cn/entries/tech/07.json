@@ -26,11 +26,7 @@
     },
     {
       "type": "patchouli:text",
-      "text": "$(li2)高速数据处理器（样件：集成电路）→ 高速数据处理器：手持右键 PLC 装上，每周期指令预算翻倍，拆 PLC 时掉回来$(li2)研究主题是数据：$(2)data/<命名空间>/mi/research/<主题>.json$()，写 $(2)field$()（领域）、$(2)icon$()（图标物品）、$(2)unlocks$()（说明用的成果列表），名称和说明在语言文件 $(2)research.<命名空间>.<主题>$() 与 $(2).desc$()。配方的 $(2)item_inputs$() 里写 $(2)\"consumed\": false$() 和带 $(2)mi:research_topic$() "
-    },
-    {
-      "type": "patchouli:text",
-      "text": "组件的原料就能用资料。"
+      "text": "$(li2)高速数据处理器（样件为集成电路）的资料目前用于晶圆线的 CISC II、RISC II、CISC III 和 RISC III。高速数据处理器对应 CISC II，放进 PLC 的 CPU 槽。各型号的兼容关系见 CPU 规格表。"
     }
   ]
 }

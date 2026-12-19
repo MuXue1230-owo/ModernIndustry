@@ -8,12 +8,12 @@
 
 ## 1. 兼容等级定义
 
-| 等级 | 含义 | 测试级别 |
-|---|---|---|
-| **C0** | 深度适配：独立方块/能力逻辑 + 互通配方 + 内置 MI 平衡包 | 完整 GameTest + 开服冒烟 + 套利检测 |
-| **C1** | 只读或单向适配：库存读取、配方查看器、脚本结构定义 | 专项 GameTest / 编译与加载验证 |
-| **C2** | 纯数据适配：配方、标签、燃料、推荐配置、防搬动黑名单 | 配方/标签加载 GameTest + 套利检测 |
-| **C3** | 通用接口（FE / `IItemHandler` / `IFluidHandler` / `InventoryApi`）互通：零适配代码 | 端到端 GameTest + 开服冒烟 |
+| 等级 | 互通方式 |
+|---|---|
+| **C0** | 深度适配：独立方块/能力逻辑 + 互通配方 + 内置 MI 平衡包 |
+| **C1** | 只读或单向适配：库存读取、配方查看器、脚本结构定义 |
+| **C2** | 纯数据适配：配方、标签、燃料、推荐配置、防搬动黑名单 |
+| **C3** | 通用接口（FE / `IItemHandler` / `IFluidHandler` / `InventoryApi`）互通：零适配代码 |
 
 ---
 
@@ -152,18 +152,6 @@ ServerEvents.recipes(event => {
 
 ---
 
-## 6. 稳定性与本地验证
+## 6. 装了模组却找不到联动功能
 
-- **异常隔离**：每个适配器初始化与注册均包在 `MiCompat.safeRun` 中，若因对方模组小版本 API 变动抛出 `LinkageError` 或 `RuntimeException`，仅停用该适配器并在日志打印对方版本与实测范围，游戏正常启动。
-- **本地兼容 CI**：
-  ```bash
-  bash tools/local-compat-ci.sh                  # 基础全套：单测 + 套利检测 + 平衡包校验 + 6 组 GameTest 矩阵 + 双组专用服冒烟
-  bash tools/local-compat-ci.sh --with-rs        # 额外运行 Refined Storage 2
-  bash tools/local-compat-ci.sh --with-fe        # 额外运行 C3 FE 模组验证组
-  bash tools/local-compat-ci.sh --with-oil       # 额外运行 5 个油气衍生模组组
-  bash tools/local-compat-ci.sh --with-protection # 额外运行防搬动与 ATO/FTB Materials 统一组
-  bash tools/local-compat-ci.sh --with-tech      # 额外运行 Create: Metallurgy / Ender IO / IF / Oritech 组
-  bash tools/local-compat-ci.sh --with-logistics # 额外运行 6 款物流管道与 2 款高容存储 C3 组
-  bash tools/local-compat-ci.sh --with-nuclear   # 额外运行 Mekanism Generators / Extreme Reactors / NuclearCraft 组
-  bash tools/local-compat-ci.sh --all-extended   # 运行全部扩展兼容组
-  ```
+先核对上表的版本范围和配置开关。再到 `logs/latest.log` 搜索模组 ID。如果日志提示适配器加载失败，对照其中的版本信息更换兼容版本。其他适配器仍可独立工作。

@@ -21,7 +21,7 @@
     },
     {
       "type": "patchouli:text",
-      "text": "$(li)Chalcopyrite ×1 → Crushed Copper Ore ×1 + Crushed Copper Ore ×1 (50%%) (8)$(li)Cobblestone ×1 → Gravel ×1 (4)$(li)Coke ×1 → Coke Dust ×2 (16)$(li)Copper Ingot ×1 → Copper Dust ×1 (16)$(li)Gravel ×1 → Sand ×1 (4)$(li)Hematite ×1 → Crushed Iron Ore ×1 + Crushed Iron Ore ×1 (50%%) (8)$(li)Iridium Ingot ×1 → Iridium Dust ×1 (16)"
+      "text": "$(li)Chalcopyrite ×1 → Crushed Copper Ore ×1 + Crushed Copper Ore ×1 (50%%) (8)$(li)Cobblestone ×1 → Gravel ×1 (4)$(li)Coal Coke ×1 → Coke Dust ×2 (16)$(li)Copper Ingot ×1 → Copper Dust ×1 (16)$(li)Gravel ×1 → Sand ×1 (4)$(li)Hematite ×1 → Crushed Iron Ore ×1 + Crushed Iron Ore ×1 (50%%) (8)$(li)Iridium Ingot ×1 → Iridium Dust ×1 (16)"
     },
     {
       "type": "patchouli:text",

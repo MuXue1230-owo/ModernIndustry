@@ -6,55 +6,51 @@
   "pages": [
     {
       "type": "patchouli:text",
-      "text": "Above the basic controller's rule table is the $(l)programmable controller$() (crafted from integrated circuits + control board + basic controller). Programs are written right in its screen (or loaded by right-clicking with a book and quill), one network per line, and ladder diagram, "
+      "text": "Install a CPU, program ROM and data RAM in the $(l)programmable controller$(). Enter a program on the screen or right-click with a book and quill. Ladder diagrams, function blocks, sequential function charts and structured text can be mixed."
     },
     {
       "type": "patchouli:text",
-      "text": "function block diagram and sequential function chart can be mixed:$(br2)$(2)SCAN 4  # scan period 1–20 ticks$(br)([start] | [running]) [/stop] [/fault.Q] -> (running) (pump.run)  # ladder: seal-in$(br)[tank.level < 1000] -> {TON refill_delay PT := 5s}  # power flow into a timer$(br)[refill_delay.Q] -> (S refill) "
+      "text": "$(2)SCAN 4  # scan period 1–20 ticks$(br)([start] | [running]) [/stop] [/fault.Q] -> (running) (pump.run)  # ladder: seal-in$(br)[tank.level < 1000] -> {TON refill_delay PT := 5s}  # power flow into a timer$(br)[refill_delay.Q] -> (S refill) (inlet_valve.open := 100)$(br)temp_ctl := PID(PV := boiler, SP := 300, KP := 2, KI := 0.1) "
     },
     {
       "type": "patchouli:text",
-      "text": "(inlet_valve.open := 100)$(br)temp_ctl := PID(PV := boiler, SP := 300, KP := 2, KI := 0.1)  # function block diagram$(br)fuel_valve.open := temp_ctl.OUT$(br)fault := ALARM(IN := boiler > 450, "
+      "text": " # function block diagram$(br)fuel_valve.open := temp_ctl.OUT$(br)fault := ALARM(IN := boiler > 450, ACK := reset)$(br)STEP feed INITIAL : inlet_valve.open := 100  # sequential function chart$(br)STEP heat : heater.run := 1$(br)TRANS feed -> heat : tank.level >= 8000$(br)TRANS heat -> feed : heat.T >= 30s$()$(li)$(l)Ladder$(): normally open $(2)[a]$(), normally closed $(2)[/a]$(), "
     },
     {
       "type": "patchouli:text",
-      "text": "ACK := reset)$(br)STEP feed INITIAL : inlet_valve.open := 100  # sequential function chart$(br)STEP heat : heater.run := 1$(br)TRANS feed -> heat : tank.level >= 8000$(br)TRANS heat -> feed : heat.T >= 30s$()$(li)$(l)Ladder$(): normally open $(2)[a]$(), normally closed $(2)[/a]$(), rising edge $(2)[P a]$(), falling edge $(2)[N a]$(), comparison contact $(2)[x > 5]$(); series is written in a row, "
+      "text": "rising edge $(2)[P a]$(), falling edge $(2)[N a]$(), comparison contact $(2)[x > 5]$(); series is written in a row, parallel as $(2)( … | … )$(); coils $(2)(c)$() $(2)(/c)$() $(2)(S c)$() $(2)(R c)$(), assignment $(2)(x := expression)$(), actions $(2)(START name)$() $(2)(STOP name)$() $(2)(VALVE name opening)$() $(2)(SIGNAL n)$() $(2)(RECIPE name n)$(), and function blocks $(2){type instance param := value}$() driven by power flow.$(li)$(l)Function blocks$(): TON / TOF / TP timers, CTU / CTD / CTUD counters, "
     },
     {
       "type": "patchouli:text",
-      "text": "parallel as $(2)( … | … )$(); coils $(2)(c)$() $(2)(/c)$() $(2)(S c)$() $(2)(R c)$(), assignment $(2)(x := expression)$(), actions $(2)(START name)$() $(2)(STOP name)$() $(2)(VALVE name opening)$() $(2)(SIGNAL n)$() $(2)(RECIPE name n)$(), and function blocks $(2){type instance param := value}$() driven by power flow.$(li)$(l)Function blocks$(): TON / TOF / TP timers, CTU / CTD / CTUD counters, R_TRIG / F_TRIG, SR / RS latches, PID (with integral clamping), ALARM (alarm latch and acknowledge), RAMP, AVG filter, "
+      "text": "R_TRIG / F_TRIG, SR / RS latches, PID (with integral clamping), ALARM (alarm latch and acknowledge), RAMP, AVG filter, CALL (calls extension instructions registered through $(2)MiApi.plc()$(), running across scan cycles).$(li)$(l)Functions and operators$(): + − × ÷ %%, comparisons, AND / OR / XOR / NOT, MIN, MAX, LIMIT, ABS, SQRT, ROUND, SEL, MUX (recipe switching), IF, SCALE."
     },
     {
       "type": "patchouli:text",
-      "text": "CALL (calls extension instructions registered through $(2)MiApi.plc()$(), running across scan cycles).$(li)$(l)Functions and operators$(): + − × ÷ %%, comparisons, AND / OR / XOR / NOT, MIN, MAX, LIMIT, ABS, SQRT, ROUND, SEL, MUX (recipe switching), IF, SCALE.$(li)$(l)Sequential function chart$(): $(2)STEP name [INITIAL] : action; action$(), $(2)TRANS source -> target : condition$(); $(2)step.X$() is whether it is active and $(2)step.T$() "
+      "text": "$(li)$(l)Sequential function chart$(): $(2)STEP name [INITIAL] : action; action$(), $(2)TRANS source -> target : condition$(); $(2)step.X$() is whether it is active and $(2)step.T$() the seconds it has been active; non-stored actions reset when the step is left ($(2)S$() / $(2)R$() are stored).$(li)$(l)Structured Text (ST)$(): block statements may span several lines and mix with the three styles above: $(2)IF cond THEN … ELSIF … ELSE … END_IF$(), "
     },
     {
       "type": "patchouli:text",
-      "text": "the seconds it has been active; non-stored actions reset when the step is left ($(2)S$() / $(2)R$() are stored).$(li)$(l)Structured Text (ST)$(): block statements may span several lines and mix with the three styles above: $(2)IF cond THEN … ELSIF … ELSE … END_IF$(), $(2)CASE value OF 1: … 2..5, 8: … ELSE … END_CASE$(), $(2)FOR i := 1 TO 10 [BY 2] DO … END_FOR$(), $(2)WHILE cond DO … END_WHILE$(), $(2)REPEAT … UNTIL cond END_REPEAT$(), and $(2)EXIT$() to leave the innermost loop. "
+      "text": "$(2)CASE value OF 1: … 2..5, 8: … ELSE … END_CASE$(), $(2)FOR i := 1 TO 10 [BY 2] DO … END_FOR$(), $(2)WHILE cond DO … END_WHILE$(), $(2)REPEAT … UNTIL cond END_REPEAT$(), and $(2)EXIT$() to leave the innermost loop. Statements inside a block are separated by $(2);$() or line breaks and can be assignments, $(2)S$() / $(2)R$(), actions and function blocks, but not ladder rungs. Each extra loop pass counts the loop body's instructions against the scan budget; "
     },
     {
       "type": "patchouli:text",
-      "text": "Statements inside a block are separated by $(2);$() or line breaks and can be assignments, $(2)S$() / $(2)R$(), actions and function blocks, but not ladder rungs. Each extra loop pass counts the loop body's instructions against the scan budget; going over trips the $(l)watchdog$(), which stops the PLC until you run it again or change the program.$(li)$(l)Arrays$(): use $(2)name[index]$() directly, no declaration needed; indices run 0–63 (rounded at run time) "
+      "text": "going over trips the $(l)watchdog$(), which stops the PLC until you run it again or change the program.$(li)$(l)Arrays$(): use $(2)name[index]$() directly, no declaration needed; indices run 0–63 (rounded at run time) and arrays live only in PLC memory, e.g. $(2)FOR i := 0 TO 7 DO output[i] := output[i] + 1; END_FOR$(). An index out of range aborts that scan and stops the PLC with an \"index out of range\" fault."
     },
     {
       "type": "patchouli:text",
-      "text": "and arrays live only in PLC memory, e.g. $(2)FOR i := 0 TO 7 DO output[i] := output[i] + 1; END_FOR$(). An index out of range aborts that scan and stops the PLC with an \"index out of range\" fault.$(li)$(l)Devices$(): addressed by label on the data network: read sensors, facility readings and any data point ($(2)blast_furnace.temperature$()), write $(2).run$(), $(2).open$() (valves, -1 = automatic) and $(2).recipe$() (recipe index, "
+      "text": "$(li)$(l)Devices$(): addressed by label on the data network: read sensors, facility readings and any data point ($(2)blast_furnace.temperature$()), write $(2).run$(), $(2).open$() (valves, -1 = automatic) and $(2).recipe$() (recipe index, 0 = automatic); read another PLC's variables with $(2)PLC_name.variable$().$(li)$(l)Running$(): your CPU and chassis determine the budget per scan; time literals $(2)500ms$() $(2)5s$() $(2)2m$(); variables are saved with the block. "
     },
     {
       "type": "patchouli:text",
-      "text": "0 = automatic); read another PLC's variables with $(2)PLC_name.variable$().$(li)$(l)Running$(): at most 256 instructions per scan; time literals $(2)500ms$() $(2)5s$() $(2)2m$(); variables are saved with the block. The screen shows status, instruction count and the variable table, and the \"Diagram\" button opens a full-screen ladder / function block / sequential function chart view where energized contacts, coils and active steps turn green live."
+      "text": "The screen shows status, instruction count and the variable table, and the \"Diagram\" button opens a full-screen ladder / function block / sequential function chart view where energized contacts, coils and active steps turn green live.$(li)$(l)Debugging$(): while the PLC is stopped its screen shows a \"Single step\" button that runs exactly one scan (devices are read and written as usual) and the scan count. Type $(2)name=value$() ($(2)TRUE$() "
     },
     {
       "type": "patchouli:text",
-      "text": "$(li)$(l)Debugging$(): while the PLC is stopped its screen shows a \"Single step\" button that runs exactly one scan (devices are read and written as usual) and the scan count. Type $(2)name=value$() ($(2)TRUE$() / $(2)FALSE$() or a number) in the force field to force a variable, array element or device point ($(2)pump.run=0$(), $(2)redstone=1$()): while forced, the program reads and writes only the forced value, and the screen marks it \"forced\". $(2)-name$() releases one, "
+      "text": "/ $(2)FALSE$() or a number) in the force field to force a variable, array element or device point ($(2)pump.run=0$(), $(2)redstone=1$()): while forced, the program reads and writes only the forced value, and the screen marks it \"forced\". $(2)-name$() releases one, \"Release all forces\" clears them. Forces are saved with the block and apply while running too.$(li)$(l)Program Card$() (paper + redstone + gold nugget, "
     },
     {
       "type": "patchouli:text",
-      "text": "\"Release all forces\" clears them. Forces are saved with the block and apply while running too.$(li)$(l)Program Card$() (paper + redstone + gold nugget, makes 2): right-click a PLC with an empty card to save its program, or sneak-right-click to save over a used card; right-click a PLC, factory controller or basic controller with a filled card to load it. The card is not used up. "
-    },
-    {
-      "type": "patchouli:text",
-      "text": "Handy for backups and for copying a program between identical setups."
+      "text": "makes 2): right-click a PLC with an empty card to save its program, or sneak-right-click to save over a used card; right-click a PLC, factory controller or basic controller with a filled card to load it. The card is not used up. Handy for backups and for copying a program between identical setups."
     }
   ]
 }

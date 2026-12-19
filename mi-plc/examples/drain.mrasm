@@ -1,0 +1,19 @@
+#!MI-PLC 2
+#@language risc_asm
+#@isa risc
+#@name 排水联锁
+#@target plc
+#@bind rig : mi:mining_rig
+#@bind drain : pump
+#@input 0 rig.FLOODED REAL
+#@output 0 drain.RUN BOOL
+
+.global main
+main:
+    MOV R1, #57344
+    LDR R0, [R1]
+    MOV.S R0, R0, LSL #1
+    MOV R0, #0
+    MOVW.NE R0, #1
+    STR R0, [R1, #2048]
+    HLT

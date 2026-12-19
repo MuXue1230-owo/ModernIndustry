@@ -34,11 +34,7 @@
     },
     {
       "type": "patchouli:text",
-      "text": "→ five-axis spindle: goes in a machining center's station slot and counts as two milling machines.$(li2)High-speed data processor (sample: integrated circuit) → high-speed processor: right-click a PLC with it to install; doubles the instruction budget per cycle and drops back when the PLC is broken.$(li2)Research topics are data: $(2)data/<namespace>/mi/research/<topic>.json$() with $(2)field$(), $(2)icon$() (an item) "
-    },
-    {
-      "type": "patchouli:text",
-      "text": "and $(2)unlocks$() (a descriptive list of results); name and description come from the lang keys $(2)research.<namespace>.<topic>$() and $(2).desc$(). A recipe uses a dossier by listing an ingredient with the $(2)mi:research_topic$() component and $(2)\"consumed\": false$() in $(2)item_inputs$()."
+      "text": "→ five-axis spindle: goes in a machining center's station slot and counts as two milling machines.$(li2)Use an integrated circuit as the high-speed processor sample. The resulting documentation lets you make CISC II, RISC II, CISC III and RISC III on the wafer line. The high-speed data processor fits the PLC CPU slot as CISC II."
     }
   ]
 }

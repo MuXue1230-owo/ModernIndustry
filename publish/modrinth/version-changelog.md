@@ -16,4 +16,4 @@ Major modpack & ecosystem compatibility release for Minecraft 1.21.1 / NeoForge 
 ### Stability
 - Adapter exception isolation (`LinkageError` / `RuntimeException`), `CreateCompat` block registration decoupled from config toggles, and 3 cross-mod arbitrage loops closed via linear programming checks
 
-Full changelog: https://github.com/Nexa-MC/ModernIndustry/blob/main/CHANGELOG.md
+Full changelog: https://github.com/MuXue1230-owo/ModernIndustry/blob/main/CHANGELOG.md

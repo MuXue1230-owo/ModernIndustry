@@ -20,7 +20,7 @@
 - **Featured tags**：Technology、World Generation、Management
 - **环境**：Client 必需、Server 必需
 - **许可证**：LGPL-3.0-only（和 `gradle.properties` 的 `mod_license` 一致）
-- **链接**：Source `https://github.com/Nexa-MC/ModernIndustry`，Issues `https://github.com/Nexa-MC/ModernIndustry/issues`
+- **链接**：Source `https://github.com/MuXue1230-owo/ModernIndustry`，Issues `https://github.com/MuXue1230-owo/ModernIndustry/issues`
 
 ## 版本设置
 

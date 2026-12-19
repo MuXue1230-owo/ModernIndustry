@@ -10,7 +10,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class InstructionManualTest {
     @Test
     void checkedInManualMatchesTheDecoders() throws IOException {
-        try (var in = getClass().getResourceAsStream("/isa/plc-opcodes-v1.md")) {
+        try (var in = getClass().getResourceAsStream("/isa/plc-asm.md")) {
             assertNotNull(in);
             assertEquals(InstructionManual.markdown(),
                     new String(in.readAllBytes(), StandardCharsets.UTF_8).replace("\r\n", "\n"),

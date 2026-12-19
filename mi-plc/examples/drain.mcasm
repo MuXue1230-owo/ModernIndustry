@@ -1,0 +1,20 @@
+#!MI-PLC 2
+#@language cisc_asm
+#@isa cisc
+#@name 排水联锁
+#@target plc
+#@bind rig : mi:mining_rig
+#@bind drain : pump
+#@input 0 rig.FLOODED REAL
+#@output 0 drain.RUN BOOL
+
+.global main
+main:
+    MOV AX, [57346]
+    AND AX, 32767
+    OR AX, [57344]
+    SETCC NE
+    MOV AX, 0
+    RLO.ST AL
+    MOV [59392], AX
+    HLT

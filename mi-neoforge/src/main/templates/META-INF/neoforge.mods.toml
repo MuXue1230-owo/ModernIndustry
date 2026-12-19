@@ -1,7 +1,7 @@
 modLoader="javafml"
 loaderVersion="${loader_version_range}"
 license="${mod_license}"
-issueTrackerURL="https://github.com/Nexa-MC/ModernIndustry/issues"
+issueTrackerURL="https://github.com/MuXue1230-owo/ModernIndustry/issues"
 
 [[mods]]
 modId="${mod_id}"
@@ -9,7 +9,7 @@ version="${mod_version}"
 displayName="${mod_name}"
 authors="MuXue1230"
 logoFile="mi_logo.png"
-displayURL="https://github.com/Nexa-MC/ModernIndustry"
+displayURL="https://github.com/MuXue1230-owo/ModernIndustry"
 description='''
 《现代工业》MI Core：以多方块设施、真实工艺和系统化生产链为核心的基础工业模组，同时为 MI 生态的衍生模组提供统一底层系统。
 '''

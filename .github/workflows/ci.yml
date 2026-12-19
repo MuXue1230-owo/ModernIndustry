@@ -181,8 +181,27 @@ jobs:
           python-version: '3.12'
       - uses: gradle/actions/setup-gradle@v5
       - run: chmod +x gradlew
-      - name: Build mod jar
-        run: ./gradlew :mi-neoforge:jar --no-daemon --console=plain
+      - name: Build mod and standalone PLC compiler
+        run: ./gradlew :mi-neoforge:jar :mi-plc:cliJar --no-daemon --console=plain
+      - name: Run both hand-written ASM programs and a dual-ISA ST image without Minecraft
+        run: |
+          cli() { java -jar mi-plc/build/libs/mi-plc-cli.jar "$@"; }
+          for src in mrasm mcasm st; do
+            cpus=()
+            if [ "$src" = st ]; then cpus=(--cpu risc_2,cisc_2); fi
+            image="$RUNNER_TEMP/drain-$src.mirm"
+            cli build "mi-plc/examples/drain.$src" "${cpus[@]}" -o "$image"
+            cli verify "$image"
+            for state in 0 1; do
+              cli test "$image" --input "rig.FLOODED=$state" --expect "drain.RUN=$state"
+            done
+          done
+      - uses: actions/upload-artifact@v5
+        with:
+          name: mi-plc-cli
+          path: |
+            mi-plc/build/libs/mi-plc-cli.jar
+            mi-plc/examples/drain.*
       - name: Jar size and SHA-256
         run: |
           ls -l mi-neoforge/build/libs/

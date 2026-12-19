@@ -1,0 +1,89 @@
+package io.github.muxue1230.mi.plc.cli;
+
+import io.github.muxue1230.mi.plc.codegen.PlcToolchain;
+import io.github.muxue1230.mi.plc.frontend.SourceLanguage;
+import io.github.muxue1230.mi.plc.image.Mirm;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.PrintStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+
+import static io.github.muxue1230.mi.plc.profile.CpuModel.RISC_2;
+import static java.nio.charset.StandardCharsets.UTF_8;
+import static org.junit.jupiter.api.Assertions.*;
+
+class PlcCliTest {
+    @TempDir Path dir;
+    private String run(int expected, String... args) {
+        var bytes = new ByteArrayOutputStream();
+        var out = new PrintStream(bytes, true, UTF_8);
+        assertEquals(expected, PlcCli.run(args, out, out), () -> bytes.toString(UTF_8));
+        return bytes.toString(UTF_8);
+    }
+
+    @Test
+    void outputIsMirmAndFailuresLeaveSourceAndOldBinaryAlone() throws IOException {
+        Path src = dir.resolve("控制.st");
+        String text = "VAR x : INT := 16777216; END_VAR\ny := 0.1;\n";
+        Files.writeString(src, text);
+        String file = src.toString();
+        assertTrue(run(0, "ir", file).contains("SCAN"));
+        assertTrue(run(0, "asm", file).contains("main:"));
+        run(0, "check", file);
+        Path image = dir.resolve("控制.mirm");
+        assertFalse(Files.exists(image));
+        run(0, "build", file, "--cpu", "risc_2");
+        var old = Files.readAllBytes(image);
+        assertArrayEquals(PlcToolchain.compile(RISC_2.hardware, SourceLanguage.ST, text).image(), old);
+        assertTrue(run(0, "verify", image.toString()).contains("MIRM="));
+        run(0, "test", image.toString(), "--expect", "x=16777216", "--expect", "y=0.1");
+        run(2, "test", image.toString(), "--expect", "x=16777217");
+        run(1, "build", file, "-o", dir.resolve("bad.txt").toString());
+        run(1, "build", file, "--asm", file);
+        assertEquals(text, Files.readString(src));
+        Files.writeString(src, "x := ;");
+        assertTrue(run(1, "build", file).contains(":1:"));
+        assertArrayEquals(old, Files.readAllBytes(image));
+        old[old.length - 1] ^= 1;
+        Files.write(image, old);
+        assertTrue(run(1, "verify", image.toString()).contains("POST_07_CRC_FAIL"));
+    }
+
+    @Test
+    void singleTargetAssemblersLinkAndExecuteImagesWithoutAnySource() throws IOException {
+        for (var isa : List.of("r", "c")) {
+            boolean risc = isa.equals("r");
+            Path src = dir.resolve("rom.m" + isa + "asm");
+            Files.writeString(src, ".global main\nmain:\n" + (risc ? "MOV R0, #42" : "MOV AX, 42") + "\nHLT\n");
+            run(0, "assemble", src.toString());
+            run(0, "link", dir.resolve("rom.m" + isa + "obj").toString());
+            Path image = dir.resolve("rom.mirm");
+            byte[] linked = Files.readAllBytes(image);
+            run(0, "build", src.toString());
+            assertArrayEquals(linked, Files.readAllBytes(image));
+            Files.delete(src);
+            assertTrue(run(0, "disasm", image.toString()).contains("HLT"));
+            run(0, "test", image.toString(), "--expect", risc ? "@R0=42" : "@EAX=42");
+            run(1, "simulate", image.toString(), "--cpu", risc ? "cisc_2" : "risc_2");
+        }
+    }
+
+    @Test
+    void dualTargetAnalysisAndWatchdogAreBudgeted() throws IOException {
+        var src = dir.resolve("dual.mipl");
+        Files.writeString(src, "pump.run := sensor.auto;");
+        run(0, "build", src.toString(), "--cpu", "cisc_2,risc_2");
+        var rom = dir.resolve("dual.mirm");
+        assertEquals(3, Mirm.read(Files.readAllBytes(rom)).arch());
+        assertEquals(2, run(0, "test", rom.toString(), "--input", "sensor.AUTO=1", "--expect", "pump.RUN=1")
+                .lines().filter(l -> l.equals("pump.RUN=1.0")).count());
+        assertTrue(run(0, "analyze", rom.toString(), "--scans", "2").contains("scans=2"));
+        Files.writeString(src, "WHILE 1 DO x := 1; END_WHILE;");
+        assertTrue(run(2, "simulate", src.toString()).contains("FAULT_WATCHDOG"));
+    }
+}

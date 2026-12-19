@@ -4,7 +4,7 @@ Minecraft 1.21.1 · NeoForge 21.1.268 · Java 21 · Mojmap + Parchment 2024.11.1
 
 当前版本 0.4.0（更新记录见 [CHANGELOG.md](CHANGELOG.md)）。从徒手开局（手摇破碎台、砖砌熔炉）到钢铁、发电、有色冶金、机加工与自动装配、石化塑料，外加基础控制、物流和矿床世界生成。
 
-玩法见 [玩家手册](docs/manual.md)（[English](docs/manual.en.md)）；每台设施的尺寸、端口和配方见 [设施参考](docs/manual-reference.md)（自动生成）；产线配比核对见 [平衡核对](docs/balance.md)。
+[玩家手册](docs/manual.md) · [English](docs/manual.en.md) · [设施与配方](docs/manual-reference.md) · [产线配比](docs/balance.md) · [PLC 编程与选型](docs/plc.md) · [模组兼容](docs/compat.md)
 
 ## 构建与运行
 
@@ -63,7 +63,7 @@ JSON 里温度写摄氏度、压力写 bar；代码内部一律整数定点（0.
 | `python tools/gen_assets.py` | 占位贴图、方块状态、模型、掉落表、挖掘标签，以及每个材料物品的模型（新增材料后需要重跑）。美术资源到位后直接覆盖同名 PNG |
 | `python tools/gen_recipes.py` | 工作台合成配方 |
 | `python tools/gen_mvp.py` | 有色、加工、装配、石化、T0 设施的结构定义与工艺配方，流体热物性，矿床世界生成 |
-| `python tools/balance_check.py` | 从配方数据算产线配比与每锭能耗，对照设施规格第 8 节，偏差超过 2% 时失败，并写 `docs/balance.md` |
+| `python tools/balance_check.py` | 从配方数据算产线配比与每锭能耗，偏差超过 2% 时失败，通过后更新 `docs/balance.md` |
 | `python tools/reachability_check.py [--round N] [--strict]` | 从原版起点（主世界 → 下界 → 钻石 → 末地 4 轮）沿合成、冶炼、工艺配方和结构推可达性，列出每轮做不出的 MI 物品和控制器；第 4 轮有做不出的物品、或第 1–3 轮缺该轮的控制器就失败；`--strict` 另查门槛（第 1 轮做不出高压变电站、第 2 轮做不出晶圆、第 3 轮做不出精密铸造炉），CI 用 `--strict` |
 | `python tools/automation_check.py` | 可自动化检查：在可达性第 4 轮的基础上去掉手摇破碎机、手工装配台、装桶倒桶，工艺配方只算在端口种类和个数都装得下的设施里做（工作台配方算原版合成器能做），列出除采矿和检修外做不出全自动的 MI 产物，以及只能手动跑的配方；有做不出的就失败（CI 跑这一项） |
 | `python tools/gen_manual.py` | 从结构和配方生成 `docs/manual-reference.md` |
@@ -328,7 +328,7 @@ S0 提供端口契约与限速、带压力和纯度的流体状态、统一库�
 
 ## 游戏内手册（帕秋莉）
 
-装了帕秋莉（Patchouli，可选前置）后，书 + 燧石合成《现代工业手册》。书页由 `tools/gen_patchouli.py` 从 `docs/manual.md`（玩法正文）和 `docs/manual-reference.md`（每座设施的结构、端口、配方，由 `gen_manual.py` 生成）生成：7 个分类、67 个条目，中英文两套（英文正文在 `docs/manual.en.md`，设施参考 `docs/manual-reference.en.md` 也由 `gen_manual.py` 生成）。每座设施的条目里有一页 **3D 搭建图**，可以转着看、点「投影」把轮廓放到世界里对照着搭（端口位画成外壳，模块化结构画最少段数）。改手册改 markdown 再跑脚本，不要手改生成的 json。截图核对：`MI_GUICHECK_SCENE=manual ./gradlew :mi-neoforge:runGuiCheck`，加 `MI_GUICHECK_LANG=en_us` 看英文版。
+装了帕秋莉（Patchouli，可选前置）后，书 + 燧石合成《现代工业手册》。书页由 `tools/gen_patchouli.py` 从 `docs/manual.md`（玩法正文）和 `docs/manual-reference.md`（每座设施的结构、端口、配方，由 `gen_manual.py` 生成）生成：7 个分类、91 个条目，中英文两套（英文正文在 `docs/manual.en.md`，设施参考 `docs/manual-reference.en.md` 也由 `gen_manual.py` 生成）。每座设施的条目里有一页 **3D 搭建图**，可以转着看、点「投影」把轮廓放到世界里对照着搭（端口位画成外壳，模块化结构画最少段数）。改手册改 markdown 再跑脚本，不要手改生成的 json。截图核对：`MI_GUICHECK_SCENE=manual ./gradlew :mi-neoforge:runGuiCheck`，加 `MI_GUICHECK_LANG=en_us` 看英文版。
 
 ![3D 搭建页](docs/img/manual_multiblock.png)
 

@@ -57,7 +57,7 @@
     },
     {
       "type": "patchouli:text",
-      "text": "$(l)Recipes$()$(li)Blast Furnace Gas 1000 mB + Water 400 mB → Low-Pressure Steam 400 mB @10 bar (3.35 s, ≥170 °C)$(li)Charcoal ×1 + Water 1600 mB → Ash ×1 (50%%) + Low-Pressure Steam 1600 mB @10 bar (13 s, ≥170 °C)$(li)Coal ×1 + Water 1600 mB → Ash ×1 (50%%) + Low-Pressure Steam 1600 mB @10 bar (13 s, ≥170 °C)$(li)Coke ×1 + Water 2000 mB → Ash ×1 (25%%) "
+      "text": "$(l)Recipes$()$(li)Blast Furnace Gas 1000 mB + Water 400 mB → Low-Pressure Steam 400 mB @10 bar (3.35 s, ≥170 °C)$(li)Charcoal ×1 + Water 1600 mB → Ash ×1 (50%%) + Low-Pressure Steam 1600 mB @10 bar (13 s, ≥170 °C)$(li)Coal ×1 + Water 1600 mB → Ash ×1 (50%%) + Low-Pressure Steam 1600 mB @10 bar (13 s, ≥170 °C)$(li)Coal Coke ×1 + Water 2000 mB → Ash ×1 (25%%) "
     },
     {
       "type": "patchouli:text",

@@ -96,7 +96,7 @@
     },
     {
       "type": "patchouli:text",
-      "text": "$(l)Recipes$()$(li)Blast Furnace Gas 3000 mB + Water 800 mB → High-Pressure Superheated Steam 800 mB @40 bar (1 s, ≥390 °C)$(li)Charcoal ×1 + Water 1067 mB → Ash ×1 (50%%) + High-Pressure Superheated Steam 1067 mB @40 bar (1.3 s, ≥390 °C)$(li)Coal ×1 + Water 1067 mB → Ash ×1 (50%%) + High-Pressure Superheated Steam 1067 mB @40 bar (1.3 s, ≥390 °C)$(li)Coke ×1 + Water 1333 mB → Ash ×1 (25%%) "
+      "text": "$(l)Recipes$()$(li)Blast Furnace Gas 3000 mB + Water 800 mB → High-Pressure Superheated Steam 800 mB @40 bar (1 s, ≥390 °C)$(li)Charcoal ×1 + Water 1067 mB → Ash ×1 (50%%) + High-Pressure Superheated Steam 1067 mB @40 bar (1.3 s, ≥390 °C)$(li)Coal ×1 + Water 1067 mB → Ash ×1 (50%%) + High-Pressure Superheated Steam 1067 mB @40 bar (1.3 s, ≥390 °C)$(li)Coal Coke ×1 + Water 1333 mB → Ash ×1 (25%%) "
     },
     {
       "type": "patchouli:text",

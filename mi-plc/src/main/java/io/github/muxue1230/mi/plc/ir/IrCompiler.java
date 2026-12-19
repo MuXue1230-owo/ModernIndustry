@@ -112,7 +112,7 @@ public final class IrCompiler {
         var parsed = LegacyNumbers.convert(value, type);
         if (!parsed.accepted()) throw error(at, "literal", value, type, parsed.issue());
         if (parsed.issue() == LegacyNumbers.Issue.PRECISION_LOSS) {
-            warnings.add(at.diagnostic("mi.warning.ir.precision", value, parsed.value().asReal()));
+            warnings.add(at.diagnostic("mi.warning.ir.precision", value, (double) parsed.value().asReal()));
         }
         return new Literal(parsed.value());
     }

@@ -20,10 +20,25 @@ tasks.register('checkPlcClasspath') {
 tasks.named('test') { dependsOn 'checkPlcClasspath' }
 tasks.named('unitTest') { dependsOn 'checkPlcClasspath' }
 
+tasks.register('cliJar', Jar) {
+    group = 'build'
+    description = '可独立运行的 MI PLC 工具链，使用 Java 21'
+    archiveFileName = 'mi-plc-cli.jar'
+    manifest { attributes 'Main-Class': 'io.github.muxue1230.mi.plc.cli.PlcCli' }
+    from sourceSets.main.output
+    from(project(':mi-api').sourceSets.main.output) {
+        include 'io/github/muxue1230/mi/api/plc/PlcDiagnostic*.class'
+        include 'io/github/muxue1230/mi/api/plc/PlcExpansionCard*.class'
+    }
+    preserveFileTimestamps = false
+    reproducibleFileOrder = true
+    dependsOn 'checkPlcClasspath'
+}
+
 // 只复用经过审查的文本样本，不把游戏、NBT 或 mi-machines 代码放入测试进程。
 tasks.named('processTestResources') {
     mustRunAfter 'generatePlcIsa'
-    from(rootProject.file('docs/plc-opcodes-v1.md')) { into 'isa' }
+    from(rootProject.file('docs/plc-asm.md')) { into 'isa' }
     from(rootProject.file('mi-machines/src/test/resources/plc/m6')) {
         include '**/*.mipl', 'benchmarks/index.txt'
         into 'plc/m6'
@@ -36,5 +51,5 @@ tasks.register('generatePlcIsa', JavaExec) {
     dependsOn 'classes'
     classpath = sourceSets.main.runtimeClasspath
     mainClass = 'io.github.muxue1230.mi.plc.isa.InstructionManual'
-    args rootProject.file('docs/plc-opcodes-v1.md').absolutePath
+    args rootProject.file('docs/plc-asm.md').absolutePath
 }

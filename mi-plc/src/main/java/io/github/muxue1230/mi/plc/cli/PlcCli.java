@@ -1,0 +1,306 @@
+package io.github.muxue1230.mi.plc.cli;
+
+import io.github.muxue1230.mi.api.plc.PlcDiagnostic;
+import io.github.muxue1230.mi.plc.Target;
+import io.github.muxue1230.mi.plc.bios.Bios;
+import io.github.muxue1230.mi.plc.bios.MaskRom;
+import io.github.muxue1230.mi.plc.cisc.CiscInstruction;
+import io.github.muxue1230.mi.plc.codegen.NativeProgram;
+import io.github.muxue1230.mi.plc.codegen.PlcToolchain;
+import io.github.muxue1230.mi.plc.frontend.ProgramText;
+import io.github.muxue1230.mi.plc.frontend.SourceLanguage;
+import io.github.muxue1230.mi.plc.image.*;
+import io.github.muxue1230.mi.plc.ir.IoCatalog;
+import io.github.muxue1230.mi.plc.ir.IrCompiler;
+import io.github.muxue1230.mi.plc.ir.Scalar;
+import io.github.muxue1230.mi.plc.link.*;
+import io.github.muxue1230.mi.plc.profile.CpuModel;
+import io.github.muxue1230.mi.plc.profile.CpuProfiles;
+import io.github.muxue1230.mi.plc.risc.RiscWord;
+import io.github.muxue1230.mi.plc.runtime.Binary;
+import io.github.muxue1230.mi.plc.runtime.PlcMachine;
+import io.github.muxue1230.mi.plc.runtime.SegmentPlan;
+
+import java.io.IOException;
+import java.io.PrintStream;
+import java.nio.file.Path;
+import java.util.*;
+
+import static io.github.muxue1230.mi.plc.profile.CpuModel.*;
+import static java.nio.charset.StandardCharsets.UTF_8;
+
+/** Offline compiler, disassembler and firmware runner. Shares the game's frontend, POST and Tier-0 CPU. */
+public final class PlcCli {
+    private static final String HELP = """
+            MI PLC CLI | Java 21
+              build SOURCE [--cpu risc_2,cisc_2] [-o FILE.mirm] [--asm FILE] [--map FILE.map]
+              check SOURCE [--cpu MODEL]          Validate without writing files
+              ir SOURCE | asm SOURCE              Print IR or target assembly
+              assemble FILE.mrasm|FILE.mcasm       Write an assembly object
+              link OBJECT... [-o FILE.mirm]        Link same-ISA objects with global main
+              verify FILE.mirm | disasm FILE.mirm  Check firmware or list active TEXT
+              analyze FILE | simulate FILE         Execute with the selected scan budget
+              test FILE --expect NAME=VALUE        Assert final symbol or output values
+            CPUs    risc_1  cisc_2  risc_2  cisc_3  risc_3
+            Inputs  --lang mixed|ld|fbd|sfc|st|basic|risc_asm|cisc_asm  --param NAME=VALUE
+                    --lib NAME=PATH  --external NAME=PATH  --input NAME=VALUE  --scans N
+            Machine --central  --rom BYTES  --ram BYTES  --nvram BYTES
+            """;
+    private final Options options = new Options();
+    private final CpuProfiles profiles = CpuProfiles.defaults();
+    private final PrintStream out, err;
+
+    private PlcCli(PrintStream out, PrintStream err) {
+        this.out = out;
+        this.err = err;
+    }
+
+    public static void main(String[] args) {
+        int rc = run(args, System.out, System.err);
+        if (rc != 0) System.exit(rc);
+    }
+
+    public static int run(String[] args, PrintStream out, PrintStream err) {
+        if (args.length == 0 || args[0].equals("--help") || args[0].equals("help")) {
+            out.print(HELP);
+            return 0;
+        }
+        var cli = new PlcCli(out, err);
+        try {
+            cli.options.parse(args);
+            return cli.execute(args[0]);
+        } catch (BuildException ex) {
+            cli.diagnostic(ex.diagnostic);
+        } catch (IrCompiler.Failure ex) {
+            ex.diagnostics().forEach(cli::diagnostic);
+        } catch (IOException | IllegalArgumentException ex) {
+            err.println("mi-plc " + ex.getMessage());
+        }
+        return 1;
+    }
+
+    private void diagnostic(PlcDiagnostic d) {
+        String file = d.source().isEmpty() || d.source().startsWith("program.") ? options.input().toString() : d.source();
+        err.printf("%s:%d:%d: %s %s%n", file, d.line(), d.column(), d.code(), String.join(" ", d.arguments()));
+    }
+
+    private static String extension(Path path) {
+        String name = path.getFileName().toString().toLowerCase(Locale.ROOT);
+        return name.substring(name.lastIndexOf('.') + 1);
+    }
+
+    private SourceLanguage language(String source) {
+        if (options.language != null) return options.language;
+        var pkg = ProgramText.parse(source);
+        String ext = extension(options.input());
+        if (ext.equals("txt") || ext.equals("mipl") || ext.equals("miplc")) return pkg.sourceLanguage();
+        return SourceLanguage.fromFile(options.input().toString());
+    }
+
+    private int execute(String action) throws IOException {
+        if (action.equals("link")) return link();
+        if (extension(options.input()).equals("mirm")) {
+            if (!Set.of("verify", "disasm", "simulate", "test", "analyze").contains(action)) {
+                throw new IllegalArgumentException("Operation requires source or an assembly object");
+            }
+            byte[] image = Options.bytes(options.input(), 262144);
+            Firmware fw = Mirm.read(image);
+            List<CpuModel> models = options.models;
+            if (models.isEmpty()) {
+                for (var isa : Target.Isa.values()) {
+                    Section text = fw.text(isa);
+                    if (text == null) continue;
+                    models.add(Arrays.stream(CpuModel.values()).filter(m -> text.target().runsOn(m.hardware))
+                            .findFirst().orElseThrow(() -> new IllegalArgumentException("No matching CPU")));
+                }
+            }
+            for (var model : models) {
+                var plc = boot(model, image);
+                summary(model, plc, image.length);
+                if (action.equals("disasm")) disassemble(fw.text(model.hardware.isa()));
+                else if (!action.equals("verify") && !simulate(action, plc)) return 2;
+            }
+            return 0;
+        }
+        if (!Set.of("build", "check", "ir", "asm", "assemble", "simulate", "test", "analyze").contains(action)) {
+            throw new IllegalArgumentException("Expected build/check/ir/asm/assemble/simulate/analyze/test or a .mirm file");
+        }
+        String source = Options.source(options.input());
+        var language = language(source);
+        if (options.models.isEmpty()) {
+            boolean cisc = language == SourceLanguage.CISC_ASM || ProgramText.parse(source).isa().equals("cisc");
+            options.models.add(cisc ? CISC_2 : RISC_2);
+        }
+        if (action.equals("assemble")) return assemble(source, language);
+        Map<Target.Isa, NativeProgram> programs = new EnumMap<>(Target.Isa.class);
+        for (var model : options.models) {
+            var build = PlcToolchain.compile(model.hardware, language, source,
+                    IoCatalog.offline(), options.parameters, options.libraries::get);
+            if (build.ir() != null) build.ir().warnings().forEach(this::diagnostic);
+            programs.put(model.hardware.isa(), build);
+            if (action.equals("ir")) {
+                if (build.ir() == null) throw new IllegalArgumentException("Hand-written assembly has no MI-IR");
+                for (var routine : build.ir().routines()) {
+                    out.println(routine.kind() + " " + routine.name() + " frame=" + routine.frameBytes());
+                    for (var line : routine.code()) out.println("  " + line.at().line() + " " + line.instruction());
+                }
+                return 0;
+            }
+            if (action.equals("asm")) {
+                out.print(build.assembly());
+                return 0;
+            }
+        }
+        var first = programs.values().iterator().next();
+        byte[] image = programs.size() == 1 ? first.image()
+                : PlcToolchain.pack(programs.get(Target.Isa.RISC), programs.get(Target.Isa.CISC)).image();
+        for (var model : options.models) {
+            var plc = boot(model, image);
+            summary(model, plc, image.length);
+            if (!action.equals("build") && !action.equals("check") && !simulate(action, plc)) return 2;
+        }
+        if (action.equals("build")) {
+            var file = options.destination("mirm");
+            if (options.listing != null) options.checkPath(options.listing, first.linked().target().isa().sourceExtension);
+            if (options.map != null) options.checkPath(options.map, "map");
+            if (options.listing != null) Options.save(options.listing, first.assembly().getBytes(UTF_8));
+            if (options.map != null) Options.save(options.map, first.linked().map().getBytes(UTF_8));
+            Options.save(file, image);
+            out.println(file);
+        }
+        return 0;
+    }
+
+    private PlcMachine boot(CpuModel model, byte[] image) {
+        var hw = new Hardware(model.hardware, options.rom, List.of(options.ram),
+                options.nvram == 0 ? List.of() : List.of(options.nvram));
+        var post = Bios.post(hw, image, null, new byte[2048], new Bios.Options(f -> true, f -> true, null, null, null));
+        if (!post.ready()) throw post.failure();
+        for (var lib : post.machine().layout().libraries().entrySet()) {
+            var actual = options.libraries.get(lib.getKey());
+            if (actual == null || !actual.externalRom() || !Binary.digest(actual.source().getBytes(UTF_8)).equals(lib.getValue())) {
+                throw new ImageException(ImageException.Code.MISSING_LIBRARY, lib.getKey());
+            }
+        }
+        return new PlcMachine(post.machine(), profiles, options.central);
+    }
+
+    private void summary(CpuModel model, PlcMachine plc, int bytes) {
+        var layout = plc.layout();
+        var cpu = plc.bios().cpu();
+        long max = plc.segments().all().stream().mapToLong(SegmentPlan.Segment::maximum).max().orElse(0);
+        out.printf(Locale.ROOT, "%s MIRM=%d B TEXT=%d B user=%d B RAM=%d B RETAIN=%d B scan=%d tick budget=%d cycles maxSegment=%d%n",
+                model.id, bytes, cpu.boot().firmware().text(model.hardware.isa()).size(), layout.programBytes(),
+                plc.ramUsed(), cpu.boot().firmware().retainBytes(), layout.scanTicks(),
+                model.defaults().budget(options.central), max);
+    }
+
+    private int assemble(String source, SourceLanguage language) throws IOException {
+        Target target = options.models.getFirst().hardware;
+        if (!language.assembly() || !language.accepts(target)) throw new BuildException("asm.target", language.id());
+        if (java.util.regex.Pattern.compile("(?im)^\\s*#@(input|output)\\b").matcher(source).find()) {
+            throw new IllegalArgumentException("Use build for an image with an I/O header");
+        }
+        var obj = Assembler.assemble(target, options.input().getFileName().toString(),
+                source.replaceAll("(?m)^[\\t ]*#[^\\r\\n]*", ""));
+        byte[] bytes = ObjectCodec.write(obj);
+        var file = options.destination(target.isa().objectExtension);
+        Options.save(file, bytes);
+        out.println(file + " " + bytes.length + " B");
+        return 0;
+    }
+
+    private int link() throws IOException {
+        List<ObjectFile> objects = new ArrayList<>();
+        for (var path : options.inputs) {
+            var isa = switch (extension(path)) {
+                case "mrobj" -> Target.Isa.RISC;
+                case "mcobj" -> Target.Isa.CISC;
+                default -> throw new IllegalArgumentException("Expected .mrobj or .mcobj");
+            };
+            objects.add(ObjectCodec.read(Options.bytes(path, ObjectCodec.MAX_BYTES), isa));
+        }
+        Target target = objects.getFirst().target();
+        var model = options.models.isEmpty() ? CpuModel.installed(target) : options.models.getFirst();
+        Map<String, Integer> mask = target.isa() == Target.Isa.RISC ? MaskRom.code(target).exports() : Map.of();
+        byte[] image = Linker.link(objects, "main", new LinkScript(0, 0, 0, 0, 0, 16, 0, mask, List.of())).image();
+        var plc = boot(model, image);
+        var file = options.destination("mirm");
+        Options.save(file, image);
+        summary(model, plc, image.length);
+        out.println(file);
+        return 0;
+    }
+
+    private void disassemble(Section text) {
+        byte[] code = text.bytes();
+        for (int pos = 0; pos < code.length;) {
+            int pc = text.address() + pos;
+            if (text.target().isa() == Target.Isa.RISC) {
+                out.printf("%06X  %s%n", pc, RiscWord.decode(code, pos).assembly());
+                pos += 4;
+            } else {
+                var ins = CiscInstruction.decode(text.target(), code, pos);
+                out.printf("%06X  %s%n", pc, ins.assembly());
+                pos += ins.length();
+            }
+        }
+    }
+
+    private boolean simulate(String action, PlcMachine plc) {
+        if (action.equals("test") && options.expected.isEmpty()) throw new IllegalArgumentException("Missing --expect");
+        var cpu = plc.bios().cpu();
+        var inputs = new LinkedHashMap<String, Double>();
+        var ports = cpu.boot().metadata().io();
+        options.readings.forEach((name, value) -> {
+            var input = ports.stream().filter(p -> !p.output() && p.name().equals(name)).findFirst()
+                    .orElseThrow(() -> new IllegalArgumentException("Unknown input " + name));
+            inputs.put(input.name(), value);
+        });
+        int period = plc.layout().scanTicks();
+        long total = 0;
+        double joules = 0;
+        for (int i = 1; i <= options.scans; i++) {
+            var s = plc.scan((long) period * i, inputs, profiles);
+            total += s.cycles();
+            joules += s.watts() * period * 0.05;
+            if (!action.equals("analyze") || !s.success()) {
+                out.printf(Locale.ROOT, "scan=%d cycles=%d/%d stack=%d B power=%.2f W tasks=%d writes=%s missing=%s requests=%d%n",
+                        i, s.cycles(), s.budget(), s.stackPeak(), s.watts(), plc.activeTasks(), s.outputs(),
+                        s.missing(), s.requests().size());
+            }
+            if (!s.success()) {
+                err.printf("%s PC=%06X address=%d detail=%d%n", s.fault().code(), s.fault().pc(),
+                        s.fault().address(), s.fault().detail());
+                return false;
+            }
+        }
+        out.printf(Locale.ROOT, "scans=%d cycles=%d peakStack=%d B energy=%.3f J %s=%d%n",
+                options.scans, total, plc.stackPeak(), joules,
+                cpu.boot().target().isa() == Target.Isa.RISC ? "R0" : "EAX", cpu.register(0));
+        for (var pair : options.expected.entrySet()) {
+            String key = pair.getKey();
+            var output = ports.stream().filter(p -> p.output() && p.name().equals(key)).findFirst();
+            boolean real = false;
+            double actual;
+            if (output.isPresent()) {
+                var slot = output.get();
+                int raw = cpu.bus().inspect(slot.address(), 4);
+                real = slot.type() == Scalar.Type.REAL;
+                actual = real ? (double) Float.intBitsToFloat(raw) : raw;
+            } else if (key.equals(cpu.boot().target().isa() == Target.Isa.RISC ? "@R0" : "@EAX")) {
+                actual = cpu.register(0);
+            } else {
+                actual = plc.symbol(key);
+                real = plc.layout().symbols().get(key).type() == Scalar.Type.REAL;
+            }
+            double expected = real ? (double) pair.getValue().floatValue() : pair.getValue();
+            if (actual != expected) {
+                err.println(key + " expected " + pair.getValue() + " got " + actual);
+                return false;
+            }
+            out.println(key + "=" + actual);
+        }
+        return true;
+    }
+}

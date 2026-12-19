@@ -112,11 +112,11 @@
     },
     {
       "type": "patchouli:text",
-      "text": "$(l)Recipes$()$(li)Iron Concentrate ×8 + Coke ×3 + Limestone ×2 + Hot Blast 1600 mB (≥800 °C) → Slag ×2 + Molten Pig Iron 1152 mB + Blast Furnace Gas 2000 mB (6.7 s, ≥1200 °C)$(li)Iron Concentrate ×8 + Coke ×4 + Limestone ×2 → Slag ×2 + Molten Pig Iron 1152 mB + Blast Furnace Gas 2000 mB (10 s, ≥1200 °C)"
+      "text": "$(l)Recipes$()$(li)Iron Concentrate ×8 + Coal Coke ×3 + Limestone ×2 + Hot Blast 1600 mB (≥800 °C) → Slag ×2 + Molten Pig Iron 1152 mB + Blast Furnace Gas 2000 mB (6.7 s, ≥1200 °C)$(li)Iron Concentrate ×8 + Coal Coke ×4 + Limestone ×2 → Slag ×2 + Molten Pig Iron 1152 mB + Blast Furnace Gas 2000 mB (10 s, ≥1200 °C)"
     },
     {
       "type": "patchouli:text",
-      "text": "$(li)Raw Iron ×8 + Coke ×4 + Limestone ×2 → Slag ×2 + Molten Pig Iron 2304 mB + Blast Furnace Gas 2000 mB (10 s, ≥1200 °C)"
+      "text": "$(li)Raw Iron ×8 + Coal Coke ×4 + Limestone ×2 → Slag ×2 + Molten Pig Iron 2304 mB + Blast Furnace Gas 2000 mB (10 s, ≥1200 °C)"
     }
   ]
 }

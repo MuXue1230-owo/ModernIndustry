@@ -26,19 +26,19 @@
     },
     {
       "type": "patchouli:text",
-      "text": "蒸汽机 / 燃气轮机按输出口空余容量负荷跟随$(li)$(l)工厂中控$()：大号 PLC（指令上限 1024、调用预算 4 倍），自带$(l)订单簿$()：在界面录入「物品 数量 [优先级] [期限分钟]」，$(2)-编号$() 删单$(li)$(l)数据接口指令$()：用 $(2)结果 := CALL(\"mi:…\", 参数 := 值)$() 调用：$(2)order_count$() / $(2)order_read$()（按优先级、期限排好）/ $(2)order_deliver$()，$(2)recipe_query$() / $(2)recipe_input$()（逐层展开就是配方树），$(2)inventory_count$() / $(2)inventory_reserve$() "
+      "text": "蒸汽机 / 燃气轮机按输出口空余容量负荷跟随$(li)$(l)工厂中控$()：大号 PLC（默认扫描预算和调用预算均为同型号 PLC 的 4 倍），自带$(l)订单簿$()：在界面录入「物品 数量 [优先级] [期限分钟]」，$(2)-编号$() 删单$(li)$(l)数据接口指令$()：用 $(2)结果 := CALL(\"mi:…\", 参数 := 值)$() 调用：$(2)order_count$() / $(2)order_read$()（按优先级、期限排好）/ $(2)order_deliver$()，$(2)recipe_query$() / $(2)recipe_input$()（逐层展开就是配方树），$(2)inventory_count$() "
     },
     {
       "type": "patchouli:text",
-      "text": "/ $(2)inventory_commit$() / $(2)inventory_release$()（库存与预留，经库存传感器或漏斗定位），$(2)device_status$()，$(2)dispatch$()（向设施下发配方与批数），$(2)energy_status$()（储能余量），$(2)item_id$()；查询按扫描的槽位计入指令预算$(li)$(l)遥测看板$()：贴墙屏幕，每行一个信号 $(2)设备.字段 [> 上限] [< 下限]$()，$(2)SAMPLE 1s$() 设采样间隔；显示历史曲线，越限标红并输出 15 级红石；只展示数据，不给建议$(li)$(l)网络监视器$()（手持）"
+      "text": "/ $(2)inventory_reserve$() / $(2)inventory_commit$() / $(2)inventory_release$()（库存与预留，经库存传感器或漏斗定位），$(2)device_status$()，$(2)dispatch$()（向设施下发配方与批数），$(2)energy_status$()（储能余量），$(2)item_id$()；查询按扫描的槽位计入指令预算$(li)$(l)遥测看板$()：贴墙屏幕，每行一个信号 $(2)设备.字段 [> 上限] [< 下限]$()，$(2)SAMPLE 1s$() 设采样间隔；显示历史曲线，越限标红并输出 15 级红石；只展示数据，不给建议"
     },
     {
       "type": "patchouli:text",
-      "text": "：右键数据线缆或网络上任一设备，在聊天栏列出整个数据域的设备和各自的主读数；潜行右键设施控制器，列出它公开的全部数据点（写 PLC 时查字段名用）。只读，一次最多列 20 行。配方：铁锭围着玻璃板、控制板和数据线缆$(br2)$(2)SCAN 4$(br)单 := CALL(\"mi:order_read\", INDEX := 0)  # 最急的一张单$(br)配 := CALL(\"mi:recipe_query\", ITEM := 单.ITEM, "
+      "text": "$(li)$(l)网络监视器$()（手持）：右键数据线缆或网络上任一设备，在聊天栏列出整个数据域的设备和各自的主读数；潜行右键设施控制器，列出它公开的全部数据点（写 PLC 时查字段名用）。只读，一次最多列 20 行。配方：铁锭围着玻璃板、控制板和数据线缆$(br2)$(2)SCAN 4$(br)单 := CALL(\"mi:order_read\", INDEX := 0) "
     },
     {
       "type": "patchouli:text",
-      "text": "RECIPE := 0)$(br)库 := CALL(\"mi:inventory_count\", DEVICE := \"原料仓\", ITEM := \"minecraft:raw_iron\")$(br)[P 开工] [库.AVAILABLE >= 8] -> {CALL 派单 CMD := \"mi:dispatch\" DEVICE := \"破碎机\" RECIPE := 0 QTY := 4}$()"
+      "text": " # 最急的一张单$(br)配 := CALL(\"mi:recipe_query\", ITEM := 单.ITEM, RECIPE := 0)$(br)库 := CALL(\"mi:inventory_count\", DEVICE := \"原料仓\", ITEM := \"minecraft:raw_iron\")$(br)[P 开工] [库.AVAILABLE >= 8] -> {CALL 派单 CMD := \"mi:dispatch\" DEVICE := \"破碎机\" RECIPE := 0 QTY := 4}$()"
     }
   ]
 }

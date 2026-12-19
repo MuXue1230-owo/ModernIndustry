@@ -1,7 +1,7 @@
 """平衡核对：从生成好的配方 / 结构数据算出设施规格第 8 节的关键数字，和规格对照。
 
 用法（仓库根目录）：  python tools/balance_check.py
-任何一项偏离规格超过 2% 时退出码为 1，并把核对表写到 docs/balance.md。改了配方数值后重跑。
+任何一项偏离规格超过 2% 时退出码为 1。核对通过后把玩家配比表写到 docs/balance.md。改了配方数值后重跑。
 """
 import json
 import os
@@ -114,7 +114,7 @@ VANILLA = 0.1
 brick = recipe("brick_furnace/iron")
 hand = recipe("hand_crusher/raw_iron")
 hand_yield = item_out(hand, "mi:crushed_iron_ore") * item_out(brick, "minecraft:iron_ingot") / item_in(brick, "mi:crushed_iron_ore")
-rows.append(("优越性", "T0 手摇破碎 + 砖砌熔炉：1 生铁矿得锭（原版熔炉 1）", hand_yield, 1, "锭", hand_yield > 1, ""))
+rows.append(("优越性", "T0 手摇破碎 + 砖砌熔炉：1 粗铁得锭（原版熔炉 1）", hand_yield, 1, "锭", hand_yield > 1, ""))
 if hand_yield <= 1:
     failed.append("T0 路线得率不高于原版熔炉")
 # 难度曲线规格 4.2：高炉吃粗铁要明显胜过 T0；生铁能精炼回原版铁锭
@@ -168,16 +168,26 @@ check("回流原版", "1 尾矿 → 沙（原版无来源）", item_out(tail, "m
 cement = recipe("brick_furnace/cement")
 check("回流原版", "2 矿渣粉 + 1 石灰石 → 水泥", item_out(cement, "mi:cement"), 4, "份")
 
-# ---------- 输出 ----------
-lines = ["# 平衡核对", "", "由 `tools/balance_check.py` 从配方与结构数据生成，对照设施规格第 8 节（容差 2%）。", "",
-         "| 分组 | 项目 | 数据算出 | 规格 | 单位 | 结果 |", "|---|---|---|---|---|---|"]
-for g, n, v, e, u, ok, _ in rows:
-    lines.append(f"| {g} | {n} | {v:.4g} | {e:.4g} | {u} | {'✓' if ok else '✗'} |")
-with open(os.path.join(ROOT, "docs", "balance.md"), "w", encoding="utf-8", newline="\n") as f:
-    f.write("\n".join(lines) + "\n")
-for line in lines[4:]:
-    print(line)
+# 报告仅供命令行和 CI。失败时保留上次核对过的配比表。
+for group, name, value, expected, unit, ok, _ in rows:
+    print(f"{group} {name} {value:.4g} {unit} (基准 {expected:.4g}) {'✓' if ok else '✗'}")
 if failed:
     print("\n偏离规格：\n  " + "\n  ".join(failed))
     sys.exit(1)
 print(f"\n全部 {len(rows)} 项符合规格")
+
+lines = ["# 产线配比与材料利用率", "",
+         "按默认配方和每秒 20 刻计算。下表是连续生产时的平均值，实际机器按批次进出料。"
+         "搭建尺寸和每批耗时见[设施参考](manual-reference.md)。", "",
+         "## 两条可以直接照着搭的产线", "",
+         f"- **铝**　{refinery_segments} 段氧化铝厂可供 {pots} 槽电解铝。仅电解槽就要预留 "
+         f"{power(pot) * pots / 1000:g} kW，满负荷每分钟约产 {pot_ingots / secs(pot) * pots * 60:g} 锭铝。",
+         f"- **塑料**　2 台抽油机供 1 座蒸馏塔，塔的石脑油出口接 1 座裂解炉，乙烯送入化学反应器。"
+         f"原油管路至少要能输送 {crude_rate:g} mB/s。记得给蒸馏塔的其他产物留出储存空间。", "",
+         "## 每单位原料的产出和能耗", "",
+         "| 产线 | 投入或工序 | 平均值 |", "|---|---|---:|"]
+for group, name, value, _, unit, *_ in rows:
+    group = group.split(" ", 1)[-1].replace("优越性", "加工").replace("回流原版", "建材与副产物")
+    lines.append(f"| {group} | {name} | {value:.4g} {unit} |")
+with open(os.path.join(ROOT, "docs", "balance.md"), "w", encoding="utf-8", newline="\n") as f:
+    f.write("\n".join(lines) + "\n")

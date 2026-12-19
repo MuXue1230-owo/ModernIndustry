@@ -321,6 +321,7 @@ tasks.named('jar', Jar) {
     duplicatesStrategy = DuplicatesStrategy.EXCLUDE
     // 游戏内测试与性能基准只在开发环境跑，不进发布的 jar
     exclude 'io/github/muxue1230/mi/neoforge/gametest/**'
+    exclude 'io/github/muxue1230/mi/plc/cli/**'
 }
 
 var generateModMetadata = tasks.register('generateModMetadata', ProcessResources) {

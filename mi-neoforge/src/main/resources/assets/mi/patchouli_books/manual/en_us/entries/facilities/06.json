@@ -60,7 +60,7 @@
     },
     {
       "type": "patchouli:text",
-      "text": "$(li)Bronze Plate ×1 → Bronze Scrap ×1 (2 s, 4 kW mechanical)$(li)Cassiterite ×1 → Crushed Tin Ore ×2 + Gravel ×1 (10%%) (2 s, 2.5 kW mechanical)$(li)Chalcopyrite ×1 → Crushed Copper Ore ×2 + Gravel ×1 (10%%) (2 s, 2.5 kW mechanical)$(li)Chromite ×1 → Crushed Chromite ×2 (2 s, 3 kW mechanical)$(li)Coke ×1 → Coke Dust ×2 (2 s, 4 kW mechanical)"
+      "text": "$(li)Bronze Plate ×1 → Bronze Scrap ×1 (2 s, 4 kW mechanical)$(li)Cassiterite ×1 → Crushed Tin Ore ×2 + Gravel ×1 (10%%) (2 s, 2.5 kW mechanical)$(li)Chalcopyrite ×1 → Crushed Copper Ore ×2 + Gravel ×1 (10%%) (2 s, 2.5 kW mechanical)$(li)Chromite ×1 → Crushed Chromite ×2 (2 s, 3 kW mechanical)$(li)Coal Coke ×1 → Coke Dust ×2 (2 s, 4 kW mechanical)"
     },
     {
       "type": "patchouli:text",
