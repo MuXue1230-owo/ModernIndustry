@@ -42,32 +42,38 @@ public final class PlcTaskGameTests {
                   END_FOR
                 END_TASK
                 """), "后台程序烧录失败 " + plc.buildError());
-        plc.setRunning(true);
+        // One real PLC step per game tick. Test the guest checkpoint independently of host worker deadlines.
+        plc.setRunning(false);
         check(h, plc.program().errors().isEmpty(), "程序应无错：" + plc.program().errors());
         check(h, plc.force("go", 1.0), "触发输入 go");
+        sumStep(h, plc, 1);
+    }
 
-        boolean[] reloaded = {false};
-        h.runAfterDelay(10, () -> {
-            check(h, plc.fault() == null, "跨扫描任务运行中不应报故障：" + plc.fault());
-            check(h, plc.variables().getOrDefault("盘点.BUSY", 0.0) == 1.0, "10 tick 时后台任务应仍在运行中");
+    private static void sumStep(GameTestHelper h, PlcBlock.PlcBlockEntity plc, int n) {
+        long before = plc.scans();
+        check(h, plc.step(h.getLevel()) && plc.scans() == before + 1 && plc.fault() == null,
+                "后台任务第 " + n + " 次扫描失败 " + plc.bootFault());
+        double sum = plc.variables().getOrDefault("sum", -1.0);
+        if (n == 10) {
+            check(h, plc.variables().getOrDefault("盘点.BUSY", 0.0) == 1.0 && sum > 0 && sum < 2000,
+                    "保存时任务应仍在运行，部分和 " + sum);
             check(h, PlcBlock.PlcBlockEntity.readDevice(plc, "tasks_used") == 1.0, ".tasks_used 应为 1");
-
-            // 模拟中途存盘与重新读档
             var regs = h.getLevel().registryAccess();
+            plc.setRunning(true);
             CompoundTag saved = plc.saveWithFullMetadata(regs);
             plc.setRunning(false);
             plc.loadWithComponents(saved, regs);
-            check(h, plc.activeTaskCount() == 1, "重载 NBT 后挂起任务应恢复为 busy");
-            reloaded[0] = true;
-        });
-
-        h.succeedWhen(() -> {
-            check(h, reloaded[0], "等待中途重载完成");
-            check(h, plc.fault() == null, "完成后应无故障：" + plc.fault());
-            check(h, plc.variables().getOrDefault("盘点.DONE", 0.0) == 1.0, "盘点.DONE 应置 1");
-            check(h, plc.variables().getOrDefault("sum", 0.0) == 2000.0,
-                    "2000 格求和应为 2000，实际 " + plc.variables().get("sum"));
-        });
+            check(h, plc.running() && plc.activeTaskCount() == 1 && plc.variables().getOrDefault("sum", -1.0) == sum,
+                    "读档应恢复 RUN、挂起的任务和部分和 " + sum);
+            plc.setRunning(false);
+        }
+        if (plc.variables().getOrDefault("盘点.DONE", 0.0) == 1.0) {
+            check(h, n > 10 && sum == 2000.0 && plc.activeTaskCount() == 0,
+                    "重载后 2000 格求和应为 2000，实际 " + sum + "，扫描数 " + n);
+            h.succeed();
+            return;
+        }
+        h.runAfterDelay(1, () -> sumStep(h, plc, n + 1));
     }
 
     @GameTest(template = TEMPLATE, timeoutTicks = 120)
