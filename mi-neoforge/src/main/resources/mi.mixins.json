@@ -4,7 +4,8 @@
   "package": "io.github.muxue1230.mi.neoforge.mixin",
   "compatibilityLevel": "JAVA_21",
   "mixins": [
-    "LevelChunkMixin"
+    "LevelChunkMixin",
+    "StructureTemplateMixin"
   ],
   "client": [
     "BiomeColorsMixin"

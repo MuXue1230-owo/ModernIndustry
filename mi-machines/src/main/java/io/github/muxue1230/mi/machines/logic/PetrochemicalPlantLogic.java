@@ -497,4 +497,20 @@ public final class PetrochemicalPlantLogic implements StructureLogic, ValveContr
             if (id != null && BuiltInRegistries.FLUID.containsKey(id)) tanks.put(BuiltInRegistries.FLUID.get(id), t.getLong(k));
         }
     }
+
+    @Override
+    public void writeConfig(CompoundTag tag, HolderLookup.Provider registries) {
+        tag.putDouble("tower_sp_k", towerSpK);
+        tag.putDouble("coil_sp_k", coilSpK);
+        tag.putInt("tower_heat", towerHeat);
+        tag.putInt("opening", opening);
+    }
+
+    @Override
+    public void readConfig(CompoundTag tag, HolderLookup.Provider registries) {
+        if (tag.contains("tower_sp_k")) writeControl("TOWER_SP", Temperature.toCelsius(Temperature.ofKelvin(tag.getDouble("tower_sp_k"))));
+        if (tag.contains("coil_sp_k")) writeControl("COIL_SP", Temperature.toCelsius(Temperature.ofKelvin(tag.getDouble("coil_sp_k"))));
+        if (tag.contains("tower_heat")) writeControl("TOWER_HEAT", tag.getInt("tower_heat"));
+        if (tag.contains("opening")) setValveOpening(tag.getInt("opening"));
+    }
 }

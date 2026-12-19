@@ -1,6 +1,7 @@
 package io.github.muxue1230.mi.neoforge.gametest;
 
 import io.github.muxue1230.mi.api.MiConstants;
+import io.github.muxue1230.mi.core.config.MiConfigurable;
 import io.github.muxue1230.mi.machines.MiPower;
 import io.github.muxue1230.mi.machines.power.GearboxBlock;
 import io.github.muxue1230.mi.neoforge.compat.MiCompat;
@@ -10,6 +11,8 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.level.block.EntityBlock;
+import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
@@ -52,6 +55,16 @@ public final class CreateGameTests {
             return;
         }
         Probe.exportShaft(h);
+    }
+
+    /** M6：Create 6.0.11 安全原理图 NBT 桥接：只导配置，绝不复制物品、流体、电量、ROM/RAM/CPU 或海晶格栅。 */
+    @GameTest(template = TEMPLATE, timeoutTicks = 100)
+    public static void createSchematicSafeNbtZeroDuplication(GameTestHelper h) {
+        if (!MiCompat.active("create")) {
+            h.succeed();
+            return;
+        }
+        Probe.safeSchematic(h);
     }
 
     /** 引用 Create 类的部分单独放，没装 Create 时不加载。 */
@@ -103,6 +116,83 @@ public final class CreateGameTests {
                 check(h, Math.round(rpm) == Math.round(Math.abs(c.getSpeed())), "齿轮箱输入应等于 Create 转速 " + c.getSpeed() + "，实际 " + rpm);
                 h.succeed();
             });
+        }
+
+        static void safeSchematic(GameTestHelper h) {
+            var level = h.getLevel();
+            // 按方块独立枚举，防止某一类型漏注册，或被 safe_nbt 标签绕过白名单。
+            var types = new java.util.HashSet<BlockEntityType<?>>();
+            for (var block : BuiltInRegistries.BLOCK) {
+                var id = BuiltInRegistries.BLOCK.getKey(block);
+                if (!MiConstants.MOD_ID.equals(id.getNamespace()) || !(block instanceof EntityBlock entityBlock)) continue;
+                var state = block.defaultBlockState();
+                var be = entityBlock.newBlockEntity(BlockPos.ZERO, state);
+                if (be == null) continue;
+                check(h, !com.simibubi.create.AllTags.AllBlockTags.SAFE_NBT.matches(state), id + " 不可直接导出完整 NBT");
+                if (!(be instanceof MiConfigurable)) continue;
+                types.add(be.getType());
+                var exported = com.simibubi.create.foundation.utility.BlockHelper.prepareBlockEntityData(level, state, be);
+                check(h, MiConfigurable.exportSafe(be, level.registryAccess()).equals(exported), id + " 的 Create 配置与白名单不符");
+            }
+            check(h, types.size() == 18, "应覆盖 18 类可配置实体，实际 " + types.size());
+
+            // 1. PLC（满载 ROM/RAM/CPU + 电量 + 程序与绑定）
+            BlockPos plcSrc = h.absolutePos(new BlockPos(1, 1, 2));
+            BlockPos plcDst = h.absolutePos(new BlockPos(1, 1, 4));
+            put(h, plcSrc, io.github.muxue1230.mi.machines.MiControl.PLC.get().defaultBlockState());
+            var pSrc = (io.github.muxue1230.mi.machines.control.plc.PlcBlock.PlcBlockEntity) level.getBlockEntity(plcSrc);
+            PlcGameTests.equipStandard(pSrc);
+            pSrc.setLabel("主控1");
+            pSrc.setProgram("SCAN 2\nx := 77;\n");
+            pSrc.setBindings(java.util.Map.of("炉", "高炉1"));
+
+            var plcNbt = com.simibubi.create.foundation.utility.BlockHelper.prepareBlockEntityData(level, level.getBlockState(plcSrc), pSrc);
+            check(h, plcNbt != null && plcNbt.getBoolean(MiConfigurable.CONFIG_ONLY_KEY),
+                    "Create 原理图应通过 SafeNbtWriterRegistry 导出 PLC 纯配置");
+            check(h, !plcNbt.contains("Items") && !plcNbt.contains("energy"), "PLC 原理图 NBT 严禁包含硬件物品槽或电量");
+            com.simibubi.create.foundation.utility.BlockHelper.placeSchematicBlock(level, level.getBlockState(plcSrc), plcDst, net.minecraft.world.item.ItemStack.EMPTY, plcNbt);
+            var pDst = (io.github.muxue1230.mi.machines.control.plc.PlcBlock.PlcBlockEntity) level.getBlockEntity(plcDst);
+            check(h, pDst.isEmpty(), "原理图放出的 PLC 硬件槽必须全空（防复制 ROM/RAM/CPU）");
+            check(h, "主控1".equals(pDst.label()) && pDst.pendingProgram().contains("77") && "高炉1".equals(pDst.bindings().get("炉")),
+                    "原理图放出的 PLC 应保留标签、绑定和待写入程序");
+
+            // 2. 传送带（带钻石货物 + 铁锭过滤）
+            BlockPos cnvSrc = h.absolutePos(new BlockPos(3, 1, 2));
+            BlockPos cnvDst = h.absolutePos(new BlockPos(3, 1, 4));
+            put(h, cnvSrc, io.github.muxue1230.mi.machines.MiTransport.CONVEYOR.get().defaultBlockState());
+            var cSrc = (io.github.muxue1230.mi.machines.transport.ConveyorBlock.ConveyorBlockEntity) level.getBlockEntity(cnvSrc);
+            cSrc.setLabel("带A");
+            cSrc.setFilter(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.IRON_INGOT));
+            cSrc.insert(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND, 1), null, false);
+            check(h, cSrc.stack().is(net.minecraft.world.item.Items.DIAMOND), "源传送带应有钻石");
+            var cnvNbt = com.simibubi.create.foundation.utility.BlockHelper.prepareBlockEntityData(level, level.getBlockState(cnvSrc), cSrc);
+            check(h, cnvNbt != null && !cnvNbt.contains("stack"), "传送带原理图 NBT 严禁包含货物 stack");
+            com.simibubi.create.foundation.utility.BlockHelper.placeSchematicBlock(level, level.getBlockState(cnvSrc), cnvDst, net.minecraft.world.item.ItemStack.EMPTY, cnvNbt);
+            var cDst = (io.github.muxue1230.mi.machines.transport.ConveyorBlock.ConveyorBlockEntity) level.getBlockEntity(cnvDst);
+            check(h, cDst.stack().isEmpty(), "原理图放出的传送带绝不能复制钻石货物");
+            check(h, "带A".equals(cDst.label()) && cDst.filter().is(net.minecraft.world.item.Items.IRON_INGOT), "过滤与标签应完整保留");
+
+            // 3. 物品输入口（纯容器，严禁导出任何 NBT）
+            BlockPos portSrc = h.absolutePos(new BlockPos(5, 1, 2));
+            put(h, portSrc, io.github.muxue1230.mi.logistics.MiLogistics.ITEM_INPUT_PORT.get().defaultBlockState());
+            var portBe = (io.github.muxue1230.mi.logistics.port.ItemPortBlockEntity) level.getBlockEntity(portSrc);
+            portBe.setItem(0, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.NETHERITE_INGOT, 64));
+            var portNbt = com.simibubi.create.foundation.utility.BlockHelper.prepareBlockEntityData(level, level.getBlockState(portSrc), portBe);
+            check(h, portNbt == null, "纯容器端口不应注册 SafeNbtWriter，必须返回 null 防复制");
+
+            BlockPos src = h.absolutePos(new BlockPos(7, 1, 2));
+            BlockPos dst = h.absolutePos(new BlockPos(7, 1, 4));
+            var state = io.github.muxue1230.mi.neoforge.compat.create.CreateCompat.POWER_COUPLER.get().defaultBlockState();
+            put(h, src, state);
+            var coupler = (io.github.muxue1230.mi.neoforge.compat.create.PowerCouplerBlockEntity) level.getBlockEntity(src);
+            coupler.guiButton(null, 1);
+            var cfg = com.simibubi.create.foundation.utility.BlockHelper.prepareBlockEntityData(level, state, coupler);
+            check(h, cfg != null && !cfg.contains("stored") && !cfg.contains("miRpm") && !cfg.contains("offered"),
+                    "耦合器不能导出轴功、转速或应力");
+            com.simibubi.create.foundation.utility.BlockHelper.placeSchematicBlock(level, state, dst, net.minecraft.world.item.ItemStack.EMPTY, cfg);
+            var copy = (io.github.muxue1230.mi.neoforge.compat.create.PowerCouplerBlockEntity) level.getBlockEntity(dst);
+            check(h, copy != null && !copy.exporting(), "原理图应保留耦合器方向");
+            h.succeed();
         }
     }
 }

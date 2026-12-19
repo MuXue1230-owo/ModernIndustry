@@ -182,7 +182,7 @@ public class PlcBlock extends Block implements EntityBlock {
         return InteractionResult.sidedSuccess(level.isClientSide);
     }
 
-    public static class PlcBlockEntity extends BlockEntity implements GuiDevice, DataLabeled, ProgramHost, Container, EnergyEndpoint {
+    public static class PlcBlockEntity extends BlockEntity implements GuiDevice, DataLabeled, ProgramHost, Container, EnergyEndpoint, io.github.muxue1230.mi.core.config.MiConfigurable {
         private static final int INLINE_PREVIEW_MAX = 2048;
         private static final int HW_SCHEMA_VERSION = 1;
         /** 硬件插槽：PLC = [0:ROM, 1:RAM, 2:CPU]；工厂中控 = [0:主ROM, 1:库ROM, 2:RAM1, 3:RAM2, 4:CPU]。 */
@@ -1394,8 +1394,56 @@ public class PlcBlock extends Block implements EntityBlock {
         }
 
         @Override
+        public void writeConfig(CompoundTag tag, HolderLookup.Provider registries) {
+            // 纯配置（M6 / D20）：只导程序文本、标签、绑定表和参数，严禁导 ROM/RAM/CPU 物品或电量/内存
+            if (!label.isEmpty()) tag.putString("label", label);
+            String prog = pendingProgram.isEmpty() ? source : pendingProgram;
+            if (!prog.isEmpty()) io.github.muxue1230.mi.core.nbt.LongTextNbt.write(tag, "program", prog);
+            if (!bindings.isEmpty()) {
+                CompoundTag b = new CompoundTag();
+                bindings.forEach(b::putString);
+                tag.put("bindings", b);
+            }
+            if (!paramOverrides.isEmpty()) {
+                CompoundTag p = new CompoundTag();
+                paramOverrides.forEach(p::putDouble);
+                tag.put("params", p);
+            }
+        }
+
+        @Override
+        public void readConfig(CompoundTag tag, HolderLookup.Provider registries) {
+            if (tag.contains("label")) setLabel(tag.getString("label"));
+            Map<String, String> copiedBindings = new java.util.LinkedHashMap<>();
+            CompoundTag b = tag.getCompound("bindings");
+            for (String k : b.getAllKeys()) copiedBindings.put(k, b.getString(k));
+            setBindings(copiedBindings);
+            Map<String, Double> copiedParams = new java.util.LinkedHashMap<>();
+            CompoundTag p = tag.getCompound("params");
+            for (String k : p.getAllKeys()) {
+                if (p.get(k) instanceof NumericTag n) copiedParams.put(k, n.getAsDouble());
+            }
+            setParamOverrides(copiedParams);
+            String prog = io.github.muxue1230.mi.core.nbt.LongTextNbt.read(tag, "program");
+            if (!prog.isEmpty()) {
+                if (prog.equals(source)) {
+                    pendingProgram = "";
+                } else if (PlcRomItem.hasProgram(hw.get(mainRomSlot())) || !writeProgramToRom(prog)) {
+                    // 复制器不覆盖已有程序。没有可写空片时停机，等玩家提供合适的 ROM。
+                    pendingProgram = prog;
+                    running = false;
+                }
+            }
+            setChanged();
+        }
+
+        @Override
         protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
             super.loadAdditional(tag, registries);
+            if (tag.getBoolean(io.github.muxue1230.mi.core.config.MiConfigurable.CONFIG_ONLY_KEY)) {
+                readConfig(tag, registries);
+                return;
+            }
             for (int i = 0; i < hw.size(); i++) hw.set(i, ItemStack.EMPTY);
             boolean legacy = !tag.contains("hw_v");
             if (legacy) {

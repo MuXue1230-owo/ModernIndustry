@@ -3,7 +3,10 @@ package io.github.muxue1230.mi.machines.control;
 import io.github.muxue1230.mi.api.control.DataLabeled;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -40,6 +43,17 @@ public final class DataLabels {
         int id = (int) Math.round(value);
         if (id <= 0) return ItemStack.EMPTY;
         net.minecraft.world.item.Item item = net.minecraft.core.registries.BuiltInRegistries.ITEM.byId(id);
+        return item == Items.AIR ? ItemStack.EMPTY : new ItemStack(item);
+    }
+
+    /** 配置只分享过滤条件的注册名，避免把样本的堆叠、背包内容或其他组件写进模板。 */
+    public static void writeFilter(CompoundTag tag, ItemStack filter) {
+        if (!filter.isEmpty()) tag.putString("filter_item", BuiltInRegistries.ITEM.getKey(filter.getItem()).toString());
+    }
+
+    public static ItemStack readFilter(CompoundTag tag) {
+        var id = ResourceLocation.tryParse(tag.getString("filter_item"));
+        var item = id == null ? Items.AIR : BuiltInRegistries.ITEM.get(id);
         return item == Items.AIR ? ItemStack.EMPTY : new ItemStack(item);
     }
 }

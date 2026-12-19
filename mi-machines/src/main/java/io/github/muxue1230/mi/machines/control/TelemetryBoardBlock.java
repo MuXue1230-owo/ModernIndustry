@@ -175,7 +175,7 @@ public class TelemetryBoardBlock extends Block implements EntityBlock {
         return out;
     }
 
-    public static class BoardBlockEntity extends BlockEntity implements GuiDevice, DataLabeled {
+    public static class BoardBlockEntity extends BlockEntity implements GuiDevice, DataLabeled, io.github.muxue1230.mi.core.config.MiConfigurable {
         private String config = "";
         private List<Signal> signals = List.of();
         private final List<String> errors = new ArrayList<>();
@@ -286,8 +286,25 @@ public class TelemetryBoardBlock extends Block implements EntityBlock {
         }
 
         @Override
+        public void writeConfig(CompoundTag tag, HolderLookup.Provider registries) {
+            tag.putString("config", config);
+            if (!label.isEmpty()) tag.putString("label", label);
+        }
+
+        @Override
+        public void readConfig(CompoundTag tag, HolderLookup.Provider registries) {
+            if (tag.contains("label")) setLabel(tag.getString("label"));
+            if (tag.contains("config")) setConfig(tag.getString("config"));
+            setChanged();
+        }
+
+        @Override
         protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
             super.loadAdditional(tag, registries);
+            if (tag.getBoolean(io.github.muxue1230.mi.core.config.MiConfigurable.CONFIG_ONLY_KEY)) {
+                readConfig(tag, registries);
+                return;
+            }
             label = tag.getString("label");
             setConfig(tag.getString("config"));
             ListTag hist = tag.getList("history", Tag.TAG_COMPOUND);

@@ -1835,7 +1835,14 @@
   "mi.plc.rom_to_card": "ROM -> Card",
   "mi.plc.card_to_rom": "Card -> ROM",
   "mi.plc.card_missing": "No program card found in inventory",
-  "mi.plc.pending_migration": "Legacy program queued: install ROM/RAM/CPU and power to flash",
+  "mi.plc.pending_migration": "Program queued. Install a blank ROM, RAM and CPU and supply power to flash it.",
   "mi.plc.error.array_decl": "Invalid array declaration (expected ARRAY[lo..hi] OF REAL)",
-  "mi.plc.error.array_bounds": "Invalid array bounds (require 0 <= lo <= hi <= 32767)"
+  "mi.plc.error.array_bounds": "Invalid array bounds (require 0 <= lo <= hi <= 32767)",
+  "item.mi.config_copier": "Config Copier",
+  "mi.config_copier.empty": "Empty: right-click a device to copy config",
+  "mi.config_copier.stored": "Stored: %s",
+  "mi.config_copier.prefix": "Label prefix: %s",
+  "mi.config_copier.copied": "Copied config from %s",
+  "mi.config_copier.applied": "Applied config to device",
+  "mi.config_copier.mismatch": "Device type mismatch (%s vs %s)"
 }

@@ -171,7 +171,7 @@ public class BreakerBlock extends LineBlock implements EntityBlock {
         return InteractionResult.sidedSuccess(level.isClientSide);
     }
 
-    public static class BreakerBlockEntity extends BlockEntity implements io.github.muxue1230.mi.api.control.ControlPoint {
+    public static class BreakerBlockEntity extends BlockEntity implements io.github.muxue1230.mi.api.control.ControlPoint, io.github.muxue1230.mi.core.config.MiConfigurable {
         private String label = "";
         private boolean tripped;
 
@@ -245,8 +245,22 @@ public class BreakerBlock extends LineBlock implements EntityBlock {
         }
 
         @Override
+        public void writeConfig(CompoundTag tag, HolderLookup.Provider registries) {
+            if (!label.isEmpty()) tag.putString("label", label);
+        }
+
+        @Override
+        public void readConfig(CompoundTag tag, HolderLookup.Provider registries) {
+            if (tag.contains("label")) setLabel(tag.getString("label"));
+        }
+
+        @Override
         protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
             super.loadAdditional(tag, registries);
+            if (tag.getBoolean(io.github.muxue1230.mi.core.config.MiConfigurable.CONFIG_ONLY_KEY)) {
+                readConfig(tag, registries);
+                return;
+            }
             label = tag.getString("label");
             tripped = tag.getBoolean("tripped");
         }

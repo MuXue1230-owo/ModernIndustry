@@ -111,7 +111,7 @@ public class GearboxBlock extends Block implements EntityBlock {
     }
 
     public static class GearboxBlockEntity extends BlockEntity implements EnergyEndpoints.Sided, io.github.muxue1230.mi.core.gui.GuiDevice,
-            io.github.muxue1230.mi.machines.anim.Spinning, io.github.muxue1230.mi.api.control.ControlPoint {
+            io.github.muxue1230.mi.machines.anim.Spinning, io.github.muxue1230.mi.api.control.ControlPoint, io.github.muxue1230.mi.core.config.MiConfigurable {
         private String label = "";
 
         @Override
@@ -321,8 +321,25 @@ public class GearboxBlock extends Block implements EntityBlock {
         }
 
         @Override
+        public void writeConfig(CompoundTag tag, HolderLookup.Provider registries) {
+            tag.putInt("ratio", ratioIndex);
+            if (!label.isEmpty()) tag.putString("label", label);
+        }
+
+        @Override
+        public void readConfig(CompoundTag tag, HolderLookup.Provider registries) {
+            if (tag.contains("ratio")) ratioIndex = Math.floorMod(tag.getInt("ratio"), RATIOS.length);
+            if (tag.contains("label")) setLabel(tag.getString("label"));
+            setChanged();
+        }
+
+        @Override
         protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
             super.loadAdditional(tag, registries);
+            if (tag.getBoolean(io.github.muxue1230.mi.core.config.MiConfigurable.CONFIG_ONLY_KEY)) {
+                readConfig(tag, registries);
+                return;
+            }
             if (io.github.muxue1230.mi.machines.anim.Spin.isSync(tag)) {
                 animIn = tag.getFloat(io.github.muxue1230.mi.machines.anim.Spin.SYNC_KEY);
                 animRatio = tag.contains(io.github.muxue1230.mi.machines.anim.Spin.SYNC_KEY + "_ratio") ? tag.getFloat(io.github.muxue1230.mi.machines.anim.Spin.SYNC_KEY + "_ratio") : 1;

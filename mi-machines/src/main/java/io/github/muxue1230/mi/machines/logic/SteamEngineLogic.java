@@ -218,4 +218,14 @@ public final class SteamEngineLogic implements StructureLogic, io.github.muxue12
         running = tag.getBoolean("running");
         manual = tag.contains("manual") ? tag.getInt("manual") : -1;
     }
+
+    @Override
+    public void writeConfig(CompoundTag tag, HolderLookup.Provider registries) {
+        tag.putInt("manual", manual);
+    }
+
+    @Override
+    public void readConfig(CompoundTag tag, HolderLookup.Provider registries) {
+        if (tag.contains("manual")) setValveOpening(tag.getInt("manual"));
+    }
 }

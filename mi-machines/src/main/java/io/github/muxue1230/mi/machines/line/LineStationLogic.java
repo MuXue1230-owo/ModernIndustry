@@ -589,4 +589,15 @@ public final class LineStationLogic implements StructureLogic, io.github.muxue12
         pendingRollSwitch = tag.getInt("pending_roll_switch");
         maint.load(tag, registries);
     }
+
+    @Override
+    public void writeConfig(CompoundTag tag, HolderLookup.Provider registries) {
+        // 严禁导出 roll_stack 或自动补发轧辊物品；仅导出换型目标序号
+        if (pendingRollSwitch > 0) tag.putInt("pending_roll_switch", pendingRollSwitch);
+    }
+
+    @Override
+    public void readConfig(CompoundTag tag, HolderLookup.Provider registries) {
+        if (tag.contains("pending_roll_switch")) pendingRollSwitch = Math.clamp(tag.getInt("pending_roll_switch"), 0, 3);
+    }
 }

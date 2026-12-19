@@ -48,6 +48,14 @@ public interface StructureLogic extends DataPointProvider {
 
     default void load(CompoundTag tag, HolderLookup.Provider registries) {}
 
+    /** 仅导出可分享的纯配置项（不含物品、流体、磨损、进度或能量，供蓝图与原理图复用）。 */
+    @org.jetbrains.annotations.ApiStatus.Experimental
+    default void writeConfig(CompoundTag tag, HolderLookup.Provider registries) {}
+
+    /** 仅导入可分享的纯配置项（不含运行态）。 */
+    @org.jetbrains.annotations.ApiStatus.Experimental
+    default void readConfig(CompoundTag tag, HolderLookup.Provider registries) {}
+
     @Override
     default void writeDataPoints(DataPointSink sink) {}
 }

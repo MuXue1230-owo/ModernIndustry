@@ -57,7 +57,7 @@ public class CreativeSourceBlock extends Block implements EntityBlock {
     }
 
     /** 无限能源：每个求解周期最多送出 1 MJ（电）或 100 kJ（机械）。 */
-    public static class CreativeSourceBlockEntity extends BlockEntity implements EnergyEndpoint, io.github.muxue1230.mi.machines.anim.Spinning {
+    public static class CreativeSourceBlockEntity extends BlockEntity implements EnergyEndpoint, io.github.muxue1230.mi.machines.anim.Spinning, io.github.muxue1230.mi.core.config.MiConfigurable {
         private final io.github.muxue1230.mi.machines.anim.Spin spin = new io.github.muxue1230.mi.machines.anim.Spin();
 
         @Override
@@ -159,8 +159,24 @@ public class CreativeSourceBlock extends Block implements EntityBlock {
         }
 
         @Override
+        public void writeConfig(net.minecraft.nbt.CompoundTag tag, net.minecraft.core.HolderLookup.Provider registries) {
+            tag.putString("current", current.getSerializedName());
+        }
+
+        @Override
+        public void readConfig(net.minecraft.nbt.CompoundTag tag, net.minecraft.core.HolderLookup.Provider registries) {
+            if (tag.contains("current")) {
+                setCurrent(io.github.muxue1230.mi.api.energy.CurrentType.byName(tag.getString("current"), io.github.muxue1230.mi.api.energy.CurrentType.ANY));
+            }
+        }
+
+        @Override
         protected void loadAdditional(net.minecraft.nbt.CompoundTag tag, net.minecraft.core.HolderLookup.Provider registries) {
             super.loadAdditional(tag, registries);
+            if (tag.getBoolean(io.github.muxue1230.mi.core.config.MiConfigurable.CONFIG_ONLY_KEY)) {
+                readConfig(tag, registries);
+                return;
+            }
             current = io.github.muxue1230.mi.api.energy.CurrentType.byName(tag.getString("current"), io.github.muxue1230.mi.api.energy.CurrentType.ANY);
         }
     }

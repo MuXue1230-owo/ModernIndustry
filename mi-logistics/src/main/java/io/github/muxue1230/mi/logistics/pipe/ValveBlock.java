@@ -97,7 +97,7 @@ public class ValveBlock extends Block implements EntityBlock {
         return InteractionResult.sidedSuccess(level.isClientSide);
     }
 
-    public static class ValveBlockEntity extends BlockEntity implements FluidEndpoint.Sided, io.github.muxue1230.mi.api.control.DataLabeled, io.github.muxue1230.mi.core.gui.GuiDevice {
+    public static class ValveBlockEntity extends BlockEntity implements FluidEndpoint.Sided, io.github.muxue1230.mi.api.control.DataLabeled, io.github.muxue1230.mi.core.gui.GuiDevice, io.github.muxue1230.mi.core.config.MiConfigurable {
         private static final int[] STEPS = {0, 25, 50, 75, 100};
 
         @Override
@@ -241,8 +241,25 @@ public class ValveBlock extends Block implements EntityBlock {
         }
 
         @Override
+        public void writeConfig(CompoundTag tag, HolderLookup.Provider registries) {
+            tag.putInt("opening_pct", opening);
+            if (!label.isEmpty()) tag.putString("label", label);
+        }
+
+        @Override
+        public void readConfig(CompoundTag tag, HolderLookup.Provider registries) {
+            if (tag.contains("opening_pct")) opening = Math.clamp(tag.getInt("opening_pct"), 0, 100);
+            if (tag.contains("label")) setLabel(tag.getString("label"));
+            setChanged();
+        }
+
+        @Override
         protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
             super.loadAdditional(tag, registries);
+            if (tag.getBoolean(io.github.muxue1230.mi.core.config.MiConfigurable.CONFIG_ONLY_KEY)) {
+                readConfig(tag, registries);
+                return;
+            }
             opening = tag.contains("opening_pct") ? tag.getInt("opening_pct") : OPENINGS[Math.floorMod(tag.getInt("opening"), OPENINGS.length)];
             label = tag.getString("label");
             buffer = tag.contains("buffer") ? TemperedFluid.CODEC.parse(net.minecraft.nbt.NbtOps.INSTANCE, tag.get("buffer"))

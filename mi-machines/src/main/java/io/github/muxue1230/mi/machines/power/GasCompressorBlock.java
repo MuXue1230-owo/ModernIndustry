@@ -96,7 +96,7 @@ public class GasCompressorBlock extends Block implements EntityBlock {
     }
 
     public static class CompressorBlockEntity extends BlockEntity implements EnergyEndpoint, FluidEndpoint.Sided,
-            io.github.muxue1230.mi.core.gui.GuiDevice, io.github.muxue1230.mi.api.control.ControlPoint, io.github.muxue1230.mi.machines.anim.Spinning {
+            io.github.muxue1230.mi.core.gui.GuiDevice, io.github.muxue1230.mi.api.control.ControlPoint, io.github.muxue1230.mi.machines.anim.Spinning, io.github.muxue1230.mi.core.config.MiConfigurable {
         private final io.github.muxue1230.mi.machines.anim.Spin spin = new io.github.muxue1230.mi.machines.anim.Spin();
 
         @Override
@@ -307,8 +307,27 @@ public class GasCompressorBlock extends Block implements EntityBlock {
         }
 
         @Override
+        public void writeConfig(CompoundTag tag, HolderLookup.Provider registries) {
+            tag.putInt("target_bar", targetBar);
+            if (!label.isEmpty()) tag.putString("label", label);
+            if (!enabled) tag.putBoolean("disabled", true);
+        }
+
+        @Override
+        public void readConfig(CompoundTag tag, HolderLookup.Provider registries) {
+            if (tag.contains("target_bar")) writeControl("PRESSURE", tag.getInt("target_bar"));
+            if (tag.contains("label")) setLabel(tag.getString("label"));
+            enabled = !tag.getBoolean("disabled");
+            setChanged();
+        }
+
+        @Override
         protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
             super.loadAdditional(tag, registries);
+            if (tag.getBoolean(io.github.muxue1230.mi.core.config.MiConfigurable.CONFIG_ONLY_KEY)) {
+                readConfig(tag, registries);
+                return;
+            }
             electric.load(tag);
             var ops = registries.createSerializationContext(net.minecraft.nbt.NbtOps.INSTANCE);
             intake = tag.contains("intake") ? TemperedFluid.CODEC.parse(ops, tag.get("intake")).result().orElse(TemperedFluid.EMPTY) : TemperedFluid.EMPTY;

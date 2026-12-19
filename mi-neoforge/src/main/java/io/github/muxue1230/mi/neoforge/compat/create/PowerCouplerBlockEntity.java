@@ -30,7 +30,7 @@ import java.util.Locale;
  * Create 网络过载时不送。</li>
  * </ul>
  */
-public class PowerCouplerBlockEntity extends GeneratingKineticBlockEntity implements EnergyEndpoints.Sided, GuiDevice {
+public class PowerCouplerBlockEntity extends GeneratingKineticBlockEntity implements EnergyEndpoints.Sided, GuiDevice, io.github.muxue1230.mi.core.config.MiConfigurable {
     private static final double MAX_RPM = 256;
     private boolean export = true;
     /** 缓冲的轴功 J（最多 1 秒的额定功率）。 */
@@ -250,8 +250,25 @@ public class PowerCouplerBlockEntity extends GeneratingKineticBlockEntity implem
     }
 
     @Override
+    public void writeConfig(CompoundTag tag, HolderLookup.Provider registries) {
+        tag.putBoolean("export", export);
+    }
+
+    @Override
+    public void readConfig(CompoundTag tag, HolderLookup.Provider registries) {
+        if (!tag.contains("export") || export == tag.getBoolean("export")) return;
+        // 对运行中的设备沿用面板切向逻辑，刷新两侧的应力和网络。
+        if (level instanceof ServerLevel) toggle();
+        else export = tag.getBoolean("export");
+    }
+
+    @Override
     protected void read(CompoundTag tag, HolderLookup.Provider registries, boolean clientPacket) {
         super.read(tag, registries, clientPacket);
+        if (!clientPacket && tag.getBoolean(io.github.muxue1230.mi.core.config.MiConfigurable.CONFIG_ONLY_KEY)) {
+            readConfig(tag, registries);
+            return;
+        }
         export = !tag.contains("export") || tag.getBoolean("export");
         stored = tag.getLong("stored");
         offeredSu = tag.getFloat("offered");

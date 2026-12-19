@@ -146,7 +146,7 @@ public class SensorBlock extends Block implements EntityBlock {
         return InteractionResult.sidedSuccess(level.isClientSide);
     }
 
-    public static class SensorBlockEntity extends BlockEntity implements DataLabeled, io.github.muxue1230.mi.core.gui.GuiDevice {
+    public static class SensorBlockEntity extends BlockEntity implements DataLabeled, io.github.muxue1230.mi.core.gui.GuiDevice, io.github.muxue1230.mi.core.config.MiConfigurable {
         @Override
         public void writeGui(io.github.muxue1230.mi.core.gui.GuiWriter out) {
             double v = read();
@@ -288,8 +288,22 @@ public class SensorBlock extends Block implements EntityBlock {
         }
 
         @Override
+        public void writeConfig(CompoundTag tag, HolderLookup.Provider registries) {
+            if (!label.isEmpty()) tag.putString("label", label);
+        }
+
+        @Override
+        public void readConfig(CompoundTag tag, HolderLookup.Provider registries) {
+            if (tag.contains("label")) setLabel(tag.getString("label"));
+        }
+
+        @Override
         protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
             super.loadAdditional(tag, registries);
+            if (tag.getBoolean(io.github.muxue1230.mi.core.config.MiConfigurable.CONFIG_ONLY_KEY)) {
+                readConfig(tag, registries);
+                return;
+            }
             label = tag.getString("label");
         }
     }

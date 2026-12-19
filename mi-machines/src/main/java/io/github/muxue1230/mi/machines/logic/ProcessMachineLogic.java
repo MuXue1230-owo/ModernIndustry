@@ -886,6 +886,28 @@ public final class ProcessMachineLogic implements StructureLogic, io.github.muxu
     }
 
     @Override
+    public void writeConfig(CompoundTag tag, HolderLookup.Provider registries) {
+        if (thermal != null) {
+            tag.putDouble("setpoint_k", setpointK);
+            tag.putDouble("manual_heat", manualHeat);
+        }
+        if (reliefPressure > 0) tag.putLong("relief_setting", reliefSetting);
+        tag.putInt("pinned_recipe", pinnedRecipe);
+        tag.putInt("quota", quota);
+    }
+
+    @Override
+    public void readConfig(CompoundTag tag, HolderLookup.Provider registries) {
+        if (tag.contains("setpoint_k")) writeControl("SP", Temperature.toCelsius(Temperature.ofKelvin(tag.getDouble("setpoint_k"))));
+        if (tag.contains("manual_heat")) writeControl("HEAT", tag.getDouble("manual_heat"));
+        if (reliefPressure > 0 && tag.contains("relief_setting")) {
+            reliefSetting = Math.clamp(tag.getLong("relief_setting"), Units.bar(1), reliefPressure);
+        }
+        if (tag.contains("pinned_recipe")) selectRecipe(tag.getInt("pinned_recipe"));
+        if (tag.contains("quota")) setQuota(tag.getInt("quota"));
+    }
+
+    @Override
     public List<io.github.muxue1230.mi.core.machine.WearState> wearParts() {
         List<io.github.muxue1230.mi.core.machine.WearState> out = new ArrayList<>(wear.size());
         for (WearPart w : wear) out.add(w.state());

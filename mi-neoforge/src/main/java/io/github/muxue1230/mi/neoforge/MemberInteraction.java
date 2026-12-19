@@ -1,7 +1,9 @@
 package io.github.muxue1230.mi.neoforge;
 
+import io.github.muxue1230.mi.core.config.MiConfigurable;
 import io.github.muxue1230.mi.core.gui.GuiDevices;
 import io.github.muxue1230.mi.logistics.port.PortBlockEntity;
+import io.github.muxue1230.mi.machines.control.ConfigCopierItem;
 import io.github.muxue1230.mi.multiblock.block.ControllerBlock;
 import io.github.muxue1230.mi.multiblock.block.ControllerBlockEntity;
 import io.github.muxue1230.mi.multiblock.world.StructureInstance;
@@ -12,6 +14,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
+import net.neoforged.neoforge.common.util.TriState;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 
 /**
@@ -30,6 +33,11 @@ public final class MemberInteraction {
     private MemberInteraction() {}
 
     static void onRightClick(PlayerInteractEvent.RightClickBlock e) {
+        // 两端都跳过设备的打开界面、设过滤等默认动作，仍由正常物品交互检查权限并调用 useOn。
+        if (e.getItemStack().getItem() instanceof ConfigCopierItem && e.getLevel().getBlockEntity(e.getPos()) instanceof MiConfigurable) {
+            e.setUseBlock(TriState.FALSE);
+            return;
+        }
         if (!(e.getEntity() instanceof ServerPlayer player) || !(e.getLevel() instanceof ServerLevel level)) return;
         if (handle(level, player, e.getPos(), e.getHand(), e.getItemStack())) {
             e.setCanceled(true);

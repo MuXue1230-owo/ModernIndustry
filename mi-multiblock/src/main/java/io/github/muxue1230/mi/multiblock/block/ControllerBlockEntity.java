@@ -52,7 +52,7 @@ import java.util.List;
  * 控制器方块实体：结构数据的唯一可信来源（多方块框架 8.1）。保存结构 ID、变换、段数、生命周期状态、
  * 机器状态和业务逻辑状态；成员位置不保存，由定义 + 变换 + 段数重新算出。
  */
-public class ControllerBlockEntity extends BlockEntity implements io.github.muxue1230.mi.api.control.DataLabeled {
+public class ControllerBlockEntity extends BlockEntity implements io.github.muxue1230.mi.api.control.DataLabeled, io.github.muxue1230.mi.core.config.MiConfigurable {
     private @Nullable ResourceLocation definitionId;
     private StructureState state = StructureState.UNFORMED;
     private boolean mirror;
@@ -61,6 +61,7 @@ public class ControllerBlockEntity extends BlockEntity implements io.github.muxu
     private int definitionHash;
     private @Nullable StructureLogic logic;
     private @Nullable CompoundTag pendingLogicTag;
+    private @Nullable CompoundTag pendingConfigTag;
 
     /**
      * 设施自带的少量存储等附加数据（由上层模块提供，例如 mi-machines 的设施内部存储）：
@@ -273,6 +274,7 @@ public class ControllerBlockEntity extends BlockEntity implements io.github.muxu
         world.register(instance);
         world.visual(instance, true, false);
         logic.onFormed(context);
+        applyPendingConfig();
         StructureApiImpl.INSTANCE.fireFormed((ServerLevel) level, worldPosition, def.id());
         io.github.muxue1230.mi.core.advancement.MiTriggers.structureFormed((ServerLevel) level, worldPosition, def.id());
         level.playSound(null, worldPosition, io.github.muxue1230.mi.core.registry.MiSounds.STRUCTURE_FORMED.get(),
@@ -366,7 +368,10 @@ public class ControllerBlockEntity extends BlockEntity implements io.github.muxu
         inst.setNeedsFullCheck(true);
         // 挂起（区块未加载）的时间不能算作运行时间，否则恢复后第一次调度会补算最多 MAX_DT 的产量
         inst.restartClock(level.getGameTime());
-        if (logic != null) logic.onFormed(context);
+        if (logic != null) {
+            logic.onFormed(context);
+            applyPendingConfig();
+        }
         setChanged();
     }
 
@@ -507,11 +512,60 @@ public class ControllerBlockEntity extends BlockEntity implements io.github.muxu
         } else if (pendingAttachmentTag != null) {
             tag.put("attachment", pendingAttachmentTag);
         }
+        if (pendingConfigTag != null && !pendingConfigTag.isEmpty()) {
+            tag.put("pending_config", pendingConfigTag.copy());
+        }
+    }
+
+    @Override
+    public void writeConfig(CompoundTag tag, HolderLookup.Provider registries) {
+        if (!label.isEmpty()) tag.putString("label", label);
+        StructureLogic exporter = logic;
+        if (exporter == null && pendingConfigTag != null) {
+            // 未成型的暂存数据可能来自外部模板。重新经过对应逻辑白名单，不能原样转发任意 NBT。
+            var candidates = StructureRegistry.INSTANCE.forController(getBlockState().getBlock());
+            var def = candidates.size() == 1 ? candidates.getFirst()
+                    : candidates.stream().filter(d -> d.id().equals(definitionId)).findFirst().orElse(null);
+            if (def == null) return;
+            exporter = StructureApiImpl.INSTANCE.createLogic(def);
+            exporter.readConfig(pendingConfigTag, registries);
+        }
+        if (exporter != null) {
+            CompoundTag cfg = new CompoundTag();
+            exporter.writeConfig(cfg, registries);
+            if (!cfg.isEmpty()) tag.put("logic_cfg", cfg);
+        }
+    }
+
+    private void applyPendingConfig() {
+        if (pendingConfigTag == null || logic == null || level == null) return;
+        logic.readConfig(pendingConfigTag, level.registryAccess());
+        pendingConfigTag = null;
+        setChanged();
+    }
+
+    @Override
+    public void readConfig(CompoundTag tag, HolderLookup.Provider registries) {
+        if (tag.contains("label")) label = tag.getString("label").trim();
+        if (tag.contains("logic_cfg", net.minecraft.nbt.Tag.TAG_COMPOUND)) {
+            CompoundTag cfg = tag.getCompound("logic_cfg");
+            if (logic != null) {
+                logic.readConfig(cfg, registries);
+                pendingConfigTag = null;
+            } else {
+                pendingConfigTag = cfg.copy();
+            }
+        }
+        setChanged();
     }
 
     @Override
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
+        if (tag.getBoolean(io.github.muxue1230.mi.core.config.MiConfigurable.CONFIG_ONLY_KEY)) {
+            readConfig(tag, registries);
+            return;
+        }
         // 数据版本迁移链（DataMigrations，kind = "controller"）：旧存档先迁到当前版本再读
         io.github.muxue1230.mi.core.data.DataMigrations.migrate(MIGRATION_KIND, tag);
         StructureState loaded = StructureState.CODEC.byName(tag.getString("state"));
@@ -532,6 +586,8 @@ public class ControllerBlockEntity extends BlockEntity implements io.github.muxu
             if (attachment != null) attachment.load(tag.getCompound("attachment"), registries);
             else pendingAttachmentTag = tag.getCompound("attachment");
         }
+        pendingConfigTag = tag.contains("pending_config", net.minecraft.nbt.Tag.TAG_COMPOUND)
+                ? tag.getCompound("pending_config").copy() : null;
     }
 
     // ---------------- StructureContext ----------------

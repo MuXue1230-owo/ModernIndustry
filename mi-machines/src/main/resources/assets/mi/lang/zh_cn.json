@@ -1835,7 +1835,14 @@
   "mi.plc.rom_to_card": "ROM → 程序卡",
   "mi.plc.card_to_rom": "程序卡 → ROM",
   "mi.plc.card_missing": "背包或手中未找到程序卡",
-  "mi.plc.pending_migration": "旧存档程序待写入：装齐部件并供电后自动写入空 ROM",
+  "mi.plc.pending_migration": "程序待写入，装齐部件并供电后自动写入空 ROM",
   "mi.plc.error.array_decl": "数组声明格式错误（需 ARRAY[lo..hi] OF REAL）",
-  "mi.plc.error.array_bounds": "数组范围无效（要求 0 ≤ lo ≤ hi ≤ 32767）"
+  "mi.plc.error.array_bounds": "数组范围无效（要求 0 ≤ lo ≤ hi ≤ 32767）",
+  "item.mi.config_copier": "配置复制器",
+  "mi.config_copier.empty": "空：右键设备抄写纯配置",
+  "mi.config_copier.stored": "已抄写：%s",
+  "mi.config_copier.prefix": "标签前缀：%s",
+  "mi.config_copier.copied": "已抄写设备配置：%s",
+  "mi.config_copier.applied": "已应用配置到设备",
+  "mi.config_copier.mismatch": "设备类型不匹配（已抄 %s，目标 %s）"
 }

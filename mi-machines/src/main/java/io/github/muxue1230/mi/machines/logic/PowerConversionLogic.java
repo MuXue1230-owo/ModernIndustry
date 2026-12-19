@@ -226,4 +226,16 @@ public final class PowerConversionLogic implements StructureLogic, CurrentTyped,
         phase.load(tag);
     }
 
+    @Override
+    public void writeConfig(CompoundTag tag, HolderLookup.Provider registries) {
+        tag.putBoolean("inverting", inverting);
+        tag.putDouble("frequency_offset", frequencyOffset);
+    }
+
+    @Override
+    public void readConfig(CompoundTag tag, HolderLookup.Provider registries) {
+        if (tag.contains("inverting")) writeControl("INVERTING", tag.getBoolean("inverting") ? 1 : 0);
+        if (tag.contains("frequency_offset")) frequencyOffset = Math.clamp(tag.getDouble("frequency_offset"), -1.0, 1.0);
+    }
+
 }

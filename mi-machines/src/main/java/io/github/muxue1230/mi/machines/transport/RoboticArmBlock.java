@@ -4,6 +4,7 @@ import io.github.muxue1230.mi.api.energy.EnergyMedium;
 import io.github.muxue1230.mi.api.energy.VoltageTier;
 import io.github.muxue1230.mi.energy.EnergyBuffer;
 import io.github.muxue1230.mi.machines.MiTransport;
+import io.github.muxue1230.mi.machines.control.DataLabels;
 import io.github.muxue1230.mi.machines.power.EnergyEndpoint;
 import io.github.muxue1230.mi.platform.MiPlatform;
 import io.github.muxue1230.mi.platform.Transfer;
@@ -101,7 +102,7 @@ public class RoboticArmBlock extends Block implements EntityBlock {
     }
 
     public static class ArmBlockEntity extends BlockEntity implements EnergyEndpoint, io.github.muxue1230.mi.core.gui.GuiDevice,
-            io.github.muxue1230.mi.api.control.ControlPoint {
+            io.github.muxue1230.mi.api.control.ControlPoint, io.github.muxue1230.mi.core.config.MiConfigurable {
         /** 信息网络：标签与启停（PLC 写 .run）。 */
         String label = "";
         boolean enabled = true;
@@ -314,8 +315,27 @@ public class RoboticArmBlock extends Block implements EntityBlock {
         }
 
         @Override
+        public void writeConfig(CompoundTag tag, HolderLookup.Provider registries) {
+            DataLabels.writeFilter(tag, filter);
+            if (!label.isEmpty()) tag.putString("label", label);
+            if (!enabled) tag.putBoolean("disabled", true);
+        }
+
+        @Override
+        public void readConfig(CompoundTag tag, HolderLookup.Provider registries) {
+            filter = DataLabels.readFilter(tag);
+            if (tag.contains("label")) setLabel(tag.getString("label"));
+            enabled = !tag.getBoolean("disabled");
+            setChanged();
+        }
+
+        @Override
         protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
             super.loadAdditional(tag, registries);
+            if (tag.getBoolean(io.github.muxue1230.mi.core.config.MiConfigurable.CONFIG_ONLY_KEY)) {
+                readConfig(tag, registries);
+                return;
+            }
             electric.load(tag);
             filter = tag.contains("filter", Tag.TAG_COMPOUND) ? ItemStack.parseOptional(registries, tag.getCompound("filter")) : ItemStack.EMPTY;
             label = tag.getString("label");

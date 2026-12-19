@@ -83,7 +83,7 @@ public class EnvironmentMonitorBlock extends Block implements EntityBlock {
                 Component.translatable("mi.gui.env.points", value, grade(value)));
     }
 
-    public static class MonitorBlockEntity extends BlockEntity implements ControlPoint, io.github.muxue1230.mi.core.gui.GuiDevice {
+    public static class MonitorBlockEntity extends BlockEntity implements ControlPoint, io.github.muxue1230.mi.core.gui.GuiDevice, io.github.muxue1230.mi.core.config.MiConfigurable {
         private String label = "";
 
         public MonitorBlockEntity(BlockPos pos, BlockState state) {
@@ -149,8 +149,22 @@ public class EnvironmentMonitorBlock extends Block implements EntityBlock {
         }
 
         @Override
+        public void writeConfig(CompoundTag tag, HolderLookup.Provider registries) {
+            if (!label.isEmpty()) tag.putString("label", label);
+        }
+
+        @Override
+        public void readConfig(CompoundTag tag, HolderLookup.Provider registries) {
+            if (tag.contains("label")) setLabel(tag.getString("label"));
+        }
+
+        @Override
         protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
             super.loadAdditional(tag, registries);
+            if (tag.getBoolean(io.github.muxue1230.mi.core.config.MiConfigurable.CONFIG_ONLY_KEY)) {
+                readConfig(tag, registries);
+                return;
+            }
             label = tag.getString("label");
         }
     }

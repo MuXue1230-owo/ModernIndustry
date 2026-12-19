@@ -12,6 +12,7 @@
 - `multiblock.PortType.MAINTENANCE`（`mi:maintenance`）与 `machine.ReasonCode.MAINTENANCE` / `FLOODED` / `HARDWARE` / `POWER`。
 - `machine.WearView` 默认方法：`hotSwap()`、`swapSeconds()`、`lifeFactor()`。
 - `multiblock.StructureLogic.tickWhenStopped(StructureContext, int)` 与 `StructureContext.turnOff(ReasonCode)` / `turnOn()`（`@ApiStatus.Experimental`），支持停机/故障态下的自然冷却、转子惰转与换件倒计时推进。
+- `multiblock.StructureLogic.writeConfig` / `readConfig`：多方块逻辑的纯配置导入/导出钩子（不含库存与运行态）。
 
 ## 0.6.0（2026-12-14）
 

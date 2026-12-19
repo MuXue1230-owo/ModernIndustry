@@ -647,4 +647,31 @@ public final class MiningRigLogic implements StructureLogic, ControlWritable, We
         for (WearPart part : wear) part.state().load(w);
         maint.load(tag, registries);
     }
+
+    @Override
+    public void writeConfig(CompoundTag tag, HolderLookup.Provider registries) {
+        tag.putInt("x0", x0);
+        tag.putInt("z0", z0);
+        tag.putInt("x1", x1);
+        tag.putInt("z1", z1);
+        tag.putBoolean("bounds_init", boundsInit);
+        if (boundsInit) {
+            tag.putInt("ymin", ymin);
+            tag.putInt("ymax", ymax);
+        }
+        tag.putInt("mode", mode);
+    }
+
+    @Override
+    public void readConfig(CompoundTag tag, HolderLookup.Provider registries) {
+        // 范围改变时和面板操作一样重置扫描游标，避免沿用旧矿区进度。
+        for (String key : List.of("x0", "z0", "x1", "z1", "mode")) {
+            if (tag.contains(key)) writeControl(key, tag.getInt(key));
+        }
+        if (tag.getBoolean("bounds_init") && tag.contains("ymin") && tag.contains("ymax")) {
+            writeControl("YMIN", tag.getInt("ymin"));
+            writeControl("YMAX", tag.getInt("ymax"));
+            boundsInit = true;
+        }
+    }
 }

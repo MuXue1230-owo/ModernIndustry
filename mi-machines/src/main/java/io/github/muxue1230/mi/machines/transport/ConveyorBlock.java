@@ -1,6 +1,7 @@
 package io.github.muxue1230.mi.machines.transport;
 
 import io.github.muxue1230.mi.machines.MiTransport;
+import io.github.muxue1230.mi.machines.control.DataLabels;
 import io.github.muxue1230.mi.platform.MiPlatform;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -142,7 +143,7 @@ public class ConveyorBlock extends Block implements EntityBlock {
     }
 
     public static class ConveyorBlockEntity extends BlockEntity implements io.github.muxue1230.mi.core.gui.GuiDevice,
-            io.github.muxue1230.mi.api.control.ControlPoint {
+            io.github.muxue1230.mi.api.control.ControlPoint, io.github.muxue1230.mi.core.config.MiConfigurable {
         @Override
         public void writeGui(io.github.muxue1230.mi.core.gui.GuiWriter out) {
             out.value(Component.translatable("mi.gui.filter"), filter.isEmpty() ? Component.translatable("mi.filter.none") : filter.getHoverName());
@@ -388,8 +389,30 @@ public class ConveyorBlock extends Block implements EntityBlock {
         }
 
         @Override
+        public void writeConfig(CompoundTag tag, HolderLookup.Provider registries) {
+            // 仅导出过滤物品 ID 与控制配置，严禁导出传送带上的 stack！
+            DataLabels.writeFilter(tag, filter);
+            if (!label.isEmpty()) tag.putString("label", label);
+            if (!enabled) tag.putBoolean("disabled", true);
+            if (divert != 0) tag.putInt("divert", divert);
+        }
+
+        @Override
+        public void readConfig(CompoundTag tag, HolderLookup.Provider registries) {
+            filter = DataLabels.readFilter(tag);
+            if (tag.contains("label")) setLabel(tag.getString("label"));
+            enabled = !tag.getBoolean("disabled");
+            writeControl("DIVERT", tag.getInt("divert"));
+            sync();
+        }
+
+        @Override
         protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
             super.loadAdditional(tag, registries);
+            if (tag.getBoolean(io.github.muxue1230.mi.core.config.MiConfigurable.CONFIG_ONLY_KEY)) {
+                readConfig(tag, registries);
+                return;
+            }
             stack = tag.contains("stack", Tag.TAG_COMPOUND) ? ItemStack.parseOptional(registries, tag.getCompound("stack")) : ItemStack.EMPTY;
             filter = tag.contains("filter", Tag.TAG_COMPOUND) ? ItemStack.parseOptional(registries, tag.getCompound("filter")) : ItemStack.EMPTY;
             progress = tag.getInt("progress");

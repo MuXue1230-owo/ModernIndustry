@@ -124,7 +124,7 @@ public class BasicControllerBlock extends Block implements EntityBlock {
     }
 
     public static class ControllerBE extends BlockEntity implements io.github.muxue1230.mi.core.gui.GuiDevice,
-            io.github.muxue1230.mi.machines.control.plc.ProgramHost {
+            io.github.muxue1230.mi.machines.control.plc.ProgramHost, io.github.muxue1230.mi.core.config.MiConfigurable {
         private static final int INLINE_PREVIEW_MAX = 2048;
 
         @Override
@@ -411,8 +411,43 @@ public class BasicControllerBlock extends Block implements EntityBlock {
         }
 
         @Override
+        public void writeConfig(CompoundTag tag, HolderLookup.Provider registries) {
+            io.github.muxue1230.mi.core.nbt.LongTextNbt.write(tag, "program", source);
+            if (!bindings.isEmpty()) {
+                CompoundTag b = new CompoundTag();
+                bindings.forEach(b::putString);
+                tag.put("bindings", b);
+            }
+            if (!paramOverrides.isEmpty()) {
+                CompoundTag p = new CompoundTag();
+                paramOverrides.forEach(p::putDouble);
+                tag.put("params", p);
+            }
+        }
+
+        @Override
+        public void readConfig(CompoundTag tag, HolderLookup.Provider registries) {
+            String prog = io.github.muxue1230.mi.core.nbt.LongTextNbt.read(tag, "program");
+            setProgram(prog == null ? "" : prog);
+            java.util.Map<String, String> bMap = new java.util.LinkedHashMap<>();
+            CompoundTag b = tag.getCompound("bindings");
+            for (String k : b.getAllKeys()) bMap.put(k, b.getString(k));
+            setBindings(bMap);
+            java.util.Map<String, Double> pMap = new java.util.LinkedHashMap<>();
+            CompoundTag p = tag.getCompound("params");
+            for (String k : p.getAllKeys()) {
+                if (p.get(k) instanceof net.minecraft.nbt.NumericTag n) pMap.put(k, n.getAsDouble());
+            }
+            setParamOverrides(pMap);
+        }
+
+        @Override
         protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
             super.loadAdditional(tag, registries);
+            if (tag.getBoolean(io.github.muxue1230.mi.core.config.MiConfigurable.CONFIG_ONLY_KEY)) {
+                readConfig(tag, registries);
+                return;
+            }
             source = io.github.muxue1230.mi.core.nbt.LongTextNbt.read(tag, "program");
             pkg = io.github.muxue1230.mi.machines.control.plc.ProgramPackage.parse(source);
             program = ControlProgram.parse(source);

@@ -1,0 +1,27 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    " C ",
+    "BDB",
+    " I "
+  ],
+  "key": {
+    "C": {
+      "item": "mi:circuit_board"
+    },
+    "B": {
+      "item": "mi:iron_plate"
+    },
+    "D": {
+      "item": "mi:data_cable"
+    },
+    "I": {
+      "item": "mi:program_card"
+    }
+  },
+  "result": {
+    "id": "mi:config_copier",
+    "count": 1
+  }
+}

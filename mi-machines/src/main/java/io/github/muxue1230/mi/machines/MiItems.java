@@ -99,6 +99,8 @@ public final class MiItems {
             () -> new io.github.muxue1230.mi.machines.control.NetworkMonitorItem(new Item.Properties().stacksTo(1)));
     public static final RegistryRef<Item> PROGRAM_CARD = register("program_card",
             () -> new io.github.muxue1230.mi.machines.control.ProgramCardItem(new Item.Properties().stacksTo(16)));
+    public static final RegistryRef<Item> CONFIG_COPIER = register("config_copier",
+            () -> new io.github.muxue1230.mi.machines.control.ConfigCopierItem(new Item.Properties()));
     public static final RegistryRef<Item> PROSPECTOR = register("prospector",
             () -> new io.github.muxue1230.mi.machines.world.ProspectorItem(new Item.Properties().stacksTo(1)));
     public static final RegistryRef<Item> POLYETHYLENE = simple("polyethylene");

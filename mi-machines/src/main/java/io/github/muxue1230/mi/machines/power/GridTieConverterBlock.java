@@ -64,7 +64,7 @@ public class GridTieConverterBlock extends Block implements EntityBlock {
         };
     }
 
-    public static class ConverterBlockEntity extends BlockEntity implements EnergyEndpoint, GuiDevice {
+    public static class ConverterBlockEntity extends BlockEntity implements EnergyEndpoint, GuiDevice, io.github.muxue1230.mi.core.config.MiConfigurable {
         private VoltageTier tier = VoltageTier.LV;
         /** true = 送出（MI → 外部）；false = 并入（外部 → MI）。 */
         private boolean export;
@@ -275,8 +275,34 @@ public class GridTieConverterBlock extends Block implements EntityBlock {
         }
 
         @Override
+        public void writeConfig(CompoundTag tag, HolderLookup.Provider registries) {
+            tag.putString("tier", tier.name());
+            tag.putBoolean("export", export);
+            tag.putBoolean("dc", dc);
+        }
+
+        @Override
+        public void readConfig(CompoundTag tag, HolderLookup.Provider registries) {
+            tier = switch (tag.getString("tier")) {
+                case "LV" -> VoltageTier.LV;
+                case "MV" -> VoltageTier.MV;
+                case "HV" -> VoltageTier.HV;
+                default -> tier;
+            };
+            stored = Math.min(stored, capacity());
+            if (tag.contains("export")) export = tag.getBoolean("export");
+            if (tag.contains("dc")) dc = tag.getBoolean("dc");
+            setChanged();
+            if (level instanceof ServerLevel sl) LineNetworks.get(sl).invalidate(worldPosition);
+        }
+
+        @Override
         protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
             super.loadAdditional(tag, registries);
+            if (tag.getBoolean(io.github.muxue1230.mi.core.config.MiConfigurable.CONFIG_ONLY_KEY)) {
+                readConfig(tag, registries);
+                return;
+            }
             try {
                 tier = VoltageTier.valueOf(tag.getString("tier"));
             } catch (IllegalArgumentException e) {

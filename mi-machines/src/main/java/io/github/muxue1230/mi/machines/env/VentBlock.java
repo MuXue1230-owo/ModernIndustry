@@ -117,7 +117,7 @@ public class VentBlock extends Block implements EntityBlock {
         super.onRemove(state, level, pos, newState, moving);
     }
 
-    public static class VentBlockEntity extends BlockEntity implements FluidEndpoint, ControlPoint, io.github.muxue1230.mi.core.gui.GuiDevice {
+    public static class VentBlockEntity extends BlockEntity implements FluidEndpoint, ControlPoint, io.github.muxue1230.mi.core.gui.GuiDevice, io.github.muxue1230.mi.core.config.MiConfigurable {
         private final RunIndicator indicator = new RunIndicator();
         private String label = "";
         private boolean enabled = true;
@@ -288,8 +288,25 @@ public class VentBlock extends Block implements EntityBlock {
         }
 
         @Override
+        public void writeConfig(CompoundTag tag, HolderLookup.Provider registries) {
+            if (!label.isEmpty()) tag.putString("label", label);
+            if (!enabled) tag.putBoolean("disabled", true);
+        }
+
+        @Override
+        public void readConfig(CompoundTag tag, HolderLookup.Provider registries) {
+            if (tag.contains("label")) setLabel(tag.getString("label"));
+            enabled = !tag.getBoolean("disabled");
+            setChanged();
+        }
+
+        @Override
         protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
             super.loadAdditional(tag, registries);
+            if (tag.getBoolean(io.github.muxue1230.mi.core.config.MiConfigurable.CONFIG_ONLY_KEY)) {
+                readConfig(tag, registries);
+                return;
+            }
             label = tag.getString("label");
             enabled = !tag.getBoolean("disabled");
             long[] p = tag.getLongArray("pending");

@@ -131,7 +131,7 @@ public class WaterPumpBlock extends Block implements EntityBlock {
     }
 
     public static class PumpBlockEntity extends BlockEntity implements EnergyEndpoint, FluidEndpoint, io.github.muxue1230.mi.core.gui.GuiDevice,
-            io.github.muxue1230.mi.api.control.ControlPoint, io.github.muxue1230.mi.machines.anim.Spinning {
+            io.github.muxue1230.mi.api.control.ControlPoint, io.github.muxue1230.mi.machines.anim.Spinning, io.github.muxue1230.mi.core.config.MiConfigurable {
         private final io.github.muxue1230.mi.machines.anim.Spin spin = new io.github.muxue1230.mi.machines.anim.Spin();
 
         @Override
@@ -378,8 +378,28 @@ public class WaterPumpBlock extends Block implements EntityBlock {
         }
 
         @Override
+        public void writeConfig(CompoundTag tag, HolderLookup.Provider registries) {
+            // 严禁导出 screened（海晶格栅物品）或 water/electric/fouling！
+            if (!label.isEmpty()) tag.putString("label", label);
+            if (!enabled) tag.putBoolean("disabled", true);
+            tag.putInt("speed", speed);
+        }
+
+        @Override
+        public void readConfig(CompoundTag tag, HolderLookup.Provider registries) {
+            if (tag.contains("label")) setLabel(tag.getString("label"));
+            enabled = !tag.getBoolean("disabled");
+            if (tag.contains("speed")) speed = Math.clamp(tag.getInt("speed"), 0, 100);
+            setChanged();
+        }
+
+        @Override
         protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
             super.loadAdditional(tag, registries);
+            if (tag.getBoolean(io.github.muxue1230.mi.core.config.MiConfigurable.CONFIG_ONLY_KEY)) {
+                readConfig(tag, registries);
+                return;
+            }
             electric.load(tag);
             water = tag.getLong("water");
             label = tag.getString("label");

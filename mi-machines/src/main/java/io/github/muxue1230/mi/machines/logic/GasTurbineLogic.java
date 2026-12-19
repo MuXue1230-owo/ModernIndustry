@@ -402,4 +402,14 @@ public final class GasTurbineLogic implements StructureLogic, io.github.muxue123
         blades.load(tag.getCompound("blades"));
         maint.load(tag, registries);
     }
+
+    @Override
+    public void writeConfig(CompoundTag tag, HolderLookup.Provider registries) {
+        tag.putDouble("manual_fuel", manualFuel);
+    }
+
+    @Override
+    public void readConfig(CompoundTag tag, HolderLookup.Provider registries) {
+        if (tag.contains("manual_fuel")) writeControl("FUEL", tag.getDouble("manual_fuel"));
+    }
 }

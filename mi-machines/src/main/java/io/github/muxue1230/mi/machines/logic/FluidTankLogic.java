@@ -430,6 +430,21 @@ public final class FluidTankLogic implements StructureLogic, io.github.muxue1230
     }
 
     @Override
+    public void writeConfig(CompoundTag tag, HolderLookup.Provider registries) {
+        tag.putInt("heater_sp", heaterSp);
+        tag.putDouble("manual_heat", manualHeat);
+        tag.putLong("relief_setting", reliefSetting);
+    }
+
+    @Override
+    public void readConfig(CompoundTag tag, HolderLookup.Provider registries) {
+        // 与存档一致，heater_sp 是 0.1 K，控制面 SP 的输入才是摄氏度。
+        if (tag.contains("heater_sp")) writeControl("SP", Temperature.toCelsius(tag.getInt("heater_sp")));
+        if (tag.contains("manual_heat")) writeControl("HEAT", tag.getDouble("manual_heat"));
+        if (tag.contains("relief_setting")) reliefSetting = Math.clamp(tag.getLong("relief_setting"), Units.bar(1), maxPressure);
+    }
+
+    @Override
     public void load(CompoundTag tag, HolderLookup.Provider registries) {
         capacity = Math.max(1, tag.getLong("capacity"));
         layers.clear();

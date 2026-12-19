@@ -581,4 +581,16 @@ public final class SteamTurbineLogic implements StructureLogic, io.github.muxue1
         blades.load(tag.getCompound("blades"));
         maint.load(tag, registries);
     }
+
+    @Override
+    public void writeConfig(CompoundTag tag, HolderLookup.Provider registries) {
+        tag.putInt("manual", manual);
+        tag.putDouble("trip_rpm", tripRpm);
+    }
+
+    @Override
+    public void readConfig(CompoundTag tag, HolderLookup.Provider registries) {
+        if (tag.contains("manual")) setValveOpening(tag.getInt("manual"));
+        if (tag.contains("trip_rpm")) tripRpm = Math.clamp(tag.getDouble("trip_rpm"), ratedRpm * 1.02, TRIP_RPM);
+    }
 }
