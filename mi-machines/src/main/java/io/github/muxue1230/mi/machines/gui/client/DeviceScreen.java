@@ -183,7 +183,33 @@ public class DeviceScreen extends net.minecraft.client.gui.screens.inventory.Abs
         }
     }
 
-    private int sidePage, pageCount = 1;
+    private int sidePage, pageCount = 1, mainTab;
+
+    private ListTag mainWidgets(ListTag rows) {
+        var labels = new ListTag();
+        for (var row : rows) {
+            if (((CompoundTag) row).getString("w").equals("tab")) labels.add(row);
+        }
+        if (labels.isEmpty()) return rows;
+        if (mainTab >= labels.size()) mainTab = 0;
+        var bar = new CompoundTag();
+        bar.putString("w", "tabs");
+        bar.put("items", labels);
+        var visible = new ListTag();
+        visible.add(bar);
+        int tab = -1;
+        for (var row : rows) {
+            if (((CompoundTag) row).getString("w").equals("tab")) tab++;
+            else if (tab == mainTab) visible.add(row);
+        }
+        return visible;
+    }
+
+    private void selectTab(int index) {
+        mainTab = index;
+        buttonKey = "";
+        refreshButtons();
+    }
 
     private static int rowHeight(CompoundTag row) {
         return switch (row.getString("w")) {
@@ -198,7 +224,8 @@ public class DeviceScreen extends net.minecraft.client.gui.screens.inventory.Abs
     /** Keep the code preview and diagram on every page. Side controls never fall under the screen. */
     private ListTag widgets() {
         var rows = menu.data().getList("widgets", Tag.TAG_COMPOUND);
-        if (!menu.data().contains("plc_meta") || inMain()) return rows;
+        if (inMain()) return mainWidgets(rows);
+        if (!menu.data().contains("plc_meta")) return rows;
         int total = 0;
         for (var t : rows) total += rowHeight((CompoundTag) t);
         int available = height - topPos - 15;
@@ -261,6 +288,7 @@ public class DeviceScreen extends net.minecraft.client.gui.screens.inventory.Abs
         for (Tag t : rows) {
             CompoundTag w = (CompoundTag) t;
             index++;
+            if (w.getString("w").equals("tabs")) key.append(mainTab).append(w.get("items"));
             // 带上位置序号：前面的行数变了（如变量表变长）也要重排按钮和输入框
             if (w.getString("w").equals("button")) key.append(index).append('@').append(w.getInt("id")).append(':').append(w.getString("label")).append(';');
             if (w.getString("w").equals("editor")) {
@@ -287,6 +315,18 @@ public class DeviceScreen extends net.minecraft.client.gui.screens.inventory.Abs
         for (Tag t : ws) {
             CompoundTag w = (CompoundTag) t;
             switch (w.getString("w")) {
+                case "tabs" -> {
+                    var labels = w.getList("items", Tag.TAG_COMPOUND);
+                    int span = contentW() - 12;
+                    for (int i = 0; build && i < labels.size(); i++) {
+                        int index = i, start = i * span / labels.size(), end = (i + 1) * span / labels.size();
+                        var tab = Button.builder(parse(labels.getCompound(i).getString("label")), btn -> selectTab(index))
+                                .bounds(x + 7 + start, cy, end - start - 2, 16).build();
+                        tab.active = index != mainTab;
+                        buttons.add(addRenderableWidget(tab));
+                    }
+                    cy += 18;
+                }
                 case "value", "line" -> cy += 10;
                 case "editor" -> {
                     if (build) ensureEditor(w, x, cy);
@@ -442,7 +482,7 @@ public class DeviceScreen extends net.minecraft.client.gui.screens.inventory.Abs
                     renderTrend(g, w, x + 8, cy, aw2 - 16);
                     cy += 36;
                 }
-                case "button" -> cy += 18;
+                case "button", "tabs" -> cy += 18;
                 case "editor" -> {
                     if (!w.getBoolean("multi")) cy += 18;
                 }

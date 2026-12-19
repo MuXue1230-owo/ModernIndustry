@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/cube_bottom_top",
+  "textures": {
+    "bottom": "mi:block/machine_casing",
+    "side": "mi:block/factory_builder_side",
+    "top": "mi:block/factory_builder_top"
+  }
+}

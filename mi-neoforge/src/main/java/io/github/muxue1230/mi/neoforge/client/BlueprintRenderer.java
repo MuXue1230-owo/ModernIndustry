@@ -98,6 +98,7 @@ public final class BlueprintRenderer {
     private static boolean holdingBlueprint(Minecraft mc) {
         if (mc.player == null) return false;
         var item = io.github.muxue1230.mi.multiblock.MiMultiblock.BLUEPRINT.get();
-        return mc.player.getMainHandItem().is(item) || mc.player.getOffhandItem().is(item);
+        var factory = io.github.muxue1230.mi.machines.MiItems.FACTORY_BLUEPRINT.get();
+        return mc.player.isHolding(item) || mc.player.isHolding(factory);
     }
 }

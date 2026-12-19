@@ -1,0 +1,30 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "CQC",
+    "ABA",
+    "CIC"
+  ],
+  "key": {
+    "C": {
+      "item": "mi:machine_casing"
+    },
+    "Q": {
+      "item": "mi:engineering_blueprint"
+    },
+    "A": {
+      "item": "mi:robotic_arm"
+    },
+    "B": {
+      "item": "mi:advanced_control_board"
+    },
+    "I": {
+      "item": "mi:config_copier"
+    }
+  },
+  "result": {
+    "id": "mi:factory_builder",
+    "count": 1
+  }
+}

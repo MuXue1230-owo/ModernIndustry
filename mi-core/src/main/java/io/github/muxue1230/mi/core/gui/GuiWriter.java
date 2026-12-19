@@ -70,6 +70,18 @@ public final class GuiWriter {
         return this;
     }
 
+    /** 为模式切换后才出现的控件预留高度，菜单打开后背包槽位不能移动。 */
+    public GuiWriter reserveHeight(int pixels) {
+        extras.putInt("min_height", pixels);
+        return this;
+    }
+
+    /** 无物品槽的主面板分页。每个客户端独立选择，不写回方块。 */
+    public GuiWriter tab(Component label) {
+        add("tab").putString("label", json(label));
+        return this;
+    }
+
     /** 按钮：点击后服务端调 {@link GuiDevice#guiButton}。 */
     public GuiWriter button(int id, Component label) {
         CompoundTag t = add("button");

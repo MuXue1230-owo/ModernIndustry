@@ -78,23 +78,39 @@
     },
     {
       "type": "patchouli:text",
-      "text": "put a chest of blocks against it and give it LV power. It fills the structure bottom-up, one block every 5 ticks (1 kJ each), and the structure forms by itself once complete. It only places into empty cells and never breaks wrong blocks; cells it has no block for are skipped for now.$(br2)$(l)Cleanroom$(): wall a fully closed room in clean wall panels and clean glass (floor and ceiling included; "
+      "text": "put a chest of blocks against it and give it LV power. It fills the structure bottom-up, one block every 5 ticks (1 kJ each), and the structure forms by itself once complete. It only places into empty cells and never breaks wrong blocks; cells it has no block for are skipped for now.$(br2)$(l)Copy a production line$()  Sneak and right-click two opposite corners with a Factory Blueprint. "
     },
     {
       "type": "patchouli:text",
-      "text": "use iron doors or iron trapdoors, open ones count as leaks), set a $(l)cleanroom controller$() into the wall (placed from outside, facing in) and HEPA filters into the ceiling or walls. The controller scans the room from the cell in front of it (at most 32768 blocks inside, at most 64 per side). Once sealed and powered (5 W per cubic metre, at least 100 W) it purges for 30 seconds, "
+      "text": "The survey includes the corners and skips air. Each side can be up to 64 blocks, with a total volume of 32,768 cells and up to 2,048 blocks. It records the layout and settings. Contents, fluids, power, wear, chips and drain permissions stay at the original site.$(br2)Put a single chest or barrel directly below a Factory Builder and supply ordinary, unmodified blocks. "
     },
     {
       "type": "patchouli:text",
-      "text": "after which every facility inside gets cleanliness + filters × 128 ÷ room volume (at most +4) on top of its own filters. Breaking a wall or opening a door loses the bonus at the next scan (within 5 seconds). Right-click the controller for volume, filter count and current bonus.$(br2)$(l)Hot rolling line order$() — Start with a caster, then add up to six rolling stands, "
+      "text": "Right-click the builder with the blueprint, then open it with an empty hand. Construction starts one block south and extends east, south and up. In $(l)Layout$(), rotate or mirror the plan and press Enter to save a prefix for labels and bindings. Preview the site while holding the blueprint. $(l)Parts$() shows shortages in red. Supply all blocks before starting. Matching blocks stay untouched. "
     },
     {
       "type": "patchouli:text",
-      "text": "one flying shear and one coiler in that order. If the caster reports an invalid line, follow the link ports downstream and check the number and position of each station.$(br2)$(l)Keeping chunks loaded$(): the $(l)industrial chunk loader$() draws LV 2 kW and keeps the surrounding 3×3 chunks loaded while powered, so key lines keep running when you leave; it lets go 2 seconds after losing power."
+      "text": "Clear obstacles or refill the chest to resume. Cancelling leaves placed blocks in the world.$(br2)The default builds empty PLC chassis. $(l)Fit PLC$() takes one CPU, one RAM module and one blank ROM per program in chest order. Successful builds stay stopped. If a library is missing or flashing fails, the builder returns the parts and keeps the source pending. "
     },
     {
       "type": "patchouli:text",
-      "text": "$(l)Server administration$(): $(2)/mi profile [count]$() lists the structures whose logic takes longest on average (position, average and longest microseconds), and $(2)/mi profile reset$() clears the figures. Blocks removed by a mod update turn into a $(l)legacy placeholder$(): right-click to see what it was, break it to get back the items stored inside. Controller and structure index saves migrate automatically by data version."
+      "text": "A controller without source carries only its ROM requirements. Form machines with a wrench, then check the bindings, permissions and hardware before starting.$(br2)$(l)Cleanroom$(): wall a fully closed room in clean wall panels and clean glass (floor and ceiling included; use iron doors or iron trapdoors, open ones count as leaks), set a $(l)cleanroom controller$() into the wall (placed from outside, facing in) "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "and HEPA filters into the ceiling or walls. The controller scans the room from the cell in front of it (at most 32768 blocks inside, at most 64 per side). Once sealed and powered (5 W per cubic metre, at least 100 W) it purges for 30 seconds, after which every facility inside gets cleanliness + filters × 128 ÷ room volume (at most +4) on top of its own filters. "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Breaking a wall or opening a door loses the bonus at the next scan (within 5 seconds). Right-click the controller for volume, filter count and current bonus.$(br2)$(l)Hot rolling line order$() — Start with a caster, then add up to six rolling stands, one flying shear and one coiler in that order. If the caster reports an invalid line, "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "follow the link ports downstream and check the number and position of each station.$(br2)$(l)Keeping chunks loaded$(): the $(l)industrial chunk loader$() draws LV 2 kW and keeps the surrounding 3×3 chunks loaded while powered, so key lines keep running when you leave; it lets go 2 seconds after losing power.$(br2)$(l)Server administration$(): $(2)/mi profile [count]$() "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "lists the structures whose logic takes longest on average (position, average and longest microseconds), and $(2)/mi profile reset$() clears the figures. Blocks removed by a mod update turn into a $(l)legacy placeholder$(): right-click to see what it was, break it to get back the items stored inside. Controller and structure index saves migrate automatically by data version."
     }
   ]
 }

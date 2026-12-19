@@ -141,7 +141,7 @@ observed := bench.LAB_VALUE;
 
 ## 在 VS Code 里测试
 
-安装[独立插件](https://github.com/MuXue1230-owo/ModernIndustry-PLC-VSCode)和 Java 21 后，执行「新建 PLC 项目」。先在 `mi-plc.json` 的 `inputs` 和 `expect` 写下一个工况与预期输出，执行「测试程序」。看见输出符合预期，再对断线、满载和停机分别测试。模拟不会操作存档。
+从 [VS Code 扩展市场](https://marketplace.visualstudio.com/items?itemName=MuXue1230-owo.modernindustry-plc) 安装插件并配置 Java 21 后，执行「新建 PLC 项目」。先在 `mi-plc.json` 的 `inputs` 和 `expect` 写下一个工况与预期输出，执行「测试程序」。看见输出符合预期，再对断线、满载和停机分别测试。模拟不会操作存档。可在[插件仓库](https://github.com/MuXue1230-owo/ModernIndustry-PLC-VSCode)查看项目配置和本地构建步骤。
 
 C 项目可在 `include` 列出本地头文件目录，在 `dataPacks` 列出服务器同版的数据包目录或 ZIP。按 F12 可查看头文件，修改尚未保存的本地头文件也会重新检查程序。
 

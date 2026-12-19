@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "": {
+      "model": "mi:block/factory_builder"
+    }
+  }
+}

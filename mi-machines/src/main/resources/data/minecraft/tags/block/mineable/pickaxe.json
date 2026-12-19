@@ -138,6 +138,7 @@
     "mi:gearbox",
     "mi:valve",
     "mi:basic_controller",
+    "mi:factory_builder",
     "mi:programmable_controller",
     "mi:data_cable",
     "mi:temperature_sensor",

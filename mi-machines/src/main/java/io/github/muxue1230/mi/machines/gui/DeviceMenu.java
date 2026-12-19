@@ -46,7 +46,7 @@ public class DeviceMenu extends AbstractContainerMenu implements SyncedMenu {
         GuiDevice d = (GuiDevice) be;
         GuiWriter w = new GuiWriter(be.getLevel().registryAccess());
         d.writeGui(w);
-        return GuiLayout.device(d.guiSlots(), w.build().getList("widgets", net.minecraft.nbt.Tag.TAG_COMPOUND));
+        return GuiLayout.device(d.guiSlots(), w.build());
     }
 
     public static void writeOpen(RegistryFriendlyByteBuf buf, BlockEntity be, GuiLayout layout) {
@@ -123,7 +123,7 @@ public class DeviceMenu extends AbstractContainerMenu implements SyncedMenu {
 
     @Override
     public boolean clickMenuButton(Player p, int id) {
-        if (!(be instanceof GuiDevice d) || !(p instanceof ServerPlayer sp)) return false;
+        if (!(be instanceof GuiDevice d) || !(p instanceof ServerPlayer sp) || !stillValid(p)) return false;
         boolean ok = d.guiButton(sp, id);
         if (ok) {
             be.setChanged();

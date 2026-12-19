@@ -3,6 +3,7 @@ package io.github.muxue1230.mi.machines;
 import io.github.muxue1230.mi.api.MiConstants;
 import io.github.muxue1230.mi.api.energy.VoltageTier;
 import io.github.muxue1230.mi.core.registry.MiRegistries;
+import io.github.muxue1230.mi.machines.blueprint.FactoryBuilderBlock;
 import io.github.muxue1230.mi.machines.control.BasicControllerBlock;
 import io.github.muxue1230.mi.machines.control.DataCableBlock;
 import io.github.muxue1230.mi.machines.control.SensorBlock;
@@ -86,6 +87,12 @@ public final class MiControl {
 
     /** 过压保护器：贴在能源口旁，接错电压等级时端口拒收而不是损毁。 */
     public static final RegistryRef<Block> OVERVOLTAGE_PROTECTOR = register("overvoltage_protector", () -> new Block(props()));
+
+    public static final RegistryRef<FactoryBuilderBlock> FACTORY_BUILDER = register("factory_builder",
+            () -> new FactoryBuilderBlock(props()));
+    public static final RegistryRef<BlockEntityType<FactoryBuilderBlock.Builder>> FACTORY_BUILDER_ENTITY =
+            MiRegistries.BLOCK_ENTITIES.register("factory_builder", () -> MiPlatform.get().createBlockEntityType(
+                    FactoryBuilderBlock.Builder::new, FACTORY_BUILDER.get()));
 
     /** 可编程控制器（梯形图 / 功能块图 / 顺序功能图）。 */
     public static final RegistryRef<io.github.muxue1230.mi.machines.control.plc.PlcBlock> PLC = register("programmable_controller",

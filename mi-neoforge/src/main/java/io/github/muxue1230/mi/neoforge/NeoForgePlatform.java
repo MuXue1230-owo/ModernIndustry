@@ -182,6 +182,28 @@ public final class NeoForgePlatform implements MiPlatform {
     }
 
     @Override
+    public boolean placeFactoryBlock(net.minecraft.server.level.ServerPlayer player, BlockPos pos, BlockState state) {
+        var level = player.serverLevel();
+        if (player.isSpectator() || !player.mayBuild() || !level.isLoaded(pos) || level.isOutsideBuildHeight(pos)
+                || !level.getWorldBorder().isWithinBounds(pos) || !level.mayInteract(player, pos)
+                || !level.isEmptyBlock(pos) || !state.canSurvive(level, pos)) return false;
+        var snapshot = net.neoforged.neoforge.common.util.BlockSnapshot.create(level.dimension(), level, pos);
+        // Defer neighbour updates until the protection event accepts the placement.
+        if (!level.setBlock(pos, state, Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SUPPRESS_DROPS)) return false;
+        boolean accepted = false;
+        try {
+            accepted = !net.neoforged.neoforge.event.EventHooks.onBlockPlace(player, snapshot, net.minecraft.core.Direction.UP);
+        } finally {
+            if (!accepted && level.getBlockState(pos).is(state.getBlock())) snapshot.restore(Block.UPDATE_ALL);
+        }
+        if (!accepted) return level.getBlockState(pos).is(state.getBlock());
+        // A listener that moves or replaces the accepted block has already taken ownership of its material.
+        level.sendBlockUpdated(pos, snapshot.getState(), state, Block.UPDATE_CLIENTS);
+        level.updateNeighborsAt(pos, state.getBlock());
+        return true;
+    }
+
+    @Override
     public boolean allowDrain(net.minecraft.server.level.ServerLevel level, BlockPos pos, com.mojang.authlib.GameProfile profile) {
         if (!level.isLoaded(pos) || !level.getWorldBorder().isWithinBounds(pos)) return false;
         var state = level.getBlockState(pos);

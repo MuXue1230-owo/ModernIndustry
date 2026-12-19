@@ -618,13 +618,43 @@ public class PlcBlock extends Block implements EntityBlock {
             }
         }
 
+        /**
+         * Commission a newly placed empty chassis using three real parts held by the construction machine.
+         * The caller retains all three parts on failure. The builder is the programmer, so the target may be unpowered.
+         */
+        public boolean installFactoryKit(ItemStack cpu, ItemStack ram, ItemStack rom) {
+            if (!isEmpty() || pendingProgram.isEmpty() || requiredRom != null || runtime != null
+                    || cpu.getCount() != 1 || ram.getCount() != 1 || rom.getCount() != 1
+                    || !canPlaceItem(cpuSlot(), cpu) || !canPlaceItem(ramSlot1(), ram) || !canPlaceItem(mainRomSlot(), rom)
+                    || PlcRomItem.hasProgram(rom) || PlcRomItem.rescue(rom)) return false;
+            boolean installed = false;
+            running = false;
+            try {
+                hw.set(cpuSlot(), cpu.copy());
+                hw.set(ramSlot1(), ram.copy());
+                hw.set(mainRomSlot(), rom.copy());
+                var setup = staged == null ? settings() : staged;
+                installed = flash(pendingProgram, setup.labels(), setup.parameters());
+                return installed;
+            } finally {
+                if (!installed) {
+                    hw.set(mainRomSlot(), ItemStack.EMPTY);
+                    hw.set(ramSlot1(), ItemStack.EMPTY);
+                    hw.set(cpuSlot(), ItemStack.EMPTY);
+                }
+                running = false;
+                setChanged();
+            }
+        }
+
         private void tryFlushPendingProgram() {
             if (pendingTried || pendingProgram.isEmpty() || !hasAllHardware() || isPowerStarvedNow()) return;
             if (PlcRomItem.hasProgram(hw.get(mainRomSlot()))) return;
             pendingTried = true;
             var config = staged == null ? settings() : staged;
             if (flash(pendingProgram, config.labels(), config.parameters())) {
-                running = !migrationStop;
+                // Copied settings never confer permission to start the destination line.
+                running = false;
                 setChanged();
             }
         }

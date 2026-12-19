@@ -46,11 +46,15 @@ public record GuiLayout(boolean inMain, int invY, int rows) {
 
     /** 设备信息栏内容的高度（与 DeviceScreen 的排版一致）。sideBySide：流体计在左列，其余内容排在右边。 */
     public static int deviceContentHeight(ListTag widgets, boolean sideBySide) {
-        int h = 0;
+        int h = 0, tallest = 0;
         boolean gauges = false;
         for (Tag t : widgets) {
             CompoundTag w = (CompoundTag) t;
             switch (w.getString("w")) {
+                case "tab" -> {
+                    tallest = Math.max(tallest, h);
+                    h = 18;
+                }
                 case "fluid" -> gauges = true;
                 case "value", "line" -> h += 10;
                 case "bar", "button" -> h += 18;
@@ -60,11 +64,13 @@ public record GuiLayout(boolean inMain, int invY, int rows) {
                 default -> {}
             }
         }
+        h = Math.max(tallest, h);
         if (!gauges) return h;
         return sideBySide ? Math.max(48, h) : h + 52;
     }
 
-    public static GuiLayout device(List<GuiDevice.SlotSpec> specs, ListTag widgets) {
+    public static GuiLayout device(List<GuiDevice.SlotSpec> specs, CompoundTag data) {
+        ListTag widgets = data.getList("widgets", Tag.TAG_COMPOUND);
         boolean multi = false;
         for (Tag t : widgets) {
             CompoundTag w = (CompoundTag) t;
@@ -73,7 +79,9 @@ public record GuiLayout(boolean inMain, int invY, int rows) {
         if (multi) return new GuiLayout(false, specs.isEmpty() ? 104 : specs.stream().anyMatch(s -> s.y() >= 46) ? 144 : 122, 0);
         if (specs.isEmpty()) {
             // 没有物品槽：信息直接排在主面板标题下面
-            return new GuiLayout(true, Math.max(40, 18 + deviceContentHeight(widgets, true) + 15), 0);
+            int content = Math.max(data.getInt("min_height"), deviceContentHeight(widgets, true));
+            // 18 px header, 12 px inventory label. Fit a 128 px device at the 240 px minimum height.
+            return new GuiLayout(true, Math.max(40, 18 + content + (content > 125 ? 12 : 15)), 0);
         }
         int bottom = 0;
         for (GuiDevice.SlotSpec s : specs) bottom = Math.max(bottom, s.y() + 18);

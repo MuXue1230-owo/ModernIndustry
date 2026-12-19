@@ -100,6 +100,11 @@ public interface MiPlatform {
     /** 流体的显示名。 */
     net.minecraft.network.chat.Component fluidName(net.minecraft.world.level.material.Fluid fluid);
 
+    /** Place a fresh building block through the loader's protection event. False means the material may be returned. */
+    default boolean placeFactoryBlock(net.minecraft.server.level.ServerPlayer player, BlockPos pos, BlockState state) {
+        return false;
+    }
+
     /** 排水只请求权限。调用方在事件后须重新确认水源、能量和接收端再提交。 */
     default boolean allowDrain(net.minecraft.server.level.ServerLevel level, BlockPos pos,
                                com.mojang.authlib.GameProfile profile) {

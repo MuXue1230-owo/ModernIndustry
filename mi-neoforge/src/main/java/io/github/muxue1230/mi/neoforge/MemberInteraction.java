@@ -34,6 +34,12 @@ public final class MemberInteraction {
 
     static void onRightClick(PlayerInteractEvent.RightClickBlock e) {
         // 两端都跳过设备的打开界面、设过滤等默认动作，仍由正常物品交互检查权限并调用 useOn。
+        if (e.getItemStack().getItem() instanceof io.github.muxue1230.mi.machines.blueprint.FactoryBlueprintItem
+                && (e.getEntity().isShiftKeyDown() || e.getLevel().getBlockEntity(e.getPos())
+                    instanceof io.github.muxue1230.mi.machines.blueprint.FactoryBuilderBlock.Builder)) {
+            e.setUseBlock(TriState.FALSE);
+            return;
+        }
         if (e.getItemStack().getItem() instanceof ConfigCopierItem && e.getLevel().getBlockEntity(e.getPos()) instanceof MiConfigurable) {
             e.setUseBlock(TriState.FALSE);
             return;

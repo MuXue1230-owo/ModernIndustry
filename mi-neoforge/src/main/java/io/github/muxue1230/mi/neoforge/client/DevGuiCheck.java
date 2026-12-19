@@ -79,6 +79,7 @@ public final class DevGuiCheck {
             return;
         }
         if (mc.getOverlay() != null && ("plc_editor".equals(System.getenv("MI_GUICHECK_SCENE"))
+                || "builder".equals(System.getenv("MI_GUICHECK_SCENE"))
                 || "lab".equals(System.getenv("MI_GUICHECK_SCENE")))) return;
         tick++;
         mc.options.pauseOnLostFocus = false;
@@ -87,6 +88,10 @@ public final class DevGuiCheck {
             mc.options.languageCode = lang;
             mc.getLanguageManager().setSelected(lang);
             mc.reloadResourcePacks();
+        }
+        if ("builder".equals(System.getenv("MI_GUICHECK_SCENE"))) {
+            builderScene(mc);
+            return;
         }
         if ("transport".equals(System.getenv("MI_GUICHECK_SCENE"))) {
             transportScene(mc);
@@ -240,6 +245,69 @@ public final class DevGuiCheck {
             case 128 -> shot("transport_3");
             case 131 -> shot("transport_4");
             case 160 -> mc.stop();
+            default -> {}
+        }
+    }
+
+    /** Exercise the builder tabs and dynamic pump controls without re-opening either menu. */
+    private static void builderScene(Minecraft mc) {
+        mc.getToasts().clear();
+        switch (tick) {
+            case 35 -> server((level, sp) -> {
+                sp.setGameMode(GameType.CREATIVE);
+                sp.getAbilities().flying = true;
+                sp.onUpdateAbilities();
+                base = new BlockPos(24, 245, 24);
+                sp.teleportTo(level, base.getX() + 2, base.getY() + 2, base.getZ() + 5.5, 180, 32);
+            });
+            case 62 -> server((level, sp) -> {
+                var src = base.north(5);
+                var blocks = java.util.List.of(MiPower.WATER_PUMP.get(), MiControl.DATA_CABLE.get(),
+                        MiControl.PLC.get(), Blocks.GLASS, MiPower.LV_CABLE.get(), Blocks.BARREL);
+                for (int z = -5; z <= 3; z++) for (int x = 0; x < 6; x++)
+                    level.setBlock(base.offset(x, 0, z), Blocks.AIR.defaultBlockState(), 3);
+                level.setBlock(base.below(), Blocks.AIR.defaultBlockState(), 3);
+                level.setBlock(base.below(), Blocks.BARREL.defaultBlockState(), 3);
+                level.setBlock(base, MiControl.FACTORY_BUILDER.get().defaultBlockState(), 3);
+                var box = (net.minecraft.world.Container) level.getBlockEntity(base.below());
+                for (int i = 0; i < blocks.size(); i++) {
+                    level.setBlock(src.east(i), blocks.get(i).defaultBlockState(), 3);
+                    if (i != 1) box.setItem(i, new ItemStack(blocks.get(i)));
+                }
+                var plc = (io.github.muxue1230.mi.machines.control.plc.PlcBlock.PlcBlockEntity) level.getBlockEntity(src.east(2));
+                plc.setItem(plc.mainRomSlot(), new ItemStack(MiItems.ROM_1.get()));
+                plc.setItem(plc.ramSlot1(), new ItemStack(MiItems.RAM_1.get()));
+                plc.setItem(plc.cpuSlot(), new ItemStack(MiItems.RISC_CPU_2.get()));
+                plc.setRunning(false);
+                plc.writeProgramToRom("n := 1;");
+                var builder = (io.github.muxue1230.mi.machines.blueprint.FactoryBuilderBlock.Builder) level.getBlockEntity(base);
+                sp.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(MiItems.FACTORY_BLUEPRINT.get()));
+                builder.loadPlan(sp, io.github.muxue1230.mi.machines.blueprint.FactoryPlan.survey(level, sp, src, src.east(5)), "B_");
+            });
+            case 90 -> shot("builder_preview");
+            case 96 -> server((level, sp) -> GuiDevices.open(sp, level.getBlockEntity(base)));
+            case 122 -> shot("builder");
+            case 126 -> press(mc, Component.translatable("mi.factory.layout").getString());
+            case 133 -> press(mc, Component.translatable("mi.factory.shell").getString());
+            case 150 -> shot("builder_layout");
+            case 153 -> press(mc, Component.translatable("mi.factory.materials").getString());
+            case 164 -> shot("builder_parts");
+            case 166 -> press(mc, Component.translatable("mi.factory.page", 1, 2).getString());
+            case 181 -> shot("builder_parts_next");
+            case 185 -> press(mc, Component.translatable("mi.factory.work").getString());
+            case 189 -> server((level, sp) -> ((net.minecraft.world.Container) level.getBlockEntity(base.below()))
+                    .setItem(1, new ItemStack(MiControl.DATA_CABLE.get())));
+            case 195 -> press(mc, Component.translatable("mi.factory.start").getString());
+            case 224 -> shot("builder_done");
+            case 230 -> server((level, sp) -> {
+                var b = (io.github.muxue1230.mi.machines.blueprint.FactoryBuilderBlock.Builder) level.getBlockEntity(base);
+                System.out.println("[mi-guicheck] builder " + b.status() + " placed=" + b.placed() + " pending=" + b.pending());
+                GuiDevices.open(sp, level.getBlockEntity(base.south()));
+            });
+            case 258 -> press(mc, Component.translatable("mi.drain.supply").getString());
+            case 274 -> press(mc, Component.translatable("mi.drain.arm").getString());
+            case 295 -> shot("builder_pump");
+            case 303 -> mc.stop();
             default -> {}
         }
     }

@@ -223,7 +223,7 @@ public class WaterPumpBlock extends Block implements EntityBlock {
                         screened ? net.minecraft.network.chat.Component.translatable("mi.seawater_pump.screened")
                                 : net.minecraft.network.chat.Component.literal(Math.round(fouling() * 100) + " %"));
             }
-            if (!seawater()) drain.writeGui(out, enabled);
+            if (!seawater()) drain.writeGui(out.reserveHeight(128), enabled);
             out.editor(1, label, false, net.minecraft.network.chat.Component.translatable("mi.gui.label_hint"));
         }
 
