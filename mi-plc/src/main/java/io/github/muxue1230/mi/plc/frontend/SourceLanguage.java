@@ -20,9 +20,11 @@ public enum SourceLanguage {
     public String extension() { return extension; }
     public boolean assembly() { return isa != null; }
     public boolean accepts(Target target) { return isa == null || isa == target.isa(); }
+    public String isaId() { return isa == null ? "auto" : isa.name().toLowerCase(Locale.ROOT); }
     public String id() { return name().toLowerCase(Locale.ROOT); }
 
     public static SourceLanguage parse(String text) {
+        text = text.strip().replace(' ', '_').replace('-', '_');
         for (var language : values()) {
             if (language.extension.equalsIgnoreCase(text) || language.name().equalsIgnoreCase(text)) return language;
         }

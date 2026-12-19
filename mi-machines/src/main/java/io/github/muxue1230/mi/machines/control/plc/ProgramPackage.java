@@ -19,8 +19,8 @@ public final class ProgramPackage extends ProgramText {
     public static final ProgramPackage EMPTY = new ProgramPackage(ProgramText.EMPTY);
 
     private ProgramPackage(ProgramText text) {
-        this(text.formatVersion(), text.name(), text.author(), text.license(), text.target(),
-                text.requires(), text.kind(), text.binds(), text.params(), text.uses());
+        super(text.formatVersion(), text.name(), text.author(), text.license(), text.target(),
+                text.requires(), text.kind(), text.binds(), text.params(), text.uses(), text.language(), text.isa());
     }
 
     public ProgramPackage(int formatVersion, String name, String author, String license, String target,

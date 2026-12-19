@@ -23,6 +23,10 @@ import java.util.Map;
 public final class PlcToolchain {
     private PlcToolchain() {}
 
+    public static NativeProgram compile(Target target, String source) {
+        return compile(target, ProgramText.parse(source).sourceLanguage(), source);
+    }
+
     public static NativeProgram compile(Target target, SourceLanguage language, String source) {
         return compile(target, language, source, IoCatalog.offline(), Map.of(), ignored -> null);
     }
@@ -30,8 +34,21 @@ public final class PlcToolchain {
     public static NativeProgram compile(Target target, SourceLanguage language, String source,
                                         IoCatalog points, Map<String, Double> parameters,
                                         ParsedProgram.LibraryResolver libraries) {
-        if (!language.accepts(target)) throw new BuildException("asm.target", language.id(), target.isa().name());
-        if (language.assembly()) return assemble(target, "program." + language.extension(), source, Metadata.EMPTY);
+        var pkg = ProgramText.parse(source);
+        if (pkg.formatVersion() > 2) throw new BuildException("plc.package_version", Integer.toString(pkg.formatVersion()));
+        if (!pkg.language().isBlank()) {
+            var declared = pkg.sourceLanguage();
+            if (language == SourceLanguage.MIXED) language = declared;
+            if (language != declared) throw new BuildException("plc.language_conflict", language.id(), pkg.language());
+        }
+        if (!language.accepts(target) || !pkg.isa().isBlank() && !pkg.isa().equals("auto")
+                && !pkg.isa().equalsIgnoreCase(target.isa().name())) {
+            throw new BuildException("asm.target", language.id(), target.isa().name());
+        }
+        if (language.assembly()) {
+            String file = "program." + language.extension();
+            return assemble(target, file, source, AssemblyIo.parse(file, source, points));
+        }
         if (language == SourceLanguage.BASIC) return generate(target, IrCompiler.basic(source, 10, points));
         Map<String, String> external = new LinkedHashMap<>();
         var parsed = ParsedProgram.compile(source, name -> {
@@ -41,7 +58,7 @@ public final class PlcToolchain {
             }
             return library;
         });
-        var constants = ProgramText.parse(source).resolveParams(parameters);
+        var constants = pkg.resolveParams(parameters);
         return generate(target, IrCompiler.compile(parsed, points, constants), external);
     }
 
@@ -58,7 +75,7 @@ public final class PlcToolchain {
     }
 
     public static NativeProgram assemble(Target target, String file, String source, Metadata metadata) {
-        String code = source.replaceAll("(?m)^[\\t ]*#(?:!MI-PLC|@)[^\\r\\n]*", "");
+        String code = source.replaceAll("(?m)^[\\t ]*#[^\\r\\n]*", "");
         var object = Assembler.assemble(target, file, code);
         var script = new LinkScript(0, 0, 0, 0, 0, 16, 0, AssemblyBackend.runtime(target), metadata.sections());
         var program = Linker.link(List.of(object), "main", script);

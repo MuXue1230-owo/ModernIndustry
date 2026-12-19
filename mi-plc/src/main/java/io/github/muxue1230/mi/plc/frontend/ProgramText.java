@@ -18,13 +18,14 @@ import java.util.zip.Inflater;
 
 /**
  * PLC 程序包头（设计规格 §3.4.1 / D11 / D12）：
- * 解析 {@code #!MI-PLC 1} 与 {@code #@name / #@author / #@license / #@target / #@requires / #@kind / #@bind / #@param / #@use}，
- * 并提供 {@code MIPLC1:} 分享码编解码与自动绑定匹配。
+ * 解析 {@code #!MI-PLC 1/2} 与 {@code #@language / #@isa / #@name / #@author / #@license / #@target / #@requires / #@kind / #@bind / #@param / #@use}，
+ * 并提供 {@code MIPLC2:} 分享码编解码、旧码导入与自动绑定匹配。
  * <p>因为所有头行都以 {@code #} 开头，旧版 PLC 解析器会将其视作注释直接忽略，100% 向后兼容。
  */
 public class ProgramText {
     public static final int MAX_LENGTH = 32_000;
-    public static final String SHARE_PREFIX = "MIPLC1:";
+    public static final String SHARE_PREFIX = "MIPLC2:";
+    public static final String OLD_SHARE_PREFIX = "MIPLC1:";
     /** 分享码解压炸弹上限（字节）：32,000 个中文字符约 96 KB，留余量到 128 KB。 */
     public static final int MAX_UNCOMPRESSED_BYTES = 128 * 1024;
 
@@ -46,6 +47,7 @@ public class ProgramText {
             "^([^:\\s=]+)\\s*:?=\\s*([-+]?\\d+(?:\\.\\d+)?(?:[eE][-+]?\\d+)?)(?:\\s+\"([^\"]*)\")?.*$");
 
     private final int formatVersion;
+    private final String language, isa;
     private final String name;
     private final String author;
     private final String license;
@@ -58,7 +60,15 @@ public class ProgramText {
 
     public ProgramText(int formatVersion, String name, String author, String license, String target,
                           String requires, String kind, List<BindSpec> binds, List<ParamSpec> params, List<String> uses) {
+        this(formatVersion, name, author, license, target, requires, kind, binds, params, uses, "", "");
+    }
+
+    protected ProgramText(int formatVersion, String name, String author, String license, String target,
+                          String requires, String kind, List<BindSpec> binds, List<ParamSpec> params, List<String> uses,
+                          String language, String isa) {
         this.formatVersion = formatVersion;
+        this.language = language;
+        this.isa = isa;
         this.name = name;
         this.author = author;
         this.license = license;
@@ -71,6 +81,11 @@ public class ProgramText {
     }
 
     public int formatVersion() { return formatVersion; }
+    public String language() { return language; }
+    public String isa() { return isa; }
+    public SourceLanguage sourceLanguage() {
+        return language.isBlank() ? SourceLanguage.MIXED : SourceLanguage.parse(language);
+    }
     public String name() { return name; }
     public String author() { return author; }
     public String license() { return license; }
@@ -103,6 +118,7 @@ public class ProgramText {
         if (source == null || source.isEmpty()) return EMPTY;
         int version = 0;
         String name = "", author = "", license = "", target = "", requires = "", kind = "program";
+        String language = "", isa = "";
         List<BindSpec> binds = new ArrayList<>();
         List<ParamSpec> params = new ArrayList<>();
         List<String> uses = new ArrayList<>();
@@ -123,6 +139,8 @@ public class ProgramText {
             String key = (sp < 0 ? rest : rest.substring(0, sp)).toLowerCase(Locale.ROOT);
             String val = sp < 0 ? "" : stripTrailingComment(rest.substring(sp + 1).strip());
             switch (key) {
+                case "language" -> language = unquote(val).toLowerCase(Locale.ROOT);
+                case "isa" -> isa = unquote(val).toLowerCase(Locale.ROOT);
                 case "name" -> name = unquote(val);
                 case "author" -> author = unquote(val);
                 case "license" -> license = unquote(val);
@@ -153,7 +171,29 @@ public class ProgramText {
                 default -> {}
             }
         }
-        return new ProgramText(version, name, author, license, target, requires, kind, binds, params, uses);
+        return new ProgramText(version, name, author, license, target, requires, kind, binds, params, uses, language, isa);
+    }
+
+    /** Switch the source entry point without interpreting or dropping the existing program. */
+    public static String withLanguage(String source, SourceLanguage language) {
+        return header(source, language, language.isaId());
+    }
+
+    private static String header(String source, SourceLanguage language, String isa) {
+        var out = new StringBuilder("#!MI-PLC 2\n#@language ").append(language.id())
+                .append("\n#@isa ").append(isa).append('\n');
+        boolean leading = true;
+        String[] lines = source.split("\\r?\\n", -1);
+        for (int i = 0; i < lines.length; i++) {
+            String line = lines[i].strip();
+            if (leading && !line.isEmpty() && !line.startsWith("#")) leading = false;
+            if (leading && (HEADER_VERSION.matcher(line).matches()
+                    || line.matches("(?i)^#@(?:language|isa)(?:\\s.*)?$"))) continue;
+            out.append(lines[i]);
+            if (i < lines.length - 1) out.append('\n');
+        }
+        if (out.length() > MAX_LENGTH) throw new IllegalArgumentException("Source header exceeds length limit");
+        return out.toString();
     }
 
     private static int firstSpace(String s) {
@@ -184,8 +224,7 @@ public class ProgramText {
         ProgramText pkg = parse(source);
         StringBuilder out = new StringBuilder();
         if (pkg.formatVersion() == 0) {
-            out.append("#!MI-PLC 1\n");
-            if (!defaultTarget.isEmpty()) out.append("#@target ").append(defaultTarget).append('\n');
+            if (pkg.target().isEmpty() && !defaultTarget.isEmpty()) out.append("#@target ").append(defaultTarget).append('\n');
             if (pkg.license().isEmpty()) out.append("#@license CC0-1.0\n");
         }
         String[] lines = source.split("\r?\n", -1);
@@ -225,18 +264,20 @@ public class ProgramText {
             out.append(raw);
             if (i < lines.length - 1) out.append('\n');
         }
-        return out.toString();
+        SourceLanguage lang = pkg.sourceLanguage();
+        return header(out.toString(), lang, pkg.isa().isBlank() ? lang.isaId() : pkg.isa());
     }
 
     private static String formatNum(double v) {
         return v == Math.rint(v) && Math.abs(v) < 1e12 ? Long.toString((long) v) : Double.toString(v);
     }
 
-    // ---------------- 分享码 MIPLC1: ----------------
+    // ---------------- 分享码 MIPLC2: ----------------
 
-    /** 把程序包文本压缩并编码为单行分享码 {@code MIPLC1:<base64url>}。 */
+    /** 把程序包文本压缩并编码为单行分享码 {@code MIPLC2:<base64url>}。 */
     public static String encodeShareCode(String packageText) {
         if (packageText == null) packageText = "";
+        if (packageText.length() > MAX_LENGTH) throw new IllegalArgumentException("Source exceeds length limit");
         byte[] input = packageText.getBytes(StandardCharsets.UTF_8);
         Deflater def = new Deflater(Deflater.BEST_COMPRESSION);
         def.setInput(input);
@@ -251,11 +292,12 @@ public class ProgramText {
         return SHARE_PREFIX + Base64.getUrlEncoder().withoutPadding().encodeToString(baos.toByteArray());
     }
 
-    /** 解码分享码 {@code MIPLC1:...}，带解压炸弹体积上限与 32,000 字符上限校验。 */
+    /** 解码新旧分享码，带解压炸弹体积上限与 32,000 字符上限校验。 */
     public static String decodeShareCode(String code) {
         if (code == null) throw new IllegalArgumentException("Empty share code");
+        if (code.length() > MAX_UNCOMPRESSED_BYTES * 2) throw new IllegalArgumentException("Oversized share code");
         String trimmed = code.replaceAll("\\s+", "");
-        if (!trimmed.startsWith(SHARE_PREFIX)) {
+        if (!trimmed.startsWith(SHARE_PREFIX) && !trimmed.startsWith(OLD_SHARE_PREFIX)) {
             throw new IllegalArgumentException("Share code must start with " + SHARE_PREFIX);
         }
         byte[] compressed = Base64.getUrlDecoder().decode(trimmed.substring(SHARE_PREFIX.length()));
@@ -274,25 +316,30 @@ public class ProgramText {
                 }
                 baos.write(buf, 0, n);
             }
-            if (!inf.finished()) throw new IllegalArgumentException("Incomplete compressed stream");
+            if (!inf.finished() || inf.getRemaining() != 0) throw new IllegalArgumentException("Malformed compressed stream");
         } catch (DataFormatException e) {
             throw new IllegalArgumentException("Corrupt share code: " + e.getMessage(), e);
         } finally {
             inf.end();
         }
-        String text = baos.toString(StandardCharsets.UTF_8);
+        String text;
+        try {
+            text = StandardCharsets.UTF_8.newDecoder().decode(java.nio.ByteBuffer.wrap(baos.toByteArray())).toString();
+        } catch (java.nio.charset.CharacterCodingException malformed) {
+            throw new IllegalArgumentException("Malformed UTF-8 in share code", malformed);
+        }
         if (text.length() > MAX_LENGTH) {
             throw new IllegalArgumentException("Program exceeds max length (" + MAX_LENGTH + " chars)");
         }
         return text;
     }
 
-    /** 剪贴板粘贴入口：自动识别 {@code MIPLC1:} 分享码或明文程序包。 */
+    /** 剪贴板粘贴入口：自动识别 {@code MIPLC1:} 和 {@code MIPLC2:} 分享码或明文程序包。 */
     public static String decodeClipboard(String raw) {
         if (raw == null) return "";
         String s = raw.strip();
-        if (s.startsWith(SHARE_PREFIX)) return decodeShareCode(s);
-        if (raw.length() > MAX_LENGTH) return raw.substring(0, MAX_LENGTH);
+        if (s.startsWith(SHARE_PREFIX) || s.startsWith(OLD_SHARE_PREFIX)) return decodeShareCode(s);
+        if (raw.length() > MAX_LENGTH) throw new IllegalArgumentException("Source exceeds length limit");
         return raw;
     }
 
