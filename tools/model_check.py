@@ -2,20 +2,59 @@
 
 - 元素坐标在 -16..32 之内；元素旋转角只能是 0、±22.5、±45。
 - 模型引用的 mi:block/ 贴图都存在；方块状态引用的 mi: 模型都存在。
+- 随模组发布的物品和方块贴图按 16×16 像素绘制，动画按帧检查。
 - 动画渲染器（KineticRenderers.java）用到的部件模型都存在。
 """
 import glob
 import json
 import os
 import re
+import struct
 import sys
+from pathlib import Path
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ASSETS = os.path.join(ROOT, "mi-machines", "src", "main", "resources", "assets", "mi")
 
 
+def check_sprite(path):
+    """Check MI's own atlas sources only. Resource packs and GUI sheets have their own scale."""
+    with path.open("rb") as stream:
+        header = stream.read(24)
+    if len(header) != 24 or header[:16] != b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR":
+        return "PNG 文件头损坏"
+    width, height = struct.unpack(">II", header[16:])
+    meta = path.with_suffix(".png.mcmeta")
+    animation = None
+    if meta.is_file():
+        try:
+            animation = json.loads(meta.read_text(encoding="utf-8")).get("animation")
+        except (ValueError, AttributeError):
+            return "无法解析贴图元数据"
+    if animation is None:
+        if (width, height) != (16, 16):
+            return f"静态贴图应为 16×16，实际 {width}×{height}"
+    elif not isinstance(animation, dict):
+        return "动画配置应为对象"
+    else:
+        if "width" in animation or "height" in animation:
+            frame = (animation.get("width", width), animation.get("height", height))
+        else:
+            frame = (min(width, height),) * 2
+        if frame != (16, 16) or not width or not height or width % 16 or height % 16:
+            return f"动画应由完整的 16×16 帧构成，实际 {width}×{height}，单帧 {frame}"
+
+
 def main():
     problems = []
+    sprites = 0
+    for root in Path(ROOT).glob("mi-*/src/main/resources/assets/mi/textures"):
+        for group in ("item", "block"):
+            for path in (root / group).rglob("*.png"):
+                sprites += 1
+                error = check_sprite(path)
+                if error:
+                    problems.append(f"{path.relative_to(ROOT)}：{error}")
     models = {}
     for path in glob.glob(os.path.join(ASSETS, "models", "**", "*.json"), recursive=True):
         rel = os.path.relpath(path, os.path.join(ASSETS, "models")).replace(os.sep, "/")[:-5]
@@ -54,9 +93,10 @@ def main():
                 problems.append(f"KineticRenderers：部件模型 block/{ref} 不存在")
     for p in problems:
         print("✗", p)
-    print(f"模型检查：{len(models)} 个模型，{len(problems)} 个问题")
+    print(f"模型检查：{len(models)} 个模型，{sprites} 张贴图，{len(problems)} 个问题")
     return 1 if problems else 0
 
 
 if __name__ == "__main__":
+    sys.stdout.reconfigure(encoding="utf-8")
     sys.exit(main())
