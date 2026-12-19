@@ -15,6 +15,7 @@ import java.util.Objects;
 import java.util.function.Predicate;
 
 import static io.github.muxue1230.mi.plc.bus.Region.*;
+import static io.github.muxue1230.mi.plc.cpu.CpuFault.Code.*;
 
 /** 内置 BIOS。POST 返回可提交的安全输出，宿主在主线程执行提交。 */
 public final class Bios {
@@ -85,6 +86,8 @@ public final class Bios {
         bus.register(sys + 12, 4, 0, () -> (int) (cpu.scan() >>> 32), null);
         bus.register(sys + 16, 4, 0, () -> (int) cpu.ticks(), null);
         bus.register(sys + 20, 4, 0, () -> (int) (cpu.ticks() >>> 32), null);
+        bus.register(sys + 24, 4, 0, () -> (int) (cpu.scan() + 1), null);
+        bus.register(sys + 28, 4, 0, () -> (int) ((cpu.scan() + 1) >>> 32), null);
         resetTrace = Bootstrap.reset(cpu);
     }
 
@@ -119,7 +122,11 @@ public final class Bios {
             case 0x15 -> processor.setRegister(0, hardware(value));
             case 0x1a -> processor.setRegister(0, worldTick);
             case 0x21 -> processor.mailbox(value);
-            default -> processor.trap(number);
+            case 0xf0 -> processor.trap(FAULT_CONVERSION, value);
+            case 0xf1 -> processor.trap(FAULT_DIVIDE_BY_ZERO, value);
+            case 0xf2 -> processor.trap(FAULT_NON_FINITE, value);
+            case 0xf3 -> processor.trap(FAULT_INDEX, value);
+            default -> processor.trap(FAULT_TRAP, number);
         }
     }
 

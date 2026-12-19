@@ -1,0 +1,266 @@
+; MI-RISC 内置工业例程。R0 指向实例，返回 Q。每槽 4 B，字段与 HW.FB 共用。
+; R4–R11 被调保存。附加的四个整数入口由 MaskRom 按客机位宽展开。
+.global mi_trigp, mi_trign, mi_sr, mi_rs, mi_alarm, mi_mbox
+.global mi_ctu, mi_ctd, mi_ctud, mi_ton, mi_tof, mi_tp
+.global mi_add32, mi_sub32, mi_cmp32, mi_ucmp32
+
+mi_trigp:
+    LDR R1, [R0]
+    LDR R2, [R0, #8]
+    MOV R3, #0
+    MOV.S R1, R1
+    MOVW.NE R3, #1
+    STR R3, [R0, #8]
+    MOV.S R2, R2
+    MOVW.NE R3, #0
+    B store_bit
+
+mi_trign:
+    LDR R1, [R0]
+    LDR R2, [R0, #8]
+    MOV R3, #0
+    MOV.S R1, R1
+    MOVW.NE R3, #1
+    STR R3, [R0, #8]
+    MOV R3, #0
+    BNE store_bit
+    MOV.S R2, R2
+    MOVW.NE R3, #1
+    B store_bit
+
+mi_sr:
+    LDR R3, [R0, #4]
+    LDR R1, [R0, #8]
+    LDR R2, [R0]
+    MOV.S R1, R1
+    MOV.NE R3, #0
+    MOV.S R2, R2
+    MOV.NE R3, #1
+    B store_bit
+
+mi_rs:
+    LDR R3, [R0, #4]
+    LDR R1, [R0]
+    LDR R2, [R0, #8]
+    MOV.S R1, R1
+    MOV.NE R3, #1
+    MOV.S R2, R2
+    MOV.NE R3, #0
+store_bit:
+    STR R3, [R0, #4]
+    MOV R0, R3
+    RET
+
+mi_alarm:
+    PUSH {R4, R5}
+    MOV R1, #0
+    LDR R2, [R0]
+    MOV.S R2, R2
+    MOVW.NE R1, #1
+    LDR R3, [R0, #4]
+    LDR R4, [R0, #16]
+    LDR R5, [R0, #12]
+    STR R1, [R0, #12]
+    BEQ alarm_ack
+    MOV.S R5, R5
+    MOV.EQ R3, #1
+    MOV.EQ R4, #0
+alarm_ack:
+    MOV.S R3, R3
+    BEQ alarm_clear
+    LDR R2, [R0, #8]
+    MOV.S R2, R2
+    MOV.NE R4, #1
+alarm_clear:
+    STR R4, [R0, #16]
+    MOV.S R4, R4
+    MOV.EQ R2, R3
+    MOV.NE R2, #0
+    STR R2, [R0, #20]
+    BEQ alarm_end
+    MOV.S R1, R1
+    MOV.EQ R3, #0
+alarm_end:
+    POP {R4, R5}
+    B store_bit
+
+mi_mbox:
+    SVC #33
+    LDR R0, [R0, #4]
+    RET
+
+; 计数器。R7 为 1/2/3 时分别启用 CU、CD 和双向。复位优先于装载。
+mi_ctu:
+    MOV R12, #1
+    B counter
+mi_ctd:
+    MOV R12, #2
+    B counter
+mi_ctud:
+    MOV R12, #3
+counter:
+    PUSH {R4, R5, R6, R7, R8, R9, LR}
+    MOV R4, R0
+    MOV R7, R12
+    MOV R8, #0
+    MOV R9, #1
+    LDR R1, [R4]
+    MOV.S R1, R1
+    MOV R5, R8
+    MOV.NE R5, R9
+    MOV R6, R8
+    CMP R7, R9
+    BEQ counter_reset
+    CMP R7, #2, R3
+    MOV.EQ R6, R5
+    MOV.EQ R5, R8
+    BEQ counter_load
+    LDR R1, [R4, #8]
+    MOV.S R1, R1
+    MOV.NE R6, R9
+counter_reset:
+    LDR R1, [R4, #12]
+    MOV.S R1, R1
+    MOV.NE R0, R8
+    BNE counter_output
+    CMP R7, R9
+    BEQ counter_edges
+counter_load:
+    LDR R1, [R4, #16]
+    MOV.S R1, R1
+    LDR.NE R0, [R4, #20]
+    BNE counter_output
+counter_edges:
+    LDR R0, [R4, #24]
+    MOV.S R5, R5
+    BEQ counter_down
+    LDR R2, [R4, #28]
+    MOV.S R2, R2
+    MOV R1, R9
+    BL.EQ mi_add32
+counter_down:
+    MOV.S R6, R6
+    BEQ counter_output
+    LDR R2, [R4, #32]
+    MOV.S R2, R2
+    MOV R1, R9
+    BL.EQ mi_sub32
+counter_output:
+    STR R5, [R4, #28]
+    STR R6, [R4, #32]
+    STR R0, [R4, #24]
+    MOV.S R0, R0
+    MOV R6, R8
+    MOV.MI R6, R9
+    MOV.EQ R6, R9
+    STR R6, [R4, #36]
+    LDR R1, [R4, #20]
+    BL mi_cmp32
+    MOV.S R0, R0
+    MOV.MI R0, R8
+    MOV.PL R0, R9
+    CMP R7, #2, R3
+    MOV.EQ R0, R6
+    STR R0, [R4, #4]
+    POP {R4, R5, R6, R7, R8, R9, PC}
+
+; 同一扫描内第二次调用仍计算复位与边沿，不能再加一次 DT。
+; R4 实例、R5 PT、R6 ET、R7 IN、R8 Q、R9 类型、R10 候选 ET、R11 上次 IN。
+mi_ton:
+    MOV R12, #0
+    B timer
+mi_tof:
+    MOV R12, #1
+    B timer
+mi_tp:
+    MOV R12, #2
+timer:
+    PUSH {R4, R5, R6, R7, R8, R9, R10, R11, LR}
+    MOV R4, R0
+    MOV R9, R12
+    MOV R12, #0xf000
+    LDR R5, [R4, #8]
+    LDR R6, [R4, #12]
+    MOV.S R5, R5
+    BMI timer_invalid
+    MOV.S R6, R6
+    BMI timer_invalid
+    MOV R7, #0
+    LDR R1, [R4]
+    MOV.S R1, R1
+    MOVW.NE R7, #1
+    LDR R8, [R4, #4]
+    LDR R11, [R4, #16]
+    LDR R0, [R4, #24]
+    LDR R1, [R12, #28]
+    BL mi_ucmp32
+    MOV.S R0, R0
+    BMI timer_advance
+    BNE timer_invalid
+    LDR R0, [R4, #20]
+    LDR R1, [R12, #24]
+    BL mi_ucmp32
+    MOV.S R0, R0
+    BMI timer_advance
+    BNE timer_invalid
+    MOV R10, R6
+    B timer_clamp
+timer_invalid:
+    SVC #240
+timer_advance:
+    MOV R0, R6
+    LDR R1, [R12, #4]
+    BL mi_add32
+    MOV R10, R0
+timer_clamp:
+    MOV R0, R10
+    MOV R1, R5
+    BL mi_ucmp32
+    MOV.S R0, R0
+    MOV.PL R10, R5
+    MOV R3, #0
+    MOVW.MI R3, #1
+    MOV R1, #1
+    MOV R2, #0
+    CMP R9, R2
+    BEQ timer_on
+    CMP R9, R1
+    BEQ timer_off
+    MOV.S R8, R8
+    MOV.NE R6, R10
+    MOV.NE R8, R3
+    BNE timer_store
+    MOV.S R7, R7
+    MOV.EQ R6, R2
+    BEQ timer_store
+    MOV.S R11, R11
+    BNE timer_store
+    MOV R6, R2
+    MOV.S R5, R5
+    MOV.NE R8, R1
+    B timer_store
+timer_on:
+    MOV R6, R2
+    MOV R8, R2
+    MOV.S R7, R7
+    MOV.NE R6, R10
+    SUB.NE R8, R1, R3
+    B timer_store
+timer_off:
+    MOV.S R7, R7
+    MOV.NE R8, R1
+    MOV.NE R6, R2
+    BNE timer_store
+    MOV.S R8, R8
+    MOV.NE R6, R10
+    MOV.NE R8, R3
+timer_store:
+    LDR R0, [R12, #24]
+    LDR R1, [R12, #28]
+    STR R0, [R4, #20]
+    STR R1, [R4, #24]
+    STR R6, [R4, #12]
+    STR R7, [R4, #16]
+    STR R8, [R4, #4]
+    MOV R0, R8
+    POP {R4, R5, R6, R7, R8, R9, R10, R11, PC}

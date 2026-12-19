@@ -160,7 +160,7 @@ public final class Processor {
     /** 同步 BIOS 调用与 CISC HW.MBOX 使用同一份实例和声明表。 */
     public void mailbox(int instance) { FunctionBlocks.execute(this, 0x0f9c, instance); }
 
-    public void trap(int detail) { throw new CpuFault.Stop(FAULT_TRAP, -1, detail); }
+    public void trap(CpuFault.Code code, int detail) { throw new CpuFault.Stop(code, -1, detail); }
 
     void request(int instance, int command, int arg0, int arg1, long writeCycles) {
         if (request != null || boot.metadata().mailboxes().stream().noneMatch(m -> m.id() == command)) {

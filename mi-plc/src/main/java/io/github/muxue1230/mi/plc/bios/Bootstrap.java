@@ -51,6 +51,7 @@ final class Bootstrap {
         byte[] mask = new byte[MASK_ROM.size()];
         for (int i = 0; i < mask.length; i += trap.length) System.arraycopy(trap, 0, mask, i, trap.length);
         bus.initialize(MASK_ROM.base, mask);
+        if (risc) bus.initialize(MASK_ROM.base, MaskRom.code(target).code());
         for (int vector = 0; vector < 16; vector++) {
             cpu.installVector(vector, vector == 0 ? BIOS.base : vector == 4 ? FAULT : RETURN);
         }

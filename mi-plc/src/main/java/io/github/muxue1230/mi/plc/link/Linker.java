@@ -71,6 +71,30 @@ public final class Linker {
         return new Linker(objects, script).finish(entry);
     }
 
+    public record MaskCode(byte[] code, Map<String, Integer> exports) {
+        public MaskCode {
+            code = code.clone();
+            exports = Map.copyOf(exports);
+        }
+        @Override public byte[] code() { return code.clone(); }
+    }
+
+    /** 只给内置 RISC 例程使用。用户 MIRM 仍须位于可安装的用户 ROM。 */
+    public static MaskCode linkMask(ObjectFile module, String entry) {
+        if (module.target().isa() != Target.Isa.RISC || module.target().fpu()
+                || module.size(TEXT) > MASK_ROM.size() || module.size(RODATA) != 0 || module.size(DATA) != 0
+                || module.size(BSS) != 0 || module.size(RETAIN) != 0) {
+            throw new BuildException("link.invalid_mask", module.source());
+        }
+        var script = new LinkScript(MASK_ROM.base, 0, 0, 0, 0, 0, 0, Map.of(), List.of());
+        var linker = new Linker(List.of(module), script);
+        linker.defineSymbols(entry);
+        byte[] code = module.text();
+        for (var r : module.relocations()) linker.apply(code, linker.units.getFirst(), r);
+        linker.verifyBranches(code);
+        return new MaskCode(code, linker.exports);
+    }
+
     private static int align4(int n) { return (n + 3) & ~3; }
     private int base(ObjectFile.Segment segment) { return bases[segment.ordinal()]; }
     private int size(ObjectFile.Segment segment) { return sizes[segment.ordinal()]; }
@@ -223,7 +247,8 @@ public final class Linker {
         }
         jumps.forEach((offset, destination) -> {
             long index = destination - base(TEXT);
-            if (systemCode(destination) || index >= 0 && index < code.length && starts.get((int) index)) return;
+            if (index >= 0 && index < code.length && starts.get((int) index)) return;
+            if (base(TEXT) != MASK_ROM.base && systemCode(destination)) return;
             for (var unit : units) {
                 int local = offset - unit.offset(TEXT);
                 if (local >= 0 && local < unit.object.size(TEXT)) {

@@ -59,3 +59,11 @@ SYS 的 +0x00 为冻结的世界 tick 低 32 位，+0x04 为 DT_MS，+0x08、+0x
 | 21h | 指向 7 槽 MBOX 实例，走与 HW.MBOX 相同的声明、费用、让出及回执检查。回执锁存 #3。扩展费与写回预算一起预检，旧命令默认 8 周期 |
 
 未实现的服务触发 FAULT_TRAP，detail 为服务号。参见 [BiosTest](../mi-plc/src/test/java/io/github/muxue1230/mi/plc/bios/BiosTest.java)。
+
+## RISC 内置库
+
+主机把[原生汇编](../mi-plc/src/main/resources/io/github/muxue1230/mi/plc/bios/industrial.mrasm)和[按位宽展开的例程](../mi-plc/src/main/java/io/github/muxue1230/mi/plc/bios/MaskRom.java)一起链接到 0x800。8、16、32 位代码分别占 1,348、1,204、1,092 B。未使用的空间填入 TRAP。用户目标通过 `MaskRom.code(target).exports()` 取得本机绝对符号，使用 BL 调用。放不下的例程作为普通目标文件链接到用户 TEXT。
+
+触发器、锁存器、报警、计数器、定时器、邮箱均用小写助记符加 `mi_` 前缀，例如 `mi_ton`。R0 接收上表中的实例地址并返回 Q，实例字段与 CISC 相同。SYS+0x18、+0x1C 是扫描号加一的低、高字，供定时器区分初始值和同一扫描的重复调用。SVC F0h–F3h 是库的同步报错入口，分别产生转换、除零、非有限值和索引故障，detail 取 R0 或 EAX。
+
+`mi_add32`、`mi_sub32`、`mi_cmp32`、`mi_ucmp32` 用 R0、R1 传入两个完整字。加减按 32 位回绕，后两者分别按有符号和无符号顺序返回 −1、0 或 1。窄位的逐字进位不改变地址计算。测试检查 R4–R11、SP、调用深度、完整实例和回执，见 [MaskRomTest](../mi-plc/src/test/java/io/github/muxue1230/mi/plc/bios/MaskRomTest.java)。
