@@ -52,6 +52,7 @@ public final class Bios {
 
     public record Event(int service, int value) {}
 
+    private final PlcExpansionCard first, second;
     private final Processor cpu;
     private final ProgramLayout layout;
     private final Peripherals devices;
@@ -83,6 +84,8 @@ public final class Bios {
         if (options == Options.BARE && !layout.libraries().isEmpty()) {
             throw new ImageException(ImageException.Code.MISSING_LIBRARY, layout.libraries().keySet().toString());
         }
+        first = options.first;
+        second = options.second;
         rescue = options.rescue;
         cpu = new Processor(boot);
         devices = new Peripherals(cpu, options.first, options.second);
@@ -124,6 +127,16 @@ public final class Bios {
 
         public Processor.State processor() { return processor; }
         public Peripherals.State devices() { return devices; }
+    }
+
+    /** Allocate a private second execution context once; never transfer the host's POST predicates. */
+    public Bios sibling() {
+        var boot = cpu.boot();
+        var media = io.github.muxue1230.mi.plc.image.Mirm.write(boot.firmware());
+        var copy = post(boot.hardware(), media, null, new byte[IO_OUT.size()],
+                new Options(fw -> true, fw -> true, rescue, first, second));
+        if (!copy.ready()) throw copy.failure();
+        return copy.machine();
     }
 
     public State save() { return new State(this); }

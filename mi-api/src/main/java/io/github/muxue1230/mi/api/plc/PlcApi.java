@@ -16,6 +16,9 @@ public interface PlcApi {
     /** 注册指令；同 id 重复注册抛出 IllegalStateException。 */
     void registerCommand(PlcCommand command);
 
+    /** Register a mailbox command with argument types, its ISA fee and the kind of world effect. */
+    default void registerCall(PlcCommand command) { registerCommand(command); }
+
     Optional<PlcCommand> command(ResourceLocation id);
 
     Collection<PlcCommand> commands();

@@ -24,6 +24,9 @@ public interface PlcCommand {
 
     ResourceLocation id();
 
+    /** Immutable registration details. Legacy implementations retain their original 8-cycle fee. */
+    default PlcCall schema() { return PlcCall.LEGACY; }
+
     /**
      * @param args 指令参数（PLC 程序给出，只读）
      * @param out  结果；DONE / FAILED 时 PLC 程序读取

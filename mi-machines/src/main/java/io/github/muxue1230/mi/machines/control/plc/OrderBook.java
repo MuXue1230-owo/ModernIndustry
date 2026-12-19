@@ -1,5 +1,6 @@
 package io.github.muxue1230.mi.machines.control.plc;
 
+import io.github.muxue1230.mi.api.plc.PlcContext;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
@@ -12,6 +13,9 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.UUID;
 
 /**
  * 订单簿（主规格 5.5）：玩家在工厂中控上录入产品、数量、优先级和期限，PLC 用 mi:order_* 指令读取、登记交付。
@@ -36,6 +40,61 @@ public final class OrderBook {
             this.priority = priority;
             this.deadline = deadline;
             this.delivered = delivered;
+        }
+
+        /** Only the most recent delivery per sender is needed. Older replays need manual reconciliation. */
+        private record Delivery(long boot, long sequence, int quantity, int before, int after) {}
+        private final Map<UUID, Delivery> receipts = new LinkedHashMap<>();
+
+        int deliver(int amount, PlcContext.RequestId request) {
+            if (amount < 0) throw new IllegalArgumentException("INVALID_QUANTITY");
+            if (request != null) {
+                var last = receipts.get(request.chassis());
+                if (last != null && (request.boot() < last.boot || request.boot() == last.boot
+                        && request.sequence() <= last.sequence)) {
+                    if (request.boot() == last.boot && request.sequence() == last.sequence && last.quantity == amount) {
+                        return quantity - last.after;
+                    }
+                    throw new IllegalStateException("PLC_REQUEST_UNCONFIRMED");
+                }
+            }
+            int before = delivered;
+            delivered += Math.min(remaining(), amount);
+            if (request != null) receipts.put(request.chassis(),
+                    new Delivery(request.boot(), request.sequence(), amount, before, delivered));
+            return remaining();
+        }
+
+        private void writeReceipts(CompoundTag tag) {
+            if (receipts.isEmpty()) return;
+            var rows = new ListTag();
+            receipts.forEach((chassis, delivery) -> {
+                var row = new CompoundTag();
+                row.putUUID("chassis", chassis);
+                row.putLong("boot", delivery.boot);
+                row.putLong("seq", delivery.sequence);
+                row.putInt("qty", delivery.quantity);
+                row.putInt("before", delivery.before);
+                row.putInt("after", delivery.after);
+                rows.add(row);
+            });
+            tag.put("receipts", rows);
+        }
+
+        private void readReceipts(CompoundTag tag) {
+            for (var entry : tag.getList("receipts", Tag.TAG_COMPOUND)) {
+                var row = (CompoundTag) entry;
+                if (!row.hasUUID("chassis")) continue;
+                var delivery = new Delivery(row.getLong("boot"), row.getLong("seq"), row.getInt("qty"),
+                        row.getInt("before"), row.getInt("after"));
+                if (delivery.boot < 0 || delivery.sequence <= 0 || delivery.quantity < 0
+                        || delivery.before < 0 || delivery.before > delivery.after || delivery.after > delivered
+                        || delivery.after - delivery.before != Math.min(quantity - delivery.before, delivery.quantity)) {
+                    // A damaged receipt must not make the same request eligible for another delivery.
+                    delivery = new Delivery(Long.MAX_VALUE, Long.MAX_VALUE, 0, 0, 0);
+                }
+                receipts.put(row.getUUID("chassis"), delivery);
+            }
         }
 
         public int remaining() {
@@ -120,6 +179,7 @@ public final class OrderBook {
             t.putInt("prio", o.priority);
             t.putLong("deadline", o.deadline);
             t.putInt("delivered", o.delivered);
+            o.writeReceipts(t);
             list.add(t);
         }
         tag.put("orders", list);
@@ -133,7 +193,9 @@ public final class OrderBook {
             CompoundTag t = (CompoundTag) x;
             ResourceLocation id = ResourceLocation.tryParse(t.getString("item"));
             if (id == null) continue;
-            orders.add(new Order(t.getInt("id"), id, t.getInt("qty"), t.getInt("prio"), t.getLong("deadline"), t.getInt("delivered")));
+            var order = new Order(t.getInt("id"), id, t.getInt("qty"), t.getInt("prio"), t.getLong("deadline"), t.getInt("delivered"));
+            order.readReceipts(t);
+            orders.add(order);
         }
     }
 }

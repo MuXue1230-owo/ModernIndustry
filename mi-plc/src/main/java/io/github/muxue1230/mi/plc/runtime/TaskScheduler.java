@@ -49,6 +49,22 @@ final class TaskScheduler {
                 .map(t -> new State(t, machine.layout.entries().get(t.routine()))).toArray(State[]::new);
     }
 
+    void copyFrom(TaskScheduler previous) {
+        if (previous.states.length != states.length) throw new IllegalArgumentException("Different task layout");
+        cursor = previous.cursor;
+        for (int i = 0; i < states.length; i++) {
+            State src = previous.states[i], dst = states[i];
+            dst.busy = src.busy;
+            dst.done = src.done;
+            dst.fault = src.fault;
+            dst.stopped = src.stopped;
+            dst.previous = src.previous;
+            dst.yielded = src.yielded;
+            dst.scans = src.scans;
+            dst.suspended = src.suspended; // immutable, including register and stack images
+        }
+    }
+
     void waiting(java.util.Set<Processor.Request> out) {
         for (var s : states) {
             if (s.suspended != null && s.suspended.request() != null) out.add(s.suspended.request());

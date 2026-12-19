@@ -25,6 +25,7 @@ public final class MiCommon {
         MiLogistics.init();
         MiApi.structures().registerLogicType(ProcessMachineLogic.TYPE, ProcessMachineLogic::new);
         io.github.muxue1230.mi.machines.control.plc.MiDataCommands.register();
+        io.github.muxue1230.mi.machines.control.plc.PlcScans.register();
         MiApi.structures().registerLogicType(io.github.muxue1230.mi.machines.logic.FluidTankLogic.TYPE, io.github.muxue1230.mi.machines.logic.FluidTankLogic::new);
         MiApi.structures().registerLogicType(io.github.muxue1230.mi.machines.line.LineStationLogic.TYPE, io.github.muxue1230.mi.machines.line.LineStationLogic::new);
         MiApi.structures().registerLogicType(io.github.muxue1230.mi.machines.logic.SubstationLogic.TYPE, io.github.muxue1230.mi.machines.logic.SubstationLogic::new);

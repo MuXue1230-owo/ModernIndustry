@@ -85,6 +85,36 @@ public final class FactoryGameTests {
         });
     }
 
+    @GameTest(template = TEMPLATE)
+    public static void reservationIsBoundToTheControllerAndItsPhysicalSource(GameTestHelper h) {
+        var level = h.getLevel();
+        var sensor = h.absolutePos(new BlockPos(3, 1, 2));
+        put(h, sensor, MiControl.INVENTORY_SENSOR.get().defaultBlockState().setValue(BlockStateProperties.FACING, Direction.NORTH));
+        ((io.github.muxue1230.mi.machines.control.SensorBlock.SensorBlockEntity) level.getBlockEntity(sensor)).setLabel("warehouse");
+        put(h, sensor.north(), Blocks.CHEST.defaultBlockState());
+        var chest = (ChestBlockEntity) level.getBlockEntity(sensor.north());
+        chest.setItem(0, new ItemStack(Items.IRON_INGOT, 20));
+        var owner = PlcGameTests.plc(h, new BlockPos(2, 1, 2), """
+                r := CALL("mi:inventory_reserve", DEVICE := "warehouse", ITEM := "minecraft:iron_ingot", QTY := 3);
+                c := CALL("mi:inventory_commit", DEVICE := "warehouse", ID := r.ID);
+                """);
+        owner.setRunning(false);
+        check(h, owner.step(level) && chest.getItem(0).getCount() == 20, "预留不能提前扣料");
+        var regs = level.registryAccess();
+        var before = owner.saveWithFullMetadata(regs);
+        int id = before.getList("plc_requests", 10).getCompound(0).getCompound("result").getInt("ID");
+        check(h, id > 0, "获得预留回执");
+        var second = PlcGameTests.plc(h, new BlockPos(4, 1, 2), "c := CALL(\"mi:inventory_commit\", DEVICE := \"warehouse\", ID := " + id + ");");
+        second.setRunning(false);
+        check(h, second.step(level) && second.step(level) && chest.getItem(0).getCount() == 20
+                && second.variables().getOrDefault("c.OK", 0d) == 0, "其他 PLC 不得使用预留");
+        owner.loadWithComponents(before, regs);
+        check(h, owner.step(level) && chest.getItem(0).getCount() == 17, "原机完成一次取料 " + owner.bootFault());
+        owner.loadWithComponents(before, regs);
+        check(h, owner.step(level) && chest.getItem(0).getCount() == 17, "重复回执不得再扣料");
+        h.succeed();
+    }
+
     /** 工厂中控：订单簿、配方查询、库存查询、设备状态、下发工艺与数量、登记交付，全走 PLC 指令。 */
     @GameTest(template = TEMPLATE, timeoutTicks = 200)
     public static void factoryControllerReadsOrdersAndDispatches(GameTestHelper h) {

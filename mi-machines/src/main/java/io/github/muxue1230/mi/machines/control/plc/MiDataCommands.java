@@ -8,6 +8,7 @@ import io.github.muxue1230.mi.api.inventory.InventoryView;
 import io.github.muxue1230.mi.api.machine.MachineStatus;
 import io.github.muxue1230.mi.api.multiblock.StructureState;
 import io.github.muxue1230.mi.api.plc.PlcApi;
+import io.github.muxue1230.mi.api.plc.PlcCall;
 import io.github.muxue1230.mi.api.plc.PlcCommand;
 import io.github.muxue1230.mi.api.plc.PlcContext;
 import io.github.muxue1230.mi.machines.control.DataNetwork;
@@ -28,7 +29,6 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.RecipeHolder;
-import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import org.jetbrains.annotations.Nullable;
 
@@ -39,6 +39,9 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.function.BiFunction;
 
+import static io.github.muxue1230.mi.api.plc.PlcCall.Effect.*;
+import static io.github.muxue1230.mi.api.plc.PlcCall.Type.*;
+
 /**
  * 工厂管理的数据接口（主规格 5.5）：订单簿、配方查询、库存查询与预留、设备状态、下发工艺与数量、能源余量。
  * 只给数据和指令，拆单、排序、分配设备都由玩家的 PLC 程序决定。PLC 里用 {@code 结果 := CALL("mi:order_read", INDEX := 0)} 调用，
@@ -47,12 +50,35 @@ import java.util.function.BiFunction;
 public final class MiDataCommands {
     private MiDataCommands() {}
 
-    /** 预留的数字句柄（PLC 变量只能存数）。服务器运行期间有效。 */
-    private static final Map<Integer, UUID> RESERVATIONS = new HashMap<>();
+    /** Handles are temporary capabilities of one boot. Never let another controller move the reservation. */
+    private record Held(UUID id, ServerLevel level, BlockPos owner, UUID chassis, long boot, BlockPos source, long until) {
+        boolean owns(PlcContext ctx) {
+            var request = ctx.requestId().orElse(null);
+            return ctx.level() == level && ctx.plcPos().equals(owner) && until > ctx.gameTime()
+                    && (request == null ? chassis == null : request.chassis().equals(chassis) && request.boot() == boot);
+        }
+    }
+
+    private static final Map<Integer, Held> RESERVATIONS = new HashMap<>();
     private static int nextHandle = 1;
+
+    private static Held held(PlcContext ctx, int handle) {
+        Held reservation = RESERVATIONS.get(handle);
+        if (reservation == null || !reservation.owns(ctx)) {
+            throw new IllegalArgumentException(io.github.muxue1230.mi.core.gui.MiText.key("mi.error.bad_reservation"));
+        }
+        return reservation;
+    }
 
     public static void register() {
         PlcApi plc = MiApi.plc();
+        var events = io.github.muxue1230.mi.platform.MiPlatform.get().events();
+        events.onLevelUnload(level -> RESERVATIONS.values().removeIf(r -> r.level == level));
+        events.onLevelTickEnd(level -> {
+            if (!RESERVATIONS.isEmpty() && level.getGameTime() % 20 == 0) {
+                RESERVATIONS.values().removeIf(r -> r.level == level && r.until <= level.getGameTime());
+            }
+        });
         reg(plc, "order_count", MiDataCommands::orderCount);
         reg(plc, "order_read", MiDataCommands::orderRead);
         reg(plc, "order_deliver", MiDataCommands::orderDeliver);
@@ -69,9 +95,32 @@ public final class MiDataCommands {
         reg(plc, "maintain", MiDataCommands::maintain);
     }
 
+    static PlcCall schema(String name) {
+        return switch (name) {
+            case "order_count", "energy_status" -> PlcCall.of(8, READ, Map.of(), Map.of());
+            case "order_read" -> PlcCall.of(8, READ, Map.of("INDEX", NUMBER), Map.of());
+            case "order_deliver" -> PlcCall.of(8, TRANSACTION, Map.of("ID", NUMBER, "QTY", NUMBER), Map.of());
+            case "item_id" -> PlcCall.of(8, READ, Map.of("ITEM", ITEM), Map.of());
+            case "recipe_query" -> PlcCall.of(8, READ, Map.of("ITEM", ITEM), Map.of("RECIPE", NUMBER));
+            case "recipe_input" -> PlcCall.of(8, READ, Map.of("ITEM", ITEM, "RECIPE", NUMBER, "INPUT", NUMBER), Map.of());
+            case "inventory_count" -> PlcCall.of(8, READ, Map.of("DEVICE", TEXT, "ITEM", ITEM), Map.of());
+            case "inventory_reserve" -> PlcCall.of(8, TRANSACTION,
+                    Map.of("DEVICE", TEXT, "ITEM", ITEM, "QTY", NUMBER), Map.of("TTL", NUMBER));
+            case "inventory_commit" -> PlcCall.of(8, TRANSACTION, Map.of("DEVICE", TEXT, "ID", NUMBER), Map.of());
+            case "inventory_release" -> PlcCall.of(8, SET, Map.of("ID", NUMBER), Map.of());
+            case "device_status" -> PlcCall.of(8, READ, Map.of("DEVICE", TEXT), Map.of());
+            case "dispatch" -> PlcCall.of(8, SET, Map.of("DEVICE", TEXT, "RECIPE", NUMBER), Map.of("QTY", NUMBER));
+            case "maintain" -> PlcCall.of(8, TRANSACTION, Map.of("DEVICE", TEXT, "PART", TEXT), Map.of("ITEM", ITEM));
+            default -> throw new IllegalArgumentException("Unknown built-in PLC call " + name);
+        };
+    }
+
     private static void reg(PlcApi plc, String name, BiFunction<PlcContext, CompoundTag, CompoundTag> body) {
         ResourceLocation id = MiConstants.id(name);
-        plc.registerCommand(new PlcCommand() {
+        var spec = schema(name);
+        plc.registerCall(new PlcCommand() {
+            @Override public PlcCall schema() { return spec; }
+
             @Override
             public ResourceLocation id() {
                 return id;
@@ -107,18 +156,27 @@ public final class MiDataCommands {
     private static DataLabeled device(PlcContext ctx, CompoundTag args) {
         String name = args.getString("DEVICE");
         if (name.isEmpty()) throw new IllegalArgumentException(io.github.muxue1230.mi.core.gui.MiText.key("mi.error.need_device"));
-        if (ctx.level().getBlockEntity(ctx.plcPos()) instanceof PlcBlock.PlcBlockEntity plc) {
-            name = plc.resolveAlias(name);
+        // WorldIo resolves each alias exactly once. A duplicate label cannot authorize either target.
+        DataLabeled found = null;
+        for (DataLabeled d : network(ctx)) {
+            if (!d.label().equals(name)) continue;
+            if (found != null) throw new IllegalArgumentException("DUPLICATE_DEVICE " + name);
+            found = d;
         }
-        for (DataLabeled d : network(ctx)) if (d.label().equals(name)) return d;
+        if (found != null) return found;
         throw new IllegalArgumentException(io.github.muxue1230.mi.core.gui.MiText.key("mi.error.no_device", name));
     }
 
-    private static OrderBook orders(PlcContext ctx) {
+    private static PlcBlock.PlcBlockEntity factory(PlcContext ctx) {
+        PlcBlock.PlcBlockEntity found = null;
         for (DataLabeled d : network(ctx)) {
-            if (d instanceof PlcBlock.PlcBlockEntity p && p.orders() != null) return p.orders();
+            if (!(d instanceof PlcBlock.PlcBlockEntity p) || p.orders() == null) continue;
+            if (p.getBlockPos().equals(ctx.plcPos())) return p;
+            if (found != null) throw new IllegalArgumentException("MULTIPLE_FACTORIES");
+            found = p;
         }
-        throw new IllegalArgumentException(io.github.muxue1230.mi.core.gui.MiText.key("mi.error.no_factory"));
+        if (found == null) throw new IllegalArgumentException(io.github.muxue1230.mi.core.gui.MiText.key("mi.error.no_factory"));
+        return found;
     }
 
     /** ITEM 参数：字符串 "mi:steel_ingot" 或数字 ID。 */
@@ -149,13 +207,13 @@ public final class MiDataCommands {
     /** → COUNT：未完成订单数。 */
     private static CompoundTag orderCount(PlcContext ctx, CompoundTag args) {
         CompoundTag o = out();
-        o.putDouble("count", orders(ctx).open().size());
+        o.putDouble("count", factory(ctx).orders().open().size());
         return o;
     }
 
     /** INDEX（未完成订单里的序号，按优先级、期限排好）→ ID、ITEM、QTY、DELIVERED、REMAIN、PRIORITY、DEADLINE（剩余秒，-1 不限）。 */
     private static CompoundTag orderRead(PlcContext ctx, CompoundTag args) {
-        List<OrderBook.Order> open = orders(ctx).open();
+        List<OrderBook.Order> open = factory(ctx).orders().open();
         int i = (int) args.getDouble("INDEX");
         if (i < 0 || i >= open.size()) throw new IllegalArgumentException(io.github.muxue1230.mi.core.gui.MiText.key("mi.error.no_order_index", i));
         OrderBook.Order ord = open.get(i);
@@ -172,13 +230,14 @@ public final class MiDataCommands {
 
     /** ID、QTY → 登记交付；→ REMAIN、FINISHED。（DONE 是 CALL 自己的完成位，结果字段不用这个名字） */
     private static CompoundTag orderDeliver(PlcContext ctx, CompoundTag args) {
-        OrderBook.Order ord = orders(ctx).byId((int) args.getDouble("ID"));
+        var target = factory(ctx);
+        OrderBook.Order ord = target.orders().byId((int) args.getDouble("ID"));
         if (ord == null) throw new IllegalArgumentException(io.github.muxue1230.mi.core.gui.MiText.key("mi.error.no_order"));
-        ord.delivered = (int) Math.min(ord.quantity, ord.delivered + Math.max(0, args.getDouble("QTY")));
-        if (ctx.level().getBlockEntity(ctx.plcPos()) instanceof BlockEntity be) be.setChanged();
+        int remaining = ord.deliver((int) args.getDouble("QTY"), ctx.requestId().orElse(null));
+        target.setChanged();
         CompoundTag o = out();
-        o.putDouble("remain", ord.remaining());
-        o.putDouble("finished", ord.done() ? 1 : 0);
+        o.putDouble("remain", remaining);
+        o.putDouble("finished", remaining == 0 ? 1 : 0);
         return o;
     }
 
@@ -279,7 +338,10 @@ public final class MiDataCommands {
         var r = MiApi.inventory().reserve(ctx.level(), sp.pos(), new ItemStack(item(args)), (int) args.getDouble("QTY"), Math.max(20, ttl));
         if (r.isEmpty()) throw new IllegalArgumentException(io.github.muxue1230.mi.core.gui.MiText.key("mi.error.not_enough_stock"));
         int h = nextHandle++;
-        RESERVATIONS.put(h, r.get().id());
+        var owner = ctx.requestId().orElse(null);
+        RESERVATIONS.put(h, new Held(r.get().id(), ctx.level(), ctx.plcPos().immutable(),
+                owner == null ? null : owner.chassis(), owner == null ? 0 : owner.boot(),
+                sp.pos().immutable(), ctx.gameTime() + Math.max(20, ttl)));
         CompoundTag o = out();
         o.putDouble("id", h);
         return o;
@@ -287,10 +349,10 @@ public final class MiDataCommands {
 
     /** DEVICE、ID → 按预留取出物品，掉在容器上方（交给漏斗或机械臂接走）（全有或全无）；→ STATUS（0 成功，1 短缺，2 预留无效）。 */
     private static CompoundTag inventoryCommit(PlcContext ctx, CompoundTag args) {
-        UUID id = RESERVATIONS.get((int) args.getDouble("ID"));
-        if (id == null) throw new IllegalArgumentException(io.github.muxue1230.mi.core.gui.MiText.key("mi.error.bad_reservation"));
+        var reservation = held(ctx, (int) args.getDouble("ID"));
         Spot sp = spot(ctx, args);
-        CommitResult c = MiApi.inventory().commit(ctx.level(), id, null);
+        if (!reservation.source.equals(sp.pos())) throw new IllegalArgumentException("RESERVATION_TARGET_CHANGED");
+        CommitResult c = MiApi.inventory().commit(ctx.level(), reservation.id, null);
         CompoundTag o = out();
         o.putDouble("status", switch (c.status()) {
             case COMMITTED -> 0;
@@ -309,9 +371,12 @@ public final class MiDataCommands {
 
     /** ID → 释放预留。 */
     private static CompoundTag inventoryRelease(PlcContext ctx, CompoundTag args) {
-        UUID id = RESERVATIONS.remove((int) args.getDouble("ID"));
+        int handle = (int) args.getDouble("ID");
+        Held reservation = RESERVATIONS.get(handle);
+        boolean owned = reservation != null && reservation.owns(ctx);
+        if (owned) RESERVATIONS.remove(handle);
         CompoundTag o = out();
-        o.putDouble("released", id != null && MiApi.inventory().release(ctx.level(), id) ? 1 : 0);
+        o.putDouble("released", owned && MiApi.inventory().release(ctx.level(), reservation.id) ? 1 : 0);
         return o;
     }
 

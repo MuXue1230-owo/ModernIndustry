@@ -92,38 +92,36 @@ public final class MultiblockGameTests {
     private static long watchdogTicks;
     private static int watchdogReports;
 
-    /**
-     * 卡住诊断：一批测试里有测试一直不开始也不超时，整个 CI 就挂到 40 分钟上限。
-     * 每 6000 tick 把还没结束的测试（名字、是否已开始、所在区块是否加载 / 常驻）打进日志，最多 5 次。
-     */
+    /** Vanilla starts the timeout only after every intersecting chunk is entity-ticking.
+     * Check the same bounds before setup, including the far edge of rotated test structures. */
     private static void watchdog(ServerLevel level) {
-        if (++watchdogTicks % 6000 != 0 || watchdogReports >= 5) return;
+        if (++watchdogTicks % 100 != 0) return;
         try {
-            Object ticker = net.minecraft.gametest.framework.GameTestTicker.SINGLETON;
-            java.util.Collection<?> infos = null;
+            var ticker = net.minecraft.gametest.framework.GameTestTicker.SINGLETON;
             for (var f : ticker.getClass().getDeclaredFields()) {
-                if (java.util.Collection.class.isAssignableFrom(f.getType())) {
-                    f.setAccessible(true);
-                    infos = (java.util.Collection<?>) f.get(ticker);
+                if (!java.util.Collection.class.isAssignableFrom(f.getType())) continue;
+                f.setAccessible(true);
+                for (var o : (java.util.Collection<?>) f.get(ticker)) {
+                    if (!(o instanceof net.minecraft.gametest.framework.GameTestInfo info)
+                            || info.getLevel() != level || info.isDone() || info.hasStarted()
+                            || info.getStructureBlockPos() == null) continue;
+                    var box = net.minecraft.gametest.framework.StructureUtils
+                            .getStructureBoundingBox(info.getStructureBlockEntity());
+                    box.intersectingChunks().forEach(chunk -> {
+                        if (level.isPositionEntityTicking(chunk.getWorldPosition())) return;
+                        if (watchdogReports++ < 10) {
+                            System.out.println("[MI gametest] Waiting for " + info.getTestName() + " in " + chunk);
+                        }
+                        if (level.getForcedChunks().contains(chunk.toLong())) {
+                            // A previous batch may have removed the ticket while the flag remained set.
+                            level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.FORCED, chunk, 2, chunk);
+                        } else level.setChunkForced(chunk.x, chunk.z, true);
+                        KEEP_FORCED.add(chunk.toLong());
+                    });
                 }
             }
-            if (infos == null || infos.isEmpty()) return;
-            watchdogReports++;
-            StringBuilder sb = new StringBuilder("[MI gametest watchdog] 未结束的测试：");
-            for (Object o : infos) {
-                if (!(o instanceof net.minecraft.gametest.framework.GameTestInfo info) || info.isDone()) continue;
-                BlockPos p = info.getStructureBlockPos();
-                ChunkPos c = new ChunkPos(p);
-                sb.append("\n  ").append(info.getTestName()).append(" started=").append(info.hasStarted())
-                        .append(" at ").append(p.toShortString())
-                        .append(" loaded=").append(level.hasChunk(c.x, c.z))
-                        .append(" ticking=").append(level.shouldTickBlocksAt(p))
-                        .append(" forced=").append(level.getForcedChunks().contains(c.toLong()));
-            }
-            System.out.println(sb);
-        } catch (Throwable t) {
-            watchdogReports = 5;
-            System.out.println("[MI gametest watchdog] 读不到测试列表：" + t);
+        } catch (ReflectiveOperationException failure) {
+            throw new IllegalStateException("Cannot inspect waiting game tests", failure);
         }
     }
 

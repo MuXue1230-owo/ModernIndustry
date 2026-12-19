@@ -1915,5 +1915,7 @@
   "mi.plc.stack_peak": "栈峰值",
   "mi.plc.editor.bind_apply": "保存绑定",
   "mi.plc.editor.bound": "已保存本机绑定，ROM 内容不变",
-  "mi.plc.rom.required": "请装入原程序 ROM"
+  "mi.plc.rom.required": "请装入原程序 ROM",
+  "mi.plc.fault.timeout": "本轮扫描超时。检查输出后手动启动",
+  "mi.plc.fault.overload": "本轮扫描队列已满。错开扫描后手动启动"
 }

@@ -18,7 +18,7 @@ import static io.github.muxue1230.mi.plc.image.ImageException.Code.*;
 
 /** One boot of a PLC. No source parser, item stacks or world references on the CPU side. */
 public final class PlcRuntime {
-    private final PlcMachine machine;
+    private PlcMachine machine, spare;
     private final List<Metadata.Io> points;
     private final Map<String, Double> forces = new LinkedHashMap<>();
     private PlcMachine.Scan last;
@@ -127,6 +127,43 @@ public final class PlcRuntime {
         if (!machine.preset(key, value)) return false;
         forces.put(key, value);
         return true;
+    }
+
+    /** A worker receives only this value and its own CPU. Retention chips and the host stay on the main thread. */
+    record Work(PlcMachine cpu, long tick, Map<String, Double> inputs, CpuProfiles profiles, int budget,
+                List<PlcMachine.Receipt> receipts, Map<String, Double> forces)
+            implements io.github.muxue1230.mi.plc.runtime.ScanBatch.Operation<PlcMachine.Scan> {
+        @Override public PlcMachine.Scan run(java.util.function.BooleanSupplier cancelled) {
+            cpu.bios().cpu().cancellation(cancelled);
+            try {
+                cpu.forces(forces);
+                return cpu.scan(tick, inputs, profiles, budget, receipts);
+            } finally {
+                cpu.bios().cpu().cancellation(() -> false);
+            }
+        }
+    }
+
+    Work prepare(long tick, Map<String, Double> inputs, CpuProfiles profiles, int budget,
+                 List<PlcMachine.Receipt> receipts) {
+        var next = machine.detached(spare, profiles);
+        spare = null;
+        return new Work(next, tick, Map.copyOf(inputs), profiles, budget, List.copyOf(receipts), Map.copyOf(forces));
+    }
+
+    int estimate(int budget) {
+        // Cold estimate uses the executable text. Subsequent estimates use measured logical time.
+        int ticks = last == null ? machine.layout().programBytes() : lastUsed();
+        return Math.min(budget, Math.max(1, ticks));
+    }
+
+    void accept(Work work, PlcMachine.Scan result) {
+        if (work.cpu == machine || !work.cpu.identity().equals(machine.identity())) {
+            throw new IllegalStateException("Unexpected PLC scan result");
+        }
+        spare = machine;
+        machine = work.cpu;
+        last = result;
     }
 
     PlcMachine.Scan scan(long tick, Map<String, Double> inputs, CpuProfiles profiles, int budget,

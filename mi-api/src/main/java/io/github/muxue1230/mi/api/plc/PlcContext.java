@@ -8,6 +8,11 @@ import org.jetbrains.annotations.ApiStatus;
 /** 一次指令执行的上下文。 */
 @ApiStatus.Experimental
 public interface PlcContext {
+    /** Stable across a save and resume. New physical boots start a new request sequence. */
+    record RequestId(java.util.UUID chassis, long boot, long sequence) {}
+
+    default java.util.Optional<RequestId> requestId() { return java.util.Optional.empty(); }
+
     ServerLevel level();
 
     /** 执行指令的 PLC 位置。 */

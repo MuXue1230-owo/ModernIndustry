@@ -22,6 +22,7 @@ import java.util.function.Consumer;
  */
 public final class PlatformEvents {
     private final List<Runnable> commonSetup = new ArrayList<>();
+    private final List<Consumer<ServerLevel>> levelTickStart = new ArrayList<>();
     private final List<Consumer<ServerLevel>> levelTickEnd = new ArrayList<>();
     private final List<Consumer<ServerLevel>> levelUnload = new ArrayList<>();
     private final List<BiConsumer<ServerLevel, ChunkAccess>> chunkLoad = new ArrayList<>();
@@ -49,6 +50,7 @@ public final class PlatformEvents {
     }
 
     public void onCommonSetup(Runnable r) { commonSetup.add(r); }
+    public void onLevelTickStart(Consumer<ServerLevel> c) { levelTickStart.add(c); }
     public void onLevelTickEnd(Consumer<ServerLevel> c) { levelTickEnd.add(c); }
     public void onLevelUnload(Consumer<ServerLevel> c) { levelUnload.add(c); }
     public void onChunkLoad(BiConsumer<ServerLevel, ChunkAccess> c) { chunkLoad.add(c); }
@@ -73,6 +75,7 @@ public final class PlatformEvents {
     // ---- 以下由平台实现调用 ----
 
     public void fireCommonSetup() { commonSetup.forEach(Runnable::run); }
+    public void fireLevelTickStart(ServerLevel level) { for (var c : levelTickStart) c.accept(level); }
     public void fireLevelTickEnd(ServerLevel level) { for (var c : levelTickEnd) c.accept(level); }
     public void fireLevelUnload(ServerLevel level) { for (var c : levelUnload) c.accept(level); }
     public void fireChunkLoad(ServerLevel level, ChunkAccess chunk) { for (var c : chunkLoad) c.accept(level, chunk); }

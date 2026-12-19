@@ -14,6 +14,7 @@ import io.github.muxue1230.mi.plc.link.BuildException;
 import io.github.muxue1230.mi.plc.profile.CpuModel;
 import io.github.muxue1230.mi.plc.runtime.Binary;
 import io.github.muxue1230.mi.plc.runtime.PlcMachine;
+import io.github.muxue1230.mi.plc.runtime.ScanBatch;
 import io.github.muxue1230.mi.api.MiApi;
 import io.github.muxue1230.mi.api.control.DataLabeled;
 import io.github.muxue1230.mi.api.energy.CurrentType;
@@ -65,7 +66,6 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.EntityBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
-import net.minecraft.world.level.block.entity.BlockEntityTicker;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
@@ -75,6 +75,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.UUID;
 
 /** PLC and central controller. Only a validated binary can enter a hardware scan. */
 public class PlcBlock extends Block implements EntityBlock {
@@ -97,14 +98,6 @@ public class PlcBlock extends Block implements EntityBlock {
     @Override
     public @Nullable BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
         return new PlcBlockEntity(pos, state);
-    }
-
-    @Override
-    public <T extends BlockEntity> @Nullable BlockEntityTicker<T> getTicker(Level level, BlockState state, BlockEntityType<T> type) {
-        if (level.isClientSide) return null;
-        return (l, pos, s, be) -> {
-            if (l instanceof ServerLevel sl && be instanceof PlcBlockEntity p) p.tick(sl);
-        };
     }
 
     @Override
@@ -226,7 +219,10 @@ public class PlcBlock extends Block implements EntityBlock {
         private int errorLine;
         private boolean running = true;
         private boolean recoveryRom;
-        private long epoch;
+        private UUID chassisId = UUID.randomUUID();
+        private long epoch, bootGeneration, profileVersion, schedulingTick;
+        private boolean checkpointDue;
+        private @Nullable ScanBatch.Event schedulingFault;
         private boolean pendingTried;
         private boolean migrationStop;
         private int signal;
@@ -524,6 +520,7 @@ public class PlcBlock extends Block implements EntityBlock {
 
         private void invalidateRuntime() {
             epoch++;
+            bootGeneration++;
             if (runtime != null) safeStop();
             runtime = null;
             diagramProgram = null;
@@ -544,8 +541,24 @@ public class PlcBlock extends Block implements EntityBlock {
 
         private PlcRuntime post(byte[] image) {
             byte[] rescue = central() && recoveryRom ? PlcRomItem.readImage(hw.get(libRomSlot())) : null;
-            return PlcRuntime.boot(hardware(), central(), PlcCpuProfiles.INSTANCE.machine(), image,
+            var prepared = PlcRuntime.boot(hardware(), central(), PlcCpuProfiles.INSTANCE.machine(), image,
                     null, libraryDigest(), rescue, readChips(), expansion(0), expansion(1));
+            var machine = prepared.machine();
+            var fees = new java.util.LinkedHashMap<Integer, Integer>();
+            for (var box : machine.bios().cpu().boot().metadata().mailboxes()) {
+                var id = ResourceLocation.tryParse(box.name());
+                if (id == null) throw new IllegalArgumentException("INVALID_COMMAND " + box.name());
+                var command = MiApi.plc().command(id).orElseThrow(() -> new IllegalArgumentException("MISSING_COMMAND " + id));
+                fees.put(box.id(), command.schema().cycles());
+            }
+            for (var call : machine.layout().commands()) {
+                var command = MiApi.plc().command(ResourceLocation.parse(call.name())).orElseThrow();
+                if (!command.schema().accepts(call.strings().keySet(), call.inputs().keySet())) {
+                    throw new IllegalArgumentException("INVALID_ARGUMENTS " + call.name());
+                }
+            }
+            if (!fees.isEmpty()) machine.commandCosts(fees);
+            return prepared;
         }
 
         /** 解析 #@use 引用：优先查工厂中控库 ROM（槽 1，独立计容量 D32），再查数据包程序库 PlcLibrary。 */
@@ -595,6 +608,11 @@ public class PlcBlock extends Block implements EntityBlock {
 
         private void reloadRom() {
             invalidateRuntime();
+            if (quarantined()) {
+                running = false;
+                bootFault = "FAULT_WORKER_TIMEOUT";
+                return;
+            }
             programRevision++;
             var rom = hw.get(mainRomSlot());
             source = PlcRomItem.readProgram(rom);
@@ -800,6 +818,7 @@ public class PlcBlock extends Block implements EntityBlock {
 
         private boolean flash(String text, Map<String, String> requested, Map<String, Double> parameters) {
             errorLine = romOverflowCost = 0;
+            if (quarantined()) return reject("FAULT_WORKER_TIMEOUT");
             var cpu = model();
             if (text == null || text.length() > ProgramCardItem.MAX_LENGTH) return reject("SOURCE_LENGTH");
             if (romSpec() == null) return reject("POST_03_NO_ROM");
@@ -880,6 +899,7 @@ public class PlcBlock extends Block implements EntityBlock {
 
         @Override
         public String installImage(byte[] image) {
+            if (quarantined()) return "FAULT_WORKER_TIMEOUT";
             if (image.length == 0) return "INVALID_FORMAT";
             if (image.length > romCapacity()) return "ROM_INSUFFICIENT";
             try {
@@ -933,6 +953,8 @@ public class PlcBlock extends Block implements EntityBlock {
         public boolean running() { return running; }
 
         public void setRunning(boolean on) {
+            if (on && quarantined()) return;
+            if (running != on) epoch++;
             if (on && (temperature > PlcSupply.SHUTDOWN_C || "PLC_REQUEST_UNCONFIRMED".equals(bootFault))) return;
             if (on && !bootFault.isEmpty()) reloadRom();
             running = on && bootFault.isEmpty();
@@ -952,6 +974,8 @@ public class PlcBlock extends Block implements EntityBlock {
             if (bootFault.startsWith("POST_08_")) return "mi.plc.fault.nvram";
             if (bootFault.startsWith("POST_06_")) return "mi.plc.fault.ram";
             if (bootFault.startsWith("FAULT_CALL_DEPTH") || bootFault.startsWith("FAULT_STACK")) return "mi.plc.fault.stack";
+            if (bootFault.startsWith("FAULT_WORKER_TIMEOUT")) return "mi.plc.fault.timeout";
+            if (bootFault.startsWith("FAULT_WORKER_OVERLOAD")) return "mi.plc.fault.overload";
             if (bootFault.startsWith("FAULT_WATCHDOG")) return "mi.plc.fault.watchdog";
             if (bootFault.startsWith("FAULT_INDEX")) return "mi.plc.fault.index";
             if (!bootFault.isEmpty()) return "mi.plc.fault.hardware";
@@ -976,27 +1000,54 @@ public class PlcBlock extends Block implements EntityBlock {
             DataNetwork.changed();
         }
 
-        void tick(ServerLevel level) {
+        public UUID chassisId() { return chassisId; }
+        public long epoch() { return epoch; }
+        public long profileVersion() { return profileVersion; }
+        public @Nullable ScanBatch.Event schedulingFault() { return schedulingFault; }
+
+        @Override
+        public void clearRemoved() {
+            super.clearRemoved();
+            if (level instanceof ServerLevel server && server.getServer().isSameThread()) PlcScans.join(server, this);
+        }
+
+        @Override
+        public void setRemoved() {
+            epoch++;
+            if (level instanceof ServerLevel server) PlcScans.leave(server, this);
+            super.setRemoved();
+        }
+
+        private boolean quarantined() {
+            return level instanceof ServerLevel sl && PlcScans.quarantined(sl, chassisId);
+        }
+
+        void powerTick(ServerLevel level, long now) {
             if (pendingDropFastCpu) {
                 pendingDropFastCpu = false;
                 Block.popResource(level, worldPosition, new ItemStack(MiItems.HIGH_SPEED_PROCESSOR.get()));
                 setChanged();
             }
-            long now = level.getGameTime();
+            checkpointDue = false;
             if (!supply(level, now)) return;
             tryFlushPendingProgram();
-            boolean checkpoint = ++poweredTicks >= RetainedMemory.CHECK_TICKS;
-            if (checkpoint) poweredTicks = 0;
-            if (now - lastScan >= scanTicks()) {
-                lastScan = now;
-                if (running) scanOnce(level, now);
-            }
-            if (checkpoint && runtime != null && bootFault.isEmpty()) {
-                try {
-                    commitChips(false, true);
-                } catch (RuntimeException fault) {
-                    trip(diagnostic(fault));
-                }
+            checkpointDue = ++poweredTicks >= RetainedMemory.CHECK_TICKS;
+            if (checkpointDue) poweredTicks = 0;
+        }
+
+        boolean due(long now) {
+            if (!running || runtime == null || !poweredLastTick || now - lastScan < scanTicks() || quarantined()) return false;
+            lastScan = now;
+            return true;
+        }
+
+        void checkpoint() {
+            if (!checkpointDue || runtime == null || !bootFault.isEmpty()) return;
+            checkpointDue = false;
+            try {
+                commitChips(false, true);
+            } catch (RuntimeException fault) {
+                trip(diagnostic(fault));
             }
         }
 
@@ -1071,7 +1122,7 @@ public class PlcBlock extends Block implements EntityBlock {
             return cpu != null;
         }
 
-        private void trip(String reason) {
+        void trip(String reason) {
             bootFault = reason;
             running = false;
             safeStop();
@@ -1089,6 +1140,7 @@ public class PlcBlock extends Block implements EntityBlock {
             if (runtime == null) return false;
             try {
                 if (!runtime.force(name, value)) return false;
+                epoch++;
             } catch (IllegalArgumentException invalid) {
                 return false;
             }
@@ -1098,6 +1150,7 @@ public class PlcBlock extends Block implements EntityBlock {
 
         public boolean release(String name) {
             if (runtime == null || !runtime.release(name)) return false;
+            epoch++;
             setChanged();
             return true;
         }
@@ -1112,7 +1165,9 @@ public class PlcBlock extends Block implements EntityBlock {
             validateBindings();
         }
 
-        private void safeStop() {
+        private void safeStop() { safeStop(null); }
+
+        private void safeStop(@Nullable Map<String, DataLabeled> targets) {
             if (runtime == null || !(level instanceof ServerLevel server)) return;
             var io = new WorldIo(server, server.getGameTime());
             var required = bindingTypes();
@@ -1121,6 +1176,7 @@ public class PlcBlock extends Block implements EntityBlock {
                 if (dot > 0) {
                     String alias = key.substring(0, dot);
                     var dev = find(alias);
+                    if (targets != null && dev != targets.get(alias)) return;
                     if (dev == null || required.containsKey(alias)
                             && !ProgramPackage.matchesType(ProgramPackage.deviceType(dev), required.get(alias))) return;
                 }
@@ -1128,28 +1184,94 @@ public class PlcBlock extends Block implements EntityBlock {
             });
         }
 
-        private boolean scanOnce(ServerLevel level, long now) {
+        /** Main-thread envelope. Only job.work() crosses to a worker. */
+        record Prepared(PlcBlockEntity plc, PlcRuntime runtime, WorldIo io,
+                        ScanBatch.Job<PlcMachine.Scan> job, Map<String, DataLabeled> targets) {}
+
+        @Nullable Prepared prepare(ServerLevel level, long now) {
             refreshDevices(level, now);
-            if (runtime == null || fault() != null) return false;
+            if (runtime == null || fault() != null || quarantined()) return null;
             var io = new WorldIo(level, now);
-            Map<String, Double> inputs = new java.util.LinkedHashMap<>();
+            var inputs = new java.util.LinkedHashMap<String, Double>();
+            var targets = new java.util.LinkedHashMap<String, DataLabeled>();
             var active = runtime;
-            long generation = epoch;
             try {
                 for (var point : active.points()) {
-                    if (point.output() || point.validity()) continue;
                     String key = point.name();
+                    if (point.output()) {
+                        int dot = key.indexOf('.');
+                        if (dot > 0) targets.put(key.substring(0, dot), find(key.substring(0, dot)));
+                        continue;
+                    }
+                    if (point.validity()) continue;
                     double value = active.forced().containsKey(key) ? active.forced().get(key) : io.sample(key);
                     if (Double.isFinite(value)) inputs.put(key, value);
                 }
-                var frame = active.scan(now, inputs, PlcCpuProfiles.INSTANCE.machine(), instructionLimit(), requests.replies());
-                if (generation != epoch || active != runtime) return false;
+                for (var command : active.machine().layout().commands()) {
+                    String device = command.strings().get("DEVICE");
+                    if (device != null) targets.put(device, find(device));
+                }
+                for (String alias : bindingTypes().keySet()) targets.putIfAbsent(alias, find(alias));
+                int limit = instructionLimit();
+                var work = active.prepare(now, inputs, PlcCpuProfiles.INSTANCE.machine(), limit, requests.replies());
+                return new Prepared(this, active, io, new ScanBatch.Job<>(chassisId, epoch, active.estimate(limit), work), targets);
+            } catch (RuntimeException ex) {
+                trip(diagnostic(ex));
+                return null;
+            }
+        }
+
+        void complete(Prepared scan, ScanBatch.Result<PlcMachine.Scan> result) {
+            var event = result.event();
+            if (event.epoch() != epoch || runtime != scan.runtime || !chassisId.equals(event.id())) return;
+            if (!result.success()) {
+                if (event.status() == ScanBatch.Status.FAILED) {
+                    trip(result.error() == null ? "FAULT_WORKER" : diagnostic(result.error()));
+                } else {
+                    schedulingFault = event;
+                    schedulingTick = scan.io.now;
+                    epoch++;
+                    trip("FAULT_WORKER_" + event.status());
+                }
+                return;
+            }
+            if (running) publish(scan, result.value());
+        }
+
+        private boolean scanOnce(ServerLevel level, long now) {
+            var scan = prepare(level, now);
+            if (scan == null) return false;
+            try {
+                return publish(scan, scan.job.work().run(() -> false));
+            } catch (RuntimeException failure) {
+                trip(diagnostic(failure));
+                return false;
+            }
+        }
+
+        private boolean publish(Prepared scan, PlcMachine.Scan frame) {
+            if (scan.job.epoch() != epoch || runtime != scan.runtime) return false;
+            var io = scan.io;
+            var active = runtime;
+            try {
+                refreshDevices(io.level, io.now);
+                for (var target : scan.targets.entrySet()) {
+                    if (find(target.getKey()) != target.getValue()) {
+                        // Do not apply the previous program's safe output to a newly connected machine.
+                        running = false;
+                        bootFault = "BINDING_CHANGED " + target.getKey();
+                        safeStop(scan.targets);
+                        setChanged();
+                        return false;
+                    }
+                }
+                if (fault() != null) return false;
+                active.accept((PlcRuntime.Work) scan.job.work(), frame);
                 scans++;
+                profileVersion = frame.profileVersion();
                 missing = List.copyOf(frame.missing());
                 if (!frame.success()) {
-                    bootFault = frame.fault().code().name() + " PC=0x" + Integer.toHexString(frame.fault().pc());
-                    running = false;
-                    safeStop();
+                    trip(frame.fault().code().name() + " PC=0x" + Integer.toHexString(frame.fault().pc()));
                 } else {
                     var unavailable = new java.util.LinkedHashSet<>(frame.missing());
                     frame.outputs().forEach((key, value) -> {
@@ -1162,10 +1284,7 @@ public class PlcBlock extends Block implements EntityBlock {
                 setChanged();
                 return true;
             } catch (RuntimeException ex) {
-                bootFault = diagnostic(ex);
-                running = false;
-                safeStop();
-                setChanged();
+                trip(diagnostic(ex));
                 return false;
             }
         }
@@ -1342,12 +1461,16 @@ public class PlcBlock extends Block implements EntityBlock {
             PlcCommand.Status execute(PlcMachine.Call call, CompoundTag st, CompoundTag result) {
                 ResourceLocation id = ResourceLocation.tryParse(call.command());
                 PlcCommand cmd = id == null ? null : MiApi.plc().command(id).orElse(null);
-                if (cmd == null) return PlcCommand.Status.FAILED;
+                if (cmd == null || !cmd.schema().accepts(call.strings().keySet(), call.numbers().keySet())
+                        || call.numbers().values().stream().anyMatch(v -> !Double.isFinite(v))) return PlcCommand.Status.FAILED;
                 CompoundTag a = new CompoundTag();
                 call.strings().forEach((key, value) -> a.putString(key,
                         key.equalsIgnoreCase("DEVICE") ? resolveAlias(value) : value));
                 call.numbers().forEach(a::putDouble);
                 PlcContext ctx = new PlcContext() {
+                    @Override public java.util.Optional<RequestId> requestId() {
+                        return java.util.Optional.of(new RequestId(chassisId, bootGeneration, call.request().sequence()));
+                    }
                     @Override public ServerLevel level() { return level; }
                     @Override public BlockPos plcPos() { return worldPosition; }
                     @Override public long gameTime() { return now; }
@@ -1600,6 +1723,7 @@ public class PlcBlock extends Block implements EntityBlock {
                 }
                 case 7 -> {
                     if (runtime != null) runtime.releaseAll();
+                    epoch++;
                     setChanged();
                 }
                 case 4 -> {
@@ -1672,6 +1796,22 @@ public class PlcBlock extends Block implements EntityBlock {
             }
             if (requiredRom != null) requiredRom.write(tag);
             tag.putLong("scan_count", scans);
+            tag.putUUID("plc_id", chassisId);
+            tag.putLong("plc_epoch", epoch);
+            tag.putLong("plc_boot", bootGeneration);
+            tag.putLong("plc_profile", profileVersion);
+            if (schedulingFault != null) {
+                var event = new CompoundTag();
+                event.putLong("tick", schedulingTick);
+                event.putLong("epoch", schedulingFault.epoch());
+                event.putString("status", schedulingFault.status().name());
+                event.putInt("depth", schedulingFault.queueDepth());
+                event.putLong("start_ns", schedulingFault.started());
+                event.putLong("end_ns", schedulingFault.finished());
+                event.putLong("wait_ns", schedulingFault.waited());
+                event.putBoolean("exited", !quarantined());
+                tag.put("plc_schedule", event);
+            }
             if (migrationStop) tag.putBoolean("migration_stop", true);
             if (!bootFault.isEmpty()) tag.putString("plc_fault", bootFault);
             if (!powerFault && runtime != null && runtime.fault() == null && bootFault.isEmpty()) {
@@ -1828,6 +1968,21 @@ public class PlcBlock extends Block implements EntityBlock {
             staged = !pendingProgram.isEmpty() && tag.contains("pending_setup") ? Settings.read(tag.getCompound("pending_setup")) : null;
             requiredRom = PlcRequirements.read(tag);
             scans = Math.max(0, tag.getLong("scan_count"));
+            if (tag.hasUUID("plc_id")) chassisId = tag.getUUID("plc_id");
+            epoch = Math.max(epoch, tag.getLong("plc_epoch"));
+            bootGeneration = Math.max(bootGeneration, tag.getLong("plc_boot"));
+            profileVersion = Math.max(0, tag.getLong("plc_profile"));
+            schedulingFault = null;
+            if (tag.contains("plc_schedule")) {
+                var event = tag.getCompound("plc_schedule");
+                schedulingTick = event.getLong("tick");
+                String kind = event.getString("status");
+                if (kind.equals("TIMEOUT") || kind.equals("OVERLOAD")) {
+                    schedulingFault = new ScanBatch.Event(chassisId, event.getLong("epoch"), ScanBatch.Status.valueOf(kind),
+                            Math.max(0, event.getInt("depth")), event.getLong("start_ns"), event.getLong("end_ns"),
+                            Math.max(0, event.getLong("wait_ns")));
+                }
+            }
             if (central() && tag.getBoolean("recovery_rom")) PlcRomItem.setRescue(hw.get(libRomSlot()), true);
             recoveryRom = central() && PlcRomItem.rescue(hw.get(libRomSlot()));
             migrationStop = tag.getBoolean("migration_stop") || tag.getInt("hw_v") < HW_SCHEMA_VERSION;
@@ -1845,6 +2000,7 @@ public class PlcBlock extends Block implements EntityBlock {
                 try {
                     if (tag.contains("plc_boundary")) {
                         runtime.machine().restore(BinaryTags.get(tag, "plc_boundary", 1 << 20));
+                        if (tag.contains("plc_boot")) bootGeneration = tag.getLong("plc_boot");
                         requests.restore(tag, runtime.machine());
                     } else if (tag.contains("plc_requests")) throw new IllegalStateException("PLC_REQUEST_UNCONFIRMED");
                     CompoundTag forces = tag.getCompound("forced");

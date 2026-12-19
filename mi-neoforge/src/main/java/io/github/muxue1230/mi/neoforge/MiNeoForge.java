@@ -62,6 +62,9 @@ public final class MiNeoForge {
         }));
 
         IEventBus bus = NeoForge.EVENT_BUS;
+        bus.addListener(LevelTickEvent.Pre.class, e -> {
+            if (e.getLevel() instanceof ServerLevel sl) events.fireLevelTickStart(sl);
+        });
         bus.addListener(LevelTickEvent.Post.class, e -> {
             if (e.getLevel() instanceof ServerLevel sl) events.fireLevelTickEnd(sl);
         });

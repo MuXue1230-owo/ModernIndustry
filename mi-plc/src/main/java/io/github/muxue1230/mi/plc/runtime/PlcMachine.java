@@ -79,6 +79,27 @@ public final class PlcMachine {
         } else cpu.commandCosts(costs);
     }
 
+    /**
+     * Detach an execution copy from the committed boundary. The caller may recycle a previously
+     * detached instance only after its worker exits. Copying never touches the live world's objects.
+     */
+    public PlcMachine detached(PlcMachine spare, CpuProfiles profiles) {
+        if (fault != null || spare == this) throw new IllegalStateException("No boundary to copy");
+        var dst = spare == null ? new PlcMachine(bios.sibling(), profiles, central) : spare;
+        if (central != dst.central || !identity.equals(dst.identity)) throw new IllegalArgumentException("Mismatched image");
+        dst.bios.restore(bios.save());
+        dst.background.copyFrom(background);
+        dst.calls.clear();
+        dst.io.clearPins();
+        dst.stackPeak = stackPeak;
+        dst.fault = null;
+        dst.maxFee = maxFee;
+        dst.priced = priced;
+        dst.plan = plan;
+        dst.price(profiles.select(cpu.boot().hardware().cpu()).profile());
+        return dst;
+    }
+
     public byte[] save() {
         if (fault != null) throw new IllegalStateException("Faulted scan is not a committed boundary");
         return MachineSnapshot.write(this, background, central);

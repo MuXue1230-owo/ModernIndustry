@@ -53,7 +53,12 @@ final class PlcRequests {
             if (ticket.uncertain) throw uncertain();
             CompoundTag result = new CompoundTag();
             ticket.uncertain = true;
-            var status = handler.execute(ticket.call, ticket.state, result);
+            PlcCommand.Status status;
+            try {
+                status = Objects.requireNonNull(handler.execute(ticket.call, ticket.state, result));
+            } catch (RuntimeException failed) {
+                throw new IllegalStateException("PLC_REQUEST_UNCONFIRMED", failed);
+            }
             if (status != PlcCommand.Status.PENDING) {
                 ticket.reply = receipt(ticket.call.request(), status == PlcCommand.Status.DONE, result);
             }
@@ -81,6 +86,9 @@ final class PlcRequests {
         for (var ticket : tickets.values()) {
             var data = new CompoundTag();
             Request id = ticket.call.request();
+            data.putUUID("chassis", tag.getUUID("plc_id"));
+            data.putLong("boot", tag.getLong("plc_boot"));
+            data.putString("operation", ticket.call.command());
             data.putInt("instance", id.instance());
             data.putInt("command", id.command());
             data.putLong("seq", id.sequence());
@@ -116,7 +124,15 @@ final class PlcRequests {
             var id = new Request(data.getInt("instance"), data.getInt("command"), data.getLong("seq"),
                     data.getLong("scan"), data.getInt("arg0"), data.getInt("arg1"));
             if (!waiting.contains(id) || restored.containsKey(id)) throw uncertain();
-            var ticket = new Ticket(cpu.describe(id), data.getCompound("pending").copy());
+            var call = cpu.describe(id);
+            if (tag.contains("plc_boot") || data.contains("boot") || data.contains("chassis")) {
+                if (!tag.hasUUID("plc_id") || !data.hasUUID("chassis")
+                        || !tag.getUUID("plc_id").equals(data.getUUID("chassis"))
+                        || !tag.contains("plc_boot", Tag.TAG_LONG) || !data.contains("boot", Tag.TAG_LONG)
+                        || data.getLong("boot") != tag.getLong("plc_boot")
+                        || !data.getString("operation").equals(call.command())) throw uncertain();
+            }
+            var ticket = new Ticket(call, data.getCompound("pending").copy());
             if (data.contains("result", Tag.TAG_COMPOUND)) {
                 if (!data.contains("ok", Tag.TAG_BYTE) || (data.getByte("ok") & ~1) != 0) throw uncertain();
                 var result = data.getCompound("result");

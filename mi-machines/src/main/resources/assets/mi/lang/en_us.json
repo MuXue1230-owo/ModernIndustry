@@ -1915,5 +1915,7 @@
   "mi.plc.stack_peak": "Peak stack",
   "mi.plc.editor.bind_apply": "Bind",
   "mi.plc.editor.bound": "Local bindings saved. ROM unchanged.",
-  "mi.plc.rom.required": "Insert the original ROM"
+  "mi.plc.rom.required": "Insert the original ROM",
+  "mi.plc.fault.timeout": "Scan timed out. Check outputs and restart.",
+  "mi.plc.fault.overload": "Scan queue full. Stagger scans and restart."
 }

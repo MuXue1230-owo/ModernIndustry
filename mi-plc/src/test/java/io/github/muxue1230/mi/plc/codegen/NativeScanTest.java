@@ -114,6 +114,35 @@ class NativeScanTest {
     }
 
     @Test
+    void detachedWorkersKeepPreviousBoundaryVisibleAcrossTaskYieldsAndAbandonedScans() {
+        for (var model : List.of(RISC_3, CISC_3)) {
+            var base = build(model, SUM);
+            var reference = build(model, SUM);
+            PlcMachine spare = null;
+            for (int i = 0; i < 10; i++) {
+                var before = base.save();
+                var input = Map.of("go", 1d);
+                if (i == 2) {
+                    var abandoned = base.detached(null, PROFILES);
+                    abandoned.bios().cpu().cancellation(() -> true);
+                    var cancelled = abandoned.scan(3, input, PROFILES);
+                    assertEquals(CpuFault.Code.FAULT_CANCELLED, cancelled.fault().code());
+                    assertArrayEquals(before, base.save());
+                }
+                var next = base.detached(spare, PROFILES);
+                var actual = next.scan(i, input, PROFILES);
+                assertArrayEquals(before, base.save());
+                assertEquals(reference.scan(i, input, PROFILES), actual);
+                assertArrayEquals(reference.save(), next.save());
+                assertEquals(reference.activeTasks(), next.activeTasks());
+                if (i == 0) assertTrue(next.activeTasks() > 0);
+                spare = base;
+                base = next;
+            }
+        }
+    }
+
+    @Test
     void explicitYieldsRefreshInputButKeepValuesAndTimeoutIsLocal() {
         for (var model : List.of(RISC_3, CISC_3)) {
             var plc = build(model, """
