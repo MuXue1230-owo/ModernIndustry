@@ -6,6 +6,7 @@ import io.github.muxue1230.mi.plc.frontend.PlcLexer.Token;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -205,6 +206,7 @@ public class ParsedProgram {
     private final int scanTicks;
     private final int cost;
     private final int mainCost;
+    private final SourceInfo sourceInfo;
 
     // 编译器按声明顺序分配子程序入口和静态槽。Map.copyOf 不保证遍历顺序。
     private static <K, V> Map<K, V> freeze(Map<K, V> entries) {
@@ -215,7 +217,7 @@ public class ParsedProgram {
                        Set<String> written, Map<String, ArrayDecl> arrays,
                        Map<String, FuncDef> functions, Map<String, FbDef> functionBlocks, Map<String, String> fbInstances,
                        List<TaskDef> tasks, List<String> unresolvedUses, boolean usesExternalRom, String programHash,
-                       int staticRamCells, List<PlcDiagnostic> diagnostics, int scanTicks, int cost, int mainCost) {
+                       int staticRamCells, List<PlcDiagnostic> diagnostics, int scanTicks, int cost, int mainCost, SourceInfo sourceInfo) {
         this.networks = List.copyOf(networks);
         this.steps = List.copyOf(steps);
         this.transitions = List.copyOf(transitions);
@@ -234,6 +236,7 @@ public class ParsedProgram {
         this.scanTicks = scanTicks;
         this.cost = cost;
         this.mainCost = mainCost;
+        this.sourceInfo = sourceInfo;
     }
 
     /** 供游戏侧适配旧入口。各表在构造时已冻结。 */
@@ -241,12 +244,13 @@ public class ParsedProgram {
         this(program.networks, program.steps, program.transitions, program.initial, program.written,
                 program.arrays, program.functions, program.functionBlocks, program.fbInstances, program.tasks,
                 program.unresolvedUses, program.usesExternalRom, program.programHash, program.staticRamCells,
-                program.diagnostics, program.scanTicks, program.cost, program.mainCost);
+                program.diagnostics, program.scanTicks, program.cost, program.mainCost, program.sourceInfo);
     }
 
     public static final ParsedProgram EMPTY = new ParsedProgram(List.of(), List.of(), List.of(), Map.of(), Set.of(), Map.of(),
-            Map.of(), Map.of(), Map.of(), List.of(), List.of(), false, "0", 0, List.of(), DEFAULT_SCAN, 0, 0);
+            Map.of(), Map.of(), Map.of(), List.of(), List.of(), false, "0", 0, List.of(), DEFAULT_SCAN, 0, 0, SourceInfo.EMPTY);
 
+    public SourceInfo sourceInfo() { return sourceInfo; }
     public List<Network> networks() { return networks; }
     public List<Step> steps() { return steps; }
     public List<Transition> transitions() { return transitions; }
@@ -452,6 +456,38 @@ public class ParsedProgram {
         private SourceUnit.Line currentLine;
         private Token statementStart;
         private int varStart;
+        private SourceInfo.Span taskStart;
+        private boolean retain;
+        private final List<SourceInfo.Declaration> declarations = new ArrayList<>();
+        private final IdentityHashMap<Object, SourceInfo.Span> locations = new IdentityHashMap<>();
+
+        private SourceInfo.Span span(Token start, Token last) {
+            int column = currentLine.column(start.col());
+            int end = last.end() > start.col() ? currentLine.column(last.end() - 1) + 1 : column;
+            return new SourceInfo.Span(currentLine.source(), currentLine.number(), column, end);
+        }
+
+        private void declare(Token name, String type, ArrayDecl bounds, double initial) {
+            SourceInfo.Role role = activeDef == null ? SourceInfo.Role.GLOBAL : switch (varSection) {
+                case "VAR_INPUT" -> SourceInfo.Role.INPUT;
+                case "VAR_OUTPUT" -> SourceInfo.Role.OUTPUT;
+                default -> SourceInfo.Role.LOCAL;
+            };
+            declarations.add(new SourceInfo.Declaration(activeDef == null ? "" : activeDef.key, role,
+                    name.text(), type, bounds, initial, retain, span(name, name)));
+        }
+
+        private void varHeader(Parser p) {
+            Token header = p.next();
+            retain = header.is("VAR_RETAIN");
+            if (header.is("VAR") && p.peek().is("RETAIN") && !p.peek(1).sym(":=")
+                    && !p.peek(1).sym(":") && !p.peek(1).sym(",")) {
+                p.next();
+                retain = true;
+            }
+            varSection = retain ? "VAR" : header.text().toUpperCase(Locale.ROOT);
+        }
+
         private record StepRef(String name, SourceUnit.Line line, Token token, String code) {}
         private final List<StepRef> stepRefs = new ArrayList<>();
         private SourceUnit.Line firstStep;
@@ -504,10 +540,12 @@ public class ParsedProgram {
             if (t.is("FUNCTION") && activeDef == null && blocks.isEmpty()) {
                 p.next();
                 String name = p.ident();
-                if (p.accept(":")) p.ident(); // 返回类型如 REAL / BOOL
+                String returns = p.accept(":") ? p.ident() : "REAL";
                 p.accept(";");
                 p.end();
                 activeDef = new DefBuilder(false, name, no, cost, currentExternalRom);
+                declarations.add(new SourceInfo.Declaration(activeDef.key, SourceInfo.Role.RESULT, name,
+                        returns, null, 0, false, span(p.t.get(1), p.t.get(1))));
                 knownFunctions.add(activeDef.key);
                 return;
             }
@@ -571,6 +609,7 @@ public class ParsedProgram {
                     if (existing.name().equalsIgnoreCase(name)) throw error(p.t.get(1), "mi.error.duplicate_task", name);
                 }
                 written.add(name);
+                taskStart = span(p.t.get(1), p.t.get(1));
                 activeTask = new TaskBuilder(name, continuous, trigger, timeout, no, cost);
                 return;
             }
@@ -582,6 +621,7 @@ public class ParsedProgram {
                 int bodyCost = Math.max(1, cost - activeTask.startCost);
                 tasks.add(new TaskDef(activeTask.name, activeTask.continuous, activeTask.trigger, activeTask.timeoutScans,
                         List.copyOf(activeTask.body), bodyCost));
+                locations.put(tasks.getLast(), taskStart);
                 activeTask = null;
                 return;
             }
@@ -589,9 +629,8 @@ public class ParsedProgram {
                 // 库源码里在定义块之外的语句忽略（如 SCAN 或注释头）
                 return;
             }
-            if (activeDef != null && (t.is("VAR_INPUT") || t.is("VAR_OUTPUT") || t.is("VAR")) && blocks.isEmpty()) {
-                varSection = t.text().toUpperCase(Locale.ROOT);
-                p.next();
+            if (activeDef != null && (t.is("VAR_INPUT") || t.is("VAR_OUTPUT") || t.is("VAR") || t.is("VAR_RETAIN")) && blocks.isEmpty()) {
+                varHeader(p);
                 varStart = no;
                 inVarBlock = true;
                 if (p.peek().kind() != Kind.END) parseVarDecls(p);
@@ -621,9 +660,8 @@ public class ParsedProgram {
                 p.end();
                 if (v < 1 || v > 20) throw error(p.t.get(1), "mi.error.scan_range");
                 scan = (int) v;
-            } else if (t.is("VAR")) {
-                varSection = "VAR";
-                p.next();
+            } else if (t.is("VAR") || t.is("VAR_RETAIN")) {
+                varHeader(p);
                 if (p.peek().kind() == Kind.END) {
                     varStart = no;
                     inVarBlock = true;
@@ -637,9 +675,11 @@ public class ParsedProgram {
                     return;
                 }
                 do {
+                    Token id = p.peek();
                     String name = p.ident();
                     double v = 0;
                     if (p.accept(":=")) v = p.signedNumber();
+                    declare(id, "REAL", null, v);
                     initial.put(name, v);
                     written.add(name);
                 } while (p.accept(","));
@@ -659,7 +699,7 @@ public class ParsedProgram {
                 p.end();
                 for (Step s : steps) if (s.name().equals(name)) throw error(p.t.get(1), "mi.error.duplicate_step", name);
                 if (steps.isEmpty()) firstStep = currentLine;
-                steps.add(new Step(name, init, List.copyOf(actions)));
+                steps.add(p.mark(t, new Step(name, init, List.copyOf(actions))));
                 written.add(name);
                 cost += 2;
                 mainCost += (cost - before);
@@ -674,7 +714,7 @@ public class ParsedProgram {
                 p.end();
                 stepRefs.add(new StepRef(from, currentLine, p.t.get(1), "mi.error.no_from_step"));
                 stepRefs.add(new StepRef(to, currentLine, p.t.get(3), "mi.error.no_to_step"));
-                transitions.add(new Transition(from, to, c));
+                transitions.add(p.mark(t, new Transition(from, to, c)));
                 cost += 1;
                 mainCost += (cost - before);
             } else if (t.sym("[") || t.sym("(")) {
@@ -701,7 +741,8 @@ public class ParsedProgram {
                 "ELSIF", "ELSE", "END_IF", "END_CASE", "END_FOR", "END_WHILE", "UNTIL", "END_REPEAT", "EXIT", "YIELD");
 
         /** 一个没写完的块；current 指向正在往里写语句的那一段。 */
-        static final class Frame {
+        final class Frame {
+            final SourceInfo.Span start = span(statementStart, statementStart);
             final String kind;
             final int line;
             final int startCost;
@@ -738,7 +779,13 @@ public class ParsedProgram {
         }
 
         /** 把一条语句放进最内层的块；不在块里时进入当前函数/功能块/后台任务体或独立网络。 */
+        void emit(Frame frame, Stmt s) {
+            locations.put(s, frame.start);
+            emit(frame.line, s);
+        }
+
         void emit(int no, Stmt s) {
+            if (!locations.containsKey(s)) locations.put(s, span(statementStart, statementStart));
             cost += 1;
             Frame f = blocks.peek();
             if (f == null) {
@@ -796,7 +843,7 @@ public class ParsedProgram {
                         p.next();
                         Frame f = top(w, "IF");
                         blocks.pop();
-                        emit(f.line, new If(List.copyOf(f.conditions), f.bodies.stream().map(List::copyOf).toList(),
+                        emit(f, new If(List.copyOf(f.conditions), f.bodies.stream().map(List::copyOf).toList(),
                                 f.otherwise == null ? List.of() : List.copyOf(f.otherwise)));
                     }
                     case "CASE" -> {
@@ -811,7 +858,7 @@ public class ParsedProgram {
                         p.next();
                         Frame f = top(w, "CASE");
                         blocks.pop();
-                        emit(f.line, new Case(f.expr, f.arms.stream().map(a -> new CaseArm(List.copyOf(a.labels()), List.copyOf(a.body()))).toList(), f.otherwise == null ? List.of() : List.copyOf(f.otherwise)));
+                        emit(f, new Case(f.expr, f.arms.stream().map(a -> new CaseArm(List.copyOf(a.labels()), List.copyOf(a.body()))).toList(), f.otherwise == null ? List.of() : List.copyOf(f.otherwise)));
                     }
                     case "FOR" -> {
                         p.next();
@@ -841,7 +888,7 @@ public class ParsedProgram {
                         p.next();
                         Frame f = top(w, "FOR");
                         blocks.pop();
-                        emit(f.line, new For(f.variable, f.from, f.to, f.by, List.copyOf(f.current), cost - f.startCost + 2));
+                        emit(f, new For(f.variable, f.from, f.to, f.by, List.copyOf(f.current), cost - f.startCost + 2));
                     }
                     case "WHILE" -> {
                         p.next();
@@ -858,7 +905,7 @@ public class ParsedProgram {
                         p.next();
                         Frame f = top(w, "WHILE");
                         blocks.pop();
-                        emit(f.line, new While(f.expr, List.copyOf(f.current), cost - f.startCost));
+                        emit(f, new While(f.expr, List.copyOf(f.current), cost - f.startCost));
                     }
                     case "REPEAT" -> {
                         p.next();
@@ -881,7 +928,7 @@ public class ParsedProgram {
                         if (f.until == null) throw err("mi.error.st_expected_word", "UNTIL", w);
                         blocks.pop();
                         int body = cost - f.startCost;
-                        emit(f.line, new Repeat(List.copyOf(f.bodies.isEmpty() ? List.of() : f.bodies.get(0)), f.until, body));
+                        emit(f, new Repeat(List.copyOf(f.bodies.isEmpty() ? List.of() : f.bodies.get(0)), f.until, body));
                     }
                     case "EXIT" -> {
                         p.next();
@@ -939,9 +986,10 @@ public class ParsedProgram {
                     p.end();
                     return;
                 }
-                List<String> names = new ArrayList<>();
+                List<Token> names = new ArrayList<>();
                 do {
-                    names.add(p.ident());
+                    names.add(p.peek());
+                    p.ident();
                 } while (p.accept(","));
                 p.expect(":");
                 if (p.acceptWord("ARRAY")) {
@@ -951,12 +999,14 @@ public class ParsedProgram {
                     int hi = (int) Math.round(p.signedNumber());
                     p.expect("]");
                     p.expectWord("OF");
-                    p.ident(); // REAL / INT 等，统一双精度格
+                    String element = p.ident();
                     if (hi < lo || (long) hi - lo + 1 > 65_536) {
                         throw error(k, "mi.error.array_bounds", lo, hi);
                     }
                     ArrayDecl decl = new ArrayDecl(lo, hi);
-                    for (String nm : names) {
+                    for (Token id : names) {
+                        declare(id, element, decl, 0);
+                        String nm = id.text();
                         declaredArrays.put(nm, decl);
                         written.add(nm);
                     }
@@ -965,7 +1015,9 @@ public class ParsedProgram {
                     String typeKey = typeName.toUpperCase(Locale.ROOT);
                     if (activeDef != null) {
                         double init = p.accept(":=") ? p.signedNumber() : 0.0;
-                        for (String nm : names) {
+                        for (Token id : names) {
+                            declare(id, typeName, null, init);
+                            String nm = id.text();
                             String fieldKey = activeDef.isFb ? nm.toUpperCase(Locale.ROOT) : nm;
                             switch (varSection) {
                                 case "VAR_INPUT" -> activeDef.inputs.add(fieldKey);
@@ -975,13 +1027,17 @@ public class ParsedProgram {
                             if (init != 0.0) activeDef.inits.put(fieldKey, init);
                         }
                     } else if (knownFbs.contains(typeKey)) {
-                        for (String nm : names) {
+                        for (Token id : names) {
+                            declare(id, typeName, null, 0);
+                            String nm = id.text();
                             fbInstances.put(nm, typeKey);
                             written.add(nm);
                         }
                     } else {
                         double init = p.accept(":=") ? p.signedNumber() : 0.0;
-                        for (String nm : names) {
+                        for (Token id : names) {
+                            declare(id, typeName, null, init);
+                            String nm = id.text();
                             initial.put(nm, init);
                             written.add(nm);
                         }
@@ -1016,7 +1072,7 @@ public class ParsedProgram {
             }
             return new ParsedProgram(networks, steps, transitions, initial, written, allArrays,
                     functions, functionBlocks, fbInstances, tasks, unresolvedUses, usesExternalRom, programHash,
-                    ramCells, diagnostics, scan, cost, mainCost);
+                    ramCells, diagnostics, scan, cost, mainCost, new SourceInfo(declarations, locations));
         }
     }
 
@@ -1028,6 +1084,11 @@ public class ParsedProgram {
         Parser(List<Token> tokens, Builder b) {
             this.t = tokens;
             this.b = b;
+        }
+
+        private <T> T mark(Token start, T node) {
+            if (!b.locations.containsKey(node)) b.locations.put(node, b.span(start, t.get(i - 1)));
+            return node;
         }
 
         Token peek() { return peek(0); }
@@ -1089,6 +1150,10 @@ public class ParsedProgram {
         }
 
         Ref ref() {
+            return mark(peek(), readRef());
+        }
+
+        private Ref readRef() {
             String name = ident();
             if (accept("[")) {
                 Expr index = expr();
@@ -1109,6 +1174,10 @@ public class ParsedProgram {
         // ---- 语句（功能块图 / 顺序功能图动作） ----
 
         Stmt statement(boolean inStep) {
+            return mark(peek(), readStatement(inStep));
+        }
+
+        private Stmt readStatement(boolean inStep) {
             Token k = peek();
             String w = k.kind() == Kind.ID ? k.text().toUpperCase(Locale.ROOT) : "";
             if (w.equals("YIELD")) {
@@ -1175,6 +1244,10 @@ public class ParsedProgram {
         }
 
         Act action() {
+            return mark(peek(), readAction());
+        }
+
+        private Act readAction() {
             String verb = ident().toUpperCase(Locale.ROOT);
             b.cost += 1;
             return switch (verb) {
@@ -1219,6 +1292,10 @@ public class ParsedProgram {
         // ---- 梯形图 ----
 
         Rung rung() {
+            return mark(peek(), readRung());
+        }
+
+        private Rung readRung() {
             Contact c = series();
             expect("->");
             List<Out> outs = new ArrayList<>();
@@ -1247,6 +1324,10 @@ public class ParsedProgram {
         }
 
         Contact contact() {
+            return mark(peek(), readContact());
+        }
+
+        private Contact readContact() {
             b.cost += 1;
             if (accept("/")) {
                 Expr e = expr();
@@ -1262,6 +1343,10 @@ public class ParsedProgram {
         }
 
         Out output() {
+            return mark(peek(), readOutput());
+        }
+
+        private Out readOutput() {
             if (accept("{")) {
                 String type = ident().toUpperCase(Locale.ROOT);
                 if (type.equals("FB") || b.knownFbs.contains(type)) {
@@ -1340,24 +1425,26 @@ public class ParsedProgram {
         // ---- 表达式 ----
 
         Expr expr() {
-            return or();
+            return mark(peek(), or());
         }
 
         Expr or() {
+            Token start = peek();
             Expr a = and();
             while (peek().is("OR") || peek().is("XOR")) {
                 String op = next().text().toUpperCase(Locale.ROOT);
-                a = new Binary(op, a, and());
+                a = mark(start, new Binary(op, a, and()));
                 b.cost++;
             }
             return a;
         }
 
         Expr and() {
+            Token start = peek();
             Expr a = not();
             while (peek().is("AND") || peek().sym("&")) {
                 next();
-                a = new Binary("AND", a, not());
+                a = mark(start, new Binary("AND", a, not()));
                 b.cost++;
             }
             return a;
@@ -1366,36 +1453,39 @@ public class ParsedProgram {
         Expr not() {
             if (acceptWord("NOT")) {
                 b.cost++;
-                return new Unary("NOT", not());
+                return mark(t.get(i - 1), new Unary("NOT", not()));
             }
             return cmp();
         }
 
         Expr cmp() {
+            Token start = peek();
             Expr a = sum();
             while (peek().kind() == Kind.SYM && List.of("=", "<>", "<", ">", "<=", ">=").contains(peek().text())) {
                 String op = next().text();
-                a = new Binary(op, a, sum());
+                a = mark(start, new Binary(op, a, sum()));
                 b.cost++;
             }
             return a;
         }
 
         Expr sum() {
+            Token start = peek();
             Expr a = product();
             while (peek().sym("+") || peek().sym("-")) {
                 String op = next().text();
-                a = new Binary(op, a, product());
+                a = mark(start, new Binary(op, a, product()));
                 b.cost++;
             }
             return a;
         }
 
         Expr product() {
+            Token start = peek();
             Expr a = unary();
             while (peek().sym("*") || peek().sym("/") || peek().sym("%") || peek().is("MOD")) {
                 String op = next().text();
-                a = new Binary(op.equalsIgnoreCase("MOD") ? "%" : op, a, unary());
+                a = mark(start, new Binary(op.equalsIgnoreCase("MOD") ? "%" : op, a, unary()));
                 b.cost++;
             }
             return a;
@@ -1404,12 +1494,16 @@ public class ParsedProgram {
         Expr unary() {
             if (accept("-")) {
                 b.cost++;
-                return new Unary("-", unary());
+                return mark(t.get(i - 1), new Unary("-", unary()));
             }
             return primary();
         }
 
         Expr primary() {
+            return mark(peek(), readPrimary());
+        }
+
+        private Expr readPrimary() {
             Token k = peek();
             b.cost++;
             switch (k.kind()) {
