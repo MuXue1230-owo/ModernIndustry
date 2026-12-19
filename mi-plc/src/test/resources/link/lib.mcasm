@@ -1,0 +1,6 @@
+.text
+.global increase
+increase:
+    MOV AX, [SP+2]
+    ADD AX, [constant]
+    RET

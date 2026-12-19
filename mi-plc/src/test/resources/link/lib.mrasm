@@ -1,0 +1,7 @@
+.text
+.global increase
+increase:
+    MOV R1, #constant
+    LDR R1, [R1]
+    ADD R0, R0, R1
+    RET

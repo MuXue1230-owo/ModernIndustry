@@ -1,0 +1,17 @@
+; 入口和共享数据
+.text
+.global main, value, buffer, retained, constant
+main:
+    MOV R2, #value
+    LDR R0, [R2]
+    BL increase
+    STR R0, [R2]
+    HLT
+.rodata
+constant: .word 1
+.data
+value: .word 41
+.bss
+buffer: .space 12
+.retain
+retained: .short 513

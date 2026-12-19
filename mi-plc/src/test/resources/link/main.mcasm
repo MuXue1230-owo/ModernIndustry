@@ -1,0 +1,18 @@
+; 入口和共享数据
+.section .text
+.global main, value, buffer, retained, constant
+main:
+    MOV AX, [value]
+    PUSH AX
+    CALL increase
+    ADD SP, 2
+    MOV [value], AX
+    HLT
+.rodata
+constant: .word 1
+.data
+value: .word 41
+.bss
+buffer: .space 12
+.retain
+retained: .short 513
