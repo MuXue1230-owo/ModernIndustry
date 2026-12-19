@@ -26,7 +26,7 @@ import static io.github.muxue1230.mi.neoforge.gametest.ProcessGameTests.put;
 public final class PlcIsaGameTests {
     private PlcIsaGameTests() {}
 
-    @GameTest(template = TEMPLATE, timeoutTicks = 120)
+    @GameTest(template = TEMPLATE, batch = "plc_profiles", timeoutTicks = 120)
     public static void cpuProfilesLoadedAndSwapReLowersRomAndPower(GameTestHelper h) {
         // 1. 核查 5 份数据包周期表均已加载
         for (String id : new String[]{"generic_1", "risc_2", "cisc_2", "risc_3", "cisc_3"}) {
@@ -56,17 +56,20 @@ public final class PlcIsaGameTests {
         }
         sb.append("out := p1.OUT + p20.OUT;\n");
         check(h, plc.writeProgramToRom(sb.toString()), "CISC II 下 20 个 PID 应能写入 ROM I " + plc.buildError());
+        plc.setRunning(false);
+        check(h, plc.step(h.getLevel()) && plc.lastUsed() > 0 && plc.fault() == null, "CISC II 冷启动单步");
         plc.setRunning(true);
         var cisc = io.github.muxue1230.mi.machines.control.plc.PlcRomItem.readImage(plc.getItem(plc.mainRomSlot()));
         check(h, plc.fault() == null, "CISC II 下应无故障：" + plc.fault());
         check(h, PlcBlock.PlcBlockEntity.readDevice(plc, "isa") == PlcHardware.Isa.CISC.code, ".isa 应返回 CISC(2)");
 
+        long[] start = {plc.scans()};
         double[] ciscWatts = {0};
         h.runAfterDelay(10, () -> {
             ciscWatts[0] = plc.currentWatts();
             check(h, ciscWatts[0] >= 400.0, "CISC II 功率应 >= 400 W，实际 " + ciscWatts[0]);
 
-            check(h, plc.lastUsed() > 0 && plc.fault() == null, "CISC II 扫描 " + plc.bootFault());
+            check(h, plc.scans() > start[0] && plc.lastUsed() > 0 && plc.fault() == null, "CISC II 扫描 " + plc.bootFault());
             plc.setItem(plc.cpuSlot(), new ItemStack(MiItems.RISC_CPU_2.get()));
             check(h, !plc.running() && "mi.plc.fault.hardware".equals(plc.fault()) && ReasonCode.HARDWARE.equals(plc.reasonCode()),
                     "换 RISC II 后 CISC 固件应报架构不匹配，romUsed=" + plc.romUsed() + " fault=" + plc.fault());
@@ -80,11 +83,14 @@ public final class PlcIsaGameTests {
                     "RISC II 的浮点软件路径应超时 " + plc.bootFault());
             plc.setItem(plc.cpuSlot(), new ItemStack(MiItems.RISC_CPU_3.get()));
             check(h, plc.writeProgramToRom(sb.toString()), "重编译到 RISC III " + plc.buildError());
+            check(h, plc.step(h.getLevel()) && plc.fault() == null, "RISC III 冷启动单步");
+            start[0] = plc.scans();
             plc.setRunning(true);
         });
 
         h.runAfterDelay(25, () -> {
-            check(h, plc.fault() == null && plc.lastUsed() > 0 && plc.lastUsed() < plc.instructionLimit(),
+            check(h, plc.scans() > start[0] && plc.running() && plc.fault() == null
+                            && plc.lastUsed() > 0 && plc.lastUsed() < plc.instructionLimit(),
                     "RISC III 的 FPU 应在预算内完成，fault=" + plc.bootFault());
             check(h, plc.currentWatts() >= 600.0 && plc.currentWatts() <= 3000.0, "RISC III 动态功率");
             h.succeed();

@@ -64,7 +64,20 @@ public final class ScanBatch<T> implements AutoCloseable {
     public int workers() { return workers; }
     public int capacity() { return capacity; }
 
+    /** Pack short scans together. A packet is one bounded queue entry, each chassis still has its
+     * own cancellation flag, completion time and result. Full-size scans never share a packet. */
+    private final class Packet implements Runnable {
+        private final List<Ticket> tickets;
+        Packet(List<Ticket> tickets) {
+            this.tickets = tickets;
+            for (var t : tickets) t.packet = this;
+        }
+        @Override public void run() { for (var t : tickets) t.run(); }
+        void reject(Status status) { for (var t : tickets) t.reject(status); }
+    }
+
     private final class Ticket implements Runnable {
+        Packet packet;
         final Job<T> job;
         final CountDownLatch ready;
         final AtomicBoolean cancel = new AtomicBoolean();
@@ -105,7 +118,8 @@ public final class ScanBatch<T> implements AutoCloseable {
 
         void abandon() {
             cancel.set(true);
-            if (executor.remove(this)) finish();
+            // A queued packet has not started any member. Its members share this deadline.
+            if (packet != null && executor.remove(packet)) packet.reject(Status.TIMEOUT);
         }
 
         Result<T> resolve(long deadline, long waited, boolean direct) {
@@ -149,16 +163,30 @@ public final class ScanBatch<T> implements AutoCloseable {
             direct = cycles < DIRECT_LIMIT || offline;
             jobs = new ArrayList<>(sorted.size());
             ready = new CountDownLatch(sorted.size());
-            for (var job : sorted) {
-                var ticket = new Ticket(job, ready);
-                jobs.add(ticket);
-                var event = replay.get(job.id);
-                if (event != null) ticket.reject(event.status);
-                else if (direct) ticket.run();
-                else try {
-                    executor.execute(ticket);
+            if (direct) {
+                for (var job : sorted) {
+                    var ticket = new Ticket(job, ready);
+                    jobs.add(ticket);
+                    var event = replay.get(job.id);
+                    if (event != null) ticket.reject(event.status);
+                    else ticket.run();
+                }
+                return;
+            }
+            for (int start = 0; start < sorted.size();) {
+                int total = sorted.get(start).estimate(), end = start + 1;
+                while (end < sorted.size() && end - start < 8
+                        && sorted.get(end).estimate() <= DIRECT_LIMIT / 2 - total) {
+                    total += sorted.get(end++).estimate();
+                }
+                var members = new ArrayList<Ticket>(end - start);
+                while (start < end) members.add(new Ticket(sorted.get(start++), ready));
+                jobs.addAll(members);
+                var work = new Packet(members);
+                try {
+                    executor.execute(work);
                 } catch (RejectedExecutionException full) {
-                    ticket.reject(Status.OVERLOAD);
+                    work.reject(Status.OVERLOAD);
                 }
             }
         }
@@ -208,9 +236,8 @@ public final class ScanBatch<T> implements AutoCloseable {
 
     @Override public void close() {
         for (var task : executor.shutdownNow()) {
-            @SuppressWarnings("unchecked") var ticket = (Ticket) task;
-            ticket.cancel.set(true);
-            ticket.finish();
+            @SuppressWarnings("unchecked") var packet = (Packet) task;
+            packet.reject(Status.TIMEOUT);
         }
     }
 }

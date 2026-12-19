@@ -124,6 +124,40 @@ class ScanBatchTest {
         }
     }
 
+    @Test void independentSmallScansShareQueueSlotsAndKeepIndividualResults() {
+        var release = new CountDownLatch(1);
+        var started = new CountDownLatch(1);
+        try (var pool = new ScanBatch<Integer>(1, TimeUnit.SECONDS.toNanos(5))) {
+            var blocker = pool.pre(List.of(job(1, 4096, cancel -> {
+                started.countDown();
+                await(release);
+                return 1;
+            })));
+            try {
+                await(started);
+                var work = new ArrayList<Job<Integer>>();
+                for (int i = 0; i < 32; i++) {
+                    int id = i + 2;
+                    work.add(job(id, 256, cancel -> {
+                        if (id == 3) throw new IllegalStateException("one failure");
+                        return id;
+                    }));
+                }
+                var batch = pool.pre(work);
+                assertFalse(batch.direct());
+                release.countDown();
+                assertTrue(blocker.post().getFirst().success());
+                var results = batch.post();
+                assertEquals(32, results.size());
+                assertEquals(3, results.getLast().event().queueDepth());
+                assertEquals(Status.FAILED, results.get(1).event().status());
+                for (int i = 0; i < 32; i++) if (i != 1) assertEquals(i + 2, results.get(i).value());
+            } finally {
+                release.countDown();
+            }
+        }
+    }
+
     private static void await(CountDownLatch latch) {
         try {
             if (!latch.await(5, TimeUnit.SECONDS)) throw new IllegalStateException("Worker barrier timed out");

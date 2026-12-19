@@ -69,6 +69,7 @@ public final class MultiblockGameTests {
      * 所以登记下来，每个 tick 把被取消的重新强制加载。
      */
     static void keepTicking(GameTestHelper helper) {
+        if (FIXTURES.putIfAbsent(helper.absolutePos(BlockPos.ZERO), helper.getBounds()) != null) return;
         ServerLevel level = helper.getLevel();
         BlockPos a = helper.absolutePos(new BlockPos(-4, 0, -4)), b = helper.absolutePos(new BlockPos(12, 0, 12));
         int x0 = Math.min(a.getX(), b.getX()) >> 4, x1 = Math.max(a.getX(), b.getX()) >> 4;
@@ -89,40 +90,79 @@ public final class MultiblockGameTests {
         }
     }
 
+    // The test server leaves structures in place. Stop their PLCs on completion so a passing test
+    // cannot alter the load or the inputs of a slower test still sharing this level.
+    private static final java.util.Map<BlockPos, net.minecraft.world.phys.AABB> FIXTURES = new java.util.HashMap<>();
+    private static final java.util.Set<BlockPos> RUNNING = new java.util.HashSet<>();
+
+    private static void stopFixture(ServerLevel level, net.minecraft.world.phys.AABB box) {
+        for (int x = (int) Math.floor(box.minX) >> 4; x <= (int) Math.floor(box.maxX) >> 4; x++) {
+            for (int z = (int) Math.floor(box.minZ) >> 4; z <= (int) Math.floor(box.maxZ) >> 4; z++) {
+                var chunk = level.getChunkSource().getChunkNow(x, z);
+                if (chunk == null) continue;
+                for (var be : chunk.getBlockEntities().values()) {
+                    if (be instanceof io.github.muxue1230.mi.machines.control.plc.PlcBlock.PlcBlockEntity plc
+                            && box.contains(plc.getBlockPos().getCenter())) plc.setRunning(false);
+                }
+            }
+        }
+    }
+
+    @net.minecraft.gametest.framework.AfterBatch(batch = "defaultBatch")
+    public static void releaseFixtures(ServerLevel level) {
+        FIXTURES.values().forEach(box -> stopFixture(level, box));
+        FIXTURES.clear();
+        KEEP_FORCED.clear();
+    }
+
+    @net.minecraft.gametest.framework.AfterBatch(batch = "plc_profiles")
+    public static void releaseProfileFixtures(ServerLevel level) {
+        releaseFixtures(level);
+    }
+
     private static long watchdogTicks;
     private static int watchdogReports;
 
-    /** Vanilla starts the timeout only after every intersecting chunk is entity-ticking.
-     * Check the same bounds before setup, including the far edge of rotated test structures. */
-    private static void watchdog(ServerLevel level) {
-        if (++watchdogTicks % 100 != 0) return;
+    // The headless runner has no public accessor for active tests, including tests still waiting
+    // for chunks (their vanilla timeout only starts after every chunk reaches entity ticking).
+    private static final java.util.Collection<?> TESTS = tests();
+
+    private static java.util.Collection<?> tests() {
         try {
             var ticker = net.minecraft.gametest.framework.GameTestTicker.SINGLETON;
-            for (var f : ticker.getClass().getDeclaredFields()) {
-                if (!java.util.Collection.class.isAssignableFrom(f.getType())) continue;
-                f.setAccessible(true);
-                for (var o : (java.util.Collection<?>) f.get(ticker)) {
-                    if (!(o instanceof net.minecraft.gametest.framework.GameTestInfo info)
-                            || info.getLevel() != level || info.isDone() || info.hasStarted()
-                            || info.getStructureBlockPos() == null) continue;
-                    var box = net.minecraft.gametest.framework.StructureUtils
-                            .getStructureBoundingBox(info.getStructureBlockEntity());
-                    box.intersectingChunks().forEach(chunk -> {
-                        if (level.isPositionEntityTicking(chunk.getWorldPosition())) return;
-                        if (watchdogReports++ < 10) {
-                            System.out.println("[MI gametest] Waiting for " + info.getTestName() + " in " + chunk);
-                        }
-                        if (level.getForcedChunks().contains(chunk.toLong())) {
-                            // A previous batch may have removed the ticket while the flag remained set.
-                            level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.FORCED, chunk, 2, chunk);
-                        } else level.setChunkForced(chunk.x, chunk.z, true);
-                        KEEP_FORCED.add(chunk.toLong());
-                    });
-                }
-            }
+            var field = ticker.getClass().getDeclaredField("testInfos");
+            field.setAccessible(true);
+            return (java.util.Collection<?>) field.get(ticker);
         } catch (ReflectiveOperationException failure) {
-            throw new IllegalStateException("Cannot inspect waiting game tests", failure);
+            throw new IllegalStateException("Cannot inspect game tests", failure);
         }
+    }
+
+    private static void watchdog(ServerLevel level) {
+        boolean checkChunks = ++watchdogTicks % 100 == 0;
+        RUNNING.clear();
+        for (var entry : TESTS) {
+            if (!(entry instanceof net.minecraft.gametest.framework.GameTestInfo info)
+                    || info.getLevel() != level || info.isDone() || info.getStructureBlockPos() == null) continue;
+            RUNNING.add(info.getStructureBlockPos());
+            if (!checkChunks || info.hasStarted()) continue;
+            var box = net.minecraft.gametest.framework.StructureUtils.getStructureBoundingBox(info.getStructureBlockEntity());
+            box.intersectingChunks().forEach(chunk -> {
+                if (level.isPositionEntityTicking(chunk.getWorldPosition())) return;
+                if (watchdogReports++ < 10) {
+                    System.out.println("[MI gametest] Waiting for " + info.getTestName() + " in " + chunk);
+                }
+                if (level.getForcedChunks().contains(chunk.toLong())) {
+                    level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.FORCED, chunk, 2, chunk);
+                } else level.setChunkForced(chunk.x, chunk.z, true);
+                KEEP_FORCED.add(chunk.toLong());
+            });
+        }
+        FIXTURES.entrySet().removeIf(entry -> {
+            if (RUNNING.contains(entry.getKey())) return false;
+            stopFixture(level, entry.getValue());
+            return true;
+        });
     }
 
     /** 这个区块是否被测试自己常驻着（不是被被测的方块常驻）。 */
