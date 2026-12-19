@@ -1,7 +1,9 @@
 package io.github.muxue1230.mi.machines.control.plc;
 
-import io.github.muxue1230.mi.machines.control.plc.PlcLexer.Kind;
-import io.github.muxue1230.mi.machines.control.plc.PlcLexer.Token;
+import io.github.muxue1230.mi.plc.frontend.PlcLexer;
+import io.github.muxue1230.mi.plc.frontend.PlcLexer.Kind;
+import io.github.muxue1230.mi.plc.frontend.PlcLexer.Token;
+import io.github.muxue1230.mi.plc.frontend.SyntaxException;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -493,8 +495,12 @@ public final class PlcProgram {
                 try {
                     line(i + 1, line);
                 } catch (IllegalArgumentException e) {
-                    if (!defsOnly) errors.add(new Error(i + 1, e.getMessage()));
-                    else errors.add(new Error(i + 1, "[lib] " + e.getMessage()));
+                    String message = e.getMessage();
+                    if (e instanceof SyntaxException syntax) {
+                        var d = syntax.diagnostic();
+                        message = io.github.muxue1230.mi.core.gui.MiText.key(d.code(), d.arguments().toArray());
+                    }
+                    errors.add(new Error(i + 1, defsOnly ? "[lib] " + message : message));
                 }
             }
             if (activeDef != null) {
@@ -512,7 +518,7 @@ public final class PlcProgram {
         final java.util.ArrayDeque<Frame> blocks = new java.util.ArrayDeque<>();
 
         void line(int no, String line) {
-            Parser p = new Parser(PlcLexer.lex(line), this);
+            Parser p = new Parser(PlcLexer.lex("", no, line), this);
             Token t = p.peek();
             if (inVarBlock) {
                 parseVarDecls(p);

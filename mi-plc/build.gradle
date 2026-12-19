@@ -1,0 +1,20 @@
+// 装载离线工具时只需要 mi-api 的纯 Java 类型，禁止引入它的游戏依赖。
+dependencies {
+    api(project(':mi-api')) { transitive = false }
+}
+
+// 同时检查编译和运行依赖，防止宿主模块或加载器经其他项目传入。
+tasks.register('checkPlcClasspath') {
+    dependsOn ':mi-api:jar'
+    doLast {
+        def apiProject = project(':mi-api')
+        def apiJar = apiProject.tasks.named('jar').get().archiveFile.get().asFile
+        def allowed = apiProject.sourceSets.main.output.classesDirs.files + apiJar
+        [configurations.compileClasspath, configurations.runtimeClasspath].each { cp ->
+            if (cp.files.empty || !allowed.containsAll(cp.files)) {
+                throw new GradleException("mi-plc ${cp.name} must contain only mi-api: ${cp.files}")
+            }
+        }
+    }
+}
+tasks.named('test') { dependsOn 'checkPlcClasspath' }

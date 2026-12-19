@@ -4,7 +4,7 @@ plugins {
 
 subprojects {
     apply plugin: 'java-library'
-    apply plugin: 'net.neoforged.moddev'
+    if (project.name != 'mi-plc') apply plugin: 'net.neoforged.moddev'
 
     group = project.mod_group_id
     version = project.mod_version
@@ -36,7 +36,7 @@ subprojects {
     }
 
     // 通用模块：只编译原版 Minecraft（Mojmap + Parchment），不含任何加载器代码
-    if (project.name != 'mi-neoforge') {
+    if (project.name != 'mi-neoforge' && project.name != 'mi-plc') {
         neoForge {
             neoFormVersion = project.neoform_version
             parchment {

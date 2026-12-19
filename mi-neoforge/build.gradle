@@ -1,6 +1,6 @@
 // mi-neoforge：NeoForge 平台实现 + 模组入口 + 打包。最终发布的 jar 由本项目产出，包含全部通用模块的类和资源。
 
-def commonProjects = [':mi-api', ':mi-platform', ':mi-core', ':mi-material', ':mi-multiblock',
+def commonProjects = [':mi-api', ':mi-plc', ':mi-platform', ':mi-core', ':mi-material', ':mi-multiblock',
                       ':mi-process', ':mi-energy', ':mi-logistics', ':mi-machines']
 
 base {

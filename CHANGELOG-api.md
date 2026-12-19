@@ -3,6 +3,10 @@
 版本按 semver，以 `MiConstants.API_VERSION` 为准，独立于模组版本。1.0 之前次版本号可以有破坏性变更，在这里单列。
 新接口统一标 `@ApiStatus.Experimental`，评审冻结后去掉；准备移除的标 `@Deprecated(forRemoval = true)` 并至少保留一个次版本。实现包（`mi-core`、`mi-logistics` 等）不承诺兼容。
 
+## 0.8.0（开发中）
+
+新增实验性 `plc.PlcDiagnostic`。离线编译器和游戏共享诊断码、来源、行列及文本参数，无需加载游戏类型。原有 PLC 扩展注册接口保持兼容。
+
 ## 0.7.0（2026-12-15）
 
 无破坏性变更，只有新增。

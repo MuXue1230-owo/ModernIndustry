@@ -25,7 +25,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        module: [mi-core, mi-material, mi-multiblock, mi-process, mi-energy, mi-logistics, mi-machines]
+        module: [mi-plc, mi-core, mi-material, mi-multiblock, mi-process, mi-energy, mi-logistics, mi-machines]
     steps:
       # 本仓库是 SHA-256 对象格式，actions/checkout 只建 SHA-1 仓库、取不到提交，所以手动浅取。
       - name: Checkout (SHA-256)

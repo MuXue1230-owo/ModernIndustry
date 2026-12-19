@@ -12,8 +12,9 @@ plugins {
 rootProject.name = 'modern-industry'
 
 // 依赖方向（见主规格 7.1）：api ← platform ← core ← {material, multiblock} ← process / energy / logistics ← machines ← neoforge
-// 除 mi-neoforge 外，全部子项目只编译原版 Minecraft（MDG Vanilla 模式），不接触任何加载器 API，二期移植 Fabric 时可直接复用。
+// mi-plc 只用 Java 21 和 mi-api 的纯 Java 类型。其他通用模块使用 MDG Vanilla。
 include 'mi-api'
+include 'mi-plc'
 include 'mi-platform'
 include 'mi-core'
 include 'mi-material'

@@ -1,19 +1,19 @@
-package io.github.muxue1230.mi.machines.control.plc;
+package io.github.muxue1230.mi.plc.frontend;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
 /** PLC 程序的词法分析：一行一行切成记号。 */
-final class PlcLexer {
-    enum Kind { NUM, ID, STR, SYM, END }
+public final class PlcLexer {
+    public enum Kind { NUM, ID, STR, SYM, END }
 
-    record Token(Kind kind, String text, double num, int col) {
-        boolean is(String s) {
+    public record Token(Kind kind, String text, double num, int col) {
+        public boolean is(String s) {
             return (kind == Kind.SYM || kind == Kind.ID) && text.equalsIgnoreCase(s);
         }
 
-        boolean sym(String s) {
+        public boolean sym(String s) {
             return kind == Kind.SYM && text.equals(s);
         }
 
@@ -25,7 +25,11 @@ final class PlcLexer {
 
     private PlcLexer() {}
 
-    static List<Token> lex(String line) {
+    public static List<Token> lex(String line) {
+        return lex("", 1, line);
+    }
+
+    public static List<Token> lex(String source, int lineNumber, String line) {
         List<Token> out = new ArrayList<>();
         int i = 0, n = line.length();
         while (i < n) {
@@ -38,7 +42,12 @@ final class PlcLexer {
             if (Character.isDigit(c) || (c == '.' && i + 1 < n && Character.isDigit(line.charAt(i + 1)))) {
                 while (i < n && (Character.isDigit(line.charAt(i)) || line.charAt(i) == '_'
                         || line.charAt(i) == '.' && !(i + 1 < n && line.charAt(i + 1) == '.'))) i++;
-                double v = Double.parseDouble(line.substring(start, i).replace("_", ""));
+                double v;
+                try {
+                    v = Double.parseDouble(line.substring(start, i).replace("_", ""));
+                } catch (NumberFormatException e) {
+                    throw new SyntaxException(source, lineNumber, start + 1, "mi.error.expected_number", line.substring(start, i));
+                }
                 // 时间字面量：500ms、5s、2m、1h → 秒
                 int j = i;
                 while (j < n && Character.isLetter(line.charAt(j))) j++;
@@ -50,7 +59,7 @@ final class PlcLexer {
                     case "h" -> { v *= 3600; i = j; }
                     case "t", "tick", "ticks" -> { v /= 20; i = j; }
                     case "" -> {}
-                    default -> throw new IllegalArgumentException(io.github.muxue1230.mi.core.gui.MiText.key("mi.error.unknown_unit", line.substring(start, j)));
+                    default -> throw new SyntaxException(source, lineNumber, start + 1, "mi.error.unknown_unit", line.substring(start, j));
                 }
                 out.add(new Token(Kind.NUM, line.substring(start, i), v, start));
                 continue;
@@ -62,7 +71,7 @@ final class PlcLexer {
             }
             if (c == '"' || c == '\'') {
                 int j = line.indexOf(c, i + 1);
-                if (j < 0) throw new IllegalArgumentException(io.github.muxue1230.mi.core.gui.MiText.key("mi.error.unclosed_string"));
+                if (j < 0) throw new SyntaxException(source, lineNumber, start + 1, "mi.error.unclosed_string");
                 out.add(new Token(Kind.STR, line.substring(i + 1, j), 0, start));
                 i = j + 1;
                 continue;
@@ -103,7 +112,7 @@ final class PlcLexer {
                 i++;
                 continue;
             }
-            throw new IllegalArgumentException(io.github.muxue1230.mi.core.gui.MiText.key("mi.error.unknown_char", c));
+            throw new SyntaxException(source, lineNumber, start + 1, "mi.error.unknown_char", c);
         }
         out.add(new Token(Kind.END, "", 0, n));
         return out;
