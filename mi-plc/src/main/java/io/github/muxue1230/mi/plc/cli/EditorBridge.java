@@ -24,6 +24,17 @@ final class EditorBridge {
     private final Map<Path, String> overlays = new HashMap<>();
     private String source;
 
+    /** A separate, one-shot CLI process for an explicit editor command. The Windows launcher can
+     * convert arguments through the active ANSI code page before Java even sees main(String[]). */
+    static String[] command(InputStream input) throws IOException {
+        byte[] bytes = input.readNBytes(MAX_FRAME + 1);
+        if (bytes.length > MAX_FRAME) throw new IOException("Editor command too large");
+        String[] args = UTF_8.newDecoder().decode(ByteBuffer.wrap(bytes)).toString().split("\0", -1);
+        if (args.length < 2 || !Set.of("check", "build", "simulate", "test", "asm", "disasm").contains(args[0]))
+            throw new IOException("Invalid editor command");
+        return args;
+    }
+
     static void serve(InputStream input, OutputStream output) throws IOException {
         var in = new DataInputStream(new BufferedInputStream(input));
         var out = new DataOutputStream(output);

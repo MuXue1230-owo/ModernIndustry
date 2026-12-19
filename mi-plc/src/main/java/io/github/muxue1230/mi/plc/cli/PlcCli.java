@@ -66,6 +66,7 @@ public final class PlcCli {
             EditorBridge.serve(System.in, System.out);
             return;
         }
+        if (args.length == 1 && args[0].equals("editor-run")) args = EditorBridge.command(System.in);
         // Keep redirected diagnostics and migration reports readable on non-UTF-8 Windows hosts.
         boolean redirected = System.console() == null;
         int rc = run(args, redirected ? new PrintStream(System.out, true, UTF_8) : System.out,

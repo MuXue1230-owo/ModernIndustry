@@ -29,6 +29,14 @@ class EditorBridgeTest {
         return new String(stream.readNBytes(stream.readInt()), UTF_8).split("\0", -1);
     }
 
+    @Test void explicitCommandsCarryUnicodePathsAndPointNamesAndCannotSelectMigration() throws IOException {
+        String[] args = {"test", "控制 台/泵.c", "--input", "液位=1", "--expect", "泵.RUN=1"};
+        assertArrayEquals(args, EditorBridge.command(new ByteArrayInputStream(String.join("\0", args).getBytes(UTF_8))));
+        assertThrows(IOException.class, () -> EditorBridge.command(new ByteArrayInputStream("migrate\0world".getBytes(UTF_8))));
+        assertThrows(IOException.class, () -> EditorBridge.command(new ByteArrayInputStream(new byte[] {(byte) 0xff})));
+        assertThrows(IOException.class, () -> EditorBridge.command(new ByteArrayInputStream(new byte[1048577])));
+    }
+
     @Test void usesTheMatchingModuleOverlayForEachArchitectureInAFatImage() throws IOException {
         var requests = new ByteArrayOutputStream();
         var replies = new ByteArrayOutputStream();
