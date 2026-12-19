@@ -71,12 +71,26 @@ final class CiscBackend extends AssemblyBackend {
         return address((Slot) v, offset);
     }
 
+    private int frameStore = -1;
+    private Slot saved;
+
+    private boolean holds(Value v) {
+        return position() == frameStore && v.equals(saved);
+    }
+
+    private void word(String reg, String operand) {
+        // XOR clears the arithmetic flags, but preserves RLO. Never use it inside an ADD/ADC pair.
+        if (operand.equals("0")) line("XOR " + reg + ", " + reg);
+        else line("MOV " + reg + ", " + operand);
+    }
+
     private void load(Value v) {
+        if (holds(v)) return;
         if (v instanceof Slot s && s.bytes() < 4) {
             readSmall(address(s, 0), s.bytes() == 2 && !narrow ? address(s, 1) : null, s.bytes(), s.unsigned() || s.type() == BOOL);
         } else {
-            line("MOV " + ax + ", " + part(v, 0));
-            if (narrow) line("MOV DX, " + part(v, 2));
+            word(ax, part(v, 0));
+            if (narrow) word(dx, part(v, 2));
         }
     }
 
@@ -84,6 +98,10 @@ final class CiscBackend extends AssemblyBackend {
         line("MOV " + address(s, 0) + ", " + (s.bytes() < target.bits() / 8 ? "AL" : ax));
         if (!narrow && s.bytes() == 2) line("MOV " + address(s, 1) + ", AH");
         if (narrow && s.bytes() == 4) line("MOV " + address(s, 2) + ", DX");
+        if (s.space() == Space.FRAME && s.bytes() == 4) {
+            saved = s;
+            frameStore = position();
+        }
     }
 
     private void readSmall(String memory, String highByte, int width, boolean unsigned) {
@@ -192,9 +210,9 @@ final class CiscBackend extends AssemblyBackend {
     }
 
     private void predicate(String condition) {
-        line("SETCC " + condition);
-        line("MOV " + ax + ", 0");
-        if (narrow) line("MOV DX, 0");
+        if (condition != null) line("SETCC " + condition);
+        word(ax, "0");
+        if (narrow) word(dx, "0");
         line("RLO.ST AL");
     }
 
@@ -279,8 +297,20 @@ final class CiscBackend extends AssemblyBackend {
     }
 
     private void software(String symbol, Value a, Value b) {
-        if (b != null) push(b);
-        push(a);
+        if (b != null && holds(a) && (!(b instanceof Slot s) || s.bytes() == 4)) {
+            // DX:AX already holds the left operand. Build the right operand on the stack via CX.
+            if (narrow) {
+                word(cx, part(b, 2));
+                line("PUSH CX");
+            }
+            word(cx, part(b, 0));
+            line("PUSH " + cx);
+            if (narrow) line("PUSH DX");
+            line("PUSH " + ax);
+        } else {
+            if (b != null) push(b);
+            push(a);
+        }
         line("CALL " + symbol);
         line("POP " + ax);
         if (narrow) line("POP DX");
@@ -305,7 +335,14 @@ final class CiscBackend extends AssemblyBackend {
         }
     }
 
-    private void compare(Compute op, boolean real) {
+    /** A narrow two-word comparison leaves its result in the RLO. Other cases leave flags. */
+    private String compare(Compute op) {
+        boolean real = op.a().type() == REAL;
+        if (op.op() == TRUTH || op.op() == NOT) {
+            load(op.a());
+            zero(real);
+            return op.op() == NOT ? "E" : "NE";
+        }
         String type = switch (op.op()) {
             case EQ -> "E"; case NE -> "NE";
             case LT -> "L"; case LE -> "LE"; case GT -> "G"; case GE -> "GE";
@@ -313,14 +350,12 @@ final class CiscBackend extends AssemblyBackend {
         };
         if (real) {
             math(op, SoftFloat.Op.FCMP);
-            predicate(type);
-            return;
+            return type;
         }
         load(op.a());
         if (!narrow) {
             line("CMP EAX, " + part(op.b(), 0));
-            predicate(type);
-            return;
+            return type;
         }
         // Compare high halves as signed, then low halves as unsigned if equal.
         String done = fresh();
@@ -333,9 +368,22 @@ final class CiscBackend extends AssemblyBackend {
             default -> type;
         });
         mark(done);
-        line("MOV AX, 0");
-        line("MOV DX, 0");
-        line("RLO.ST AL");
+        return null;
+    }
+
+    @Override void test(Compute op, boolean when, String destination) {
+        String cond = compare(op);
+        if (cond == null) {
+            line((when ? "JR " : "JNR ") + destination);
+            return;
+        }
+        if (!when) cond = switch (cond) {
+            case "E" -> "NE"; case "NE" -> "E";
+            case "L" -> "GE"; case "GE" -> "L";
+            case "G" -> "LE"; case "LE" -> "G";
+            default -> throw new AssertionError(cond);
+        };
+        line("J" + cond + " " + destination);
     }
 
     private void product(Compute op) {
@@ -360,18 +408,13 @@ final class CiscBackend extends AssemblyBackend {
         boolean real = op.a().type() == REAL;
         switch (op.op()) {
             case MOVE -> load(op.a());
-            case TRUTH, NOT -> {
-                load(op.a());
-                zero(real);
-                predicate(op.op() == NOT ? "E" : "NE");
-            }
+            case TRUTH, NOT, LT, LE, GT, GE, EQ, NE -> predicate(compare(op));
             case AND, OR, XOR -> {
                 load(op.a());
                 String dest = op.b() instanceof Slot s && s.bytes() == 1 ? "AL" : ax;
                 line(op.op().name() + " " + dest + ", " + part(op.b(), 0));
                 if (narrow && op.dst().type() != BOOL) line(op.op().name() + " DX, " + part(op.b(), 2));
             }
-            case LT, LE, GT, GE, EQ, NE -> compare(op, real);
             case NEG, ABS -> {
                 load(op.a());
                 if (real) {

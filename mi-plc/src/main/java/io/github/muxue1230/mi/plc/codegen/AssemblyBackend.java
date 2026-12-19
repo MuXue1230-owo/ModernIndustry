@@ -46,6 +46,7 @@ abstract class AssemblyBackend {
     abstract void enter(Routine routine, int bytes);
     abstract void leave(Routine routine);
     abstract void compute(Compute op);
+    abstract void test(Compute op, boolean when, String destination);
     abstract void indexed(Array array, Value index, Slot destination, Value source);
     abstract void industrial(Industrial op);
     abstract void invoke(Invoke call, String label);
@@ -63,6 +64,9 @@ abstract class AssemblyBackend {
         positions.add(origin);
         for (int i = line.indexOf('\n'); i >= 0; i = line.indexOf('\n', i + 1)) positions.add(origin);
     }
+
+    // A new instruction, label or scheduling gate ends adjacent register forwarding.
+    final int position() { return positions.size(); }
 
     final String fresh() { return "aux_" + sequence++; }
     final void mark(String name) { line(name + ":"); }
@@ -92,7 +96,7 @@ abstract class AssemblyBackend {
             if (symbol.global() && symbol.segment() == ObjectFile.Segment.TEXT)
                 symbols.putIfAbsent(symbol.name(), symbol.name());
         }
-        for (var r : ir.routines()) routine(r);
+        for (var r : ir.routines()) routine(r, modules.isEmpty());
         data(ir);
         String source = assembly.toString(), unit = "generated." + target.isa().sourceExtension;
         var object = Assembler.assemble(target, unit, source);
@@ -139,7 +143,7 @@ abstract class AssemblyBackend {
         return new NativeProgram(program, source, layout, ir);
     }
 
-    private void routine(Routine r) {
+    private void routine(Routine r, boolean closed) {
         ++scope;
         origin = r.code().isEmpty() ? Span.UNKNOWN : r.code().getFirst().at();
         export(symbols.get(r.name()));
@@ -152,12 +156,30 @@ abstract class AssemblyBackend {
         stack = Math.max(stack, bytes + 128);
         if (stack > Region.LOW_RAM.size()) throw issue("codegen.stack", r.name());
         enter(r, bytes);
-        for (Line row : r.code()) {
+        var last = closed ? FrameLiveness.lastConsumers(r) : new java.util.BitSet();
+        for (int i = 0; i < r.code().size(); i++) {
+            Line row = r.code().get(i);
             origin = row.at();
+            if (last.get(i + 1) && row.instruction() instanceof Compute op) {
+                var next = r.code().get(i + 1).instruction();
+                if (next instanceof Compute move) {
+                    compute(new Compute(op.op(), move.dst(), op.a(), op.b()));
+                    i++;
+                    continue;
+                }
+                if (next instanceof Branch br && switch (op.op()) {
+                    case LT, LE, GT, GE, EQ, NE, TRUTH, NOT -> true;
+                    default -> false;
+                }) {
+                    test(op, br.when(), label(br.target()));
+                    i++;
+                    continue;
+                }
+            }
             switch (row.instruction()) {
                 case Compute op -> compute(op);
                 case Address a -> address(a);
-                case Indirect i -> indirect(i);
+                case Indirect memory -> indirect(memory);
                 case Bounds b -> bounds(b);
                 case Load load -> access(load.array(), load.index(), load.dst(), null);
                 case Store store -> access(store.array(), store.index(), null, store.value());

@@ -88,7 +88,12 @@ final class RiscBackend extends AssemblyBackend {
         return "[R12]";
     }
 
+    private int frameStore = -1;
+    private Slot saved;
+    private String savedRegister;
+
     private void load(String reg, Value value) {
+        if (position() == frameStore && reg.equals(savedRegister) && value.equals(saved)) return;
         if (value instanceof Literal l) line("MOV " + reg + ", " + (l.bits() == 0 ? "R7" : "#" + l.bits()));
         else {
             Slot slot = (Slot) value;
@@ -98,6 +103,11 @@ final class RiscBackend extends AssemblyBackend {
 
     private void store(Slot slot, String reg) {
         line(write(slot.bytes()) + reg + ", " + address(slot));
+        if (slot.space() == Space.FRAME && slot.bytes() == 4) {
+            frameStore = position();
+            saved = slot;
+            savedRegister = reg;
+        }
     }
 
     private static String read(int width, boolean unsigned) {
@@ -321,17 +331,50 @@ final class RiscBackend extends AssemblyBackend {
         line("MOVW." + condition + " R0, #1");
     }
 
-    @Override void compute(Compute op) {
+    private String comparison(Compute op) {
         boolean real = op.a().type() == REAL;
+        if (op.op() == TRUTH || op.op() == NOT) {
+            line("MOV.S R0, R0" + (real ? ", LSL #1" : ""));
+            return op.op() == NOT ? "EQ" : "NE";
+        }
+        if (real) floating(SoftFloat.Op.FCMP);
+        else if (target.bits() == 32) line("CMP R0, R1");
+        else {
+            line("BL mi_cmp32");
+            line("MOV.S R0, R0");
+        }
+        boolean signOnly = real || target.bits() != 32;
+        return switch (op.op()) {
+            case EQ, NE -> op.op().name();
+            case LT, GT -> signOnly ? "MI" : "LT";
+            default -> signOnly ? "PL" : "GE";
+        };
+    }
+
+    @Override void test(Compute op, boolean when, String destination) {
+        operands(op);
+        String condition = comparison(op);
+        if (!when) condition = switch (condition) {
+            case "EQ" -> "NE"; case "NE" -> "EQ";
+            case "MI" -> "PL"; case "PL" -> "MI";
+            case "LT" -> "GE"; case "GE" -> "LT";
+            default -> throw new AssertionError(condition);
+        };
+        line("B" + condition + " " + destination);
+    }
+
+    private void operands(Compute op) {
         boolean reverse = op.op() == GT || op.op() == LE;
         load("R0", reverse ? op.b() : op.a());
         if (op.b() != null) load("R1", reverse ? op.a() : op.b());
+    }
+
+    @Override void compute(Compute op) {
+        boolean real = op.a().type() == REAL;
+        operands(op);
         switch (op.op()) {
             case MOVE -> { }
-            case TRUTH, NOT -> {
-                line("MOV.S R0, R0" + (real ? ", LSL #1" : ""));
-                predicate(op.op() == NOT ? "EQ" : "NE");
-            }
+            case TRUTH, NOT, LT, LE, GT, GE, EQ, NE -> predicate(comparison(op));
             case AND, OR, XOR -> logic(op);
             case SHL, SHR, SAR -> shift(op);
             case ADD, SUB, MUL, DIV, MOD, UDIV, UMOD -> {
@@ -364,20 +407,6 @@ final class RiscBackend extends AssemblyBackend {
                     arithmetic(SUB);
                     if (op.op() == ABS) mark(done);
                 }
-            }
-            case LT, LE, GT, GE, EQ, NE -> {
-                if (real) floating(SoftFloat.Op.FCMP);
-                else if (target.bits() == 32) line("CMP R0, R1");
-                else {
-                    line("BL mi_cmp32");
-                    line("MOV.S R0, R0");
-                }
-                boolean signOnly = real || target.bits() != 32;
-                predicate(switch (op.op()) {
-                    case EQ, NE -> op.op().name();
-                    case LT, GT -> signOnly ? "MI" : "LT";
-                    default -> signOnly ? "PL" : "GE";
-                });
             }
             case TO_INT -> floating(SoftFloat.Op.F2I);
             case TO_REAL -> floating(SoftFloat.Op.I2F);

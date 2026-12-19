@@ -58,3 +58,13 @@ tasks.register('generatePlcIsa', JavaExec) {
     mainClass = 'io.github.muxue1230.mi.plc.isa.InstructionManual'
     args rootProject.file('docs/plc-asm.md').absolutePath
 }
+
+tasks.register('isaBenchmark', JavaExec) {
+    group = 'verification'
+    description = 'Measure the frozen M6 jobs on the native PLC. -PrequireIsaTargets enforces the IC-6 release criteria.'
+    dependsOn 'testClasses'
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'io.github.muxue1230.mi.plc.codegen.IsaBenchmark'
+    args layout.buildDirectory.dir('reports/isa').get().asFile.absolutePath
+    if (project.hasProperty('requireIsaTargets')) args '--require-targets'
+}

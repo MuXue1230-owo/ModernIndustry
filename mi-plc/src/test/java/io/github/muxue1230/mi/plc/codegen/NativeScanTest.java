@@ -81,7 +81,7 @@ class NativeScanTest {
             byte[] bytes = PlcToolchain.compile(model.hardware, ST, SUM).image();
             var uninterrupted = machine(model, bytes);
             var reloaded = machine(model, bytes);
-            int scans = 0, published = 0;
+            int scans = 0, published = 0, liveRestores = 0;
             do {
                 var in = Map.of("go", 1d);
                 var expected = scan(uninterrupted, in);
@@ -95,14 +95,19 @@ class NativeScanTest {
                     assertEquals(Map.of("pump.RUN", 1d), actual.outputs());
                     published++;
                 }
-                if (Set.of(1, 2, 5, 45, 320).contains(scans)) {
+                // Faster backends need fewer scans. Exercise actual suspended states instead of imposing
+                // a minimum execution cost on the code generator.
+                if (scans <= 5 || scans == 45 || scans == 320) {
+                    boolean suspended = reloaded.activeTasks() == 1;
+                    if (suspended) liveRestores++;
                     byte[] image = reloaded.save();
                     reloaded = machine(model, bytes);
                     reloaded.restore(image);
+                    assertEquals(suspended, reloaded.activeTasks() == 1);
                     assertArrayEquals(image, reloaded.save());
                 }
             } while (reloaded.activeTasks() != 0);
-            assertTrue(scans > 5);
+            assertTrue(liveRestores >= 3, model + " live task restores " + liveRestores);
             assertEquals(1, published);
             assertEquals(2_001_000, reloaded.symbol("总数"));
             assertEquals(1, reloaded.symbol("盘点.DONE"));

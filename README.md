@@ -4,7 +4,7 @@ Minecraft 1.21.1 · NeoForge 21.1.268 · Java 21 · Mojmap + Parchment 2024.11.1
 
 当前版本 0.4.0（更新记录见 [CHANGELOG.md](CHANGELOG.md)）。从徒手开局（手摇破碎台、砖砌熔炉）到钢铁、发电、有色冶金、机加工与自动装配、石化塑料，外加基础控制、物流和矿床世界生成。
 
-[玩家手册](docs/manual.md) · [English](docs/manual.en.md) · [设施与配方](docs/manual-reference.md) · [产线配比](docs/balance.md) · [PLC 编程与选型](docs/plc.md) · [模组兼容](docs/compat.md)
+[玩家手册](docs/manual.md) · [English](docs/manual.en.md) · [设施与配方](docs/manual-reference.md) · [产线配比](docs/balance.md) · [PLC 编程与选型](docs/plc.md) · [VS Code 插件](https://github.com/MuXue1230-owo/ModernIndustry-PLC-VSCode) · [模组兼容](docs/compat.md)
 
 ## 构建与运行
 

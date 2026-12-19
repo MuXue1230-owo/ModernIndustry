@@ -1,5 +1,14 @@
 # 更新记录 / Changelog
 
+## 尚未发布 / Unreleased
+
+- **升级前先停服并完整备份。** 旧 PLC 与基础控制器需要重新编译。用 [`world-check` 预检，在新目录迁移](mi-plc/README.md#升级旧世界)，逐项检查报告里的 `REVIEW`。核对库、绑定、ROM 容量、控制点单位与安全输出后再开机。回退须恢复原版模组和整个旧世界备份。
+- **控制器**　使用 RISC 或 CISC 固件，支持两种汇编和带 `miplcstd.h` 的 C。源码与可执行镜像分开保存。扫描用量单位改为周期，ROM、RAM 用量改为字节。[PLC 手册](docs/plc.md)介绍选型、保持存储、数据包头文件与[独立 VS Code 扩展](https://github.com/MuXue1230-owo/ModernIndustry-PLC-VSCode)。
+- **逆向研发**　实验台可免费试验原型，再用真实材料验证。成功与失败都消耗试验料，量产资料可重复使用。
+- **配置复制**　配置复制器和 Create 蓝图只传递设备设置。存货、能源、磨损和已烧录芯片不会跟随复制。
+
+**Before upgrading**, shut down and back up the complete world. Use the offline PLC tool to check the save and migrate to a new folder. Recompile legacy programs, review CPU targets, I/O bindings, units and safe outputs before restarting. To roll back, restore the previous mods and the complete original backup.
+
 ## 0.4.0（2026-12-17）
 
 Minecraft 1.21.1，NeoForge 21.1.268 及以上。`mi-api` 仍是 0.6.0（可从 0.3.x 直接升级）。全面补齐 1.21.1 NeoForge 科技生态兼容、产物统一、防搬动保护与兼容自动化测试。
