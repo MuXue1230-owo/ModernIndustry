@@ -18,7 +18,7 @@ public final class Loader {
 
     public record Boot(Firmware firmware, Hardware hardware, MemoryBus bus, int entry, int stackBottom,
                        int imageBytes, Metadata metadata) {
-        public Target target() { return bus.target(); }
+        public Target target() { return bus.configured(); }
         public int stackTop() { return LOW_RAM.end; }
     }
 

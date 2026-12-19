@@ -16,6 +16,11 @@ import static io.github.muxue1230.mi.plc.bus.Region.*;
 public final class MemoryBus {
     public enum Access { FETCH, READ, WRITE }
 
+    @FunctionalInterface
+    public interface Observer {
+        void transferred(int pc, Access access, int address, int width, int value);
+    }
+
     public static final class Fault extends RuntimeException {
         public final int pc;
         public final long address;
@@ -34,7 +39,8 @@ public final class MemoryBus {
     private record Segment(byte[] data, boolean writable, boolean executable) {}
     private record Register(int width, int waitCycles, IntSupplier read, IntConsumer write) {}
 
-    private final Target target;
+    private final Target configured;
+    private Target target;
     private final MemoryLayout layout;
     private final NavigableMap<Integer, Segment> memory = new TreeMap<>();
     private final Map<Integer, Register> registers = new HashMap<>();
@@ -42,9 +48,10 @@ public final class MemoryBus {
     private int addressLimit;
     private long transferCycles;
     private long waitCycles;
+    private Observer observer;
 
     public MemoryBus(Target target, MemoryLayout layout) {
-        this.target = Objects.requireNonNull(target);
+        this.configured = this.target = Objects.requireNonNull(target);
         this.layout = Objects.requireNonNull(layout);
         addressLimit = target.addressLimit();
         allocate(IVT, IVT.size(), false, false);
@@ -62,7 +69,19 @@ public final class MemoryBus {
     }
 
     public Target target() { return target; }
+    public Target configured() { return configured; }
     public MemoryLayout layout() { return layout; }
+    public int addressLimit() { return addressLimit; }
+    public void observe(Observer observer) { this.observer = observer; }
+
+    /** BIOS 从 Mode 0 升至所选 TEXT 的执行模式，不能超出该镜像声明的地址能力。 */
+    public void setCiscBits(int bits) {
+        if (configured.isa() != Target.Isa.CISC || bits > configured.bits()) {
+            throw new IllegalArgumentException("Invalid CR0 width " + bits);
+        }
+        target = new Target(Target.Isa.CISC, bits, configured.fpu());
+        addressLimit = target.addressLimit();
+    }
 
     /** 由执行器在解码前设置本条指令的起始 PC，用于故障报告。 */
     public void beginInstruction(int pc) {
@@ -156,6 +175,34 @@ public final class MemoryBus {
         segment(checkedAddress(address, bytes, access), bytes, access);
     }
 
+    /** 只复制普通内存，不触发寄存器、副作用、等待或计费。用于已提交边界的快照。 */
+    public byte[] snapshot(long address, int bytes) {
+        int a = checkedAddress(address, bytes, Access.READ);
+        var entry = segment(a, bytes, Access.READ);
+        int start = a - entry.getKey();
+        return java.util.Arrays.copyOfRange(entry.getValue().data, start, start + bytes);
+    }
+
+    /** 在 MMIO 读写或原子块提交前核对权限和总费用。不会调用设备回调。 */
+    public long estimate(long address, int width, Access access) {
+        if (access == Access.FETCH || !validWidth(width)) throw new IllegalArgumentException("Invalid data transfer");
+        int a = checkedAddress(address, width, access);
+        int wait = 0;
+        if (a >= SYS.base && a < EXT_1.end) wait = registerFor(a, width, access).waitCycles;
+        else segment(a, width, access);
+        return transfer(a, width) + wait;
+    }
+
+    /** 连续等宽普通内存传输的对齐余数保持不变。零元素不访问地址。 */
+    public long estimateBlock(long address, int width, long count, Access access) {
+        if (!validWidth(width) || count < 0 || count > Integer.MAX_VALUE / width || access == Access.FETCH) {
+            throw new Fault(pc, address, width, access);
+        }
+        if (count == 0) return 0;
+        checkBlock(address, (int) count * width, access);
+        return count * transfer((int) address, width);
+    }
+
     private Register registerFor(int address, int width, Access access) {
         Register reg = registers.get(address);
         if (reg == null || reg.width != width || (access == Access.WRITE ? reg.write == null : reg.read == null)) {
@@ -164,9 +211,14 @@ public final class MemoryBus {
         return reg;
     }
 
-    private void charge(int address, int width, int wait) {
-        transferCycles += Math.ceilDiv(width, target.busBytes()) + (address % width == 0 ? 0 : 1);
+    private long transfer(int address, int width) {
+        return Math.ceilDiv(width, target.busBytes()) + (address % width == 0 ? 0 : 1);
+    }
+
+    private void charge(int address, int width, int wait, Access access, int value) {
+        transferCycles += transfer(address, width);
         waitCycles += wait;
+        if (observer != null) observer.transferred(pc, access, address, width, value & mask(width));
     }
 
     public int read(long address, int width) {
@@ -175,12 +227,13 @@ public final class MemoryBus {
         if (a >= SYS.base && a < EXT_1.end) {
             Register reg = registerFor(a, width, Access.READ);
             int value = reg.read.getAsInt();
-            charge(a, width, reg.waitCycles);
+            charge(a, width, reg.waitCycles, Access.READ, value);
             return value & mask(width);
         }
         var entry = segment(a, width, Access.READ);
-        charge(a, width, 0);
-        return load(entry.getValue().data, a - entry.getKey(), width);
+        int value = load(entry.getValue().data, a - entry.getKey(), width);
+        charge(a, width, 0, Access.READ, value);
+        return value;
     }
 
     public void write(long address, int width, int value) {
@@ -189,14 +242,14 @@ public final class MemoryBus {
         if (a >= SYS.base && a < EXT_1.end) {
             Register reg = registerFor(a, width, Access.WRITE);
             reg.write.accept(value & mask(width));
-            charge(a, width, reg.waitCycles);
+            charge(a, width, reg.waitCycles, Access.WRITE, value);
             return;
         }
         var entry = segment(a, width, Access.WRITE);
         var data = entry.getValue().data;
         int offset = a - entry.getKey();
         for (int i = 0; i < width; i++) data[offset + i] = (byte) (value >>> (8 * i));
-        charge(a, width, 0);
+        charge(a, width, 0, Access.WRITE, value);
     }
 
     /** 取指费用由执行器在知道完整指令长度后统一计算。 */

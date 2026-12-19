@@ -1,0 +1,351 @@
+package io.github.muxue1230.mi.plc.cpu;
+
+import io.github.muxue1230.mi.plc.Target;
+import io.github.muxue1230.mi.plc.bus.MemoryBus;
+import io.github.muxue1230.mi.plc.cisc.CiscInstruction;
+import io.github.muxue1230.mi.plc.image.Loader;
+import io.github.muxue1230.mi.plc.isa.EncodingException;
+import io.github.muxue1230.mi.plc.isa.InstructionSpec;
+import io.github.muxue1230.mi.plc.peripheral.InterruptController;
+import io.github.muxue1230.mi.plc.risc.RiscWord;
+
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
+import java.util.Objects;
+import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
+import java.util.function.LongConsumer;
+import java.util.function.IntConsumer;
+
+import static io.github.muxue1230.mi.plc.bus.MemoryBus.Access.*;
+import static io.github.muxue1230.mi.plc.cpu.Arithmetic.*;
+import static io.github.muxue1230.mi.plc.cpu.CpuFault.Code.*;
+
+/** Tier-0 指令边界、预算、异常及单层 IRQ。每个实例独占一块已完成 POST 的总线。 */
+public final class Processor {
+    public enum Status { RUNNING, WAITING, HALTED, FAULTED }
+
+    public record Step(int pc, int nextPc, int opcode, int length, boolean executed, int interrupt,
+                       Cycles cycles, Status status, CpuFault fault) {}
+
+    public record Request(int instance, int command, long sequence, long scan, int arg0, int arg1) {}
+
+    @FunctionalInterface
+    public interface Schedule {
+        long execute(InstructionSpec op, int bits, boolean taken, boolean memory, long count);
+    }
+
+    @FunctionalInterface
+    public interface Services {
+        void invoke(Processor cpu, int number);
+    }
+
+    private record Frame(int pc, int flags) {}
+    public static final Schedule STANDARD = (op, bits, taken, memory, n) -> op.fee().cycles(bits, taken, memory, n);
+
+    final Loader.Boot boot;
+    final MemoryBus bus;
+    final int[] r;
+    final boolean risc;
+    final int sp;
+    private final InterruptController irq = new InterruptController();
+    private Schedule schedule = STANDARD;
+    private Services services = (cpu, number) -> { throw new CpuFault.Stop(FAULT_TRAP, -1, number); };
+    private LongConsumer advance = ignored -> {};
+    private IntConsumer probes = ignored -> {};
+    private Consumer<Step> observer;
+    private BooleanSupplier cancelled = () -> false;
+    private Frame frame;
+    private boolean checkpoint = true;
+    private long ticks;
+    private long scan, sequence;
+    private int dtMs = 50;
+    private Request request;
+    private int depth;
+    private int lowestSp;
+    private long budget, fetch, execution, extension;
+    private boolean executed;
+    private int opcode, length;
+    private CpuFault fault;
+    Status status = Status.RUNNING;
+    int flags, pc, next;
+
+    public Processor(Loader.Boot boot) {
+        this.boot = Objects.requireNonNull(boot);
+        bus = boot.bus();
+        risc = boot.target().isa() == Target.Isa.RISC;
+        r = new int[risc ? 16 : 8];
+        sp = risc ? 13 : 4;
+        r[sp] = lowestSp = boot.stackTop();
+        pc = boot.entry();
+        irq.attach(bus);
+    }
+
+    public Loader.Boot boot() { return boot; }
+    public MemoryBus bus() { return bus; }
+    public InterruptController interrupts() { return irq; }
+    public Status status() { return status; }
+    public CpuFault fault() { return fault; }
+    public int pc() { return pc; }
+    public int flags() { return flags; }
+    public boolean negative() { return flag(N); }
+    public boolean zero() { return flag(Z); }
+    public boolean carry() { return flag(C); }
+    public boolean overflow() { return flag(V); }
+    public boolean parity() { return flag(P); }
+    public boolean rlo() { return flag(RLO); }
+    public boolean inHandler() { return frame != null; }
+    public long ticks() { return ticks; }
+    public long scan() { return scan; }
+    public int dtMs() { return dtMs; }
+    public Request request() { return request; }
+    public int callDepth() { return depth; }
+    public int stackUsed() { return boot.stackTop() - lowestSp; }
+    public int bits() { return bus.target().bits(); }
+    public int register(int index) { return risc && index == 15 ? pc : r[index]; }
+
+    public int[] registers() {
+        int[] result = r.clone();
+        if (risc) result[15] = pc;
+        return result;
+    }
+
+    public void schedule(Schedule schedule) { this.schedule = Objects.requireNonNull(schedule); }
+    public void services(Services services) { this.services = Objects.requireNonNull(services); }
+    public void clock(LongConsumer advance) { this.advance = Objects.requireNonNull(advance); }
+    public void probes(IntConsumer probes) { this.probes = Objects.requireNonNull(probes); }
+    void probe(int id) { probes.accept(id); }
+    public void observe(Consumer<Step> observer) { this.observer = observer; }
+    public void cancellation(BooleanSupplier cancelled) { this.cancelled = Objects.requireNonNull(cancelled); }
+
+    public void setRegister(int index, int value) {
+        if (risc && index == 15) throw new IllegalArgumentException("Use startAt for the instruction pointer");
+        write(index, value);
+    }
+
+    public void installVector(int vector, int address) {
+        if (vector < 0 || vector > 15) throw new IllegalArgumentException("Invalid vector");
+        checkPc(address);
+        bus.initialize(vector * 4, ByteBuffer.allocate(4).order(ByteOrder.LITTLE_ENDIAN).putInt(address).array());
+    }
+
+    public void startAt(int address) {
+        if (status == Status.FAULTED || frame != null || request != null) throw new IllegalStateException("Reset required");
+        checkPc(address);
+        pc = address;
+        status = Status.RUNNING;
+        checkpoint = true;
+    }
+
+    public void scanEntry() { checkpoint = true; }
+
+    public void scanEntry(long scan, int dtMs) {
+        if (scan < this.scan || scan == Long.MAX_VALUE || dtMs < 50 || dtMs > 1000 || dtMs % 50 != 0) {
+            throw new IllegalArgumentException("Invalid scan clock");
+        }
+        this.scan = scan;
+        this.dtMs = dtMs;
+        checkpoint = true;
+    }
+
+    void request(int instance, int command, int arg0, int arg1) {
+        if (request != null || boot.metadata().mailboxes().stream().noneMatch(m -> m.id() == command)) {
+            throw new CpuFault.Stop(FAULT_CAPABILITY, instance, command);
+        }
+        request = new Request(instance, command, ++sequence, scan, arg0, arg1);
+        halt(true);
+    }
+
+    /** 主机在后续扫描验证回执后恢复。过期或重复回执不能唤醒新的请求。 */
+    public boolean complete(Request expected, boolean success, int value) {
+        if (request == null || !request.equals(expected) || status != Status.WAITING || request.scan >= scan) return false;
+        int base = request.instance;
+        bus.initialize(base + 4, ByteBuffer.allocate(4).order(ByteOrder.LITTLE_ENDIAN).putInt(success ? 1 : 0).array());
+        bus.initialize(base + 20, ByteBuffer.allocate(8).order(ByteOrder.LITTLE_ENDIAN)
+                .putInt(success ? 2 : 3).putInt(value).array());
+        request = null;
+        flags(RLO, success ? RLO : 0);
+        status = Status.RUNNING;
+        return true;
+    }
+
+    private int pending() {
+        return checkpoint && frame == null && request == null && !flag(I) && status != Status.FAULTED ? irq.next() : -1;
+    }
+
+    public boolean runnable() { return status == Status.RUNNING || pending() >= 0; }
+
+    private void enter(int vector) {
+        int address = ByteBuffer.wrap(bus.snapshot(4L * vector, 4)).order(ByteOrder.LITTLE_ENDIAN).getInt();
+        checkPc(address);
+        frame = new Frame(pc, flags);
+        flags |= I;
+        irq.clear(1 << vector);
+        pc = address;
+        status = Status.RUNNING;
+    }
+
+    void interruptReturn() {
+        if (frame == null) throw new CpuFault.Stop(FAULT_ILLEGAL_INSTRUCTION);
+        checkPc(frame.pc);
+        next = frame.pc;
+        flags = frame.flags;
+        frame = null;
+    }
+
+    public long run(long budget) {
+        if (budget < 0) throw new IllegalArgumentException("Negative budget");
+        long start = ticks;
+        while (runnable()) step(budget - (ticks - start));
+        return ticks - start;
+    }
+
+    public Step step(long available) {
+        if (available < 0 || !runnable()) throw new IllegalStateException("CPU cannot step");
+        budget = available;
+        fetch = execution = extension = 0;
+        opcode = -1;
+        length = 0;
+        executed = false;
+        int vector = pending();
+        int start = pc;
+        bus.beginInstruction(pc);
+        try {
+            if (cancelled.getAsBoolean()) throw new CpuFault.Stop(FAULT_CANCELLED);
+            if (vector >= 0) {
+                enter(vector);
+                start = pc;
+                bus.beginInstruction(pc);
+            }
+            checkpoint = false;
+            if (risc) {
+                fetch(4);
+                var word = new RiscWord(bus.fetchWord(pc));
+                RiscExecution.execute(this, word);
+            } else {
+                var insn = CiscInstruction.fetch(bus, pc);
+                fetch(insn.length());
+                CiscExecution.execute(this, insn);
+            }
+            pc = next;
+        } catch (MemoryBus.Fault ex) {
+            fail(FAULT_SEGFAULT, ex.address, ex.bytes);
+        } catch (EncodingException ex) {
+            fail(FAULT_ILLEGAL_INSTRUCTION, -1, 0);
+        } catch (CpuFault.Stop stop) {
+            fail(stop.code, stop.address, stop.detail);
+        }
+        var cost = new Cycles(fetch, execution, bus.transferCycles(), bus.waitCycles(), extension);
+        ticks += cost.total();
+        advance.accept(cost.total());
+        var step = new Step(start, pc, opcode, length, executed, vector, cost, status, fault);
+        if (observer != null) observer.accept(step);
+        return step;
+    }
+
+    private void fail(CpuFault.Code code, long address, int detail) {
+        fault = new CpuFault(code, pc, address, detail);
+        status = Status.FAULTED;
+    }
+
+    private void fetch(int bytes) {
+        length = bytes;
+        next = pc + bytes;
+        long cycles = Math.ceilDiv(bytes, bus.target().busBytes());
+        require(cycles);
+        fetch = cycles;
+    }
+
+    void charge(InstructionSpec op, boolean active, boolean taken, boolean memory, long n) {
+        opcode = op.code();
+        executed = active;
+        long cycles = active ? schedule.execute(op, bits(), taken, memory, n) : 1;
+        if (cycles < 0) throw new IllegalStateException("Negative execution fee");
+        require(cycles);
+        execution = cycles;
+    }
+
+    private long spent() {
+        return fetch + execution + bus.transferCycles() + bus.waitCycles() + extension;
+    }
+
+    void require(long cost) {
+        if (cost < 0 || cost > budget - spent()) throw new CpuFault.Stop(FAULT_WATCHDOG);
+    }
+
+    public void chargeExtension(long cost) {
+        require(cost);
+        extension += cost;
+    }
+
+    void service(int number) { services.invoke(this, number); }
+    void checkpoint() { checkpoint = true; }
+    boolean flag(int bit) { return (flags & bit) != 0; }
+    void flags(int mask, int value) { flags = (flags & ~mask) | (value & mask); }
+
+    void halt(boolean wait) {
+        status = wait ? Status.WAITING : Status.HALTED;
+        checkpoint = true;
+    }
+
+    int load(long address, int bytes) {
+        require(bus.estimate(address, bytes, READ));
+        return bus.read(address, bytes);
+    }
+
+    void store(long address, int bytes, int value) {
+        require(bus.estimate(address, bytes, WRITE));
+        bus.write(address, bytes, value);
+    }
+
+    void checkPc(long address) {
+        if (risc && (address & 3) != 0) throw new CpuFault.Stop(FAULT_SEGFAULT, address, 4);
+        bus.checkBlock(address, risc ? 4 : 1, FETCH);
+    }
+
+    void branch(long destination) {
+        checkPc(destination);
+        next = (int) destination;
+        if (next <= pc) checkpoint = true;
+    }
+
+    void checkCall(long destination) {
+        checkPc(destination);
+        if (depth >= boot.hardware().callLimit()) throw new CpuFault.Stop(FAULT_CALL_DEPTH);
+        if (next > bus.addressLimit()) throw new CpuFault.Stop(FAULT_SEGFAULT, next, 0);
+    }
+
+    void call(int destination) {
+        depth++;
+        next = destination;
+        checkpoint = true;
+    }
+
+    void returned() {
+        if (depth > 0) depth--;
+    }
+
+    void checkStack(long value) {
+        if (value < boot.stackBottom() || value > boot.stackTop() || value % bus.target().stackBytes() != 0) {
+            throw new CpuFault.Stop(FAULT_STACK_OVERFLOW, value, 0);
+        }
+    }
+
+    void validateRegister(int index, int value) {
+        if (index == sp) checkStack(Integer.toUnsignedLong(value));
+        if (risc && index == 14 && (value < 0 || value > 0xffffff)) {
+            throw new CpuFault.Stop(FAULT_SEGFAULT, Integer.toUnsignedLong(value), 0);
+        }
+        if (risc && index == 15) checkPc(Integer.toUnsignedLong(value));
+    }
+
+    void write(int index, int value) {
+        validateRegister(index, value);
+        if (risc && index == 15) {
+            branch(Integer.toUnsignedLong(value));
+        } else {
+            if (index == sp) lowestSp = Math.min(lowestSp, value);
+            r[index] = value;
+        }
+    }
+}
