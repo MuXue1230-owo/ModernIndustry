@@ -113,13 +113,17 @@ public final class PlcFirmwareGameTests {
         plc.loadWithComponents(pending.copy(), regs);
         check(h, plc.step(level) && plc.orders().byId(1).delivered == 3 && plc.variables().get("d.OK") == 1,
                 "重载只消费已完成的回执，禁止重复交付 " + plc.bootFault());
-        for (var damage : new String[]{"missing", "unknown", "wrong_id", "duplicate"}) {
+        for (var damage : new String[]{"missing", "unknown", "wrong_id", "no_event", "invalid", "both", "no_ok", "duplicate"}) {
             var broken = pending.copy();
             var records = broken.getList("plc_requests", Tag.TAG_COMPOUND);
             switch (damage) {
                 case "missing" -> broken.remove("plc_requests");
                 case "unknown" -> records.getCompound(0).putBoolean("unknown", true);
                 case "wrong_id" -> records.getCompound(0).putLong("seq", 9_999);
+                case "no_event" -> records.getCompound(0).remove("arg1");
+                case "both" -> records.getCompound(0).put("pending", new net.minecraft.nbt.CompoundTag());
+                case "no_ok" -> records.getCompound(0).remove("ok");
+                case "invalid" -> records.getCompound(0).getCompound("result").putDouble("VALUE", Double.NaN);
                 default -> records.add(records.getCompound(0).copy());
             }
             plc.loadWithComponents(broken, regs);

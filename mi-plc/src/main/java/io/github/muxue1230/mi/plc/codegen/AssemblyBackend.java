@@ -79,7 +79,7 @@ abstract class AssemblyBackend {
         return target.isa() == Target.Isa.RISC ? MaskRom.code(target).exports() : Map.of();
     }
 
-    final NativeProgram build(MiIr ir, Map<String, String> libraries) {
+    final NativeProgram build(MiIr ir, Map<String, String> libraries, ProgramLayout.Contract contract) {
         for (var r : ir.routines()) symbols.put(r.name(), r.kind() == Kind.SCAN ? "main" : "sub_" + symbols.size());
         for (var r : ir.routines()) routine(r);
         data(ir);
@@ -112,7 +112,7 @@ abstract class AssemblyBackend {
                     new ObjectFile.Line(where.line().offset(), span.line(), span.column(), span.endColumn())));
         }
         var layout = new ProgramLayout(ir.scanTicks(), object.size(ObjectFile.Segment.TEXT), ir.symbols(),
-                ir.arrays(), ir.tasks(), ir.commands(), entries, checkpoints, libraries);
+                ir.arrays(), ir.tasks(), ir.commands(), entries, checkpoints, libraries, contract);
         var raw = extended(ir, linked.firmware());
         var sections = new ArrayList<>(raw.sections());
         if (ir.metadata().fields().stream().anyMatch(f -> f.deadband())) {

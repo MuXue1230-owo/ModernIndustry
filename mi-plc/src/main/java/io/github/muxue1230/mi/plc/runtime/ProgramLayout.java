@@ -18,10 +18,32 @@ import static io.github.muxue1230.mi.plc.image.ImageException.Code.*;
  */
 public record ProgramLayout(int scanTicks, int programBytes, Map<String, Slot> symbols,
                             Map<String, Array> arrays, List<Task> tasks, List<Command> commands,
-                            Map<String, Integer> entries, List<Gate> gates, Map<String, String> libraries) {
+                            Map<String, Integer> entries, List<Gate> gates, Map<String, String> libraries,
+                            Contract contract) {
     public record Gate(int pc, Reason reason, Span at) {}
 
+    /** Device types are checked after local binding, even for source-free ROMs. No labels or authority here. */
+    public record Contract(String target, Map<String, String> bindings, String license) {
+        public static final Contract EMPTY = new Contract("", Map.of(), "");
+
+        public Contract {
+            target = target.toLowerCase(Locale.ROOT);
+            if (!(target.isEmpty() || target.equals("plc") || target.equals("central") || target.equals("basic"))) {
+                throw invalid("Target " + target);
+            }
+            bindings = ordered(bindings);
+            for (var entry : bindings.entrySet()) {
+                if (entry.getKey().isBlank() || entry.getValue().isBlank()) throw invalid("Empty device type or alias");
+            }
+        }
+    }
+
+    public ProgramLayout withContract(Contract value) {
+        return new ProgramLayout(scanTicks, programBytes, symbols, arrays, tasks, commands, entries, gates, libraries, value);
+    }
+
     public ProgramLayout {
+        Objects.requireNonNull(contract);
         if (scanTicks < 1 || scanTicks > 20 || programBytes <= 0) throw invalid("Scan period or code size");
         symbols = ordered(symbols);
         arrays = ordered(arrays);
@@ -60,7 +82,7 @@ public record ProgramLayout(int scanTicks, int programBytes, Map<String, Slot> s
             }
         }
         if (selected == null) return new ProgramLayout(4, text.size(), Map.of(), Map.of(), List.of(), List.of(),
-                Map.of("scan", text.address()), List.of(), Map.of());
+                Map.of("scan", text.address()), List.of(), Map.of(), Contract.EMPTY);
         selected.validate(fw, text, meta);
         return selected;
     }

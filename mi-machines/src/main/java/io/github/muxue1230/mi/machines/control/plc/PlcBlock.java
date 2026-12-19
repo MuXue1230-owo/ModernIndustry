@@ -1,5 +1,9 @@
 package io.github.muxue1230.mi.machines.control.plc;
 
+import io.github.muxue1230.mi.api.plc.PlcExpansionCard;
+import io.github.muxue1230.mi.api.plc.PlcExpansionItem;
+import io.github.muxue1230.mi.plc.runtime.RetainChip;
+import io.github.muxue1230.mi.plc.runtime.RetainedMemory;
 import io.github.muxue1230.mi.plc.codegen.PlcToolchain;
 import io.github.muxue1230.mi.plc.frontend.SourceLanguage;
 import io.github.muxue1230.mi.plc.image.Hardware;
@@ -190,14 +194,19 @@ public class PlcBlock extends Block implements EntityBlock {
         private static final int INLINE_PREVIEW_MAX = 2048;
         private static final int HW_SCHEMA_VERSION = 2;
         /** 硬件插槽：PLC = [0:ROM, 1:RAM, 2:CPU]；工厂中控 = [0:主ROM, 1:库ROM, 2:RAM1, 3:RAM2, 4:CPU]。 */
-        private final NonNullList<ItemStack> hw = NonNullList.withSize(5, ItemStack.EMPTY);
+        private final NonNullList<ItemStack> hw = NonNullList.withSize(PlcSocket.MAX, ItemStack.EMPTY);
         private final EnergyBuffer electric = new EnergyBuffer(EnergyMedium.ELECTRIC, VoltageTier.LV, 20_000, 20_000, 20_000);
         private boolean powerFault;
         private boolean poweredLastTick;
         private double currentWatts;
+        private double temperature = 20, ambientC = 20;
+        private long nextAmbientSample;
+        private int poweredTicks;
         private int romOverflowCost;
         /** 老存档迁移待写入程序（D30）：升级后插槽留空，装齐部件并供电后自动写入主 ROM。 */
         private String pendingProgram = "";
+        private @Nullable Settings staged;
+        private @Nullable PlcRequirements requiredRom;
         /** 老存档装过高速处理器：加载后首次 tick 在方块位置掉出 1 个（归类 CISC II，D30）。 */
         boolean pendingDropFastCpu;
 
@@ -246,6 +255,71 @@ public class PlcBlock extends Block implements EntityBlock {
         public int ramSlot2() { return central() ? 3 : -1; }
         public int cpuSlot() { return central() ? 4 : 2; }
 
+        private List<PlcSocket> sockets() { return PlcSocket.sockets(central()); }
+        public int backplaneSlot() { return central() ? 5 : 3; }
+        public int upsSlot() { return backplaneSlot() + 1; }
+        public int nvramSlot(int index) {
+            if (index < 0 || index >= 4) throw new IndexOutOfBoundsException(index);
+            return (central() ? 9 : 8) + index;
+        }
+        public boolean hasBackplane() { return hw.get(backplaneSlot()).is(MiItems.PLC_BACKPLANE.get()); }
+
+        private PlcExpansionCard expansion(int slot) {
+            if (!central()) return null;
+            var item = hw.get(sockets().indexOf(slot == 0 ? PlcSocket.X0 : PlcSocket.X1)).getItem();
+            return item instanceof PlcExpansionItem provider ? provider.plcCard() : null;
+        }
+
+        private List<Integer> nvramSizes() {
+            if (!hasBackplane()) return List.of();
+            List<Integer> sizes = new ArrayList<>();
+            for (int i = 0; i < 4; i++) {
+                if (hw.get(nvramSlot(i)).getItem() instanceof PlcNvramItem chip) sizes.add(chip.bytes());
+            }
+            return sizes;
+        }
+
+        public int nvramCapacity() { return nvramSizes().stream().mapToInt(Integer::intValue).sum(); }
+
+        private List<RetainChip> readChips() {
+            if (!hasBackplane()) return List.of();
+            var chips = new ArrayList<RetainChip>();
+            for (int i = 0; i < 4; i++) {
+                var stack = hw.get(nvramSlot(i));
+                if (stack.getItem() instanceof PlcNvramItem chip) chips.add(chip.read(stack));
+            }
+            return chips;
+        }
+
+        private void commitChips(boolean scan, boolean check) {
+            var live = runtime;
+            if (live == null || !hasBackplane()) return;
+            int mask = live.commitChips(scan, check);
+            if (mask == 0) return;
+            for (int slot = 0, index = 0; slot < 4; slot++) {
+                var stack = hw.get(nvramSlot(slot));
+                if (!(stack.getItem() instanceof PlcNvramItem chip)) continue;
+                if ((mask & (1 << index)) != 0) chip.write(stack, live.chip(index));
+                index++;
+            }
+            setChanged();
+            if (live.worn()) throw new IllegalStateException("FAULT_NVRAM_WORN");
+        }
+
+        /** Prevent stranding installed chips in sockets that disappear without their backplane. */
+        public boolean canUnplug(int slot) {
+            if (slot == backplaneSlot()) {
+                var layout = sockets();
+                for (int i = 0; i < layout.size(); i++) {
+                    if (layout.get(i).needsBackplane(central()) && !hw.get(i).isEmpty()) return false;
+                }
+            }
+            return true;
+        }
+
+        @Override
+        public boolean canTakeItem(Container target, int slot, ItemStack stack) { return canUnplug(slot); }
+
         public @Nullable PlcHardware.RomSpec romSpec() {
             return PlcHardware.romOf(hw.get(mainRomSlot()));
         }
@@ -265,6 +339,12 @@ public class PlcBlock extends Block implements EntityBlock {
             for (int slot : new int[]{ramSlot1(), ramSlot2()}) {
                 var ram = slot < 0 ? null : PlcHardware.ramOf(hw.get(slot));
                 if (ram != null) chips.add(ram.bytes());
+            }
+            if (hasBackplane()) {
+                for (int slot = upsSlot() + 1; slot < nvramSlot(0); slot++) {
+                    var extra = PlcHardware.ramOf(hw.get(slot));
+                    if (extra != null) chips.add(extra.bytes());
+                }
             }
             return chips;
         }
@@ -295,7 +375,7 @@ public class PlcBlock extends Block implements EntityBlock {
 
         private Hardware hardware() {
             var cpu = model();
-            return new Hardware(cpu == null ? null : cpu.hardware, romCapacity(), installedRam(), List.of());
+            return new Hardware(cpu == null ? null : cpu.hardware, romCapacity(), installedRam(), nvramSizes());
         }
 
         public boolean hasAllHardware() {
@@ -324,7 +404,7 @@ public class PlcBlock extends Block implements EntityBlock {
 
         public int instructionLimit() {
             PlcHardware.CpuSpec c = cpuSpec();
-            return c == null ? 0 : c.budget(central());
+            return c == null ? 0 : PlcSupply.cycles(c.budget(central()), temperature);
         }
 
         public boolean fastCpu() {
@@ -354,7 +434,7 @@ public class PlcBlock extends Block implements EntityBlock {
 
         @Override
         public int getContainerSize() {
-            return central() ? 5 : 3;
+            return sockets().size();
         }
 
         @Override
@@ -377,7 +457,7 @@ public class PlcBlock extends Block implements EntityBlock {
 
         @Override
         public ItemStack removeItem(int slot, int amount) {
-            if (slot < 0 || slot >= getContainerSize() || amount <= 0 || hw.get(slot).isEmpty()) return ItemStack.EMPTY;
+            if (slot < 0 || slot >= getContainerSize() || amount <= 0 || hw.get(slot).isEmpty() || !canUnplug(slot)) return ItemStack.EMPTY;
             ItemStack prev = hw.get(slot).copy();
             ItemStack split = ContainerHelper.removeItem(hw, slot, amount);
             if (!split.isEmpty()) onHardwareSlotChanged(slot, prev, hw.get(slot));
@@ -405,10 +485,8 @@ public class PlcBlock extends Block implements EntityBlock {
         @Override
         public boolean canPlaceItem(int slot, ItemStack stack) {
             if (stack.isEmpty() || slot < 0 || slot >= getContainerSize()) return false;
-            if (slot == mainRomSlot() || slot == libRomSlot()) return PlcHardware.romOf(stack) != null;
-            if (slot == ramSlot1() || slot == ramSlot2()) return PlcHardware.ramOf(stack) != null;
-            if (slot == cpuSlot()) return PlcHardware.cpuOf(stack) != null;
-            return false;
+            var socket = sockets().get(slot);
+            return (!socket.needsBackplane(central()) || hasBackplane()) && socket.accepts(stack);
         }
 
         @Override
@@ -431,7 +509,8 @@ public class PlcBlock extends Block implements EntityBlock {
         private void onHardwareSlotChanged(int slot, ItemStack prev, ItemStack next) {
             if (ItemStack.matches(prev, next)) return;
             pendingTried = false;
-            if (!prev.isEmpty()) running = false;
+            if (!prev.isEmpty() || runtime != null) running = false;
+            if (slot == libRomSlot()) recoveryRom = PlcRomItem.rescue(next);
             if (slot == cpuSlot()) {
                 powerFault = poweredLastTick = false;
                 currentWatts = 0;
@@ -466,7 +545,7 @@ public class PlcBlock extends Block implements EntityBlock {
         private PlcRuntime post(byte[] image) {
             byte[] rescue = central() && recoveryRom ? PlcRomItem.readImage(hw.get(libRomSlot())) : null;
             return PlcRuntime.boot(hardware(), central(), PlcCpuProfiles.INSTANCE.machine(), image,
-                    null, libraryDigest(), rescue);
+                    null, libraryDigest(), rescue, readChips(), expansion(0), expansion(1));
         }
 
         /** 解析 #@use 引用：优先查工厂中控库 ROM（槽 1，独立计容量 D32），再查数据包程序库 PlcLibrary。 */
@@ -532,7 +611,11 @@ public class PlcBlock extends Block implements EntityBlock {
                 var image = PlcRomItem.readImage(rom);
                 imageBytes = image.length;
                 if (image.length == 0) throw new IllegalArgumentException("INVALID_FORMAT");
-                if (hasAllHardware()) runtime = post(image);
+                if (hasAllHardware() && !powerFault) {
+                    runtime = post(image);
+                    if (requiredRom != null && requiredRom.equals(PlcRequirements.describe(central(), image))) requiredRom = null;
+                }
+                validateBindings();
             } catch (RuntimeException failure) {
                 bootFault = diagnostic(failure);
                 running = false;
@@ -543,7 +626,8 @@ public class PlcBlock extends Block implements EntityBlock {
             if (pendingTried || pendingProgram.isEmpty() || !hasAllHardware() || isPowerStarvedNow()) return;
             if (PlcRomItem.hasProgram(hw.get(mainRomSlot()))) return;
             pendingTried = true;
-            if (writeProgramToRom(pendingProgram)) {
+            var config = staged == null ? settings() : staged;
+            if (flash(pendingProgram, config.labels(), config.parameters())) {
                 running = !migrationStop;
                 setChanged();
             }
@@ -569,7 +653,6 @@ public class PlcBlock extends Block implements EntityBlock {
             electric.resetTick();
             long n = electric.insert(joules, false);
             if (n > 0) {
-                if (powerFault && electric.stored() > 0) powerFault = false;
                 setChanged();
             }
             return n;
@@ -582,7 +665,7 @@ public class PlcBlock extends Block implements EntityBlock {
 
         private boolean isPowerStarvedNow() {
             if (!MiServerConfig.plcRequirePower || cpuSpec() == null) return false;
-            return powerFault || (!poweredLastTick && electric.stored() <= 0);
+            return powerFault || (!poweredLastTick && electric.stored() <= 0 && backupJoules() <= 0);
         }
 
         @Override
@@ -591,20 +674,7 @@ public class PlcBlock extends Block implements EntityBlock {
         }
 
         @Override
-        public List<SlotSpec> guiSlots() {
-            if (central()) {
-                return List.of(
-                        new SlotSpec(0, 16, 22, true),
-                        new SlotSpec(1, 48, 22, true),
-                        new SlotSpec(2, 80, 22, true),
-                        new SlotSpec(3, 112, 22, true),
-                        new SlotSpec(4, 144, 22, true));
-            }
-            return List.of(
-                    new SlotSpec(0, 34, 22, true),
-                    new SlotSpec(1, 80, 22, true),
-                    new SlotSpec(2, 126, 22, true));
-        }
+        public List<SlotSpec> guiSlots() { return PlcSocket.positions(central()); }
 
         public PlcBlockEntity(BlockPos pos, BlockState state) {
             super(MiControl.PLC_BLOCK_ENTITY.get(), pos, state);
@@ -627,10 +697,19 @@ public class PlcBlock extends Block implements EntityBlock {
 
         @Override
         public void setBindings(Map<String, String> map) {
-            bindings.clear();
+            var next = new java.util.LinkedHashMap<String, String>();
             if (map != null) map.forEach((k, v) -> {
-                if (k != null && !k.isBlank() && v != null && !v.isBlank()) bindings.put(k.trim(), v.trim());
+                if (k != null && !k.isBlank() && v != null && !v.isBlank()) next.put(k.trim(), v.trim());
             });
+            if (bindings.equals(next)) return;
+            epoch++;
+            if (runtime != null && runtime.machine().bios().cpu().scan() > 0) {
+                safeStop();
+                running = false;
+                if (requests.hasTickets()) bootFault = "PLC_REQUEST_UNCONFIRMED";
+            }
+            bindings.clear();
+            bindings.putAll(next);
             validateBindings();
             setChanged();
         }
@@ -663,14 +742,31 @@ public class PlcBlock extends Block implements EntityBlock {
             return bindFault;
         }
 
+        private Map<String, String> bindingTypes() {
+            if (runtime != null) {
+                var contract = runtime.machine().layout().contract();
+                if (!contract.equals(io.github.muxue1230.mi.plc.runtime.ProgramLayout.Contract.EMPTY))
+                    return contract.bindings();
+            }
+            // MIAB v1 predates embedded device declarations.
+            if (pkg.binds().isEmpty()) return Map.of();
+            var types = new java.util.LinkedHashMap<String, String>();
+            for (var spec : pkg.binds()) types.put(spec.alias(), spec.type());
+            return types;
+        }
+
         private void validateBindings() {
             bindFault = "";
-            if (pkg.binds().isEmpty()) return;
-            for (ProgramPackage.BindSpec b : pkg.binds()) {
-                String local = bindings.getOrDefault(b.alias(), b.alias());
-                DataLabeled dev = findDirect(local);
-                if (dev != null && !ProgramPackage.matchesType(ProgramPackage.deviceType(dev), b.type())) {
-                    bindFault = b.alias();
+            if (cachedVersion < 0) return;
+            for (var binding : bindingTypes().entrySet()) {
+                var dev = find(binding.getKey());
+                if (dev == null || !ProgramPackage.matchesType(ProgramPackage.deviceType(dev), binding.getValue())) {
+                    bindFault = binding.getKey();
+                    if (runtime != null && runtime.machine().bios().cpu().scan() > 0 && running) {
+                        running = false;
+                        safeStop();
+                        setChanged();
+                    }
                     return;
                 }
             }
@@ -687,6 +783,18 @@ public class PlcBlock extends Block implements EntityBlock {
 
         @Override
         public String install(String text, Map<String, String> requested, Map<String, Double> parameters) {
+            if (text != null && text.isBlank() && source.isEmpty() && imageBytes > 0) {
+                if (runtime == null || !parameters.isEmpty() || !bindingTypes().keySet().containsAll(requested.keySet())) {
+                    return "INVALID_BINDINGS";
+                }
+                for (var entry : requested.entrySet()) {
+                    var dev = findDirect(entry.getValue());
+                    if (dev != null && !ProgramPackage.matchesType(ProgramPackage.deviceType(dev),
+                            bindingTypes().get(entry.getKey()))) return "BINDING_MISMATCH " + entry.getKey();
+                }
+                setBindings(requested);
+                return "";
+            }
             return flash(text, requested, parameters) ? "" : buildError;
         }
 
@@ -726,6 +834,8 @@ public class PlcBlock extends Block implements EntityBlock {
                 pkg = next;
                 imageBytes = image.length;
                 pendingProgram = buildError = "";
+                staged = null;
+                requiredRom = null;
                 pendingTried = false;
                 bindings.clear();
                 bindings.putAll(map);
@@ -779,9 +889,12 @@ public class PlcBlock extends Block implements EntityBlock {
                 runtime = prepared;
                 imageBytes = image.length;
                 source = pendingProgram = buildError = bindFault = "";
+                staged = null;
+                requiredRom = null;
                 pkg = ProgramPackage.EMPTY;
                 bindings.clear();
                 paramOverrides.clear();
+                validateBindings();
                 running = false;
                 errorLine = romOverflowCost = 0;
                 programRevision++;
@@ -820,7 +933,8 @@ public class PlcBlock extends Block implements EntityBlock {
         public boolean running() { return running; }
 
         public void setRunning(boolean on) {
-            if (on && !bootFault.isEmpty() && !"PLC_REQUEST_UNCONFIRMED".equals(bootFault)) reloadRom();
+            if (on && (temperature > PlcSupply.SHUTDOWN_C || "PLC_REQUEST_UNCONFIRMED".equals(bootFault))) return;
+            if (on && !bootFault.isEmpty()) reloadRom();
             running = on && bootFault.isEmpty();
             if (running && runtime != null) migrationStop = false;
             setChanged();
@@ -832,7 +946,11 @@ public class PlcBlock extends Block implements EntityBlock {
             if (!hasAllHardware()) return "mi.plc.fault.hardware";
             if (isPowerStarvedNow()) return "mi.plc.fault.power";
             if (!bindFault.isEmpty()) return "mi.plc.fault.bind_type";
-            if (bootFault.startsWith("POST_06_") || bootFault.startsWith("POST_08_")) return "mi.plc.fault.ram";
+            if (temperature > PlcSupply.SHUTDOWN_C || bootFault.startsWith("FAULT_OVERHEAT")) return "mi.plc.fault.heat";
+            if (bootFault.startsWith("FAULT_NVRAM_WORN")) return "mi.plc.fault.worn";
+            if (bootFault.startsWith("PLC_REQUEST_UNCONFIRMED")) return "mi.plc.fault.receipt";
+            if (bootFault.startsWith("POST_08_")) return "mi.plc.fault.nvram";
+            if (bootFault.startsWith("POST_06_")) return "mi.plc.fault.ram";
             if (bootFault.startsWith("FAULT_CALL_DEPTH") || bootFault.startsWith("FAULT_STACK")) return "mi.plc.fault.stack";
             if (bootFault.startsWith("FAULT_WATCHDOG")) return "mi.plc.fault.watchdog";
             if (bootFault.startsWith("FAULT_INDEX")) return "mi.plc.fault.index";
@@ -864,40 +982,104 @@ public class PlcBlock extends Block implements EntityBlock {
                 Block.popResource(level, worldPosition, new ItemStack(MiItems.HIGH_SPEED_PROCESSOR.get()));
                 setChanged();
             }
-            electric.resetTick();
-            PlcHardware.CpuSpec cpu = cpuSpec();
-            if (!MiServerConfig.plcRequirePower) {
-                powerFault = false;
-                poweredLastTick = true;
-                currentWatts = 0;
-            } else if (cpu == null) {
-                powerFault = false;
-                poweredLastTick = false;
-                currentWatts = 0;
-            } else {
-                double w = running && hasAllHardware() && runtime != null
-                        ? cpu.watts(central(), lastUsed())
-                        : cpu.idleWatts();
-                long perTick = Math.max(1L, Math.round(w / 20.0));
-                if (electric.stored() >= perTick) {
-                    electric.extract(perTick, false);
-                    powerFault = false;
-                    poweredLastTick = true;
-                    currentWatts = w;
-                } else {
-                    powerFault = true;
-                    poweredLastTick = false;
-                    currentWatts = 0;
+            long now = level.getGameTime();
+            if (!supply(level, now)) return;
+            tryFlushPendingProgram();
+            boolean checkpoint = ++poweredTicks >= RetainedMemory.CHECK_TICKS;
+            if (checkpoint) poweredTicks = 0;
+            if (now - lastScan >= scanTicks()) {
+                lastScan = now;
+                if (running) scanOnce(level, now);
+            }
+            if (checkpoint && runtime != null && bootFault.isEmpty()) {
+                try {
+                    commitChips(false, true);
+                } catch (RuntimeException fault) {
+                    trip(diagnostic(fault));
                 }
             }
-            tryFlushPendingProgram();
-            if (level.getGameTime() - lastScan < scanTicks()) return;
-            lastScan = level.getGameTime();
-            if (running) scanOnce(level, lastScan);
+        }
+
+        public double temperatureC() { return temperature; }
+        public int backupJoules() { return PlcUpsItem.stored(hw.get(upsSlot())); }
+
+        private double ambient(ServerLevel level) {
+            double ambient = level.dimensionType().ultraWarm() ? 50 : 20;
+            int heat = 0;
+            for (var direction : Direction.values()) {
+                var pos = worldPosition.relative(direction);
+                if (!level.hasChunkAt(pos)) continue;
+                var state = level.getBlockState(pos);
+                if (state.getFluidState().is(net.minecraft.tags.FluidTags.LAVA)) heat += 115;
+                else if (state.is(net.minecraft.world.level.block.Blocks.MAGMA_BLOCK) || state.is(net.minecraft.tags.BlockTags.FIRE)) heat += 70;
+                else if (state.getFluidState().is(net.minecraft.tags.FluidTags.WATER)) heat -= 7;
+                else if (state.is(net.minecraft.tags.BlockTags.ICE)) heat -= 12;
+            }
+            return Math.clamp(ambient + heat, -20, 250);
+        }
+
+        private boolean supply(ServerLevel level, long now) {
+            electric.resetTick();
+            if (nextAmbientSample <= now) {
+                ambientC = ambient(level);
+                nextAmbientSample = now + 20;
+            }
+            var cpu = cpuSpec();
+            boolean powered = true;
+            currentWatts = 0;
+            if (cpu != null && MiServerConfig.plcRequirePower) {
+                int cap = instructionLimit();
+                double load = running && runtime != null && cap > 0 ? Math.clamp((double) lastUsed() / cap, 0, 1) : 0;
+                double requested = cpu.idleWatts() + (cpu.fullWatts() - cpu.idleWatts()) * load;
+                var ups = hw.get(upsSlot());
+                int stored = backupJoules();
+                var draw = PlcSupply.draw(Math.max(1, (int) Math.round(requested / 20)), electric.stored(), stored,
+                        ups.getItem() instanceof PlcUpsItem);
+                powered = draw.powered();
+                if (powered) {
+                    electric.extract(draw.mainDraw(), false);
+                    if (draw.backupAfter() != stored) PlcUpsItem.set(ups, draw.backupAfter());
+                    currentWatts = requested;
+                    if (now % 20 == 0 || draw.backupAfter() != stored) setChanged();
+                }
+            }
+            temperature = PlcSupply.nextTemperature(temperature, ambientC, currentWatts);
+            poweredLastTick = powered && cpu != null;
+            if (!powered) {
+                if (!powerFault || runtime != null) {
+                    String stopped = bootFault;
+                    if (requests.hasTickets()) stopped = "PLC_REQUEST_UNCONFIRMED";
+                    boolean hasCpu = runtime != null;
+                    invalidateRuntime();
+                    if (!hasCpu) setSignal(level, 0);
+                    poweredTicks = 0;
+                    powerFault = true;
+                    bootFault = stopped;
+                    if (!stopped.isEmpty()) running = false;
+                    setChanged();
+                }
+                return false;
+            }
+            if (powerFault) {
+                powerFault = false;
+                if (bootFault.isEmpty()) reloadRom();
+            }
+            if (temperature > PlcSupply.SHUTDOWN_C) {
+                if (bootFault.isEmpty()) trip("FAULT_OVERHEAT");
+                return false;
+            }
+            return cpu != null;
+        }
+
+        private void trip(String reason) {
+            bootFault = reason;
+            running = false;
+            safeStop();
+            setChanged();
         }
 
         public boolean step(ServerLevel level) {
-            if (running || runtime == null || fault() != null) return false;
+            if (running || runtime == null) return false;
             return scanOnce(level, level.getGameTime());
         }
 
@@ -925,14 +1107,25 @@ public class PlcBlock extends Block implements EntityBlock {
                 devices = DataNetwork.collect(level, worldPosition);
                 cachedVersion = DataNetwork.version();
                 cachedAt = now;
-                validateBindings();
             }
+            // Renaming a device need not change the cable graph.
+            validateBindings();
         }
 
         private void safeStop() {
             if (runtime == null || !(level instanceof ServerLevel server)) return;
             var io = new WorldIo(server, server.getGameTime());
-            runtime.machine().safeOutputs().forEach(io::publish);
+            var required = bindingTypes();
+            runtime.machine().safeOutputs().forEach((key, value) -> {
+                int dot = key.indexOf('.');
+                if (dot > 0) {
+                    String alias = key.substring(0, dot);
+                    var dev = find(alias);
+                    if (dev == null || required.containsKey(alias)
+                            && !ProgramPackage.matchesType(ProgramPackage.deviceType(dev), required.get(alias))) return;
+                }
+                io.publish(key, value);
+            });
         }
 
         private boolean scanOnce(ServerLevel level, long now) {
@@ -949,7 +1142,7 @@ public class PlcBlock extends Block implements EntityBlock {
                     double value = active.forced().containsKey(key) ? active.forced().get(key) : io.sample(key);
                     if (Double.isFinite(value)) inputs.put(key, value);
                 }
-                var frame = active.scan(now, inputs, PlcCpuProfiles.INSTANCE.machine(), 0, requests.replies());
+                var frame = active.scan(now, inputs, PlcCpuProfiles.INSTANCE.machine(), instructionLimit(), requests.replies());
                 if (generation != epoch || active != runtime) return false;
                 scans++;
                 missing = List.copyOf(frame.missing());
@@ -963,6 +1156,7 @@ public class PlcBlock extends Block implements EntityBlock {
                         if (!io.publish(key, active.forced().getOrDefault(key, value))) unavailable.add(key);
                     });
                     missing = List.copyOf(unavailable);
+                    commitChips(true, false);
                     requests.commit(active.machine(), frame.requests(), io::execute);
                 }
                 setChanged();
@@ -977,8 +1171,13 @@ public class PlcBlock extends Block implements EntityBlock {
         }
 
         private @Nullable DataLabeled findDirect(String label) {
-            for (DataLabeled d : devices) if (d.label().equals(label)) return d;
-            return null;
+            DataLabeled found = null;
+            for (DataLabeled d : devices) {
+                if (!d.label().equals(label)) continue;
+                if (found != null) return null;
+                found = d;
+            }
+            return found;
         }
 
         private @Nullable DataLabeled find(String name) {
@@ -1017,6 +1216,10 @@ public class PlcBlock extends Block implements EntityBlock {
                     case "TASKS_USED" -> { return other.activeTaskCount(); }
                     case "TASKS_CAP" -> { return other.maxTasks(); }
                     case "POWER" -> { return other.currentWatts(); }
+                    case "TEMP", "TEMPERATURE" -> { return other.temperatureC(); }
+                    case "UPS" -> { return other.backupJoules(); }
+                    case "NVRAM_CAP" -> { return other.nvramCapacity(); }
+                    case "NVRAM_WARN" -> { return other.runtime != null && other.runtime.lowEndurance() ? 1 : 0; }
                     case "ISA" -> {
                         PlcHardware.CpuSpec c = other.cpuSpec();
                         return c == null ? -1 : c.isa().code;
@@ -1190,9 +1393,15 @@ public class PlcBlock extends Block implements EntityBlock {
             meta.putInt("stack_peak", runtime == null ? 0 : runtime.machine().stackPeak());
             meta.putInt("ram_used", ramUsed());
             meta.putInt("ram_cap", ramCapacity());
+            meta.putBoolean("backplane", hasBackplane());
+            meta.putBoolean("central", central());
+            meta.putBoolean("rescue", recoveryRom);
+            meta.putInt("nvram_cap", nvramCapacity());
             meta.putInt("scan_used", lastUsed());
             meta.putInt("scan_cap", instructionLimit());
             meta.putDouble("power", currentWatts);
+            meta.putDouble("temperature", temperatureC());
+            meta.putInt("ups", backupJoules());
             PlcHardware.CpuSpec curCpu = cpuSpec();
             meta.putString("isa", curCpu == null ? "none" : curCpu.isa().id);
             net.minecraft.nbt.ListTag devList = new net.minecraft.nbt.ListTag();
@@ -1206,6 +1415,11 @@ public class PlcBlock extends Block implements EntityBlock {
             CompoundTag bTag = new CompoundTag();
             bindings.forEach(bTag::putString);
             meta.put("bindings", bTag);
+            if (source.isEmpty() && runtime != null) {
+                var types = new CompoundTag();
+                bindingTypes().forEach(types::putString);
+                meta.put("required_devices", types);
+            }
             CompoundTag pTag = new CompoundTag();
             paramOverrides.forEach(pTag::putDouble);
             meta.put("params", pTag);
@@ -1226,6 +1440,13 @@ public class PlcBlock extends Block implements EntityBlock {
             out.value(Component.literal("ROM"), romUsed() + " / " + romCapacity() + " B");
             out.value(Component.literal("RAM"), ramUsed() + " / " + ramCapacity() + " B");
             out.value(Component.literal("CPU"), lastUsed() + " / " + instructionLimit() + " cyc");
+            if (nvramCapacity() > 0) out.value(Component.literal("NVRAM"), nvramCapacity() + " B");
+            out.value(Component.translatable("mi.plc.temperature"), String.format(Locale.ROOT, "%.1f °C", temperatureC()));
+            if (temperature > PlcSupply.THROTTLE_C && temperature <= PlcSupply.SHUTDOWN_C)
+                out.line(Component.translatable("mi.plc.derated").withStyle(ChatFormatting.GOLD));
+            if (runtime != null && runtime.lowEndurance())
+                out.line(Component.translatable("mi.plc.endurance").withStyle(ChatFormatting.GOLD));
+            if (!hw.get(upsSlot()).isEmpty()) out.value(Component.literal("UPS"), backupJoules() + " J");
             if (MiServerConfig.plcRequirePower) {
                 out.value(Component.translatable("mi.gui.power"), String.format(Locale.ROOT, "%.0f W", currentWatts));
             }
@@ -1247,6 +1468,10 @@ public class PlcBlock extends Block implements EntityBlock {
                 } else {
                     out.line(Component.translatable(fault).withStyle(ChatFormatting.RED));
                 }
+            }
+            if (requiredRom != null) {
+                out.line(Component.translatable("mi.plc.rom.required").withStyle(ChatFormatting.GOLD));
+                out.line(Component.literal(requiredRom.hint()));
             }
             if (romOverflowCost > 0) {
                 out.line(Component.translatable("mi.plc.rom.too_big", romOverflowCost, romCapacity()).withStyle(ChatFormatting.RED));
@@ -1429,6 +1654,9 @@ public class PlcBlock extends Block implements EntityBlock {
         protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
             super.saveAdditional(tag, registries);
             tag.putInt("hw_v", HW_SCHEMA_VERSION);
+            tag.putDouble("cpu_temp", temperature);
+            tag.putInt("powered_ticks", poweredTicks);
+            if (powerFault) tag.putBoolean("power_loss", true);
             ContainerHelper.saveAllItems(tag, hw, registries);
             electric.save(tag);
             tag.putBoolean("running", running);
@@ -1436,21 +1664,17 @@ public class PlcBlock extends Block implements EntityBlock {
             if (!pendingProgram.isEmpty()) io.github.muxue1230.mi.core.nbt.LongTextNbt.write(tag, "pending_program", pendingProgram);
             if (pendingDropFastCpu) tag.putBoolean("pending_drop_fast_cpu", true);
             if (!label.isEmpty()) tag.putString("label", label);
-            if (!bindings.isEmpty()) {
-                CompoundTag b = new CompoundTag();
-                bindings.forEach(b::putString);
-                tag.put("bindings", b);
+            settings().write(tag);
+            if (staged != null) {
+                var next = new CompoundTag();
+                staged.write(next);
+                tag.put("pending_setup", next);
             }
-            if (!paramOverrides.isEmpty()) {
-                CompoundTag p = new CompoundTag();
-                paramOverrides.forEach(p::putDouble);
-                tag.put("params", p);
-            }
+            if (requiredRom != null) requiredRom.write(tag);
             tag.putLong("scan_count", scans);
-            if (recoveryRom) tag.putBoolean("recovery_rom", true);
             if (migrationStop) tag.putBoolean("migration_stop", true);
             if (!bootFault.isEmpty()) tag.putString("plc_fault", bootFault);
-            if (runtime != null && runtime.fault() == null && bootFault.isEmpty()) {
+            if (!powerFault && runtime != null && runtime.fault() == null && bootFault.isEmpty()) {
                 BinaryTags.put(tag, "plc_boundary", runtime.machine().save(), 1 << 20);
                 requests.save(tag);
             }
@@ -1462,48 +1686,98 @@ public class PlcBlock extends Block implements EntityBlock {
             if (!orders.all().isEmpty()) tag.put("orders", orders.save());
         }
 
+        private record Settings(Map<String, String> labels, Map<String, Double> parameters) {
+            static Settings read(CompoundTag src) {
+                var labels = new java.util.LinkedHashMap<String, String>();
+                var b = src.getCompound("bindings");
+                for (String name : b.getAllKeys()) {
+                    String value = b.getString(name);
+                    if (!name.isBlank() && !value.isBlank()) labels.put(name, value);
+                }
+                var parameters = new java.util.LinkedHashMap<String, Double>();
+                var p = src.getCompound("params");
+                for (String name : p.getAllKeys()) {
+                    if (!name.isBlank() && p.get(name) instanceof NumericTag n && Double.isFinite(n.getAsDouble())) {
+                        parameters.put(name, n.getAsDouble());
+                    }
+                }
+                return new Settings(labels, parameters);
+            }
+
+            void write(CompoundTag dst) {
+                if (!labels.isEmpty()) {
+                    var b = new CompoundTag();
+                    labels.forEach(b::putString);
+                    dst.put("bindings", b);
+                }
+                if (!parameters.isEmpty()) {
+                    var p = new CompoundTag();
+                    parameters.forEach(p::putDouble);
+                    dst.put("params", p);
+                }
+            }
+        }
+
+        private Settings settings() { return new Settings(bindings, paramOverrides); }
+
         @Override
         public void writeConfig(CompoundTag tag, HolderLookup.Provider registries) {
-            // 纯配置（M6 / D20）：只导程序文本、标签、绑定表和参数，严禁导 ROM/RAM/CPU 物品或电量/内存
             if (!label.isEmpty()) tag.putString("label", label);
+            if (requiredRom != null) {
+                requiredRom.write(tag);
+                return;
+            }
             String prog = pendingProgram.isEmpty() ? source : pendingProgram;
-            if (!prog.isEmpty()) io.github.muxue1230.mi.core.nbt.LongTextNbt.write(tag, "program", prog);
-            if (!bindings.isEmpty()) {
-                CompoundTag b = new CompoundTag();
-                bindings.forEach(b::putString);
-                tag.put("bindings", b);
+            if (!prog.isEmpty()) {
+                io.github.muxue1230.mi.core.nbt.LongTextNbt.write(tag, "program", prog);
+            } else if (PlcRomItem.hasProgram(hw.get(mainRomSlot()))) {
+                byte[] image = installedImage();
+                if (image.length != 0) PlcRequirements.describe(central(), image).write(tag);
+                return;
             }
-            if (!paramOverrides.isEmpty()) {
-                CompoundTag p = new CompoundTag();
-                paramOverrides.forEach(p::putDouble);
-                tag.put("params", p);
-            }
+            (staged == null ? settings() : staged).write(tag);
         }
 
         @Override
         public void readConfig(CompoundTag tag, HolderLookup.Provider registries) {
             if (tag.contains("label")) setLabel(tag.getString("label"));
-            Map<String, String> copiedBindings = new java.util.LinkedHashMap<>();
-            CompoundTag b = tag.getCompound("bindings");
-            for (String k : b.getAllKeys()) copiedBindings.put(k, b.getString(k));
-            setBindings(copiedBindings);
-            Map<String, Double> copiedParams = new java.util.LinkedHashMap<>();
-            CompoundTag p = tag.getCompound("params");
-            for (String k : p.getAllKeys()) {
-                if (p.get(k) instanceof NumericTag n) copiedParams.put(k, n.getAsDouble());
-            }
-            paramOverrides.clear();
-            paramOverrides.putAll(copiedParams);
-            pendingTried = false;
-            String prog = io.github.muxue1230.mi.core.nbt.LongTextNbt.read(tag, "program");
-            if (!prog.isEmpty()) {
-                if (prog.equals(source)) {
+            if (tag.contains(PlcRequirements.KEY)) {
+                var hint = PlcRequirements.read(tag);
+                if (hint != null && hint.central() == central()) {
+                    byte[] image = installedImage();
+                    requiredRom = image.length > 0 && hint.equals(PlcRequirements.describe(central(), image)) ? null : hint;
                     pendingProgram = "";
-                } else if (PlcRomItem.hasProgram(hw.get(mainRomSlot())) || !writeProgramToRom(prog)) {
-                    // 复制器不覆盖已有程序。没有可写空片时停机，等玩家提供合适的 ROM。
-                    pendingProgram = prog;
-                    running = false;
+                    staged = null;
+                    setChanged();
                 }
+                return;
+            }
+            var copied = Settings.read(tag);
+            String prog = io.github.muxue1230.mi.core.nbt.LongTextNbt.read(tag, "program");
+            boolean occupied = PlcRomItem.hasProgram(hw.get(mainRomSlot()));
+            if (occupied && !prog.isEmpty() && (!prog.equals(source) || !paramOverrides.equals(copied.parameters()))) {
+                // Keep the destination program, its bindings and the physical chip together until a blank is supplied.
+                if (running) safeStop();
+                running = false;
+                pendingProgram = prog;
+                staged = copied;
+                requiredRom = null;
+                pendingTried = false;
+                setChanged();
+                return;
+            }
+            setBindings(copied.labels());
+            if (!occupied) {
+                paramOverrides.clear();
+                paramOverrides.putAll(copied.parameters());
+            }
+            if (!prog.isEmpty()) {
+                pendingTried = false;
+                staged = null;
+                requiredRom = null;
+                pendingProgram = occupied ? "" : prog;
+                tryFlushPendingProgram();
+                if (!pendingProgram.isEmpty()) running = false;
             }
             setChanged();
         }
@@ -1515,7 +1789,19 @@ public class PlcBlock extends Block implements EntityBlock {
                 readConfig(tag, registries);
                 return;
             }
+            // Loading a saved boundary is not a live hardware change. In particular, never write
+            // the previous program's outputs to the bindings just read from the new save.
+            runtime = null;
+            devices = List.of();
+            cachedVersion = -1;
+            currentWatts = 0;
             for (int i = 0; i < hw.size(); i++) hw.set(i, ItemStack.EMPTY);
+            temperature = tag.contains("cpu_temp") ? tag.getDouble("cpu_temp") : 20;
+            if (!Double.isFinite(temperature)) temperature = 20;
+            nextAmbientSample = 0;
+            poweredTicks = Math.clamp(tag.getInt("powered_ticks"), 0, RetainedMemory.CHECK_TICKS - 1);
+            powerFault = tag.getBoolean("power_loss");
+            poweredLastTick = false;
             boolean legacy = !tag.contains("hw_v");
             if (legacy) {
                 // 老存档迁移（D22 / D30）：插槽留空、停机，程序保底暂存，高速处理器掉出为 CISC II
@@ -1534,19 +1820,23 @@ public class PlcBlock extends Block implements EntityBlock {
             }
             signal = tag.getInt("signal");
             label = tag.getString("label");
+            var saved = Settings.read(tag);
             bindings.clear();
-            CompoundTag b = tag.getCompound("bindings");
-            for (String k : b.getAllKeys()) bindings.put(k, b.getString(k));
+            bindings.putAll(saved.labels());
             paramOverrides.clear();
-            CompoundTag p = tag.getCompound("params");
-            for (String k : p.getAllKeys()) {
-                if (p.get(k) instanceof NumericTag n) paramOverrides.put(k, n.getAsDouble());
-            }
+            paramOverrides.putAll(saved.parameters());
+            staged = !pendingProgram.isEmpty() && tag.contains("pending_setup") ? Settings.read(tag.getCompound("pending_setup")) : null;
+            requiredRom = PlcRequirements.read(tag);
             scans = Math.max(0, tag.getLong("scan_count"));
-            recoveryRom = central() && tag.getBoolean("recovery_rom");
+            if (central() && tag.getBoolean("recovery_rom")) PlcRomItem.setRescue(hw.get(libRomSlot()), true);
+            recoveryRom = central() && PlcRomItem.rescue(hw.get(libRomSlot()));
             migrationStop = tag.getBoolean("migration_stop") || tag.getInt("hw_v") < HW_SCHEMA_VERSION;
             pendingTried = false;
             reloadRom();
+            if (tag.contains("plc_fault", Tag.TAG_STRING) && bootFault.isEmpty()) {
+                bootFault = tag.getString("plc_fault");
+                if (!bootFault.isEmpty()) running = false;
+            }
             if (migrationStop) {
                 running = false;
                 signal = 0;
@@ -1557,10 +1847,6 @@ public class PlcBlock extends Block implements EntityBlock {
                         runtime.machine().restore(BinaryTags.get(tag, "plc_boundary", 1 << 20));
                         requests.restore(tag, runtime.machine());
                     } else if (tag.contains("plc_requests")) throw new IllegalStateException("PLC_REQUEST_UNCONFIRMED");
-                    if (tag.contains("plc_fault")) {
-                        bootFault = tag.getString("plc_fault");
-                        running = false;
-                    }
                     CompoundTag forces = tag.getCompound("forced");
                     for (String key : forces.getAllKeys()) {
                         if (forces.get(key) instanceof NumericTag n) runtime.force(key, n.getAsDouble());

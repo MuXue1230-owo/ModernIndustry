@@ -1,0 +1,47 @@
+{
+  "type": "mi:process",
+  "process": "mi:wafer_fab",
+  "item_inputs": [
+    {
+      "ingredient": {
+        "item": "mi:silicon_wafer"
+      },
+      "count": 2
+    },
+    {
+      "ingredient": {
+        "item": "mi:integrated_circuit"
+      },
+      "count": 3
+    },
+    {
+      "ingredient": {
+        "item": "mi:gold_bonding_wire"
+      },
+      "count": 3
+    },
+    {
+      "ingredient": {
+        "item": "mi:electronic_component"
+      },
+      "count": 2
+    }
+  ],
+  "item_outputs": [
+    {
+      "result": {
+        "id": "mi:eeprom_4",
+        "count": 1
+      },
+      "byproduct": false
+    }
+  ],
+  "conditions": {
+    "cleanliness": 3
+  },
+  "duration": 560,
+  "energy": {
+    "medium": "mi:electric",
+    "power": 24000
+  }
+}

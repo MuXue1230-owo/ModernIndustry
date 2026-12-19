@@ -1,0 +1,54 @@
+{
+  "type": "mi:process",
+  "process": "mi:assembly",
+  "item_inputs": [
+    {
+      "ingredient": {
+        "item": "mi:battery_module"
+      },
+      "count": 1
+    },
+    {
+      "ingredient": {
+        "item": "mi:control_board"
+      },
+      "count": 1
+    },
+    {
+      "ingredient": {
+        "item": "mi:electronic_component"
+      },
+      "count": 4
+    }
+  ],
+  "item_outputs": [
+    {
+      "result": {
+        "id": "mi:plc_ups",
+        "count": 1
+      },
+      "byproduct": false
+    }
+  ],
+  "duration": 200,
+  "energy": {
+    "medium": "mi:electric",
+    "power": 7200
+  },
+  "operations": [
+    {
+      "operation": "mi:soldering",
+      "duration": 200,
+      "part": {
+        "ingredient": {
+          "item": "mi:electronic_component"
+        },
+        "count": 4
+      }
+    },
+    {
+      "operation": "mi:testing",
+      "duration": 200
+    }
+  ]
+}

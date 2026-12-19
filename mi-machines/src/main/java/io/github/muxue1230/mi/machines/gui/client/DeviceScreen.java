@@ -3,6 +3,7 @@ package io.github.muxue1230.mi.machines.gui.client;
 import io.github.muxue1230.mi.api.unit.Temperature;
 import io.github.muxue1230.mi.api.unit.Units;
 import io.github.muxue1230.mi.machines.gui.DeviceMenu;
+import io.github.muxue1230.mi.machines.control.plc.PlcSocket;
 import io.github.muxue1230.mi.platform.MiPlatform;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphics;
@@ -47,6 +48,13 @@ public class DeviceScreen extends net.minecraft.client.gui.screens.inventory.Abs
         return menu.layout().inMain();
     }
 
+    private boolean rack() {
+        return menu.layout().invY() == 144 && (menu.deviceSlots() == PlcSocket.sockets(false).size()
+                || menu.deviceSlots() == PlcSocket.MAX);
+    }
+
+    private int programRevision;
+
     private int areaX() {
         return inMain() ? leftPos : leftPos + imageWidth + 2;
     }
@@ -80,9 +88,10 @@ public class DeviceScreen extends net.minecraft.client.gui.screens.inventory.Abs
         super.init();
         if (!inMain()) leftPos = (width - imageWidth - SIDE_W - 2) / 2;
         diagramShown = diagram() != null;
+        programRevision = menu.data().getCompound("plc_meta").getInt("rev");
         // 有程序图的设备（PLC）：编辑器按钮旁边放「程序图」按钮，打开全屏的图
         if (diagramShown) {
-            int btnY = menu.deviceSlots() > 0 ? topPos + 96 : topPos + 77;
+            int btnY = rack() ? topPos + 117 : menu.deviceSlots() > 0 ? topPos + 96 : topPos + 77;
             addRenderableWidget(Button.builder(Component.translatable("mi.plc.diagram_button"),
                     b -> minecraft.setScreen(new PlcDiagramScreen(this))).bounds(leftPos + 106, btnY, 55, 14).build());
         }
@@ -101,15 +110,16 @@ public class DeviceScreen extends net.minecraft.client.gui.screens.inventory.Abs
         int id = w.getInt("id");
         boolean multi = w.getBoolean("multi");
         if (editors.containsKey(id)) {
+            editors.get(id).visible = true;
             if (!multi) editors.get(id).setPosition(sideX + 7, cy);
             return;
         }
         Component hint = parse(w.getString("hint"));
         if (multi) {
             boolean slotted = menu.deviceSlots() > 0;
-            int boxY = slotted ? topPos + 41 : topPos + 17;
-            int boxH = slotted ? 52 : 56;
-            int btnY = slotted ? topPos + 96 : topPos + 77;
+            int boxY = rack() ? topPos + 70 : slotted ? topPos + 41 : topPos + 17;
+            int boxH = rack() ? 32 : slotted ? 52 : 56;
+            int btnY = rack() ? topPos + 117 : slotted ? topPos + 96 : topPos + 77;
             var box = new net.minecraft.client.gui.components.MultiLineEditBox(font, leftPos + 7, boxY, 162, boxH, hint, hint);
             box.setCharacterLimit(io.github.muxue1230.mi.machines.gui.DeviceTextPayload.MAX);
             box.setValue(w.getString("text"));
@@ -140,7 +150,11 @@ public class DeviceScreen extends net.minecraft.client.gui.screens.inventory.Abs
                 }
             };
             box.setMaxLength(32);
-            box.setHint(hint);
+            int available = box.getWidth() - 10;
+            if (font.width(hint) > available) {
+                box.setHint(Component.literal(font.plainSubstrByWidth(hint.getString(), available - font.width("…")) + "…"));
+                box.setTooltip(net.minecraft.client.gui.components.Tooltip.create(hint));
+            } else box.setHint(hint);
             box.setValue(w.getString("text"));
             editors.put(id, addRenderableWidget(box));
         }
@@ -169,21 +183,82 @@ public class DeviceScreen extends net.minecraft.client.gui.screens.inventory.Abs
         }
     }
 
+    private int sidePage, pageCount = 1;
+
+    private static int rowHeight(CompoundTag row) {
+        return switch (row.getString("w")) {
+            case "value", "line" -> 10;
+            case "bar", "button" -> 18;
+            case "trend" -> 36;
+            case "editor" -> row.getBoolean("multi") ? 0 : 18;
+            default -> 0;
+        };
+    }
+
+    /** Keep the code preview and diagram on every page. Side controls never fall under the screen. */
     private ListTag widgets() {
-        return menu.data().getList("widgets", Tag.TAG_COMPOUND);
+        var rows = menu.data().getList("widgets", Tag.TAG_COMPOUND);
+        if (!menu.data().contains("plc_meta") || inMain()) return rows;
+        int total = 0;
+        for (var t : rows) total += rowHeight((CompoundTag) t);
+        int available = height - topPos - 15;
+        if (total <= available) {
+            pageCount = 1;
+            sidePage = 0;
+            return rows;
+        }
+        int limit = Math.max(40, available - 21);
+        int h = 0, count = 0;
+        var visible = new ListTag();
+        for (var row : rows) {
+            int size = rowHeight((CompoundTag) row);
+            if (h + size > limit) {
+                h = 0;
+                count++;
+            }
+            if (count == sidePage || size == 0) visible.add(row);
+            h += size;
+        }
+        pageCount = count + 1;
+        if (sidePage > count) {
+            sidePage = count;
+            return widgets();
+        }
+        return visible;
+    }
+
+    private void turnPage(int step) {
+        sidePage = Math.floorMod(sidePage + step, pageCount);
+        buttonKey = "";
+        refreshButtons();
+    }
+
+    @Override
+    public boolean mouseScrolled(double x, double y, double horizontal, double vertical) {
+        if (pageCount > 1 && side.contains((int) x, (int) y) && vertical != 0) {
+            turnPage(vertical < 0 ? 1 : -1);
+            return true;
+        }
+        return super.mouseScrolled(x, y, horizontal, vertical);
     }
 
     /** 按钮集合变了才重建（避免每帧重建导致点击丢失）。 */
     @Override
     protected void containerTick() {
         super.containerTick();
-        if ((diagram() != null) != diagramShown) {
+        if ((diagram() != null) != diagramShown
+                || programRevision != menu.data().getCompound("plc_meta").getInt("rev")) {
             rebuildWidgets();
             return;
         }
-        StringBuilder key = new StringBuilder();
+        refreshButtons();
+    }
+
+    private void refreshButtons() {
+        var rows = widgets();
+        StringBuilder key = new StringBuilder().append(sidePage).append('/').append(pageCount);
         int index = 0;
-        for (Tag t : widgets()) {
+        for (Tag t : rows) {
             CompoundTag w = (CompoundTag) t;
             index++;
             // 带上位置序号：前面的行数变了（如变量表变长）也要重排按钮和输入框
@@ -197,7 +272,9 @@ public class DeviceScreen extends net.minecraft.client.gui.screens.inventory.Abs
         buttonKey = key.toString();
         buttons.forEach(this::removeWidget);
         buttons.clear();
+        editors.values().forEach(e -> e.visible = false);
         layout(true);
+        if (getFocused() instanceof net.minecraft.client.gui.components.AbstractWidget widget && !widget.visible) setFocused(null);
     }
 
     /** 计算信息栏布局；build 为真时同时创建按钮。返回信息栏高度。 */
@@ -230,6 +307,15 @@ public class DeviceScreen extends net.minecraft.client.gui.screens.inventory.Abs
             }
         }
         if (gauges > 0 && inMain()) cy = Math.max(cy, y + 7 + 48);
+        if (pageCount > 1) {
+            if (build) {
+                buttons.add(addRenderableWidget(Button.builder(Component.literal("<"), b -> turnPage(-1))
+                        .bounds(x + 7, cy + 1, 28, 16).build()));
+                buttons.add(addRenderableWidget(Button.builder(Component.literal(">"), b -> turnPage(1))
+                        .bounds(x + contentW() - 35, cy + 1, 28, 16).build()));
+            }
+            cy += 20;
+        }
         return cy - y + 4;
     }
 
@@ -242,19 +328,42 @@ public class DeviceScreen extends net.minecraft.client.gui.screens.inventory.Abs
         int x = leftPos, y = topPos;
         GuiDraw.panel(g, x, y, imageWidth, imageHeight);
         for (var s : menu.slots) GuiDraw.slot(g, x + s.x, y + s.y);
-        if (menu.deviceSlots() > 0 && menu.data().contains("plc_meta")) {
-            String[] tags = menu.deviceSlots() >= 5
-                    ? new String[]{"ROM", "LIB", "RAM", "RAM", "CPU"}
-                    : new String[]{"ROM", "RAM", "CPU"};
-            for (int i = 0; i < Math.min(tags.length, menu.deviceSlots()); i++) {
+        if (rack()) {
+            var meta = menu.data().getCompound("plc_meta");
+            boolean central = menu.deviceSlots() == PlcSocket.MAX;
+            var slots = PlcSocket.sockets(central);
+            for (int i = 0; i < slots.size(); i++) {
                 var s = menu.slots.get(i);
-                int tw = font.width(tags[i]);
-                g.drawString(font, tags[i], x + s.x + (16 - tw) / 2, y + s.y - 8, 0xFF5A5A5A, false);
+                var type = slots.get(i);
+                boolean locked = type == PlcSocket.BIOS || type.needsBackplane(central) && !meta.getBoolean("backplane");
+                String label = switch (type) {
+                    case BIOS -> "B";
+                    case LIB -> meta.getBoolean("rescue") ? "RES" : "LIB";
+                    default -> type.name();
+                };
+                g.drawString(font, label, x + s.x + (16 - font.width(label)) / 2, y + s.y - 9,
+                        locked ? 0xFF888888 : 0xFF444444, false);
+                if (locked && !s.hasItem()) g.fill(x + s.x, y + s.y, x + s.x + 16, y + s.y + 16, 0x55444444);
             }
         }
         double p = menu.data().contains("progress") ? menu.data().getDouble("progress") : -1;
         if (p >= 0) GuiDraw.arrow(g, x + 77, y + 44, p, 0xFFFFFFFF);
         renderSide(g, areaX(), areaY());
+        if (pageCount > 1) g.drawCenteredString(font, (sidePage + 1) + "/" + pageCount, areaX() + areaW() / 2,
+                areaY() + layout(false) - 19, 0xFF505050);
+        if (rack()) {
+            boolean central = menu.deviceSlots() == PlcSocket.MAX;
+            var types = PlcSocket.sockets(central);
+            for (int i = 0; i < types.size(); i++) {
+                var s = menu.slots.get(i);
+                var type = types.get(i);
+                List<Component> tip = new ArrayList<>();
+                tip.add(Component.translatable(type.key()));
+                if (type.needsBackplane(central) && !menu.data().getCompound("plc_meta").getBoolean("backplane"))
+                    tip.add(Component.translatable("mi.plc.needs_bp").withStyle(ChatFormatting.GOLD));
+                hovers.add(new FacilityScreen.Hover(x + s.x, y + s.y - 9, 16, s.hasItem() ? 9 : 25, tip));
+            }
+        }
     }
 
     @org.jetbrains.annotations.Nullable CompoundTag diagram() {
@@ -305,7 +414,10 @@ public class DeviceScreen extends net.minecraft.client.gui.screens.inventory.Abs
             CompoundTag w = (CompoundTag) t;
             switch (w.getString("w")) {
                 case "value" -> {
-                    String v = font.plainSubstrByWidth(parse(w.getString("value")).getString(), aw2 / 2);
+                    var value = parse(w.getString("value"));
+                    String v = font.plainSubstrByWidth(value.getString(), aw2 - 47);
+                    if (!v.equals(value.getString())) hovers.add(new FacilityScreen.Hover(
+                            x + 8, cy, aw2 - 16, 10, List.of(value)));
                     int vw = font.width(v);
                     String n = font.plainSubstrByWidth(parse(w.getString("name")).getString(), aw2 - 20 - vw);
                     g.drawString(font, n, x + 8, cy, 0xFF5A5A5A, false);
@@ -313,9 +425,11 @@ public class DeviceScreen extends net.minecraft.client.gui.screens.inventory.Abs
                     cy += 10;
                 }
                 case "line" -> {
-                    // 保留文字样式（「电流类型不匹配」是红字）
+                    var line = parse(w.getString("text"));
+                    if (font.width(line) > aw2 - 14) hovers.add(new FacilityScreen.Hover(
+                            x + 8, cy, aw2 - 16, 10, List.of(line)));
                     g.drawString(font, net.minecraft.locale.Language.getInstance().getVisualOrder(
-                            font.substrByWidth(parse(w.getString("text")), aw2 - 14)), x + 8, cy, GuiDraw.TEXT, false);
+                            font.substrByWidth(line, aw2 - 14)), x + 8, cy, GuiDraw.TEXT, false);
                     cy += 10;
                 }
                 case "bar" -> {

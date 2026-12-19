@@ -59,19 +59,30 @@ public final class PlcToolchain {
             return library;
         });
         var constants = pkg.resolveParams(parameters);
-        return generate(target, IrCompiler.compile(parsed, points, constants), external);
+        return generate(target, IrCompiler.compile(parsed, points, constants), external, contract(pkg));
+    }
+
+    private static ProgramLayout.Contract contract(ProgramText pkg) {
+        var types = new LinkedHashMap<String, String>();
+        for (var binding : pkg.binds()) {
+            if (types.putIfAbsent(binding.alias(), binding.type()) != null) {
+                throw new BuildException("plc.duplicate_binding", binding.alias());
+            }
+        }
+        return new ProgramLayout.Contract(pkg.target(), types, pkg.license());
     }
 
     public static NativeProgram generate(Target target, MiIr program) {
-        return generate(target, program, Map.of());
+        return generate(target, program, Map.of(), ProgramLayout.Contract.EMPTY);
     }
 
-    private static NativeProgram generate(Target target, MiIr program, Map<String, String> libraries) {
+    private static NativeProgram generate(Target target, MiIr program, Map<String, String> libraries,
+                                          ProgramLayout.Contract contract) {
         AssemblyBackend emitter = switch (target.isa()) {
             case RISC -> new RiscBackend(target, program);
             case CISC -> new CiscBackend(target);
         };
-        return emitter.build(program, libraries);
+        return emitter.build(program, libraries, contract);
     }
 
     public static NativeProgram assemble(Target target, String file, String source, Metadata metadata) {
@@ -79,7 +90,13 @@ public final class PlcToolchain {
         var object = Assembler.assemble(target, file, code);
         var script = new LinkScript(0, 0, 0, 0, 0, 16, 0, AssemblyBackend.runtime(target), metadata.sections());
         var program = Linker.link(List.of(object), "main", script);
-        return new NativeProgram(program, code, ProgramLayout.read(program.firmware(), target.isa(), metadata), null);
+        var layout = ProgramLayout.read(program.firmware(), target.isa(), metadata).withContract(contract(ProgramText.parse(source)));
+        if (!layout.contract().equals(ProgramLayout.Contract.EMPTY)) {
+            var fw = layout.attach(program.firmware(), target.isa());
+            Mirm.write(fw);
+            program = new LinkedProgram(target, fw, program.exports(), program.locations(), program.stackBottom());
+        }
+        return new NativeProgram(program, code, layout, null);
     }
 
     private static LinkedProgram executable(LinkedProgram p) {
@@ -90,8 +107,12 @@ public final class PlcToolchain {
     public static Linker.Fat pack(NativeProgram risc, NativeProgram cisc) {
         var pair = Linker.pack(executable(risc.linked()), executable(cisc.linked()));
         var fw = pair.firmware();
-        if (risc.ir() != null) fw = risc.layout().attach(fw, Target.Isa.RISC);
-        if (cisc.ir() != null) fw = cisc.layout().attach(fw, Target.Isa.CISC);
+        if (risc.ir() != null || !risc.layout().contract().equals(ProgramLayout.Contract.EMPTY)) {
+            fw = risc.layout().attach(fw, Target.Isa.RISC);
+        }
+        if (cisc.ir() != null || !cisc.layout().contract().equals(ProgramLayout.Contract.EMPTY)) {
+            fw = cisc.layout().attach(fw, Target.Isa.CISC);
+        }
         Mirm.write(fw);
         return new Linker.Fat(risc.linked(), cisc.linked(), fw);
     }

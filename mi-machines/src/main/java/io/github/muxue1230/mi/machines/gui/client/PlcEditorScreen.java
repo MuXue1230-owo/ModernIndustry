@@ -103,6 +103,19 @@ public class PlcEditorScreen extends Screen {
         return out;
     }
 
+    private boolean binaryOnly() {
+        return sourceText.isBlank() && meta().getBoolean("binary_only");
+    }
+
+    private ProgramPackage bindingPage() {
+        if (!binaryOnly()) return ProgramPackage.parse(sourceText);
+        var types = meta().getCompound("required_devices");
+        var bindings = types.getAllKeys().stream().sorted().map(key ->
+                new ProgramPackage.BindSpec(key, types.getString(key), "", "")).toList();
+        return new ProgramPackage(2, "", "", "", meta().getString("target"), "", "program",
+                bindings, List.of(), List.of());
+    }
+
     private void syncDraftsFromMeta() {
         draftBindings.clear();
         CompoundTag b = meta().getCompound("bindings");
@@ -203,7 +216,8 @@ public class PlcEditorScreen extends Screen {
         int w = Math.min(width - 20, 560);
         int x = (width - w) / 2;
         int top = 7;
-        int bx = addToolButton(x, top, 64, Component.translatable("mi.plc.editor.build"), this::saveAll);
+        int bx = addToolButton(x, top, 64, Component.translatable(
+                tab == Tab.BINDINGS && binaryOnly() ? "mi.plc.editor.bind_apply" : "mi.plc.editor.build"), this::saveAll);
         bx = addToolButton(bx, top, 54, Component.translatable("mi.plc.editor.copy_pkg"), () -> copy(false));
         bx = addToolButton(bx, top, 60, Component.translatable("mi.plc.editor.share_code"), () -> copy(true));
         addToolButton(bx, top, 41, Component.translatable("mi.plc.editor.paste"),
@@ -251,7 +265,7 @@ public class PlcEditorScreen extends Screen {
             editor.active = sourceLoaded && pendingImage == null;
             addRenderableWidget(editor);
         } else if (tab == Tab.BINDINGS) {
-            ProgramPackage pkg = ProgramPackage.parse(sourceText);
+            ProgramPackage pkg = bindingPage();
             List<ProgramPackage.DeviceInfo> devs = networkDevices();
             paginate(x, bodyY, w, bodyH, pkg.binds().size() + pkg.params().size());
             int ry = bodyY + 4;
@@ -452,6 +466,10 @@ public class PlcEditorScreen extends Screen {
         if (!sourceLoaded) return;
         try {
             saveCurrentEdit();
+            if (binaryOnly()) {
+                setStatus(Component.translatable("mi.plc.no_source").getString(), 0xFFFFAA55);
+                return;
+            }
             String text = ProgramPackage.exportWithBindings(sourceText, meta().getString("target"), draftBindings, draftParams);
             minecraft.keyboardHandler.setClipboard(shareCode ? ProgramPackage.encodeShareCode(text) : text);
             setStatus(Component.translatable(shareCode ? "mi.plc.editor.copied_code" : "mi.plc.editor.copied")
@@ -511,7 +529,7 @@ public class PlcEditorScreen extends Screen {
         if (!sourceLoaded || saving || exporting || pendingImage != null) return;
         try {
             saveCurrentEdit();
-            if (sourceText.isBlank() && meta().getBoolean("binary_only")) {
+            if (binaryOnly() && (tab != Tab.BINDINGS || bindingPage().binds().isEmpty())) {
                 setStatus(Component.translatable("mi.plc.no_source").getString(), 0xFFFFAA55);
                 return;
             }
@@ -542,7 +560,8 @@ public class PlcEditorScreen extends Screen {
         installingImage = false;
         if (error.isEmpty()) {
             generatedTemplate = null;
-            setStatus(Component.translatable("mi.plc.editor.saved").getString(), 0xFF55FF55);
+            setStatus(Component.translatable(tab == Tab.BINDINGS && binaryOnly()
+                    ? "mi.plc.editor.bound" : "mi.plc.editor.saved").getString(), 0xFF55FF55);
         } else {
             if (error.startsWith("asm.target") || error.startsWith("POST_04_ARCH"))
                 error = Component.translatable("mi.plc.editor.mismatch", cpuLabel(meta().getString("cpu"))).getString();
@@ -575,7 +594,7 @@ public class PlcEditorScreen extends Screen {
                 g.drawString(font, Integer.toString(ln), x + 3, ly, errs.contains(ln) ? 0xFFFF7777 : 0xFF888888, false);
             }
         } else if (tab == Tab.BINDINGS) {
-            ProgramPackage pkg = ProgramPackage.parse(sourceText);
+            ProgramPackage pkg = bindingPage();
             List<ProgramPackage.DeviceInfo> devs = networkDevices();
             int ry = bodyY + 8;
             int index = 0;
@@ -624,8 +643,7 @@ public class PlcEditorScreen extends Screen {
         String stats = basic() ? "BASIC   ROM " + data.getInt("rom_used") + "/16384 B   "
                 + data.getInt("cost") + "/" + data.getInt("limit") + " cyc"
                 : cpuLabel(cpu) + "   ROM " + data.getInt("rom_used") + "/"
-                + data.getInt("rom_cap") + " B   " + cost
-                + (w >= 405 ? "   RAM " + data.getInt("ram_used") + " B   " + Math.round(data.getDouble("power")) + " W" : "");
+                + data.getInt("rom_cap") + " B   " + cost;
         g.drawString(font, font.plainSubstrByWidth(stats, tab == Tab.CODE ? w - 78 : w), x, line, 0xFFCCCCCC, false);
         String status = statusMsg;
         int color = statusColor;
@@ -634,6 +652,12 @@ public class PlcEditorScreen extends Screen {
             if (fault.isEmpty()) fault = data.getString("bind_fault");
             status = fault;
             color = 0xFFFFAA55;
+        }
+        if (status.isEmpty() && !basic()) {
+            status = "RAM " + data.getInt("ram_used") + "/" + data.getInt("ram_cap") + " B   "
+                    + Component.translatable("mi.plc.stack_peak").getString() + " " + data.getInt("stack_peak")
+                    + " B   " + Math.round(data.getDouble("power")) + " W";
+            color = 0xFFBBBBBB;
         }
         int left = w;
         g.drawString(font, font.plainSubstrByWidth(status, left), x, line + 11, color, false);

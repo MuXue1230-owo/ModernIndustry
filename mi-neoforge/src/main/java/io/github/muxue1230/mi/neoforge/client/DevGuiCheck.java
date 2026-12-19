@@ -243,6 +243,10 @@ public final class DevGuiCheck {
 
     private static void editorScene(Minecraft mc) {
         switch (tick) {
+            case 2 -> {
+                mc.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
+                mc.options.tutorialStep = net.minecraft.client.tutorial.TutorialSteps.NONE;
+            }
             case 35 -> server((level, sp) -> {
                 sp.setGameMode(GameType.CREATIVE);
                 base = sp.blockPosition().offset(0, 0, -3);
@@ -252,9 +256,16 @@ public final class DevGuiCheck {
                 plc.setItem(plc.mainRomSlot(), new ItemStack(MiItems.ROM_1.get()));
                 plc.setItem(plc.ramSlot1(), new ItemStack(MiItems.RAM_1.get()));
                 plc.setItem(plc.cpuSlot(), new ItemStack(MiItems.RISC_CPU_2.get()));
+                plc.insertHardware(new ItemStack(MiItems.PLC_BACKPLANE.get()));
+                plc.insertHardware(new ItemStack(MiItems.PLC_UPS.get()));
+                plc.insertHardware(new ItemStack(MiItems.RAM_32.get()));
+                plc.insertHardware(new ItemStack(MiItems.RAM_128.get()));
+                plc.insertHardware(new ItemStack(MiItems.EEPROM_2.get()));
+                plc.insertHardware(new ItemStack(MiItems.FRAM_4.get()));
                 plc.accept(20_000, 0);
                 GuiDevices.open(sp, plc);
             });
+            case 78 -> mc.getToasts().clear();
             case 82 -> shot("editor_device");
             case 90 -> press(mc, Component.translatable("mi.plc.editor_button").getString());
             case 110 -> press(mc, "RISC ASM");

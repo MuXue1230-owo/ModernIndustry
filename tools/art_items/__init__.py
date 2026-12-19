@@ -8,7 +8,7 @@ import glob
 import importlib
 import os
 
-MODULES = ("parts", "minerals", "processed", "powders")
+MODULES = ("parts", "minerals", "processed", "powders", "plc")
 
 
 def all_items():

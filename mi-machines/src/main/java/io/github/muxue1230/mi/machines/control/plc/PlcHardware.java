@@ -78,6 +78,8 @@ public final class PlcHardware {
         if (it == MiItems.RAM_1.get()) return RAM_1;
         if (it == MiItems.RAM_2.get()) return RAM_2;
         if (it == MiItems.RAM_3.get()) return RAM_3;
+        if (it == MiItems.RAM_32.get()) return RAM_32;
+        if (it == MiItems.RAM_128.get()) return RAM_128;
         return null;
     }
 
@@ -105,7 +107,10 @@ public final class PlcHardware {
     }
 
     public static boolean isHardware(ItemStack stack) {
-        return romOf(stack) != null || ramOf(stack) != null || cpuOf(stack) != null;
+        return romOf(stack) != null || ramOf(stack) != null || cpuOf(stack) != null
+                || stack.getItem() instanceof PlcNvramItem || stack.getItem() instanceof PlcUpsItem
+                || stack.getItem() instanceof io.github.muxue1230.mi.api.plc.PlcExpansionItem
+                || stack.is(MiItems.PLC_BACKPLANE.get());
     }
 
 }

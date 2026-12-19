@@ -63,11 +63,11 @@
     },
     {
       "type": "patchouli:text",
-      "text": "$(li)Motor Housing ×1 + Copper Coil ×2 + Machined Shaft ×1 + Bronze Bushing ×2 + Bolt ×4 → Motor Assembly ×1 (4 s, 4 kW electric)$(li)Pump Casing ×1 + Steel Gear ×1 + Machined Shaft ×1 + Motor Assembly ×1 + Bolt ×4 → Centrifugal Pump Assembly ×1 (4 s, 4 kW electric)$(li)Circuit Board ×1 + Electronic Component ×3 → RAM I (Data Memory) ×1 (3 s, 3 kW electric)"
+      "text": "$(li)Motor Housing ×1 + Copper Coil ×2 + Machined Shaft ×1 + Bronze Bushing ×2 + Bolt ×4 → Motor Assembly ×1 (4 s, 4 kW electric)$(li)Advanced Control Board ×1 + Circuit Board ×2 + Gold Bonding Wire ×4 → PLC Expansion Backplane ×1 (7 s, 4.8 kW electric)$(li)Battery Module ×1 + Control Board ×1 + Electronic Component ×4 → PLC Backup Supply ×1 (10 s, 7.2 kW electric)"
     },
     {
       "type": "patchouli:text",
-      "text": "$(li)Circuit Board ×1 + Electronic Component ×2 → ROM I (Program Memory) ×1 (3 s, 3 kW electric)"
+      "text": "$(li)Pump Casing ×1 + Steel Gear ×1 + Machined Shaft ×1 + Motor Assembly ×1 + Bolt ×4 → Centrifugal Pump Assembly ×1 (4 s, 4 kW electric)$(li)Circuit Board ×1 + Electronic Component ×3 → RAM I (Data Memory) ×1 (3 s, 3 kW electric)$(li)Circuit Board ×1 + Electronic Component ×2 → ROM I (Program Memory) ×1 (3 s, 3 kW electric)"
     }
   ]
 }

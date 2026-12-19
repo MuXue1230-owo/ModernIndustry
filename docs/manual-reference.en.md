@@ -366,6 +366,8 @@ Puts parts and electronics together into control boards, motors, pumps and other
 | Battery Module ×1 + Nickel Plate ×2 + Graphite ×2 + Advanced Control Board ×1 + Technical Dossier (High-Density Energy Cell) (not consumed) ×1 | High-Density Battery Module ×1 | 4 s | 4 kW electric | — |
 | Motor Housing ×1 + Copper Coil ×2 + Machined Shaft ×1 + Bearing ×2 + Bolt ×4 | Motor Assembly ×1 | 4 s | 4 kW electric | — |
 | Motor Housing ×1 + Copper Coil ×2 + Machined Shaft ×1 + Bronze Bushing ×2 + Bolt ×4 | Motor Assembly ×1 | 4 s | 4 kW electric | — |
+| Advanced Control Board ×1 + Circuit Board ×2 + Gold Bonding Wire ×4 | PLC Expansion Backplane ×1 | 7 s | 4.8 kW electric | — |
+| Battery Module ×1 + Control Board ×1 + Electronic Component ×4 | PLC Backup Supply ×1 | 10 s | 7.2 kW electric | — |
 | Pump Casing ×1 + Steel Gear ×1 + Machined Shaft ×1 + Motor Assembly ×1 + Bolt ×4 | Centrifugal Pump Assembly ×1 | 4 s | 4 kW electric | — |
 | Circuit Board ×1 + Electronic Component ×3 | RAM I (Data Memory) ×1 | 3 s | 3 kW electric | — |
 | Circuit Board ×1 + Electronic Component ×2 | ROM I (Program Memory) ×1 | 3 s | 3 kW electric | — |
@@ -522,17 +524,28 @@ Builds integrated circuits, LED chips and high-speed processors on silicon wafer
 | Input | Output | Time | Energy | Conditions |
 |---|---|---|---|---|
 | Advanced Control Board ×1 + Integrated Circuit ×4 + Ti-Sn Superconducting Wire ×2 + Gold Bonding Wire ×2 + Technical Dossier (High-Speed Data Processor) (not consumed) ×1 | CISC CPU III ×1 | 70 s | 48 kW electric | — |
+| Silicon Wafer ×1 + Integrated Circuit ×1 + Gold Bonding Wire ×1 + Electronic Component ×2 | 1 KiB EEPROM ×1 | 12 s | 12 kW electric | — |
+| Silicon Wafer ×1 + Integrated Circuit ×2 + Gold Bonding Wire ×2 + Electronic Component ×2 | 2 KiB EEPROM ×1 | 20 s | 18 kW electric | — |
+| Silicon Wafer ×2 + Integrated Circuit ×3 + Gold Bonding Wire ×3 + Electronic Component ×2 | 4 KiB EEPROM ×1 | 28 s | 24 kW electric | — |
+| Silicon Wafer ×2 + Integrated Circuit ×4 + Gold Bonding Wire ×4 + Electronic Component ×2 | 8 KiB EEPROM ×1 | 36 s | 30 kW electric | — |
+| Silicon Wafer ×2 + Advanced Control Board ×1 + Ti-Sn Superconducting Wire ×1 + Gold Bonding Wire ×2 | 1 KiB FRAM ×1 | 26 s | 24 kW electric | — |
+| Silicon Wafer ×3 + Advanced Control Board ×1 + Ti-Sn Superconducting Wire ×2 + Gold Bonding Wire ×3 | 2 KiB FRAM ×1 | 43 s | 34 kW electric | — |
+| Silicon Wafer ×4 + Advanced Control Board ×2 + Ti-Sn Superconducting Wire ×3 + Gold Bonding Wire ×4 | 4 KiB FRAM ×1 | 60 s | 44 kW electric | — |
+| Silicon Wafer ×5 + Advanced Control Board ×2 + Ti-Sn Superconducting Wire ×4 + Gold Bonding Wire ×5 | 8 KiB FRAM ×1 | 77 s | 54 kW electric | — |
 | Silicon Wafer ×1 + Gallium ×1 + Ammonia 100 mB + Hydrogen 50 mB | GaN LED Chip ×16 | 20 s | 8 kW electric | — |
 | Silicon Wafer ×1 + Integrated Circuit ×2 + Gold Bonding Wire ×2 + Technical Dossier (High-Speed Data Processor) (not consumed) ×1 | High-Speed Processor ×1 | 60 s | 30 kW electric | — |
 | Power Valve ×1 + Silicon Wafer ×1 + Copper Plate ×1 + Technical Dossier (High-Power IGBT Module) (not consumed) ×1 | High-Power IGBT Valve ×1 | 30 s | 20 kW electric | — |
 | Silicon Wafer ×1 + Copper Ingot ×1 + Gold Bonding Wire ×1 + Photoresist 50 mB + Sulfuric Acid 50 mB | Integrated Circuit ×4 | 30 s | 20 kW electric | — |
+| Silicon Wafer ×2 + Integrated Circuit ×3 + Gold Bonding Wire ×2 | 128 KiB SRAM ×1 | 36 s | 32 kW electric | — |
 | Silicon Wafer ×1 + Integrated Circuit ×2 + Gold Bonding Wire ×1 | RAM II (Data Memory) ×1 | 25 s | 24 kW electric | — |
 | Advanced Control Board ×1 + Silicon Wafer ×2 + Integrated Circuit ×3 + Ti-Sn Superconducting Wire ×1 | RAM III (Data Memory) ×1 | 45 s | 40 kW electric | — |
+| Silicon Wafer ×1 + Integrated Circuit ×1 + Gold Bonding Wire ×1 | 32 KiB SRAM ×1 | 15 s | 18 kW electric | — |
 | Silicon Wafer ×2 + Polysilicon ×2 + Integrated Circuit ×1 + Gold Bonding Wire ×2 + Technical Dossier (High-Speed Data Processor) (not consumed) ×1 | RISC CPU II ×1 | 50 s | 28 kW electric | — |
 | Advanced Control Board ×1 + Silicon Wafer ×3 + Polysilicon ×4 + Ti-Sn Superconducting Wire ×2 + Technical Dossier (High-Speed Data Processor) (not consumed) ×1 | RISC CPU III ×1 | 70 s | 44 kW electric | — |
 | Silicon Wafer ×1 + Integrated Circuit ×1 + Circuit Board ×1 | ROM II (Program Memory) ×1 | 20 s | 20 kW electric | — |
 | Advanced Control Board ×1 + Silicon Wafer ×2 + Ti-Sn Superconducting Wire ×1 | ROM III (Program Memory) ×1 | 40 s | 36 kW electric | — |
 | ROM III (Program Memory) ×1 + Advanced Control Board ×1 + Ti-Sn Superconducting Wire ×2 | ROM IV (Program Memory) ×1 | 60 s | 52 kW electric | — |
+| Silicon Wafer ×4 + Advanced Control Board ×2 + Integrated Circuit ×8 + Ti-Sn Superconducting Wire ×4 | ROM V (Program Memory) ×1 | 80 s | 68 kW electric | — |
 | Monocrystalline Silicon Boule ×1 + Diamond Wire Saw ×1 | Silicon Wafer ×8 | 20 s | 8 kW electric | — |
 
 ## Battery Storage Station

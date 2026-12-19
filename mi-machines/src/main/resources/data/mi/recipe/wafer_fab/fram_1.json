@@ -1,0 +1,47 @@
+{
+  "type": "mi:process",
+  "process": "mi:wafer_fab",
+  "item_inputs": [
+    {
+      "ingredient": {
+        "item": "mi:silicon_wafer"
+      },
+      "count": 2
+    },
+    {
+      "ingredient": {
+        "item": "mi:advanced_control_board"
+      },
+      "count": 1
+    },
+    {
+      "ingredient": {
+        "item": "mi:superconducting_wire"
+      },
+      "count": 1
+    },
+    {
+      "ingredient": {
+        "item": "mi:gold_bonding_wire"
+      },
+      "count": 2
+    }
+  ],
+  "item_outputs": [
+    {
+      "result": {
+        "id": "mi:fram_1",
+        "count": 1
+      },
+      "byproduct": false
+    }
+  ],
+  "conditions": {
+    "cleanliness": 3
+  },
+  "duration": 520,
+  "energy": {
+    "medium": "mi:electric",
+    "power": 24000
+  }
+}

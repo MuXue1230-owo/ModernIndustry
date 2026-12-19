@@ -1,6 +1,11 @@
 package io.github.muxue1230.mi.machines;
 
 import io.github.muxue1230.mi.core.registry.MiRegistries;
+import io.github.muxue1230.mi.machines.control.plc.PlcHardware;
+import io.github.muxue1230.mi.machines.control.plc.PlcNvramItem;
+import io.github.muxue1230.mi.machines.control.plc.PlcRomItem;
+import io.github.muxue1230.mi.machines.control.plc.PlcUpsItem;
+import io.github.muxue1230.mi.plc.runtime.RetainChip;
 import io.github.muxue1230.mi.platform.RegistryRef;
 import net.minecraft.world.item.Item;
 
@@ -213,7 +218,7 @@ public final class MiItems {
             () -> new io.github.muxue1230.mi.machines.research.TechnicalDossierItem(new Item.Properties().stacksTo(16)
                     .rarity(net.minecraft.world.item.Rarity.RARE)));
     /** 研究主题「高速数据处理器」：装进可编程控制器，每周期指令预算翻倍。 */
-    public static final RegistryRef<Item> HIGH_SPEED_PROCESSOR = cpu("high_speed_processor", io.github.muxue1230.mi.machines.control.plc.PlcHardware.CPU_CISC_2);
+    public static final RegistryRef<Item> HIGH_SPEED_PROCESSOR = cpu("high_speed_processor", PlcHardware.CPU_CISC_2);
     /** 矿床勘探笔记（开发规格 v1 §4.7）：废弃矿井箱子里的旧笔记，读一次告诉你附近矿床的大致方向。 */
     public static final RegistryRef<Item> DEPOSIT_SURVEY_NOTE = register("deposit_survey_note",
             () -> new io.github.muxue1230.mi.machines.world.DepositSurveyNoteItem(new Item.Properties().stacksTo(16)));
@@ -234,27 +239,40 @@ public final class MiItems {
     public static final RegistryRef<Item> WORN_CUTTER_PICK = simple("worn_cutter_pick");
 
     /** PLC 硬件部件体系（M5b / D17–D20 / D27–D29）：ROM I–IV、RAM I–III、通用/RISC/CISC CPU。 */
-    public static final RegistryRef<Item> ROM_1 = register("rom_1", () -> new io.github.muxue1230.mi.machines.control.plc.PlcRomItem(
-            io.github.muxue1230.mi.machines.control.plc.PlcHardware.ROM_1, new Item.Properties()));
-    public static final RegistryRef<Item> ROM_2 = register("rom_2", () -> new io.github.muxue1230.mi.machines.control.plc.PlcRomItem(
-            io.github.muxue1230.mi.machines.control.plc.PlcHardware.ROM_2, new Item.Properties()));
-    public static final RegistryRef<Item> ROM_3 = register("rom_3", () -> new io.github.muxue1230.mi.machines.control.plc.PlcRomItem(
-            io.github.muxue1230.mi.machines.control.plc.PlcHardware.ROM_3, new Item.Properties()));
-    public static final RegistryRef<Item> ROM_4 = register("rom_4", () -> new io.github.muxue1230.mi.machines.control.plc.PlcRomItem(
-            io.github.muxue1230.mi.machines.control.plc.PlcHardware.ROM_4, new Item.Properties()));
+    public static final RegistryRef<Item> ROM_1 = register("rom_1", () -> new PlcRomItem(
+            PlcHardware.ROM_1, new Item.Properties()));
+    public static final RegistryRef<Item> ROM_2 = register("rom_2", () -> new PlcRomItem(
+            PlcHardware.ROM_2, new Item.Properties()));
+    public static final RegistryRef<Item> ROM_3 = register("rom_3", () -> new PlcRomItem(
+            PlcHardware.ROM_3, new Item.Properties()));
+    public static final RegistryRef<Item> ROM_4 = register("rom_4", () -> new PlcRomItem(
+            PlcHardware.ROM_4, new Item.Properties()));
 
-    public static final RegistryRef<Item> RAM_1 = ram("ram_1", io.github.muxue1230.mi.machines.control.plc.PlcHardware.RAM_1);
-    public static final RegistryRef<Item> RAM_2 = ram("ram_2", io.github.muxue1230.mi.machines.control.plc.PlcHardware.RAM_2);
-    public static final RegistryRef<Item> RAM_3 = ram("ram_3", io.github.muxue1230.mi.machines.control.plc.PlcHardware.RAM_3);
+    public static final RegistryRef<Item> ROM_5 = register("rom_5", () -> new PlcRomItem(PlcHardware.ROM_5, new Item.Properties()));
+    public static final RegistryRef<Item> RAM_32 = ram("ram_32", PlcHardware.RAM_32);
+    public static final RegistryRef<Item> RAM_128 = ram("ram_128", PlcHardware.RAM_128);
+    public static final RegistryRef<Item> PLC_BACKPLANE = simple("plc_backplane");
+    public static final RegistryRef<Item> PLC_UPS = register("plc_ups", PlcUpsItem::new);
+    public static final RegistryRef<Item> EEPROM_1 = register("eeprom_1", () -> new PlcNvramItem(RetainChip.Kind.EEPROM, 1));
+    public static final RegistryRef<Item> EEPROM_2 = register("eeprom_2", () -> new PlcNvramItem(RetainChip.Kind.EEPROM, 2));
+    public static final RegistryRef<Item> EEPROM_4 = register("eeprom_4", () -> new PlcNvramItem(RetainChip.Kind.EEPROM, 4));
+    public static final RegistryRef<Item> EEPROM_8 = register("eeprom_8", () -> new PlcNvramItem(RetainChip.Kind.EEPROM, 8));
+    public static final RegistryRef<Item> FRAM_1 = register("fram_1", () -> new PlcNvramItem(RetainChip.Kind.FRAM, 1));
+    public static final RegistryRef<Item> FRAM_2 = register("fram_2", () -> new PlcNvramItem(RetainChip.Kind.FRAM, 2));
+    public static final RegistryRef<Item> FRAM_4 = register("fram_4", () -> new PlcNvramItem(RetainChip.Kind.FRAM, 4));
+    public static final RegistryRef<Item> FRAM_8 = register("fram_8", () -> new PlcNvramItem(RetainChip.Kind.FRAM, 8));
+    public static final RegistryRef<Item> RAM_1 = ram("ram_1", PlcHardware.RAM_1);
+    public static final RegistryRef<Item> RAM_2 = ram("ram_2", PlcHardware.RAM_2);
+    public static final RegistryRef<Item> RAM_3 = ram("ram_3", PlcHardware.RAM_3);
 
-    public static final RegistryRef<Item> CPU_1 = cpu("cpu_1", io.github.muxue1230.mi.machines.control.plc.PlcHardware.CPU_RISC_1);
-    public static final RegistryRef<Item> RISC_CPU_2 = cpu("risc_cpu_2", io.github.muxue1230.mi.machines.control.plc.PlcHardware.CPU_RISC_2);
-    public static final RegistryRef<Item> CISC_CPU_3 = cpu("cisc_cpu_3", io.github.muxue1230.mi.machines.control.plc.PlcHardware.CPU_CISC_3);
-    public static final RegistryRef<Item> RISC_CPU_3 = cpu("risc_cpu_3", io.github.muxue1230.mi.machines.control.plc.PlcHardware.CPU_RISC_3);
+    public static final RegistryRef<Item> CPU_1 = cpu("cpu_1", PlcHardware.CPU_RISC_1);
+    public static final RegistryRef<Item> RISC_CPU_2 = cpu("risc_cpu_2", PlcHardware.CPU_RISC_2);
+    public static final RegistryRef<Item> CISC_CPU_3 = cpu("cisc_cpu_3", PlcHardware.CPU_CISC_3);
+    public static final RegistryRef<Item> RISC_CPU_3 = cpu("risc_cpu_3", PlcHardware.CPU_RISC_3);
 
     private MiItems() {}
 
-    private static RegistryRef<Item> ram(String name, io.github.muxue1230.mi.machines.control.plc.PlcHardware.RamSpec spec) {
+    private static RegistryRef<Item> ram(String name, PlcHardware.RamSpec spec) {
         return register(name, () -> new Item(new Item.Properties().stacksTo(16)) {
             @Override
             public void appendHoverText(net.minecraft.world.item.ItemStack stack, TooltipContext ctx, java.util.List<net.minecraft.network.chat.Component> tip, net.minecraft.world.item.TooltipFlag flag) {
@@ -264,7 +282,7 @@ public final class MiItems {
         });
     }
 
-    private static RegistryRef<Item> cpu(String name, io.github.muxue1230.mi.machines.control.plc.PlcHardware.CpuSpec spec) {
+    private static RegistryRef<Item> cpu(String name, PlcHardware.CpuSpec spec) {
         return register(name, () -> new Item(new Item.Properties().stacksTo(16)) {
             @Override
             public void appendHoverText(net.minecraft.world.item.ItemStack stack, TooltipContext ctx, java.util.List<net.minecraft.network.chat.Component> tip, net.minecraft.world.item.TooltipFlag flag) {

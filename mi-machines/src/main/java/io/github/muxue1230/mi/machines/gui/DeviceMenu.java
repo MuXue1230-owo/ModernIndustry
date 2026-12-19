@@ -81,6 +81,12 @@ public class DeviceMenu extends AbstractContainerMenu implements SyncedMenu {
             boolean insert = s.insert();
             addSlot(new Slot(c, s.index(), s.x(), s.y()) {
                 @Override
+                public boolean mayPickup(Player player) {
+                    return !(container instanceof io.github.muxue1230.mi.machines.control.plc.PlcBlock.PlcBlockEntity plc)
+                            || plc.canUnplug(getContainerSlot());
+                }
+
+                @Override
                 public boolean mayPlace(ItemStack stack) {
                     return insert && container.canPlaceItem(getContainerSlot(), stack);
                 }
@@ -239,10 +245,16 @@ public class DeviceMenu extends AbstractContainerMenu implements SyncedMenu {
     @Override
     public ItemStack quickMoveStack(Player p, int index) {
         Slot slot = slots.get(index);
-        if (!slot.hasItem()) return ItemStack.EMPTY;
+        if (!slot.hasItem() || !slot.mayPickup(p)) return ItemStack.EMPTY;
         ItemStack stack = slot.getItem();
         ItemStack copy = stack.copy();
-        if (index < deviceSlots) {
+        if (index < deviceSlots && be instanceof io.github.muxue1230.mi.machines.control.plc.PlcBlock.PlcBlockEntity) {
+            // Move a detached copy so setItem sees the pre-removal chip, even when the stack becomes empty.
+            var remaining = stack.copy();
+            if (!moveItemStackTo(remaining, deviceSlots, slots.size(), true)) return ItemStack.EMPTY;
+            slot.setByPlayer(remaining.isEmpty() ? ItemStack.EMPTY : remaining);
+            return copy;
+        } else if (index < deviceSlots) {
             if (!moveItemStackTo(stack, deviceSlots, slots.size(), true)) return ItemStack.EMPTY;
         } else {
             boolean moved = false;

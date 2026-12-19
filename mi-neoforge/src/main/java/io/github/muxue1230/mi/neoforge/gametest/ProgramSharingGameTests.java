@@ -108,6 +108,37 @@ public final class ProgramSharingGameTests {
         });
     }
 
+    @GameTest(template = TEMPLATE)
+    public static void binaryOnlyBindingsMustSurviveRebootAndRejectOtherChassis(GameTestHelper h) {
+        var level = h.getLevel();
+        var regs = level.registryAccess();
+        var valvePos = h.absolutePos(new BlockPos(4, 2, 3));
+        put(h, valvePos, MiLogistics.VALVE.get().defaultBlockState());
+        var valve = (ValveBlock.ValveBlockEntity) level.getBlockEntity(valvePos);
+        valve.setLabel("west");
+        valve.setOpening(25);
+        put(h, h.absolutePos(new BlockPos(4, 2, 2)), MiControl.DATA_CABLE.get().defaultBlockState());
+        var plc = PlcGameTests.plc(h, new BlockPos(4, 2, 1),
+                "#!MI-PLC 2\n#@target plc\n#@bind pipe : valve\npipe.open := 90;");
+        byte[] image = plc.installedImage();
+        var hubPos = h.absolutePos(new BlockPos(2, 2, 1));
+        put(h, hubPos, MiControl.FACTORY_CONTROLLER.get().defaultBlockState());
+        var hub = (PlcBlock.PlcBlockEntity) level.getBlockEntity(hubPos);
+        PlcGameTests.equipStandard(hub);
+        check(h, hub.installImage(image).startsWith("TARGET_MISMATCH") && hub.installedImage().length == 0,
+                "同 ISA 的中控也不可烧录限 PLC 的镜像");
+        check(h, plc.installImage(image).isEmpty() && plc.programSource().isEmpty(), "应仅安装固件");
+        valve.setOpening(25);
+        check(h, !plc.step(level) && !plc.bindFault().isEmpty() && valve.opening() == 25, "无源码也必须核对设备");
+        check(h, plc.install("", Map.of("pipe", "west"), Map.of()).isEmpty()
+                && java.util.Arrays.equals(image, plc.installedImage()), "绑定不能擦除或修改固件");
+        plc.loadWithComponents(plc.saveWithFullMetadata(regs), regs);
+        check(h, plc.step(level) && valve.opening() == 90, "重载后以新标签执行无源码固件");
+        valve.setLabel("east");
+        check(h, !plc.step(level) && !plc.bindFault().isEmpty(), "已绑定设备改名后应禁止提交");
+        h.succeed();
+    }
+
     /** 32,000 字中文程序（~96 KB UTF-8）在 PLC 方块实体与程序卡间存盘/读盘不截断、不抛 UTFDataFormatException。 */
     @GameTest(template = TEMPLATE, timeoutTicks = 80)
     public static void longChineseProgramRoundTripsNbtAndCard(GameTestHelper h) {

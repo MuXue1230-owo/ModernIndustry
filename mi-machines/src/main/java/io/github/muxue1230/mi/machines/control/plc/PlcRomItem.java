@@ -7,6 +7,10 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResultHolder;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
@@ -19,6 +23,7 @@ public class PlcRomItem extends Item {
     static final String IMAGE = "mi_rom_image";
     static final String SOURCE = "mi_rom_source";
     private static final String LEGACY = "mi_rom_program";
+    private static final String ROLE = "mi_rom_role";
     private static final String NAME = "mi_rom_name";
     private static final String AUTHOR = "mi_rom_author";
     private static final String LICENSE = "mi_rom_license";
@@ -124,11 +129,38 @@ public class PlcRomItem extends Item {
     }
 
     public static boolean copyInto(ItemStack src, ItemStack dst) {
-        return canCopy(src, dst) && writeImage(dst, readImage(src), readProgram(src));
+        if (!canCopy(src, dst) || !writeImage(dst, readImage(src), readProgram(src))) return false;
+        setRescue(dst, rescue(src));
+        return true;
+    }
+
+    public static boolean rescue(ItemStack chip) {
+        return chip.getItem() instanceof PlcRomItem && "RESCUE".equals(contents(chip).getString(ROLE));
+    }
+
+    public static void setRescue(ItemStack chip, boolean rescue) {
+        if (chip.getItem() instanceof PlcRomItem) {
+            CustomData.update(DataComponents.CUSTOM_DATA, chip, tag -> {
+                if (rescue) tag.putString(ROLE, "RESCUE");
+                else tag.remove(ROLE);
+            });
+        }
+    }
+
+    @Override
+    public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
+        var stack = player.getItemInHand(hand);
+        if (!player.isShiftKeyDown()) return InteractionResultHolder.pass(stack);
+        if (!level.isClientSide) {
+            setRescue(stack, !rescue(stack));
+            player.displayClientMessage(Component.translatable(rescue(stack) ? "mi.plc.rescue" : "mi.plc.library"), true);
+        }
+        return InteractionResultHolder.sidedSuccess(stack, level.isClientSide);
     }
 
     @Override
     public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
+        tooltip.add(Component.translatable(rescue(stack) ? "mi.plc.rescue" : "mi.plc.library").withStyle(ChatFormatting.DARK_GRAY));
         if (!hasProgram(stack)) {
             tooltip.add(Component.translatable("mi.plc.rom.empty", spec.capacity()).withStyle(ChatFormatting.GRAY));
             return;

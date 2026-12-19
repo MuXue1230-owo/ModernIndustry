@@ -1,6 +1,9 @@
 package io.github.muxue1230.mi.machines.control.plc;
 
+import io.github.muxue1230.mi.api.plc.PlcExpansionCard;
 import io.github.muxue1230.mi.plc.bios.Bios;
+import io.github.muxue1230.mi.plc.runtime.RetainChip;
+import io.github.muxue1230.mi.plc.runtime.RetainedMemory;
 import io.github.muxue1230.mi.plc.cpu.CpuFault;
 import io.github.muxue1230.mi.plc.image.Hardware;
 import io.github.muxue1230.mi.plc.image.ImageException;
@@ -19,26 +22,51 @@ public final class PlcRuntime {
     private final List<Metadata.Io> points;
     private final Map<String, Double> forces = new LinkedHashMap<>();
     private PlcMachine.Scan last;
+    private final List<RetainChip> chips;
+    private final RetainedMemory retention;
 
-    private PlcRuntime(PlcMachine machine, List<Metadata.Io> points) {
+    private PlcRuntime(PlcMachine machine, List<Metadata.Io> points, List<RetainChip> chips) {
         this.machine = machine;
         this.points = points;
+        this.chips = List.copyOf(chips);
+        retention = chips.isEmpty() ? null : new RetainedMemory(machine.bios().cpu().boot(), machine.identity(), chips);
+    }
+
+    boolean worn() { return retention != null && retention.readOnly(); }
+    boolean lowEndurance() { return retention != null && retention.warning(); }
+    RetainChip chip(int index) { return chips.get(index); }
+    int commitChips(boolean scan, boolean check) {
+        if (retention == null || !(scan || check)) return 0;
+        var changed = retention.commit(machine.bios().cpu().bus(), scan, check);
+        int mask = 0;
+        for (int i = changed.nextSetBit(0); i >= 0; i = changed.nextSetBit(i + 1)) mask |= 1 << i;
+        return mask;
     }
 
     static PlcRuntime boot(Hardware hardware, boolean central, CpuProfiles profiles, byte[] image,
                            byte[] committed, String library, byte[] rescue) {
+        return boot(hardware, central, profiles, image, committed, library, rescue, List.of(), null, null);
+    }
+
+    static PlcRuntime boot(Hardware hardware, boolean central, CpuProfiles profiles, byte[] image,
+                           byte[] committed, String library, byte[] rescue, List<RetainChip> chips,
+                           PlcExpansionCard first, PlcExpansionCard second) {
         // POST validates the memory map and selects the active ISA. Check the decoded contracts
         // before exposing a CPU or allowing a single guest instruction to execute.
-        var options = new Bios.Options(f -> true, f -> true, rescue, null, null);
+        var options = new Bios.Options(f -> true, f -> true, rescue, first, second);
         var result = Bios.post(hardware, image, committed, new byte[2048], options);
         if (!result.ready()) throw result.failure();
         var bios = result.machine();
+        String target = bios.layout().contract().target();
+        if (!target.isEmpty() && !target.equals(central ? "central" : "plc")) {
+            throw new IllegalArgumentException("TARGET_MISMATCH " + target);
+        }
         for (var required : bios.layout().libraries().entrySet()) {
             if (!required.getValue().equals(library)) throw new ImageException(MISSING_LIBRARY, required.getKey());
         }
         var metadata = bios.cpu().boot().metadata();
         validatePoints(metadata.io());
-        return new PlcRuntime(new PlcMachine(bios, profiles, central), metadata.io());
+        return new PlcRuntime(new PlcMachine(bios, profiles, central), metadata.io(), chips);
     }
 
     static void validatePoints(List<Metadata.Io> points) {

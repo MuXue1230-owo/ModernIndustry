@@ -128,6 +128,14 @@ public final class CreateGameTests {
         }
 
         static void safeSchematic(GameTestHelper h) {
+            ConfigSafetyGameTests.checkMedia(h, 4, (src, dst) -> {
+                var world = h.getLevel();
+                var state = world.getBlockState(src);
+                var data = com.simibubi.create.foundation.utility.BlockHelper.prepareBlockEntityData(world,
+                        state, world.getBlockEntity(src));
+                com.simibubi.create.foundation.utility.BlockHelper.placeSchematicBlock(world, state, dst,
+                        net.minecraft.world.item.ItemStack.EMPTY, data);
+            });
             var level = h.getLevel();
             // 按方块独立枚举，防止某一类型漏注册，或被 safe_nbt 标签绕过白名单。
             var types = new java.util.HashSet<BlockEntityType<?>>();

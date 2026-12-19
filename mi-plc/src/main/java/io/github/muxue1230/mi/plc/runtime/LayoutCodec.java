@@ -17,10 +17,10 @@ import java.util.function.Supplier;
 
 import static io.github.muxue1230.mi.plc.runtime.ProgramLayout.invalid;
 
-/** MIAB directory v1. All counts are u16. No AST, expressions, source text or world permissions. */
+/** MIAB v2 adds an optional device contract. V1 images retain their original bytes. All counts are u16. No AST, expressions, source text or world permissions. */
 final class LayoutCodec {
     private static final int MAGIC = 0x4241494d;
-    private static final int VERSION = 1;
+    private static final int VERSION = 2;
     private LayoutCodec() {}
 
     record Entry(Target.Isa isa, ProgramLayout layout) {}
@@ -36,7 +36,7 @@ final class LayoutCodec {
 
     private static Slot slot(Reader r) {
         int offset = r.i32(), tag = r.u8();
-        if ((tag & ~0x37) != 0) throw invalid("Slot type");
+        if ((tag & ~0x37) != 0 || (tag & 7) >= Type.values().length) throw invalid("Slot type");
         return new Slot((tag & 16) == 0 ? Space.RAM : Space.RETAIN, offset, Type.values()[tag & 7],
                 (tag & 32) == 0 ? 1 : 4);
     }
@@ -57,7 +57,9 @@ final class LayoutCodec {
     static byte[] encode(Target.Isa isa, ProgramLayout layout) {
         var w = new Writer(Mirm.MAX_BYTES);
         w.i32(MAGIC);
-        w.u16(VERSION);
+        var contract = layout.contract();
+        boolean includeContract = !contract.equals(ProgramLayout.Contract.EMPTY);
+        w.u16(includeContract ? VERSION : 1);
         w.u8(isa.id);
         w.u8(layout.scanTicks());
         w.i32(layout.programBytes());
@@ -95,6 +97,11 @@ final class LayoutCodec {
             write(w, c.outputs(), s -> slot(w, s));
         }
         write(w, layout.libraries(), digest -> w.raw(HexFormat.of().parseHex(digest)));
+        if (includeContract) {
+            w.string(contract.target());
+            write(w, contract.bindings(), w::string);
+            w.string(contract.license());
+        }
         return w.finish();
     }
 
@@ -107,7 +114,9 @@ final class LayoutCodec {
     static Entry decode(byte[] payload) {
         try {
             var r = new Reader(payload, Mirm.MAX_BYTES);
-            if (r.i32() != MAGIC || r.u16() != VERSION) throw invalid("Version");
+            if (r.i32() != MAGIC) throw invalid("Signature");
+            int version = r.u16();
+            if (version < 1 || version > VERSION) throw invalid("Version");
             var isa = Target.Isa.fromId(r.u8());
             int period = r.u8(), bytes = r.i32();
             var symbols = read(r, () -> slot(r));
@@ -129,8 +138,11 @@ final class LayoutCodec {
                         read(r, () -> slot(r)), read(r, () -> slot(r))));
             }
             Map<String, String> external = read(r, () -> HexFormat.of().formatHex(r.raw(32)));
+            var contract = version == 1 ? ProgramLayout.Contract.EMPTY :
+                    new ProgramLayout.Contract(r.string(), read(r, r::name), r.string());
             r.end();
-            return new Entry(isa, new ProgramLayout(period, bytes, symbols, arrays, tasks, commands, entries, gates, external));
+            return new Entry(isa, new ProgramLayout(period, bytes, symbols, arrays, tasks, commands, entries, gates,
+                    external, contract));
         } catch (ImageException ex) {
             throw ex;
         } catch (IllegalArgumentException ex) {

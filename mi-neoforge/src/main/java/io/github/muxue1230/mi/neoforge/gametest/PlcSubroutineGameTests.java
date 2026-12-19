@@ -109,6 +109,13 @@ public final class PlcSubroutineGameTests {
             check(h, "mi.plc.fault.hardware".equals(fc.fault()) && ReasonCode.HARDWARE.equals(fc.reasonCode()),
                     "拔下库 ROM 后应报 HARDWARE 故障，实际 fault=" + fc.fault());
 
+            var rescue = removed.copy();
+            PlcRomItem.setRescue(rescue, true);
+            fc.setItem(fc.libRomSlot(), rescue);
+            fc.setRunning(true);
+            check(h, !fc.running() && fc.runtime() == null && fc.bootFault().startsWith("MISSING_LIBRARY"),
+                    "恢复片即使含有同名同内容的库也不得代替库片");
+            fc.removeItem(fc.libRomSlot(), 1);
             // 插回库 ROM -> 故障清除并可重新运行
             fc.setItem(fc.libRomSlot(), removed);
             fc.setRunning(true);

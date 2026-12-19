@@ -18,6 +18,26 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class SourcePackageTest {
     @Test
+    void sourceFreeImagesCarryOnlyPortableBindingRequirementsForBothIsas() {
+        String header = "#!MI-PLC 2\n#@target plc\n#@license MIT\n#@bind 主 : pump = private_label\n";
+        String asm = ".global main\nmain:\n    HLT";
+        var risc = PlcToolchain.compile(CpuModel.RISC_2.hardware, RISC_ASM, header + asm);
+        var cisc = PlcToolchain.compile(CISC_2.hardware, CISC_ASM, header + asm);
+        byte[] both = Mirm.write(PlcToolchain.pack(risc, cisc).firmware());
+        for (var model : List.of(CpuModel.RISC_2, CISC_2)) {
+            var st = PlcToolchain.compile(model.hardware, ST, header + "v := 1;");
+            for (var image : List.of(st.image(), model == CISC_2 ? cisc.image() : risc.image(), both)) {
+                var contract = PlcToolchainTest.boot(model, image).layout().contract();
+                assertEquals("plc", contract.target());
+                assertEquals(Map.of("主", "pump"), contract.bindings());
+                assertEquals("MIT", contract.license());
+                assertFalse(new String(image, java.nio.charset.StandardCharsets.UTF_8).contains("private_label"));
+            }
+        }
+        assertThrows(BuildException.class, () -> PlcToolchain.compile(CISC_2.hardware, ST, header + "#@bind 主 : valve\nv := 1;"));
+    }
+
+    @Test
     void basicRulesHandleMissingInputsWithoutTakingElseOrBlockingOtherRules() {
         String rules = "IF valve.open > 10 THEN STOP motor ELSE START motor\n如果 redstone > 0 则 信号 15 否则 信号 3";
         for (var model : CpuModel.values()) {

@@ -37,6 +37,7 @@ final class PlcRequests {
         return tickets.values().stream().map(t -> t.reply).filter(Objects::nonNull).toList();
     }
 
+    boolean hasTickets() { return !tickets.isEmpty(); }
     void clear() { tickets.clear(); }
 
     void commit(PlcMachine cpu, List<Call> created, Handler handler) {
@@ -107,13 +108,23 @@ final class PlcRequests {
         Map<Request, Ticket> restored = new LinkedHashMap<>();
         for (int i = 0; i < records.size(); i++) {
             CompoundTag data = records.getCompound(i);
+            if (!data.contains("instance", Tag.TAG_INT) || !data.contains("command", Tag.TAG_INT)
+                    || !data.contains("seq", Tag.TAG_LONG) || !data.contains("scan", Tag.TAG_LONG)
+                    || !data.contains("arg0", Tag.TAG_INT) || !data.contains("arg1", Tag.TAG_INT)
+                    || data.contains("unknown")
+                    || data.contains("result") == data.contains("pending")) throw uncertain();
             var id = new Request(data.getInt("instance"), data.getInt("command"), data.getLong("seq"),
                     data.getLong("scan"), data.getInt("arg0"), data.getInt("arg1"));
-            if (!waiting.contains(id) || restored.containsKey(id) || data.getBoolean("unknown")) throw uncertain();
+            if (!waiting.contains(id) || restored.containsKey(id)) throw uncertain();
             var ticket = new Ticket(cpu.describe(id), data.getCompound("pending").copy());
             if (data.contains("result", Tag.TAG_COMPOUND)) {
-                ticket.reply = receipt(id, data.getBoolean("ok"), data.getCompound("result"));
-            } else if (!data.contains("pending", Tag.TAG_COMPOUND)) throw uncertain();
+                if (!data.contains("ok", Tag.TAG_BYTE) || (data.getByte("ok") & ~1) != 0) throw uncertain();
+                var result = data.getCompound("result");
+                for (String key : result.getAllKeys()) {
+                    if (!(result.get(key) instanceof NumericTag n) || !Double.isFinite(n.getAsDouble())) throw uncertain();
+                }
+                ticket.reply = receipt(id, data.getBoolean("ok"), result);
+            } else if (!data.contains("pending", Tag.TAG_COMPOUND) || data.contains("ok")) throw uncertain();
             restored.put(id, ticket);
         }
         tickets.clear();

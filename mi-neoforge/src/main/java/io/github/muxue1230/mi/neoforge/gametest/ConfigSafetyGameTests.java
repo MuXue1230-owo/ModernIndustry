@@ -179,6 +179,81 @@ public final class ConfigSafetyGameTests {
         h.succeed();
     }
 
+    @GameTest(template = TEMPLATE)
+    public static void plcCopierAndVanillaTemplatesRespectMedia(GameTestHelper h) {
+        var level = h.getLevel();
+        var player = testPlayer(h);
+        checkMedia(h, 2, (src, dst) -> {
+            put(h, dst, level.getBlockState(src));
+            var item = new ItemStack(MiItems.CONFIG_COPIER.get());
+            rightClick(player, src, item);
+            rightClick(player, dst, item);
+        });
+        checkMedia(h, 4, (src, dst) -> {
+            var template = new StructureTemplate();
+            template.fillFromWorld(level, src, new Vec3i(1, 1, 1), false, null);
+            template.placeInWorld(level, dst, dst, new StructurePlaceSettings(), level.random, 2);
+        });
+        h.succeed();
+    }
+
+    /** Repeat the same four media cases through the real copier, vanilla template and Create writer. */
+    static void checkMedia(GameTestHelper h, int x, java.util.function.BiConsumer<BlockPos, BlockPos> copy) {
+        var level = h.getLevel();
+        var regs = level.registryAccess();
+        for (int test = 0; test < 4; test++) {
+            var src = h.absolutePos(new BlockPos(x, 1, test + 1));
+            var dst = h.absolutePos(new BlockPos(x + 1, 1, test + 1));
+            put(h, src, MiControl.FACTORY_CONTROLLER.get().defaultBlockState());
+            var from = (PlcBlock.PlcBlockEntity) level.getBlockEntity(src);
+            PlcGameTests.equipStandard(from);
+            from.setLabel("FC" + test);
+            var lib = new ItemStack(MiItems.ROM_1.get());
+            if (test == 2) {
+                String body = "#!MI-PLC 2\n#@name A_lib\nFUNCTION f : INT\n VAR_INPUT x : INT; END_VAR\n f := x + 1;\nEND_FUNCTION\n";
+                var code = io.github.muxue1230.mi.plc.codegen.PlcToolchain.compile(from.model().hardware, body);
+                check(h, PlcRomItem.writeImage(lib, code.image(), body), "准备库片");
+                from.setItem(from.libRomSlot(), lib);
+            }
+            String srcText = test == 2 ? "#!MI-PLC 2\n#@use A_lib\ny := f(5);" : "n := 6;";
+            if (test > 0) check(h, from.writeProgramToRom(srcText), "准备主程序 " + from.buildError());
+            if (test == 3) check(h, from.installImage(from.installedImage()).isEmpty(), "纯二进制烧录");
+            var cfg = MiConfigurable.exportSafe(from, regs);
+            check(h, !cfg.contains("Items") && !cfg.contains("energy") && !cfg.contains("plc_boundary")
+                    && !cfg.contains("mi_rom_image") && !cfg.contains("plc_requests"), "不得导出物品或状态");
+            copy.accept(src, dst);
+            var to = (PlcBlock.PlcBlockEntity) level.getBlockEntity(dst);
+            check(h, to != null && to.isEmpty() && from.label().equals(to.label()) && to.installedImage().length == 0,
+                    "只复制机箱配置 " + test);
+            check(h, MiConfigurable.exportSafe(to, regs).equals(cfg), "两次导出保持一致 " + test);
+            if (test == 1 || test == 2) check(h, to.pendingProgram().equals(srcText), "缺硬件时仅暂存源码");
+            if (test == 3) {
+                var hint = cfg.getCompound("required_rom");
+                check(h, !cfg.contains("program") && hint.getInt("rom") == from.installedImage().length
+                        && hint.getString("digest").length() == 64 && hint.getInt("risc") == 8, "纯二进制只带需求");
+                to.loadWithComponents(to.saveWithFullMetadata(regs), regs);
+                check(h, MiConfigurable.exportSafe(to, regs).equals(cfg), "需求摘要跨存档保留");
+            }
+            PlcGameTests.equipStandard(to);
+            // Power is sampled during tick. Reapply the same pure config after fitting the empty media.
+            to.readConfig(cfg, regs);
+            to.setRunning(false);
+            if (test != 1) check(h, !PlcRomItem.hasProgram(to.getItem(to.mainRomSlot())), "不能自动生成程序 " + test);
+            if (test == 2) {
+                check(h, to.pendingProgram().equals(srcText) && to.runtime() == null, "缺库不得烧录");
+                to.setItem(to.libRomSlot(), from.removeItem(from.libRomSlot(), 1));
+                to.setRunning(false);
+            }
+            if (test == 1 || test == 2) check(h, to.programSource().equals(srcText) && to.step(level)
+                    && to.variables().getOrDefault(test == 1 ? "n" : "y", -1d) == 6, "补齐硬件后未运行 " + test + ": "
+                    + to.buildError() + " / " + to.bootFault() + " / " + to.variables());
+            if (test == 3) {
+                to.setItem(to.mainRomSlot(), from.removeItem(from.mainRomSlot(), 1));
+                check(h, to.runtime() != null && to.programSource().isEmpty() && from.runtime() == null, "原片只能移装到一台机箱");
+            }
+        }
+    }
+
     /** 原版结构采集只影响 MI，端口不带库存，原版箱子仍保留内容。 */
     @GameTest(template = TEMPLATE, timeoutTicks = 80)
     public static void vanillaTemplateOnlyFiltersMiEntities(GameTestHelper h) {
