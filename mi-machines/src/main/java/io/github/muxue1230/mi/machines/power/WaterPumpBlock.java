@@ -28,7 +28,7 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * 水泵（单方块）：贴着水源方块，吃 LV 电，额定 4 kW → 1000 mB/s 冷水（1 mB = 4 J），
- * 送进相邻的管道或流体进料口。不消耗水源方块。
+ * 默认供水不消耗水源方块。普通水泵还可在现场授权矿坑排水，按整桶向相邻流体进料口排水。
  * 海水泵是同一种泵：只在海洋、海滩群系里工作，抽出的是海水（制盐水、镁的原料）。
  * 所在区块水体污染到中度及以上时停抽（主规格 8.9：污染的水不能当工艺用水）。
  * <p>
@@ -151,6 +151,9 @@ public class WaterPumpBlock extends Block implements EntityBlock {
         private String label = "";
         private boolean enabled = true;
         private int speed = 100;
+        private final PitDrain drain = new PitDrain();
+
+        int activeSpeed() { return enabled ? speed : 0; }
 
         @Override
         public String label() {
@@ -172,19 +175,32 @@ public class WaterPumpBlock extends Block implements EntityBlock {
                 case "WATER" -> water;
                 case "FOULING" -> Math.round(fouling() * 100);
                 case "SCREEN" -> screened ? 1 : 0;
-                default -> Double.NaN;
+                default -> seawater() ? Double.NaN : drain.read(field);
             };
         }
 
         @Override
         public boolean writeControl(String field, double value) {
             switch (field) {
-                case "RUN", "ON" -> enabled = value != 0;
+                case "RUN", "ON" -> {
+                    if (value != 0 && !drain.allowed()) return false;
+                    enabled = value != 0;
+                }
                 case "SPEED" -> speed = (int) Math.max(0, Math.min(100, Math.round(value)));
                 default -> {
                     return false;
                 }
             }
+            setChanged();
+            return true;
+        }
+
+        @Override
+        public boolean guiButton(net.minecraft.server.level.ServerPlayer player, int id) {
+            if (seawater() || level != player.level()) return false;
+            if (id == 5 && drain.selected() && drain.allowed()) return writeControl("RUN", enabled ? 0 : 1);
+            if (!drain.configure(player, worldPosition, id)) return false;
+            enabled = !drain.selected();
             setChanged();
             return true;
         }
@@ -207,6 +223,7 @@ public class WaterPumpBlock extends Block implements EntityBlock {
                         screened ? net.minecraft.network.chat.Component.translatable("mi.seawater_pump.screened")
                                 : net.minecraft.network.chat.Component.literal(Math.round(fouling() * 100) + " %"));
             }
+            if (!seawater()) drain.writeGui(out, enabled);
             out.editor(1, label, false, net.minecraft.network.chat.Component.translatable("mi.gui.label_hint"));
         }
 
@@ -306,7 +323,7 @@ public class WaterPumpBlock extends Block implements EntityBlock {
         }
 
         /** 泵出的水：扬程约 3 bar。 */
-        private TemperedFluid pumped(long amount) {
+        TemperedFluid pumped(long amount) {
             return new TemperedFluid(fluid(), amount, Temperature.AMBIENT, io.github.muxue1230.mi.api.unit.Units.bar(3),
                     TemperedFluid.DEFAULT_PURITY);
         }
@@ -340,7 +357,13 @@ public class WaterPumpBlock extends Block implements EntityBlock {
         void tick(ServerLevel level) {
             electric.resetTick();
             indicator.update(level, worldPosition);
-            if (enabled && water < BUFFER && nextToWater(level)) {
+            if (drain.selected()) {
+                if (drain.tick(level, this, electric)) {
+                    water = BUFFER;
+                    indicator.mark(level);
+                    setChanged();
+                }
+            } else if (enabled && water < BUFFER && nextToWater(level)) {
                 long rate = MB_PER_TICK * speed / 100;
                 if (seawater()) rate = Math.round(rate * flowFactor());
                 long mb = Math.min(Math.min(rate, BUFFER - water), electric.stored() / JOULES_PER_MB);
@@ -356,9 +379,11 @@ public class WaterPumpBlock extends Block implements EntityBlock {
             for (Direction d : Direction.values()) {
                 if (water <= 0) break;
                 BlockPos n = worldPosition.relative(d);
+                if (!level.isLoaded(n)) continue;
                 if (level.getBlockEntity(n) instanceof FluidPortBlockEntity port) {
                     long got = port.fillExternal(pumped(water), false);
                     water -= got;
+                    if (got > 0) setChanged();
                 } else if (level.getBlockState(n).getBlock() instanceof PipeBlock) {
                     FluidNetworks.get(level).activate(n);
                 }
@@ -369,6 +394,7 @@ public class WaterPumpBlock extends Block implements EntityBlock {
         protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
             super.saveAdditional(tag, registries);
             electric.save(tag);
+            if (!seawater()) drain.save(tag, false);
             tag.putLong("water", water);
             if (!label.isEmpty()) tag.putString("label", label);
             if (!enabled) tag.putBoolean("disabled", true);
@@ -379,7 +405,8 @@ public class WaterPumpBlock extends Block implements EntityBlock {
 
         @Override
         public void writeConfig(CompoundTag tag, HolderLookup.Provider registries) {
-            // 严禁导出 screened（海晶格栅物品）或 water/electric/fouling！
+            // 排水现场许可、计数、格栅、流体、能量及附着均不复制。
+            if (!seawater()) drain.save(tag, true);
             if (!label.isEmpty()) tag.putString("label", label);
             if (!enabled) tag.putBoolean("disabled", true);
             tag.putInt("speed", speed);
@@ -388,7 +415,8 @@ public class WaterPumpBlock extends Block implements EntityBlock {
         @Override
         public void readConfig(CompoundTag tag, HolderLookup.Provider registries) {
             if (tag.contains("label")) setLabel(tag.getString("label"));
-            enabled = !tag.getBoolean("disabled");
+            if (!seawater()) drain.load(tag, true);
+            enabled = drain.allowed() && !tag.getBoolean("disabled");
             if (tag.contains("speed")) speed = Math.clamp(tag.getInt("speed"), 0, 100);
             setChanged();
         }
@@ -401,10 +429,11 @@ public class WaterPumpBlock extends Block implements EntityBlock {
                 return;
             }
             electric.load(tag);
-            water = tag.getLong("water");
+            water = Math.clamp(tag.getLong("water"), 0L, BUFFER);
+            if (!seawater()) drain.load(tag, false);
             label = tag.getString("label");
-            enabled = !tag.getBoolean("disabled");
-            speed = tag.contains("speed") ? tag.getInt("speed") : 100;
+            enabled = drain.allowed() && !tag.getBoolean("disabled");
+            speed = tag.contains("speed") ? Math.clamp(tag.getInt("speed"), 0, 100) : 100;
             foulTicks = Math.max(0, Math.min(FOULING_MAX, tag.getInt("fouling")));
             screened = tag.getBoolean("screened");
         }

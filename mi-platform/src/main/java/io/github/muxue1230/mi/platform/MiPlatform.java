@@ -100,6 +100,12 @@ public interface MiPlatform {
     /** 流体的显示名。 */
     net.minecraft.network.chat.Component fluidName(net.minecraft.world.level.material.Fluid fluid);
 
+    /** 排水只请求权限。调用方在事件后须重新确认水源、能量和接收端再提交。 */
+    default boolean allowDrain(net.minecraft.server.level.ServerLevel level, BlockPos pos,
+                               com.mojang.authlib.GameProfile profile) {
+        return false;
+    }
+
     /** 机器（假玩家）破坏方块的结果。 */
     enum BreakStatus { BROKEN, DENIED, SKIPPED }
 

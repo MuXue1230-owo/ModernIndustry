@@ -182,6 +182,18 @@ public final class NeoForgePlatform implements MiPlatform {
     }
 
     @Override
+    public boolean allowDrain(net.minecraft.server.level.ServerLevel level, BlockPos pos, com.mojang.authlib.GameProfile profile) {
+        if (!level.isLoaded(pos) || !level.getWorldBorder().isWithinBounds(pos)) return false;
+        var state = level.getBlockState(pos);
+        if (!state.is(net.minecraft.world.level.block.Blocks.WATER) || !state.getFluidState().isSource()) return false;
+        var player = net.neoforged.neoforge.common.util.FakePlayerFactory.get(level, profile);
+        if (!level.mayInteract(player, pos)) return false;
+        var event = new net.neoforged.neoforge.event.level.BlockEvent.BreakEvent(level, pos, state, player);
+        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.post(event);
+        return !event.isCanceled() && level.isLoaded(pos) && level.getBlockState(pos) == state;
+    }
+
+    @Override
     public BreakResult breakBlockAsMachine(net.minecraft.server.level.ServerLevel level, BlockPos pos,
                                            com.mojang.authlib.GameProfile profile,
                                            net.minecraft.world.item.ItemStack simulatedTool) {

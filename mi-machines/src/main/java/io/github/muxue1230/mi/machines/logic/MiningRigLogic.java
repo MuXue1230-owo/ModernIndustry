@@ -92,6 +92,7 @@ public final class MiningRigLogic implements StructureLogic, ControlWritable, We
     private int lastGrade;
     private boolean flooded;
     private long floodPosLong = Long.MIN_VALUE;
+    private long drySince = Long.MIN_VALUE;
     private long mined;
     private long skipped;
     private long denied;
@@ -255,16 +256,11 @@ public final class MiningRigLogic implements StructureLogic, ControlWritable, We
             return;
         }
 
-        // 若此前因遇水停机，先复检该格是否已排干
-        if (flooded && floodPosLong != Long.MIN_VALUE) {
-            BlockPos fp = BlockPos.of(floodPosLong);
-            if (level.getFluidState(fp).isSource()) {
-                ctx.blocked(ReasonCode.FLOODED);
-                ctx.setActive(false);
-                return;
-            }
-            flooded = false;
-            floodPosLong = Long.MIN_VALUE;
+        updateFlood(ctx, b);
+        if (flooded) {
+            ctx.blocked(ReasonCode.FLOODED);
+            ctx.setActive(false);
+            return;
         }
 
         PortSet ports = PortSet.of(ctx);
@@ -290,6 +286,7 @@ public final class MiningRigLogic implements StructureLogic, ControlWritable, We
             if (state.getFluidState().isSource()) {
                 flooded = true;
                 floodPosLong = pos.asLong();
+                drySince = Long.MIN_VALUE;
                 ctx.blocked(ReasonCode.FLOODED);
                 ctx.setActive(false);
                 ctx.markDirty();
@@ -396,8 +393,34 @@ public final class MiningRigLogic implements StructureLogic, ControlWritable, We
         if (dirty) ctx.markDirty();
     }
 
+    private void updateFlood(StructureContext ctx, Box b) {
+        ServerLevel level = ctx.level();
+        // 一次短暂的空格可能是水更新之间的间隙。复工后继续看守最近的涌水点，直到采区完成。
+        if (floodPosLong != Long.MIN_VALUE) {
+            BlockPos fp = BlockPos.of(floodPosLong);
+            if (fp.getX() < b.minX || fp.getX() > b.maxX || fp.getY() < b.minY || fp.getY() > b.maxY
+                    || fp.getZ() < b.minZ || fp.getZ() > b.maxZ) {
+                floodPosLong = Long.MIN_VALUE;
+                flooded = false;
+            } else if (!level.getFluidState(fp).isEmpty()) {
+                if (!flooded) ctx.markDirty();
+                flooded = true;
+                drySince = Long.MIN_VALUE;
+            } else if (flooded) {
+                if (drySince == Long.MIN_VALUE) drySince = ctx.gameTime();
+                if (ctx.gameTime() - drySince >= 6) {
+                    flooded = false;
+                    ctx.markDirty();
+                }
+            }
+        } else flooded = false;
+    }
+
     @Override
     public void tickWhenStopped(StructureContext ctx, int dt) {
+        if (floodPosLong != Long.MIN_VALUE && ctx.level().isLoaded(BlockPos.of(floodPosLong))) {
+            updateFlood(ctx, box(ctx));
+        }
         if (!wear.isEmpty()) {
             maint.updateSpares(ctx, this);
             maint.tick(ctx, dt, this::completeMaintenance);
@@ -639,6 +662,7 @@ public final class MiningRigLogic implements StructureLogic, ControlWritable, We
         oreScanAcc = tag.getInt("ore_scan_acc");
         lastGrade = tag.getInt("last_grade");
         flooded = tag.getBoolean("flooded");
+        drySince = Long.MIN_VALUE;
         floodPosLong = tag.contains("flood_pos") ? tag.getLong("flood_pos") : Long.MIN_VALUE;
         mined = tag.getLong("mined");
         skipped = tag.getLong("skipped");

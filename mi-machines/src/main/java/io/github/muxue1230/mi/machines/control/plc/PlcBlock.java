@@ -208,6 +208,7 @@ public class PlcBlock extends Block implements EntityBlock {
         private final Map<String, String> bindings = new java.util.LinkedHashMap<>();
         private final Map<String, Double> paramOverrides = new java.util.LinkedHashMap<>();
         private String bindFault = "";
+        private boolean bindingMissing;
         private int programRevision;
         // The source is editor metadata. Only a successful POST installs an executable runtime.
         private @Nullable PlcProgram diagramProgram;
@@ -752,11 +753,13 @@ public class PlcBlock extends Block implements EntityBlock {
 
         private void validateBindings() {
             bindFault = "";
+            bindingMissing = false;
             if (cachedVersion < 0) return;
             for (var binding : bindingTypes().entrySet()) {
                 var dev = find(binding.getKey());
                 if (dev == null || !ProgramPackage.matchesType(ProgramPackage.deviceType(dev), binding.getValue())) {
                     bindFault = binding.getKey();
+                    bindingMissing = dev == null;
                     if (runtime != null && runtime.machine().bios().cpu().scan() > 0 && running) {
                         running = false;
                         safeStop();
@@ -944,7 +947,7 @@ public class PlcBlock extends Block implements EntityBlock {
         public @Nullable String fault() {
             if (!hasAllHardware()) return "mi.plc.fault.hardware";
             if (isPowerStarvedNow()) return "mi.plc.fault.power";
-            if (!bindFault.isEmpty()) return "mi.plc.fault.bind_type";
+            if (!bindFault.isEmpty()) return bindingMissing ? "mi.plc.fault.bind_missing" : "mi.plc.fault.bind_type";
             if (temperature > PlcSupply.SHUTDOWN_C || bootFault.startsWith("FAULT_OVERHEAT")) return "mi.plc.fault.heat";
             if (bootFault.startsWith("FAULT_NVRAM_WORN")) return "mi.plc.fault.worn";
             if (bootFault.startsWith("PLC_REQUEST_UNCONFIRMED")) return "mi.plc.fault.receipt";

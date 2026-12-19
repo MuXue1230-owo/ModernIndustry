@@ -14,6 +14,10 @@
     },
     {
       "type": "patchouli:text",
+      "text": "$(li)$(l)Pit drainage$()　A regular pump preserves its water source in supply mode. To drain a pit, select drain mode, choose the intake face and arm the pump on site. Put it next to the fluid input of a formed tank with room for 1,000 mB. At full speed it takes 20 ticks and 4,000 J to remove an isolated source. Block incoming water first. Waterlogged blocks and infinite sources stay in place."
+    },
+    {
+      "type": "patchouli:text",
       "text": "$(li)$(l)Seawater pump$(): like the water pump (next to a water source, LV power) but only works in ocean and beach biomes, and pumps seawater. A chemical reactor (heating jacket) concentrates 2000 mB seawater into 500 mB brine for chlor-alkali electrolysis. "
     },
     {

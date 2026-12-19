@@ -1,0 +1,26 @@
+#!MI-PLC 1
+#@name     矿坑排水与截齿联锁
+#@author   Modern Industry
+#@license  CC0-1.0
+#@target   plc
+#@requires mi >= 0.4
+#@bind rig : mi:mining_rig "固定式采掘机组"
+#@bind drain : pump "矿坑排水泵"
+#@param PICK_MIN := 0.05 "截齿更换阈值"
+
+SCAN 5
+IF drain.drain_armed > 0 AND rig.formed > 0 THEN
+    IF drain.dry > 0 AND rig.flooded = 0 THEN
+        drain.run := 0;
+        rig.run := rig.cutter_pick.remaining >= PICK_MIN;
+    ELSE
+        rig.run := 0;
+        drain.run := 1;
+    END_IF;
+ELSE
+    rig.run := 0;
+    drain.run := 0;
+END_IF;
+IF rig.cutter_pick.remaining < PICK_MIN AND rig.cutter_pick.spares >= 4 THEN
+    rig.cutter_pick.replace := 1;
+END_IF;
