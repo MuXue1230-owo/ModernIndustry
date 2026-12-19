@@ -145,12 +145,19 @@ public final class MiningGameTests {
         return new Sump(pump, inlet, source);
     }
 
-    @GameTest(template = TEMPLATE, timeoutTicks = 860)
+    // Keep the two interlocks in the same level, away from unrelated firmware burns and overload
+    // tests. They still use the real Pre/Post scheduler, with the production 5 ms batch deadline.
+    @net.minecraft.gametest.framework.AfterBatch(batch = "pit_interlocks")
+    public static void releaseInterlocks(net.minecraft.server.level.ServerLevel level) {
+        MultiblockGameTests.releaseFixtures(level);
+    }
+
+    @GameTest(template = TEMPLATE, batch = "pit_interlocks", timeoutTicks = 860)
     public static void floodedStopsAndResumesAfterDrain(GameTestHelper h) throws Exception {
         verifyDrainLine(h, false);
     }
 
-    @GameTest(template = TEMPLATE, timeoutTicks = 860)
+    @GameTest(template = TEMPLATE, batch = "pit_interlocks", timeoutTicks = 860)
     public static void ciscMiningDrainInterlock(GameTestHelper h) throws Exception {
         verifyDrainLine(h, true);
     }
