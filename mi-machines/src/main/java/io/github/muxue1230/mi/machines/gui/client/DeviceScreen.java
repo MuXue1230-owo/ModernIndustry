@@ -116,8 +116,12 @@ public class DeviceScreen extends net.minecraft.client.gui.screens.inventory.Abs
             editors.put(id, addRenderableWidget(box));
             boolean hasPlcMeta = menu.data().contains("plc_meta");
             int saveW = diagram() != null ? 44 : (hasPlcMeta ? 64 : 80);
-            addRenderableWidget(Button.builder(Component.translatable("mi.gui.save"), b -> sendText(id, box.getValue()))
+            var save = addRenderableWidget(Button.builder(Component.translatable("mi.gui.save"), b -> sendText(id, box.getValue()))
                     .bounds(leftPos + 7, btnY, saveW, 14).build());
+            if (hasPlcMeta) {
+                var meta = menu.data().getCompound("plc_meta");
+                box.active = save.active = !meta.getBoolean("binary_only") && meta.getInt("len") <= box.getValue().length();
+            }
             if (hasPlcMeta) {
                 addRenderableWidget(Button.builder(Component.translatable("mi.plc.editor_button"),
                                 b -> minecraft.setScreen(new PlcEditorScreen(this)))

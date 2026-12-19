@@ -1,5 +1,6 @@
 package io.github.muxue1230.mi.machines.control;
 
+import io.github.muxue1230.mi.machines.control.plc.BasicFirmware;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
@@ -10,30 +11,29 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ControlProgramTest {
-    private static List<ControlProgram.Action> run(String src, Map<String, Double> sensors) {
-        List<ControlProgram.Action> done = new ArrayList<>();
-        ControlProgram p = ControlProgram.parse(src);
-        assertTrue(p.errors().isEmpty(), () -> "errors: " + p.errors());
-        p.run(new ControlProgram.Io() {
-            @Override public double read(String name) { return sensors.getOrDefault(name, Double.NaN); }
-            @Override public boolean act(ControlProgram.Action a) { done.add(a); return true; }
-        });
+    private static List<Map.Entry<String, Double>> run(String src, Map<String, Double> sensors) {
+        var done = new ArrayList<Map.Entry<String, Double>>();
+        var program = BasicFirmware.compile(src);
+        var missing = program.scan(10, name -> sensors.getOrDefault(name, Double.NaN),
+                (name, value) -> done.add(Map.entry(name, value)));
+        assertTrue(missing.isEmpty(), missing::toString);
+        assertTrue(program.cycles() > 0 && program.bytes() == program.image().length);
         return done;
     }
 
     @Test
     void thenAndElse() {
         String src = "IF temp > 300 THEN STOP boiler ELSE START boiler";
-        assertEquals(ControlProgram.Verb.STOP, run(src, Map.of("temp", 350.0)).getFirst().verb());
-        assertEquals(ControlProgram.Verb.START, run(src, Map.of("temp", 250.0)).getFirst().verb());
+        assertEquals(Map.entry("boiler.RUN", 0d), run(src, Map.of("temp", 350.0)).getFirst());
+        assertEquals(Map.entry("boiler.RUN", 1d), run(src, Map.of("temp", 250.0)).getFirst());
     }
 
     @Test
     void chineseKeywordsAndMultipleActions() {
         var a = run("如果 液位<1000 并且 redstone=0 则 阀门 inlet 100；启动 pump", Map.of("液位", 500.0, "redstone", 0.0));
         assertEquals(2, a.size());
-        assertEquals(new ControlProgram.Action(ControlProgram.Verb.VALVE, "inlet", 100), a.get(0));
-        assertEquals(new ControlProgram.Action(ControlProgram.Verb.START, "pump", 0), a.get(1));
+        assertEquals(Map.entry("inlet.OPEN", 100d), a.get(0));
+        assertEquals(Map.entry("pump.RUN", 1d), a.get(1));
     }
 
     @Test
@@ -53,11 +53,8 @@ class ControlProgramTest {
 
     @Test
     void missingSensorSkipsRule() {
-        var p = ControlProgram.parse("IF nope > 1 THEN STOP a");
-        var missing = p.run(new ControlProgram.Io() {
-            @Override public double read(String name) { return Double.NaN; }
-            @Override public boolean act(ControlProgram.Action a) { throw new AssertionError(); }
-        });
+        var program = BasicFirmware.compile("IF nope > 1 THEN STOP a ELSE START a");
+        var missing = program.scan(10, key -> Double.NaN, (key, value) -> { throw new AssertionError(key); });
         assertEquals(List.of("nope"), missing);
     }
 }

@@ -1,7 +1,6 @@
 package io.github.muxue1230.mi.machines.gui;
 
 import io.github.muxue1230.mi.api.MiConstants;
-import io.github.muxue1230.mi.machines.control.ProgramCardItem;
 import io.github.muxue1230.mi.platform.MiPlatform;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
@@ -30,11 +29,15 @@ public final class ProgramTransferPayloads {
     public static final byte C2S_REQUEST_SOURCE = 2;
     public static final byte C2S_REQUEST_LIBRARY_BODY = 3;
     public static final byte C2S_WRITE_LIBRARY_TO_CARD = 4;
+    public static final byte C2S_INSTALL = 5;
+    public static final byte C2S_EXPORT = 6;
+    public static final byte C2S_LIBRARY = 7;
 
     /** S2C kind 常量。 */
     public static final byte S2C_SOURCE = 0;
     public static final byte S2C_LIBRARY_BODY = 1;
     public static final byte S2C_LIBRARY_META = 2;
+    public static final byte S2C_RESULT = 3;
 
     private static final AtomicInteger NEXT_ID = new AtomicInteger(1);
 
@@ -78,10 +81,13 @@ public final class ProgramTransferPayloads {
 
     public static List<String> split(String text) {
         if (text == null || text.isEmpty()) return List.of("");
-        String clipped = text.length() > ProgramCardItem.MAX_LENGTH ? text.substring(0, ProgramCardItem.MAX_LENGTH) : text;
+        if (text.length() > 64000) throw new IllegalArgumentException("TRANSFER_LENGTH");
         List<String> out = new ArrayList<>();
-        for (int i = 0; i < clipped.length(); i += CHUNK_CHARS) {
-            out.add(clipped.substring(i, Math.min(clipped.length(), i + CHUNK_CHARS)));
+        for (int i = 0; i < text.length();) {
+            int end = Math.min(text.length(), i + CHUNK_CHARS);
+            if (end < text.length() && Character.isHighSurrogate(text.charAt(end - 1))) end--;
+            out.add(text.substring(i, end));
+            i = end;
         }
         return out;
     }
@@ -104,33 +110,35 @@ public final class ProgramTransferPayloads {
 
     /** 简单安全的分片重组器（按 transferId 聚合，校验长度上限与最大片数）。 */
     public static final class Assembler {
+        private record Key(int container, int id, byte kind) {}
         private record Pending(String[] parts, int received) {}
-        private final Map<Integer, Pending> sessions = new HashMap<>();
+        private final Map<Key, Pending> sessions = new HashMap<>();
 
-        public @Nullable String accept(int transferId, int index, int total, String chunk) {
-            if (total <= 0 || total > MAX_CHUNKS || index < 0 || index >= total) return null;
-            if (total == 1) {
-                return chunk.length() > ProgramCardItem.MAX_LENGTH ? chunk.substring(0, ProgramCardItem.MAX_LENGTH) : chunk;
-            }
-            if (sessions.size() > 32) sessions.clear();
-            Pending cur = sessions.get(transferId);
-            String[] arr = cur != null && cur.parts.length == total ? cur.parts : new String[total];
-            int rec = cur != null && cur.parts.length == total ? cur.received : 0;
-            if (arr[index] == null) rec++;
-            arr[index] = chunk;
-            if (rec < total) {
-                sessions.put(transferId, new Pending(arr, rec));
+        public @Nullable String accept(int id, int index, int total, String chunk) {
+            return accept(0, (byte) 0, id, index, total, chunk);
+        }
+
+        public @Nullable String accept(int container, byte kind, int id, int index, int total, String chunk) {
+            Key key = new Key(container, id, kind);
+            if (total <= 0 || total > MAX_CHUNKS || index < 0 || index >= total
+                    || chunk.length() > CHUNK_CHARS || chunk.isEmpty() && total > 1) {
+                sessions.remove(key);
                 return null;
             }
-            sessions.remove(transferId);
-            StringBuilder sb = new StringBuilder();
-            for (String p : arr) {
-                if (p != null) sb.append(p);
-                if (sb.length() > ProgramCardItem.MAX_LENGTH) {
-                    return sb.substring(0, ProgramCardItem.MAX_LENGTH);
-                }
+            if (total == 1) {
+                sessions.remove(key);
+                return chunk;
             }
-            return sb.toString();
+            Pending old = sessions.remove(key);
+            if (old != null && old.parts.length != total) return null;
+            if (sessions.size() >= 16) sessions.clear();
+            String[] values = old == null ? new String[total] : old.parts;
+            if (values[index] != null && !values[index].equals(chunk)) return null;
+            int received = (old == null ? 0 : old.received) + (values[index] == null ? 1 : 0);
+            values[index] = chunk;
+            if (received == total) return String.join("", values);
+            sessions.put(key, new Pending(values, received));
+            return null;
         }
     }
 }

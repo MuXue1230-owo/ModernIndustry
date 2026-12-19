@@ -49,6 +49,12 @@ final class TaskScheduler {
                 .map(t -> new State(t, machine.layout.entries().get(t.routine()))).toArray(State[]::new);
     }
 
+    void waiting(java.util.Set<Processor.Request> out) {
+        for (var s : states) {
+            if (s.suspended != null && s.suspended.request() != null) out.add(s.suspended.request());
+        }
+    }
+
     int active() {
         int count = 0;
         for (var s : states) if (s.busy) count++;

@@ -179,6 +179,18 @@ public class ProgramText {
         return header(source, language, language.isaId());
     }
 
+    /** Keep a non-empty working copy intact when changing the editor's language selector. */
+    public static String selectLanguage(String source, SourceLanguage language) {
+        String text = source;
+        String entry = ".global main\nmain:\n    HLT";
+        String body = source.replaceAll("(?m)^[\\t ]*#[^\\r\\n]*", "").strip();
+        if (language.assembly() && body.isEmpty()) {
+            text = source.stripTrailing() + (source.isBlank() ? "" : "\n\n") + entry;
+
+        }
+        return withLanguage(text, language);
+    }
+
     private static String header(String source, SourceLanguage language, String isa) {
         var out = new StringBuilder("#!MI-PLC 2\n#@language ").append(language.id())
                 .append("\n#@isa ").append(isa).append('\n');
@@ -264,7 +276,8 @@ public class ProgramText {
             out.append(raw);
             if (i < lines.length - 1) out.append('\n');
         }
-        SourceLanguage lang = pkg.sourceLanguage();
+        SourceLanguage lang = pkg.language().isBlank() && "basic".equalsIgnoreCase(
+                pkg.target().isBlank() ? defaultTarget : pkg.target()) ? SourceLanguage.BASIC : pkg.sourceLanguage();
         return header(out.toString(), lang, pkg.isa().isBlank() ? lang.isaId() : pkg.isa());
     }
 
@@ -276,6 +289,11 @@ public class ProgramText {
 
     /** 把程序包文本压缩并编码为单行分享码 {@code MIPLC2:<base64url>}。 */
     public static String encodeShareCode(String packageText) {
+        return SHARE_PREFIX + Base64.getUrlEncoder().withoutPadding().encodeToString(compressSource(packageText));
+    }
+
+    /** Optional editor attachment. Boot never inflates or compiles this data. */
+    public static byte[] compressSource(String packageText) {
         if (packageText == null) packageText = "";
         if (packageText.length() > MAX_LENGTH) throw new IllegalArgumentException("Source exceeds length limit");
         byte[] input = packageText.getBytes(StandardCharsets.UTF_8);
@@ -289,7 +307,7 @@ public class ProgramText {
             if (n > 0) baos.write(buf, 0, n);
         }
         def.end();
-        return SHARE_PREFIX + Base64.getUrlEncoder().withoutPadding().encodeToString(baos.toByteArray());
+        return baos.toByteArray();
     }
 
     /** 解码新旧分享码，带解压炸弹体积上限与 32,000 字符上限校验。 */
@@ -300,7 +318,11 @@ public class ProgramText {
         if (!trimmed.startsWith(SHARE_PREFIX) && !trimmed.startsWith(OLD_SHARE_PREFIX)) {
             throw new IllegalArgumentException("Share code must start with " + SHARE_PREFIX);
         }
-        byte[] compressed = Base64.getUrlDecoder().decode(trimmed.substring(SHARE_PREFIX.length()));
+        return decompressSource(Base64.getUrlDecoder().decode(trimmed.substring(SHARE_PREFIX.length())));
+    }
+
+    public static String decompressSource(byte[] compressed) {
+        if (compressed.length > MAX_UNCOMPRESSED_BYTES) throw new IllegalArgumentException("Oversized source");
         Inflater inf = new Inflater();
         inf.setInput(compressed);
         ByteArrayOutputStream baos = new ByteArrayOutputStream();

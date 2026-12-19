@@ -31,6 +31,15 @@ public record Metadata(List<Io> io, List<Mailbox> mailboxes, List<Field> fields,
             }
         }
 
+        /** BASIC samples both halves from the same input. A missing sensor must skip its ELSE branch. */
+        public boolean validity() {
+            return !output && type == Scalar.Type.BOOL && name.endsWith(".$VALID");
+        }
+
+        public String sampleName() {
+            return validity() ? name.substring(0, name.length() - ".$VALID".length()) : name;
+        }
+
         public int address() { return (output ? Region.IO_OUT : Region.IO_IN).base + slot * 4; }
 
         public boolean accepts(int value) {

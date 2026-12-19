@@ -29,7 +29,7 @@ enum BlockLayout {
     AVG("AVG", 6, "OUT", en(), pin("IN", 2, REAL), pin("T", 3, REAL, 1), out("OUT", 4, REAL)),
     SCALE("SCALE", 7, "OUT", pin("IN", 0, REAL), pin("LO", 2, REAL), pin("HI", 3, REAL),
             pin("MIN", 4, REAL), pin("MAX", 5, REAL), out("OUT", 6, REAL)),
-    CALL("MBOX", 7, "Q", en(), out("Q", 1, BOOL), out("DONE", 1, BOOL), out("STATUS", 5, INT),
+    CALL("MBOX", 7, "Q", en(), out("Q", 1, BOOL), out("DONE", 1, BOOL), out("CALL_STATUS", 5, INT),
             out("RESULT", 6, INT));
 
     record Pin(String name, int index, Type type, int defaultValue, boolean input) {

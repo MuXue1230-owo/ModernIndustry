@@ -55,10 +55,10 @@ public final class PlcHardwareGameTests {
         PlcGameTests.equipStandard(plcB);
         check(h, plcA.fault() == null, "装齐部件并供电后应无故障，实际 " + plcA.fault());
 
-        // 3. 超 ROM I（256 条）应写不进
+        // 3. 超 ROM I（16 KiB）应写不进
         StringBuilder huge = new StringBuilder("SCAN 4\n");
-        for (int i = 0; i < 140; i++) huge.append("v").append(i).append(" := ").append(i).append(" + 1;\n");
-        check(h, !plcA.writeProgramToRom(huge.toString()), "超过 256 条的程序不应写进 ROM I");
+        for (int i = 0; i < 720; i++) huge.append("v").append(i).append(" := ").append(i).append(" + 1;\n");
+        check(h, !plcA.writeProgramToRom(huge.toString()), "超过 16 KiB的程序不应写进 ROM I");
 
         // 4. 正常写入 ROM I -> 执行 -> 拔下 ROM I 插到 PLC B 带走程序
         String prog = "#!MI-PLC 1\n#@name 便携程序\n#@author 测试员\nSCAN 2\ncnt := cnt + 1;\n";
@@ -77,7 +77,7 @@ public final class PlcHardwareGameTests {
         check(h, PlcRomItem.hasProgram(rem.get(0)) && rem.get(1).isEmpty(), "复制后源 ROM 应保留、目标空槽消耗");
 
         h.runAfterDelay(15, () -> {
-            double cA = plcA.vm().memory().getOrDefault("cnt", 0.0);
+            double cA = plcA.variables().getOrDefault("cnt", 0.0);
             check(h, cA >= 2, "PLC A 应已执行程序，cnt=" + cA);
 
             // 拔下 PLC A 的 ROM -> 停机且程序清空 -> 插到 PLC B
@@ -87,13 +87,14 @@ public final class PlcHardwareGameTests {
             plcB.setRunning(true);
 
             // 拔下 PLC A 的 RAM -> 清空数据并停机（先留一个非零变量测试）
-            plcA.vm().memory().put("persist_check", 99.0);
+            plcA.setItem(plcA.mainRomSlot(), copied);
+            check(h, plcA.runtime().preset("cnt", 99), "原生变量预置失败");
             plcA.removeItem(plcA.ramSlot1(), 1);
-            check(h, plcA.vm().memory().isEmpty() && !plcA.running(), "拔下 RAM 后数据区应清空并停机");
+            check(h, plcA.variables().isEmpty() && !plcA.running(), "拔下 RAM 后数据区应清空并停机");
         });
 
         h.runAfterDelay(35, () -> {
-            double cB = plcB.vm().memory().getOrDefault("cnt", 0.0);
+            double cB = plcB.variables().getOrDefault("cnt", 0.0);
             check(h, cB >= 2, "换入 ROM 后 PLC B 应带走程序并运行，cnt=" + cB);
             h.succeed();
         });
@@ -136,7 +137,7 @@ public final class PlcHardwareGameTests {
             lightWatts[0] = plc.currentWatts();
             check(h, lightWatts[0] >= 100.0 && lightWatts[0] < 300.0, "轻载功率应接近待机 100 W，实际 " + lightWatts[0]);
             // 换成较重循环程序提高 lastUsed，验证功率升高
-            plc.writeProgramToRom("SCAN 2\ns := 0;\nFOR i := 1 TO 30 DO s := s + i; END_FOR\n");
+            plc.writeProgramToRom("SCAN 2\nVAR s, i : INT; END_VAR\ns := 0;\nFOR i := 1 TO 5 DO s := s + i; END_FOR\n");
         });
 
         h.runAfterDelay(50, () -> {
@@ -156,35 +157,34 @@ public final class PlcHardwareGameTests {
         BlockPos pos = h.absolutePos(new BlockPos(2, 1, 2));
         put(h, pos, MiControl.PLC.get().defaultBlockState());
         var plc = (PlcBlock.PlcBlockEntity) h.getLevel().getBlockEntity(pos);
-        PlcGameTests.equipStandard(plc); // ROM I (256), RAM I (512), CPU I (256)
+        PlcGameTests.equipStandard(plc); // ROM I, RAM I, RISC I
 
-        plc.writeProgramToRom("""
+        String probe = """
                 SCAN 2
-                VAR buf : ARRAY[0..1999] OF REAL; END_VAR
+                VAR buf : ARRAY[0..4999] OF REAL; END_VAR
                 buf[1500] := 77;
                 out := buf[1500];
-                """);
-        check(h, "mi.plc.fault.ram".equals(plc.fault()), "2000 格数组在 RAM I(512) 下应报内存不足，实际 " + plc.fault());
-        check(h, ReasonCode.HARDWARE.equals(plc.reasonCode()), "内存不足原因码应为 HARDWARE");
-
-        // 换装 RAM II (4096 格)
+                """;
+        check(h, !plc.writeProgramToRom(probe) && plc.buildError().contains("POST_06") && plc.romUsed() == 0,
+                "RAM I 装不下 5000 个 REAL，原 ROM 应不变 " + plc.buildError());
         plc.setItem(plc.ramSlot1(), new ItemStack(MiItems.RAM_2.get()));
+        check(h, plc.writeProgramToRom(probe), "RAM II 烧录失败 " + plc.buildError());
         plc.setRunning(true);
         check(h, plc.fault() == null, "换装 RAM II 后应无故障，实际 " + plc.fault());
 
         h.runAfterDelay(20, () -> {
-            check(h, plc.vm().readArrayValue("buf", 1500) == 77.0, "buf[1500] 应为 77");
-            check(h, plc.vm().memory().getOrDefault("out", 0.0) == 77.0, "out 应为 77");
-            check(h, PlcBlock.PlcBlockEntity.readDevice(plc, "rom_cap") == 256, "rom_cap 应为 256");
+            check(h, plc.runtime().readArrayValue("buf", 1500) == 77.0, "buf[1500] 应为 77");
+            check(h, plc.variables().getOrDefault("out", 0.0) == 77.0, "out 应为 77");
+            check(h, PlcBlock.PlcBlockEntity.readDevice(plc, "rom_cap") == 16384, "rom_cap 应为 16384 B");
             check(h, PlcBlock.PlcBlockEntity.readDevice(plc, "rom_used") > 0, "rom_used 应 > 0");
-            check(h, PlcBlock.PlcBlockEntity.readDevice(plc, "ram_cap") == 4096, "ram_cap 应为 4096");
-            check(h, PlcBlock.PlcBlockEntity.readDevice(plc, "ram_used") >= 2000, "ram_used 应 >= 2000");
-            check(h, PlcBlock.PlcBlockEntity.readDevice(plc, "scan_cap") == 256, "scan_cap 应为 256");
+            check(h, PlcBlock.PlcBlockEntity.readDevice(plc, "ram_cap") == 65536, "ram_cap 应为 65536 B");
+            check(h, PlcBlock.PlcBlockEntity.readDevice(plc, "ram_used") >= 20000, "ram_used 应 >= 20000 B");
+            check(h, PlcBlock.PlcBlockEntity.readDevice(plc, "scan_cap") == 4096, "scan_cap 应为 4096");
             check(h, PlcBlock.PlcBlockEntity.readDevice(plc, "scan_used") > 0, "scan_used 应 > 0");
             check(h, PlcBlock.PlcBlockEntity.readDevice(plc, "tasks_cap") == 4, "RAM II tasks_cap 应为 4");
             check(h, PlcBlock.PlcBlockEntity.readDevice(plc, "tasks_used") == 0, "tasks_used 应为 0");
             check(h, PlcBlock.PlcBlockEntity.readDevice(plc, "power") >= 100.0, "power 应 >= 100 W");
-            check(h, PlcBlock.PlcBlockEntity.readDevice(plc, "isa") == PlcHardware.Isa.GENERIC.code, "CPU I ISA 应为 GENERIC(0)");
+            check(h, PlcBlock.PlcBlockEntity.readDevice(plc, "isa") == PlcHardware.Isa.RISC.code, "CPU I ISA 应为 RISC(1)");
             h.succeed();
         });
     }
@@ -223,9 +223,10 @@ public final class PlcHardwareGameTests {
 
         h.runAfterDelay(25, () -> {
             check(h, plc.pendingProgram().isEmpty(), "装齐部件供电后暂存程序应已刷入空 ROM");
-            check(h, plc.running() && plc.fault() == null, "刷入后应自动运行且无故障，fault=" + plc.fault());
-            check(h, plc.vm().memory().getOrDefault("legacy_ok", 0.0) == 123.0,
-                    "老程序刷入 ROM 后应执行出 legacy_ok=123，实际 " + plc.vm().memory().get("legacy_ok"));
+            check(h, !plc.running() && plc.fault() == null, "迁移后应保持 STOP，fault=" + plc.fault());
+            check(h, plc.step(h.getLevel()), "确认后可以试车");
+            check(h, plc.variables().getOrDefault("legacy_ok", 0.0) == 123.0,
+                    "老程序刷入 ROM 后应执行出 legacy_ok=123，实际 " + plc.variables().get("legacy_ok"));
             h.succeed();
         });
     }

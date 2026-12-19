@@ -1,7 +1,6 @@
 package io.github.muxue1230.mi.neoforge.gametest;
 
 import io.github.muxue1230.mi.api.MiConstants;
-import io.github.muxue1230.mi.api.machine.ReasonCode;
 import io.github.muxue1230.mi.machines.MiControl;
 import io.github.muxue1230.mi.machines.MiItems;
 import io.github.muxue1230.mi.machines.control.plc.PlcBlock;
@@ -28,12 +27,13 @@ public final class PlcTaskGameTests {
         BlockPos pos = h.absolutePos(new BlockPos(2, 1, 2));
         put(h, pos, MiControl.PLC.get().defaultBlockState());
         var plc = (PlcBlock.PlcBlockEntity) h.getLevel().getBlockEntity(pos);
-        PlcGameTests.equipStandard(plc); // ROM I, RAM I, CPU I (256)
-        plc.setItem(plc.ramSlot1(), new ItemStack(MiItems.RAM_2.get())); // 4096 格、4 任务
+        PlcGameTests.equipStandard(plc); // ROM I, RAM I, RISC I
+        plc.setItem(plc.ramSlot1(), new ItemStack(MiItems.RAM_2.get())); // 64 KiB、4 任务
+        plc.setItem(plc.cpuSlot(), new ItemStack(MiItems.RISC_CPU_2.get()));
 
-        plc.writeProgramToRom("""
+        check(h, plc.writeProgramToRom("""
                 SCAN 1
-                VAR buf : ARRAY[0..1999] OF REAL; END_VAR
+                VAR buf : ARRAY[0..1999] OF INT; sum, i : INT; END_VAR
                 TASK 盘点 : BACKGROUND ON go
                   sum := 0;
                   FOR i := 0 TO 1999 DO
@@ -41,31 +41,32 @@ public final class PlcTaskGameTests {
                     sum := sum + buf[i];
                   END_FOR
                 END_TASK
-                """);
+                """), "后台程序烧录失败 " + plc.buildError());
+        plc.setRunning(true);
         check(h, plc.program().errors().isEmpty(), "程序应无错：" + plc.program().errors());
-        plc.vm().memory().put("go", 1.0);
+        check(h, plc.force("go", 1.0), "触发输入 go");
 
         boolean[] reloaded = {false};
         h.runAfterDelay(10, () -> {
             check(h, plc.fault() == null, "跨扫描任务运行中不应报故障：" + plc.fault());
-            check(h, plc.vm().memory().getOrDefault("盘点.BUSY", 0.0) == 1.0, "10 tick 时后台任务应仍在运行中");
+            check(h, plc.variables().getOrDefault("盘点.BUSY", 0.0) == 1.0, "10 tick 时后台任务应仍在运行中");
             check(h, PlcBlock.PlcBlockEntity.readDevice(plc, "tasks_used") == 1.0, ".tasks_used 应为 1");
 
             // 模拟中途存盘与重新读档
             var regs = h.getLevel().registryAccess();
             CompoundTag saved = plc.saveWithFullMetadata(regs);
-            plc.vm().reset();
+            plc.setRunning(false);
             plc.loadWithComponents(saved, regs);
-            check(h, plc.vm().activeTaskCount() == 1, "重载 NBT 后挂起任务应恢复为 busy");
+            check(h, plc.activeTaskCount() == 1, "重载 NBT 后挂起任务应恢复为 busy");
             reloaded[0] = true;
         });
 
         h.succeedWhen(() -> {
             check(h, reloaded[0], "等待中途重载完成");
             check(h, plc.fault() == null, "完成后应无故障：" + plc.fault());
-            check(h, plc.vm().memory().getOrDefault("盘点.DONE", 0.0) == 1.0, "盘点.DONE 应置 1");
-            check(h, plc.vm().memory().getOrDefault("sum", 0.0) == 2000.0,
-                    "2000 格求和应为 2000，实际 " + plc.vm().memory().get("sum"));
+            check(h, plc.variables().getOrDefault("盘点.DONE", 0.0) == 1.0, "盘点.DONE 应置 1");
+            check(h, plc.variables().getOrDefault("sum", 0.0) == 2000.0,
+                    "2000 格求和应为 2000，实际 " + plc.variables().get("sum"));
         });
     }
 
@@ -76,7 +77,7 @@ public final class PlcTaskGameTests {
         var plc = (PlcBlock.PlcBlockEntity) h.getLevel().getBlockEntity(pos);
         PlcGameTests.equipStandard(plc); // RAM I: maxTasks = 1
 
-        plc.writeProgramToRom("""
+        String tasks = """
                 SCAN 2
                 hb := hb + 1;
                 TASK t1 : BACKGROUND ON go1 TIMEOUT := 2
@@ -85,22 +86,20 @@ public final class PlcTaskGameTests {
                 TASK t2 : BACKGROUND ON go2
                   b := 7;
                 END_TASK
-                """);
-        check(h, "mi.plc.fault.ram".equals(plc.fault()) && ReasonCode.HARDWARE.equals(plc.reasonCode()),
-                "2 个后台任务在 RAM I(上限 1) 下应报内存不足，实际 " + plc.fault());
-
-        // 换装 RAM II (上限 4) 后运行
+                """;
+        check(h, !plc.writeProgramToRom(tasks) && plc.buildError().contains("POST_06") && plc.romUsed() == 0,
+                "RAM I 不允许两个任务且烧录失败不得改写 ROM " + plc.buildError());
         plc.setItem(plc.ramSlot1(), new ItemStack(MiItems.RAM_2.get()));
+        check(h, plc.writeProgramToRom(tasks), "RAM II 应可烧录 " + plc.buildError());
         plc.setRunning(true);
-        plc.vm().memory().put("go1", 1.0);
-        plc.vm().memory().put("go2", 1.0);
+        check(h, plc.force("go1", 1.0) && plc.force("go2", 1.0), "两条触发输入");
 
         h.runAfterDelay(25, () -> {
             check(h, plc.fault() == null, "单个后台任务超时不应让整台 PLC 停机，实际 " + plc.fault());
-            check(h, plc.vm().memory().getOrDefault("t1.FAULT", 0.0) == 1.0, "t1 应因 TIMEOUT 置 FAULT=1");
-            check(h, plc.vm().memory().getOrDefault("t2.DONE", 0.0) == 1.0 && plc.vm().memory().getOrDefault("b", 0.0) == 7.0,
+            check(h, plc.variables().getOrDefault("t1.FAULT", 0.0) == 1.0, "t1 应因 TIMEOUT 置 FAULT=1");
+            check(h, plc.variables().getOrDefault("t2.DONE", 0.0) == 1.0 && plc.variables().getOrDefault("b", 0.0) == 7.0,
                     "t2 不受 t1 超时影响应正常完成");
-            check(h, plc.vm().memory().getOrDefault("hb", 0.0) >= 5.0, "周期任务应持续运行");
+            check(h, plc.variables().getOrDefault("hb", 0.0) >= 5.0, "周期任务应持续运行");
             h.succeed();
         });
     }

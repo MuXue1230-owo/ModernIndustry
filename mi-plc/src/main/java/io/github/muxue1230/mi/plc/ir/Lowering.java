@@ -393,6 +393,23 @@ final class Lowering extends Expressions {
             throw error(at, "command", f.instance());
         }
         spec.name = command.value();
+        // Built-in command replies are named observation points even when only another PLC
+        // or the debugger reads them. STATUS belongs to the device, CALL_STATUS to the CPU.
+        String fields = switch (spec.name) {
+            case "mi:order_count" -> "COUNT";
+            case "mi:order_read" -> "ID ITEM QTY DELIVERED REMAIN PRIORITY DEADLINE";
+            case "mi:order_deliver" -> "REMAIN FINISHED";
+            case "mi:item_id", "mi:inventory_reserve" -> "ID";
+            case "mi:recipe_query" -> "COUNT INPUTS FLUIDS OUTPUT DURATION MIN_TEMP";
+            case "mi:recipe_input" -> "ITEM QTY";
+            case "mi:inventory_count" -> "COUNT AVAILABLE SLOTS";
+            case "mi:inventory_commit", "mi:maintain" -> "STATUS";
+            case "mi:inventory_release" -> "RELEASED";
+            case "mi:device_status" -> "STATUS RECIPE QUOTA BATCHES POWER MAINT";
+            case "mi:energy_status" -> "STORED_KJ CAPACITY_KJ SOC";
+            default -> "";
+        };
+        for (String field : ("OK ERR BUSY " + fields).strip().split(" ")) c.commandResult(f.instance(), field, at);
         spec.id = c.mailboxIds.computeIfAbsent(spec.name, ignored -> c.mailboxIds.size() + 1);
         int skip = label();
         Value enabled = power == null ? value(f.args().getOrDefault("EN", new Num(1)), BOOL) : power;

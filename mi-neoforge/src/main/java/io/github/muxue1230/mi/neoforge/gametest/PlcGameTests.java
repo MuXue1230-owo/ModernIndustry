@@ -51,7 +51,7 @@ public final class PlcGameTests {
         put(h, h.absolutePos(rel), MiControl.PLC.get().defaultBlockState());
         var p = (PlcBlock.PlcBlockEntity) h.getLevel().getBlockEntity(h.absolutePos(rel));
         equipStandard(p);
-        p.setProgram(program);
+        check(h, p.writeProgramToRom(program), "PLC 烧录失败 " + p.buildError());
         check(h, p.program().errors().isEmpty(), "程序应无错误：" + p.program().errors());
         return p;
     }
@@ -82,7 +82,7 @@ public final class PlcGameTests {
         check(h, w.build().toString().contains("diagram"), "界面应带程序图");
         h.runAfterDelay(10, () -> check(h, valve.opening() == 100, "延时未到不应关阀"));
         h.runAfterDelay(40, () -> {
-            check(h, valve.opening() == 0, "超温 1 秒后应关阀，实际 " + valve.opening() + "，缺 " + p.vm().missing());
+            check(h, valve.opening() == 0, "超温 1 秒后应关阀，实际 " + valve.opening() + "，缺 " + p.missing());
             check(h, p.signal() == 15, "应输出 15 级红石");
             h.succeed();
         });
@@ -110,7 +110,7 @@ public final class PlcGameTests {
             put(h, rs, Blocks.REDSTONE_BLOCK.defaultBlockState());
         });
         h.runAfterDelay(40, () -> {
-            check(h, be.machine().status() != MachineStatus.OFF, "红石到来应进运行步开机，活动步 " + p.vm().memory());
+            check(h, be.machine().status() != MachineStatus.OFF, "红石到来应进运行步开机，活动步 " + p.variables());
             put(h, rs, Blocks.AIR.defaultBlockState());
         });
         h.runAfterDelay(60, () -> {

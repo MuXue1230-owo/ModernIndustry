@@ -18,6 +18,33 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class SourcePackageTest {
     @Test
+    void basicRulesHandleMissingInputsWithoutTakingElseOrBlockingOtherRules() {
+        String rules = "IF valve.open > 10 THEN STOP motor ELSE START motor\n如果 redstone > 0 则 信号 15 否则 信号 3";
+        for (var model : CpuModel.values()) {
+            var build = PlcToolchain.compile(model.hardware, BASIC, rules);
+            var profiles = CpuProfiles.defaults();
+            var plc = new PlcMachine(PlcToolchainTest.boot(model, build.image()), profiles, false);
+            var missing = plc.scan(10, Map.of("redstone", 1d), profiles);
+            assertTrue(missing.success(), () -> String.valueOf(missing.fault()));
+            assertEquals(Map.of(".SIGNAL", 15d), missing.outputs());
+            assertTrue(missing.missing().contains("valve.OPEN"));
+            var connected = plc.scan(20, Map.of("redstone", 0d, "valve.OPEN", 0d), profiles);
+            assertEquals(Map.of(".SIGNAL", 3d, "motor.RUN", 1d), connected.outputs());
+        }
+    }
+
+    @Test
+    void switchingLanguagesDoesNotDeleteAnAuthoredEntryPoint() {
+        var body = ".global main\nmain:\n    HLT";
+        var source = ProgramText.selectLanguage("", RISC_ASM);
+        assertTrue(source.endsWith(body));
+        assertTrue(ProgramText.selectLanguage(source, ST).endsWith(body));
+        assertEquals(CISC_ASM, ProgramText.parse(ProgramText.selectLanguage(source, CISC_ASM)).sourceLanguage());
+        var basic = ProgramText.exportWithBindings("IF a THEN START b", "basic", Map.of(), Map.of());
+        assertEquals(BASIC, ProgramText.parse(basic).sourceLanguage());
+    }
+
+    @Test
     void legacyHeadersPlainTextAndClipboardRemainReadable() {
         String src = "#!MI-PLC 1\n#@target central\n#@param P := 2\n#@bind 主 : pump\n# comment\nx := P;\n";
         String v1 = "MIPLC1:" + ProgramText.encodeShareCode(src).substring("MIPLC2:".length());

@@ -11,6 +11,13 @@ public interface ProgramHost {
 
     void setProgram(String text);
 
+    /** Return an empty string only after the server accepts the complete editor transaction. */
+    String install(String text, Map<String, String> requested, Map<String, Double> parameters);
+
+    byte[] installedImage();
+
+    default String installImage(byte[] image) { return "TARGET_MISMATCH"; }
+
     /** "plc" / "central" / "basic" */
     String programTarget();
 
@@ -29,34 +36,54 @@ public interface ProgramHost {
         return mapped != null && !mapped.isEmpty() ? mapped : name;
     }
 
-    /** 接收客户端发来的绑定表与参数覆写文本（行格式：{@code B:alias=label} / {@code P:name=value}）。 */
-    default void applyBindingsText(String text) {
-        Map<String, String> b = new java.util.LinkedHashMap<>();
-        Map<String, Double> p = new java.util.LinkedHashMap<>();
-        if (text != null) {
-            for (String raw : text.split("\r?\n")) {
-                String line = raw.strip();
-                if (line.startsWith("B:")) {
-                    int eq = line.indexOf('=', 2);
-                    if (eq > 2) {
-                        String k = line.substring(2, eq).strip();
-                        String v = line.substring(eq + 1).strip();
-                        if (!k.isEmpty() && !v.isEmpty()) b.put(k, v);
-                    }
-                } else if (line.startsWith("P:")) {
-                    int eq = line.indexOf('=', 2);
-                    if (eq > 2) {
-                        String k = line.substring(2, eq).strip();
-                        try {
-                            double v = Double.parseDouble(line.substring(eq + 1).strip());
-                            if (!k.isEmpty() && !Double.isNaN(v) && !Double.isInfinite(v)) p.put(k, v);
-                        } catch (NumberFormatException ignored) {}
-                    }
-                }
-            }
+    /** A single transaction so a compilation never sees the previous parameter table. */
+    record Draft(String source, Map<String, String> bindings, Map<String, Double> params) {
+        public Draft {
+            if (source.length() > ProgramPackage.MAX_LENGTH) throw new IllegalArgumentException("SOURCE_LENGTH");
+            bindings = Map.copyOf(bindings);
+            params = Map.copyOf(params);
         }
-        setBindings(b);
-        setParamOverrides(p);
+
+        public String encode() {
+            String text = source.length() + "\n" + source + encodeBindingsText(bindings, params);
+            if (text.length() > 64000) throw new IllegalArgumentException("BINDING_LENGTH");
+            return text;
+        }
+
+        public static Draft decode(String payload) {
+            int end = payload.indexOf('\n');
+            if (end <= 0 || end > 5 || payload.length() > 64000) throw new IllegalArgumentException("DRAFT_LENGTH");
+            int size = Integer.parseInt(payload.substring(0, end));
+            if (size < 0 || size > ProgramPackage.MAX_LENGTH || size > payload.length() - end - 1)
+                throw new IllegalArgumentException("SOURCE_LENGTH");
+            int offset = end + 1 + size;
+            return parse(payload.substring(end + 1, offset), payload.substring(offset));
+        }
+
+        static Draft parse(String source, String text) {
+            Map<String, String> b = new java.util.LinkedHashMap<>();
+            Map<String, Double> p = new java.util.LinkedHashMap<>();
+            for (String raw : text.lines().toList()) {
+                if (raw.isBlank()) continue;
+                int eq = raw.indexOf('=', 2);
+                if (eq < 3 || eq == raw.length() - 1) throw new IllegalArgumentException("BINDING_FORMAT");
+                String key = raw.substring(2, eq).strip();
+                String value = raw.substring(eq + 1).strip();
+                if (key.isEmpty() || value.isEmpty()) throw new IllegalArgumentException("BINDING_FORMAT");
+                if (raw.startsWith("B:") && b.putIfAbsent(key, value) == null) continue;
+                if (raw.startsWith("P:")) {
+                    double v = Double.parseDouble(value);
+                    if (Double.isFinite(v) && p.putIfAbsent(key, v) == null) continue;
+                }
+                throw new IllegalArgumentException("BINDING_FORMAT");
+            }
+            return new Draft(source, b, p);
+        }
+    }
+
+    default void applyBindingsText(String text) {
+        var draft = Draft.parse(programSource(), text);
+        install(draft.source(), draft.bindings(), draft.params());
     }
 
     static String encodeBindingsText(Map<String, String> bindings, Map<String, Double> params) {

@@ -1,0 +1,110 @@
+package io.github.muxue1230.mi.machines.control.plc;
+
+import io.github.muxue1230.mi.plc.bios.Bios;
+import io.github.muxue1230.mi.plc.cpu.CpuFault;
+import io.github.muxue1230.mi.plc.image.Hardware;
+import io.github.muxue1230.mi.plc.image.ImageException;
+import io.github.muxue1230.mi.plc.image.Metadata;
+import io.github.muxue1230.mi.plc.ir.IoCatalog;
+import io.github.muxue1230.mi.plc.profile.CpuProfiles;
+import io.github.muxue1230.mi.plc.runtime.PlcMachine;
+
+import java.util.*;
+
+import static io.github.muxue1230.mi.plc.image.ImageException.Code.*;
+
+/** One boot of a PLC. No source parser, item stacks or world references on the CPU side. */
+public final class PlcRuntime {
+    private final PlcMachine machine;
+    private final List<Metadata.Io> points;
+    private final Map<String, Double> forces = new LinkedHashMap<>();
+    private PlcMachine.Scan last;
+
+    private PlcRuntime(PlcMachine machine, List<Metadata.Io> points) {
+        this.machine = machine;
+        this.points = points;
+    }
+
+    static PlcRuntime boot(Hardware hardware, boolean central, CpuProfiles profiles, byte[] image,
+                           byte[] committed, String library, byte[] rescue) {
+        // POST validates the memory map and selects the active ISA. Check the decoded contracts
+        // before exposing a CPU or allowing a single guest instruction to execute.
+        var options = new Bios.Options(f -> true, f -> true, rescue, null, null);
+        var result = Bios.post(hardware, image, committed, new byte[2048], options);
+        if (!result.ready()) throw result.failure();
+        var bios = result.machine();
+        for (var required : bios.layout().libraries().entrySet()) {
+            if (!required.getValue().equals(library)) throw new ImageException(MISSING_LIBRARY, required.getKey());
+        }
+        var metadata = bios.cpu().boot().metadata();
+        validatePoints(metadata.io());
+        return new PlcRuntime(new PlcMachine(bios, profiles, central), metadata.io());
+    }
+
+    static void validatePoints(List<Metadata.Io> points) {
+        var catalog = IoCatalog.offline();
+        for (var io : points) {
+            if (!io.output()) continue;
+            String key = io.name();
+            int dot = key.indexOf('.');
+            if (dot < 0) throw new ImageException(BINDING_MISMATCH, key);
+            var point = catalog.resolve(key.substring(0, dot), key.substring(dot + 1));
+            if (point == null || !point.write() || !point.map(key, true, io.slot()).equals(io)) {
+                throw new ImageException(BINDING_MISMATCH, key);
+            }
+        }
+    }
+
+    public PlcMachine machine() { return machine; }
+    public String identity() { return machine.identity(); }
+    public int scanTicks() { return machine.layout().scanTicks(); }
+    public int ramUsed() { return machine.ramUsed(); }
+    public int activeTaskCount() { return machine.activeTasks(); }
+    public int lastUsed() { return last == null ? 0 : Math.toIntExact(last.cycles()); }
+    public CpuFault fault() { return machine.fault(); }
+    public Set<String> missing() { return last == null ? Set.of() : last.missing(); }
+    public List<Metadata.Io> points() { return points; }
+
+    public Map<String, Double> memory() {
+        var values = new LinkedHashMap<String, Double>();
+        machine.layout().symbols().forEach((key, s) -> values.put(key, machine.inspect(s)));
+        return Collections.unmodifiableMap(values);
+    }
+
+    public double readArrayValue(String name, int index) {
+        return machine.inspect(name + "[" + index + "]");
+    }
+
+    public boolean preset(String key, double value) { return machine.preset(key, value); }
+    public Map<String, Double> forced() { return Collections.unmodifiableMap(forces); }
+    public void releaseAll() { forces.clear(); }
+    public boolean release(String name) { return forces.remove(canonical(name)) != null; }
+
+    private String canonical(String name) {
+        for (var io : points) if (io.name().equalsIgnoreCase(name)) return io.name();
+        return name;
+    }
+
+    public boolean force(String name, double value) {
+        if (name == null || name.isBlank() || !Double.isFinite(value)) return false;
+        String key = canonical(name.strip());
+        for (var point : points) {
+            if (!point.name().equals(key)) continue;
+            boolean real = point.type() == io.github.muxue1230.mi.plc.ir.Scalar.Type.REAL;
+            int bits = real ? Float.floatToIntBits((float) value) : (int) value;
+            if ((!real && bits != value) || !point.accepts(bits)) return false;
+            forces.put(key, value);
+            return true;
+        }
+        if (!machine.preset(key, value)) return false;
+        forces.put(key, value);
+        return true;
+    }
+
+    PlcMachine.Scan scan(long tick, Map<String, Double> inputs, CpuProfiles profiles, int budget,
+                         List<PlcMachine.Receipt> replies) {
+        machine.forces(forces);
+        last = machine.scan(tick, inputs, profiles, budget, replies);
+        return last;
+    }
+}

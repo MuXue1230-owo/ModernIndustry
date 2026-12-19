@@ -68,8 +68,8 @@ public final class ProgramSharingGameTests {
 
         h.succeedWhen(() -> {
             double sp = PlcBlock.PlcBlockEntity.dataPoint(bf, "sp");
-            double done = plc.vm().memory().getOrDefault("st.DONE", 0.0);
-            double ok = plc.vm().memory().getOrDefault("st.OK", 0.0);
+            double done = plc.variables().getOrDefault("st.DONE", 0.0);
+            double ok = plc.variables().getOrDefault("st.OK", 0.0);
             check(h, Math.abs(sp - 640.0) < 1.0, "参数覆写与别名绑定应把砖炉设定值改为 640 °C，实际 " + sp);
             check(h, done > 0.5 && ok > 0.5, "CALL(mi:device_status, DEVICE:=炉) 应经别名解析成功返回，done=" + done + " ok=" + ok);
         });

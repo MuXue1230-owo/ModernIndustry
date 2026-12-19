@@ -20,6 +20,16 @@ final class ScanIo implements MemoryBus.Observer {
     private final List<Metadata.Io> points;
     private final Map<String, Double> safe;
 
+    // A force pins the bytes after each guest write, including split stores on narrow CPUs.
+    private final Map<Integer, Integer> pins = new HashMap<>();
+
+    void pin(int address, int bytes, int value) {
+        bus.supply(address, bytes, value);
+        for (int i = 0; i < bytes; i++) pins.put(address + i, value >>> (8 * i) & 255);
+    }
+
+    void clearPins() { pins.clear(); }
+
     ScanIo(MemoryBus bus, Metadata metadata) {
         this.bus = bus;
         points = metadata.io();
@@ -51,12 +61,13 @@ final class ScanIo implements MemoryBus.Observer {
         dirty.clear();
         for (Metadata.Io point : points) {
             if (point.output()) continue;
-            Double value = values.get(point.name());
+            String input = point.sampleName();
+            Double value = values.get(input);
             int bits = 0;
             if (value == null || !Double.isFinite(value)) {
                 offline.set(point.slot());
             } else {
-                bits = encode(point.type(), value);
+                bits = point.validity() ? 1 : encode(point.type(), value);
                 if (!point.accepts(bits)) throw new IllegalArgumentException("Input out of range " + point.name());
             }
             bus.supply(point.address(), 4, bits);
@@ -64,6 +75,12 @@ final class ScanIo implements MemoryBus.Observer {
     }
 
     @Override public void transferred(int pc, MemoryBus.Access access, int address, int width, int value) {
+        if (!pins.isEmpty() && access == MemoryBus.Access.WRITE) {
+            for (int i = 0; i < width; i++) {
+                var fixed = pins.get(address + i);
+                if (fixed != null) bus.supply(address + i, 1, fixed);
+            }
+        }
         boolean read = access == MemoryBus.Access.READ;
         int offset = address - (read ? IO_IN.base : IO_OUT.base);
         if (offset < 0 || offset >= IO_IN.size()) return;
@@ -71,7 +88,8 @@ final class ScanIo implements MemoryBus.Observer {
             var point = (read ? inputs : outputs)[slot];
             if (point == null) continue; // Raw assembly may address unbound slots. Never publish them.
             if (read) {
-                if (offline.get(slot)) missing.add(point.name());
+                if (offline.get(slot)) missing.add(point.sampleName());
+                if (point.validity()) continue;
                 // A 16-bit CPU loads the low and high halves separately.
                 if (address <= point.address() && reads.size() < 8192) reads.add(point.name());
             } else if (access == MemoryBus.Access.WRITE) dirty.add(point);

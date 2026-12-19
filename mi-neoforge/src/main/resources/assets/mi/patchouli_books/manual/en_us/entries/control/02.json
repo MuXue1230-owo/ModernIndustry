@@ -38,7 +38,7 @@
     },
     {
       "type": "patchouli:text",
-      "text": "/ $(2)inventory_release$() (stock and reservations, located through an inventory sensor or funnel), $(2)device_status$(), $(2)dispatch$() (send a recipe and batch count to a facility), $(2)energy_status$() (stored energy), $(2)item_id$(); queries count the slots they scan against the instruction budget.$(li)$(l)Telemetry Board$(): a wall screen with one signal per line, $(2)device.field [> high] [< low]$(), and $(2)SAMPLE 1s$() to set the sample interval. "
+      "text": "/ $(2)inventory_release$() (stock and reservations, located through an inventory sensor or funnel), $(2)device_status$(), $(2)dispatch$() (send a recipe and batch count to a facility), $(2)energy_status$() (stored energy), $(2)item_id$(); queries count the slots they scan against the device call budget.$(li)$(l)Telemetry Board$(): a wall screen with one signal per line, $(2)device.field [> high] [< low]$(), and $(2)SAMPLE 1s$() to set the sample interval. "
     },
     {
       "type": "patchouli:text",

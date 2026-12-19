@@ -64,10 +64,9 @@ public final class MiNeoForgeConfig {
         b.pop();
         b.comment("PLC").push("plc");
         PLC_SCAN_PERIOD = b.comment("Scan period (ticks).", "扫描周期（tick）。").defineInRange("scanPeriodTicks", 10, 1, 100);
-        PLC_BUDGET = b.comment("Budget units per PLC per scan: ordinary instructions cost 1, inventory queries cost scanned slots ÷ 64 rounded up;",
-                "instructions past the budget return PENDING and continue next scan.",
-                "每台 PLC 每扫描周期的预算单位：普通指令 1 单位，库存查询按扫描槽位数 ÷ 64 向上取整；",
-                "预算耗尽的指令返回 PENDING，下一周期继续。").defineInRange("budgetPerScan", 1024, 16, 1_048_576);
+        PLC_BUDGET = b.comment("Base device call budget per PLC scan. Inventory queries are charged by slots scanned.",
+                "CPU cycle budgets are configured by processor profiles.",
+                "每次扫描的设备调用基础预算。库存查询按扫描槽位计费。处理器周期预算由 CPU 数据包指定。").defineInRange("budgetPerScan", 1024, 16, 1_048_576);
         PLC_REQUIRE_POWER = b.comment("Whether PLCs and Factory Controllers require LV electric power to run (default true).",
                 "PLC 与工厂中控是否需要接 LV 电网供电才能运行（默认开启）。").define("requirePower", true);
         b.pop();

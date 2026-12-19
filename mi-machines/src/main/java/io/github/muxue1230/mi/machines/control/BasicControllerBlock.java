@@ -6,6 +6,8 @@ import io.github.muxue1230.mi.api.machine.ReasonCode;
 import io.github.muxue1230.mi.core.config.MiServerConfig;
 import io.github.muxue1230.mi.logistics.pipe.ValveBlock;
 import io.github.muxue1230.mi.machines.MiControl;
+import io.github.muxue1230.mi.machines.control.plc.BasicFirmware;
+import io.github.muxue1230.mi.machines.control.plc.ProgramPackage;
 import io.github.muxue1230.mi.multiblock.block.ControllerBlockEntity;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
@@ -33,14 +35,13 @@ import net.minecraft.world.phys.BlockHitResult;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
-import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Set;
+import java.util.Map;
 
 /**
  * 基础控制器（主规格 5.4 MVP）：按「如果 A 比较 X 则执行 B」的规则表控制数据网络上的设施、阀门和红石。
  * 用书与笔（或成书）右键写入程序；空手右键查看规则数、错误和找不到的名字。
- * 每 plc.scanPeriodTicks（默认 10）tick 扫描一次；规则的指令数超过 plc.budgetPerScan（默认 1024）时报错停机。
+ * 每 plc.scanPeriodTicks 刻扫描一次，按一体化 RISC I 的实际指令周期计费。
  */
 public class BasicControllerBlock extends Block implements EntityBlock {
     public static final ReasonCode STOPPED_BY_PLC = ReasonCode.of("stopped_by_plc");
@@ -142,13 +143,16 @@ public class BasicControllerBlock extends Block implements EntityBlock {
             meta.putInt("len", source.length());
             meta.putString("target", programTarget());
             meta.putString("bind_fault", bindFault);
-            meta.putInt("cost", program.cost());
-            meta.putInt("limit", MiServerConfig.plcBudgetPerScan);
+            meta.putString("fault", problem().getString());
+            meta.putBoolean("binary_only", source.isEmpty() && firmware.ready());
+            meta.putInt("rom_used", firmware.bytes());
+            meta.putInt("cost", firmware.cycles());
+            meta.putInt("limit", BasicFirmware.budget());
             net.minecraft.nbt.ListTag devList = new net.minecraft.nbt.ListTag();
             for (DataLabeled d : devices) {
                 CompoundTag dt = new CompoundTag();
                 dt.putString("label", d.label());
-                dt.putString("type", io.github.muxue1230.mi.machines.control.plc.ProgramPackage.deviceType(d));
+                dt.putString("type", ProgramPackage.deviceType(d));
                 devList.add(dt);
             }
             meta.put("devices", devList);
@@ -168,7 +172,7 @@ public class BasicControllerBlock extends Block implements EntityBlock {
             meta.put("errors", errList);
             out.meta("plc_meta", meta);
             out.value(Component.translatable("mi.gui.rules"), Integer.toString(program.rules().size()));
-            out.value(Component.translatable("mi.gui.cost"), program.cost() + " / " + MiServerConfig.plcBudgetPerScan);
+            out.value(Component.translatable("mi.gui.cost"), firmware.cycles() + " / " + BasicFirmware.budget() + " cyc");
             out.value(Component.translatable("mi.gui.signal"), Integer.toString(signal));
             if (!bindFault.isEmpty()) out.line(Component.translatable("mi.plc.fault.bind_type").withStyle(ChatFormatting.RED));
             int n = 0;
@@ -176,22 +180,22 @@ public class BasicControllerBlock extends Block implements EntityBlock {
                 if (n++ >= 4) break;
                 out.line(Component.translatable("mi.basic_controller.error", e.line(), io.github.muxue1230.mi.core.gui.MiText.of(e.message())).withStyle(ChatFormatting.RED));
             }
-            if (overBudget) out.line(Component.translatable("mi.basic_controller.over_budget").withStyle(ChatFormatting.RED));
+            if (!problem().getString().isEmpty()) out.line(problem().copy().withStyle(ChatFormatting.RED));
             if (!missing.isEmpty()) out.line(Component.translatable("mi.basic_controller.missing", String.join(", ", missing)).withStyle(ChatFormatting.GOLD));
             for (int i = 0; i < Math.min(devices.size(), 6); i++) out.line(Component.literal("· " + devices.get(i).label()).withStyle(ChatFormatting.DARK_GRAY));
         }
 
         @Override
         public boolean guiText(net.minecraft.server.level.ServerPlayer player, int id, String text) {
-            if (id != 0) return false;
+            if (id != 0 || source.length() > INLINE_PREVIEW_MAX || source.isEmpty() && firmware.ready()) return false;
             setProgram(text);
-            return true;
+            return buildError.isEmpty();
         }
 
         private String source = "";
-        private io.github.muxue1230.mi.machines.control.plc.ProgramPackage pkg = io.github.muxue1230.mi.machines.control.plc.ProgramPackage.EMPTY;
-        private final java.util.Map<String, String> bindings = new java.util.LinkedHashMap<>();
-        private final java.util.Map<String, Double> paramOverrides = new java.util.LinkedHashMap<>();
+        private ProgramPackage pkg = ProgramPackage.EMPTY;
+        private final Map<String, String> bindings = new java.util.LinkedHashMap<>();
+        private final Map<String, Double> paramOverrides = new java.util.LinkedHashMap<>();
         private String bindFault = "";
         private int programRevision;
         private ControlProgram program = ControlProgram.EMPTY;
@@ -201,7 +205,8 @@ public class BasicControllerBlock extends Block implements EntityBlock {
         private long cachedAt;
         private List<DataLabeled> devices = List.of();
         private List<String> missing = List.of();
-        private boolean overBudget;
+        private BasicFirmware firmware = BasicFirmware.EMPTY;
+        private String buildError = "", runtimeError = "";
 
         public ControllerBE(BlockPos pos, BlockState state) {
             super(MiControl.BASIC_CONTROLLER_BLOCK_ENTITY.get(), pos, state);
@@ -218,12 +223,12 @@ public class BasicControllerBlock extends Block implements EntityBlock {
         }
 
         @Override
-        public java.util.Map<String, String> bindings() {
+        public Map<String, String> bindings() {
             return java.util.Collections.unmodifiableMap(bindings);
         }
 
         @Override
-        public void setBindings(java.util.Map<String, String> map) {
+        public void setBindings(Map<String, String> map) {
             bindings.clear();
             if (map != null) map.forEach((k, v) -> {
                 if (k != null && !k.isBlank() && v != null && !v.isBlank()) bindings.put(k.trim(), v.trim());
@@ -233,12 +238,12 @@ public class BasicControllerBlock extends Block implements EntityBlock {
         }
 
         @Override
-        public java.util.Map<String, Double> paramOverrides() {
+        public Map<String, Double> paramOverrides() {
             return java.util.Collections.unmodifiableMap(paramOverrides);
         }
 
         @Override
-        public void setParamOverrides(java.util.Map<String, Double> map) {
+        public void setParamOverrides(Map<String, Double> map) {
             paramOverrides.clear();
             if (map != null) map.forEach((k, v) -> {
                 if (k != null && !k.isBlank() && v != null && !v.isNaN() && !v.isInfinite()) paramOverrides.put(k.trim(), v);
@@ -252,8 +257,8 @@ public class BasicControllerBlock extends Block implements EntityBlock {
                 String local = bindings.getOrDefault(b.alias(), b.alias());
                 for (DataLabeled d : devices) {
                     if (d.label().equals(local)) {
-                        if (!io.github.muxue1230.mi.machines.control.plc.ProgramPackage.matchesType(
-                                io.github.muxue1230.mi.machines.control.plc.ProgramPackage.deviceType(d), b.type())) {
+                        if (!ProgramPackage.matchesType(
+                                ProgramPackage.deviceType(d), b.type())) {
                             bindFault = b.alias();
                             return;
                         }
@@ -264,13 +269,51 @@ public class BasicControllerBlock extends Block implements EntityBlock {
 
         @Override
         public void setProgram(String text) {
-            source = text == null ? "" : (text.length() > ProgramCardItem.MAX_LENGTH ? text.substring(0, ProgramCardItem.MAX_LENGTH) : text);
-            pkg = io.github.muxue1230.mi.machines.control.plc.ProgramPackage.parse(source);
-            program = ControlProgram.parse(source);
-            validateBindings();
-            programRevision++;
-            overBudget = false;
-            setChanged();
+            install(text == null ? "" : text, bindings, paramOverrides);
+        }
+
+        @Override
+        public String install(String text, Map<String, String> requested, Map<String, Double> params) {
+            try {
+                var next = BasicFirmware.compile(text);
+                var nextProgram = ControlProgram.parse(text);
+                var nextPackage = ProgramPackage.parse(text);
+                var nextBindings = Map.copyOf(requested);
+                var nextParams = Map.copyOf(params);
+                firmware = next;
+                source = text;
+                pkg = nextPackage;
+                program = nextProgram;
+                setBindings(nextBindings);
+                setParamOverrides(nextParams);
+                programRevision++;
+                missing = List.of();
+                buildError = runtimeError = "";
+                if (level instanceof ServerLevel server) setSignal(server, 0);
+                else signal = 0;
+                setChanged();
+                return "";
+            } catch (IllegalArgumentException | IllegalStateException bad) {
+                return buildError = diagnostic(bad);
+            }
+        }
+
+        private static String diagnostic(RuntimeException bad) {
+            String message = bad.getMessage();
+            return message == null || message.isEmpty() ? "INVALID_FORMAT" : message.substring(0, Math.min(384, message.length()));
+        }
+
+        @Override
+        public byte[] installedImage() { return firmware.image(); }
+
+        public String buildError() { return buildError; }
+
+        private Component problem() {
+            if (!buildError.isEmpty()) return Component.translatable("mi.plc.editor.failed", buildError);
+            if ("LEGACY_ROM".equals(firmware.fault())) return Component.translatable("mi.plc.rom.legacy");
+            if (!firmware.fault().isEmpty()) return Component.translatable("mi.plc.rom.invalid");
+            if (runtimeError.startsWith("FAULT_WATCHDOG")) return Component.translatable("mi.basic_controller.over_budget");
+            return Component.literal(runtimeError);
         }
 
         public ControlProgram program() {
@@ -289,11 +332,7 @@ public class BasicControllerBlock extends Block implements EntityBlock {
             long now = level.getGameTime();
             if (now - lastScan < Math.max(1, MiServerConfig.plcScanPeriodTicks)) return;
             lastScan = now;
-            if (program.rules().isEmpty()) return;
-            if (program.cost() > MiServerConfig.plcBudgetPerScan) {
-                overBudget = true;
-                return;
-            }
+            if (!firmware.ready() || !runtimeError.isEmpty()) return;
             if (cachedVersion != DataNetwork.version() || now - cachedAt > 100) {
                 devices = DataNetwork.collect(level, worldPosition);
                 cachedVersion = DataNetwork.version();
@@ -301,74 +340,68 @@ public class BasicControllerBlock extends Block implements EntityBlock {
                 validateBindings();
             }
             if (!bindFault.isEmpty()) return;
-            Set<String> miss = new LinkedHashSet<>();
-            miss.addAll(program.run(new ControlProgram.Io() {
-                @Override
-                public double read(String name) {
-                    if (name.equalsIgnoreCase("redstone")) return level.getBestNeighborSignal(worldPosition);
-                    int dot = name.indexOf('.');
-                    String rawDev = dot > 0 ? name.substring(0, dot) : name;
-                    String dev = resolveAlias(rawDev);
-                    String field = dot > 0 ? name.substring(dot + 1) : null;
-                    for (DataLabeled d : devices) {
-                        if (!d.label().equals(dev)) continue;
-                        if (field != null) return io.github.muxue1230.mi.machines.control.plc.PlcBlock.PlcBlockEntity.readDevice(d, field);
-                        if (d instanceof SensorBlock.SensorBlockEntity s) return s.read();
-                        if (d instanceof ControllerBlockEntity c) {
-                            if (c.logic() instanceof ControlReadable cr && !Double.isNaN(cr.controlValue())) return cr.controlValue();
-                            return c.machine().status() == MachineStatus.RUNNING ? 1 : 0;
-                        }
-                        if (d instanceof ValveBlock.ValveBlockEntity v) return v.opening();
-                    }
-                    return Double.NaN;
-                }
+            try {
+                missing = firmware.scan(now, name -> sample(level, name), (key, value) -> act(level, now, key, value));
+            } catch (RuntimeException fault) {
+                runtimeError = diagnostic(fault);
+                setSignal(level, 0);
+                setChanged();
+            }
+        }
 
-                @Override
-                public boolean act(ControlProgram.Action a) {
-                    if (a.verb() == ControlProgram.Verb.SIGNAL) {
-                        setSignal(level, a.value());
-                        return true;
-                    }
-                    String target = resolveAlias(a.target());
-                    boolean hit = false;
-                    for (DataLabeled d : devices) {
-                        if (!d.label().equals(target)) continue;
-                        switch (a.verb()) {
-                            case START -> {
-                                if (d instanceof ControllerBlockEntity c) {
-                                    hit = true;
-                                    if (c.machine().status() == MachineStatus.OFF) c.machine().turnOn(now);
-                                }
-                            }
-                            case STOP -> {
-                                if (d instanceof ControllerBlockEntity c) {
-                                    hit = true;
-                                    if (c.machine().status() != MachineStatus.OFF) c.machine().turnOff(STOPPED_BY_PLC, now);
-                                }
-                            }
-                            case VALVE -> {
-                                if (d instanceof ValveBlock.ValveBlockEntity v) {
-                                    hit = true;
-                                    v.setOpening(Math.max(0, a.value()));
-                                } else if (d instanceof ControllerBlockEntity c && c.logic() instanceof ValveControlled vc) {
-                                    hit = true;
-                                    vc.setValveOpening(a.value());
-                                }
-                            }
-                            case REPLACE -> {
-                                if (d instanceof ControllerBlockEntity c && c.logic() instanceof io.github.muxue1230.mi.api.machine.MaintenanceTarget mt) {
-                                    hit = true;
-                                    mt.requestMaintenance(c.context(), a.arg(), null);
-                                    c.setChanged();
-                                }
-                            }
-                            default -> {}
-                        }
-                    }
-                    return hit;
+        private double sample(ServerLevel level, String name) {
+            if (name.equalsIgnoreCase("redstone")) return level.getBestNeighborSignal(worldPosition);
+            int dot = name.indexOf('.');
+            String rawDev = dot > 0 ? name.substring(0, dot) : name;
+            String dev = resolveAlias(rawDev);
+            String field = dot > 0 ? name.substring(dot + 1) : null;
+            for (DataLabeled d : devices) {
+                if (!d.label().equals(dev)) continue;
+                if (field != null) return io.github.muxue1230.mi.machines.control.plc.PlcBlock.PlcBlockEntity.readDevice(d, field);
+                if (d instanceof SensorBlock.SensorBlockEntity s) return s.read();
+                if (d instanceof ControllerBlockEntity c) {
+                    if (c.logic() instanceof ControlReadable cr && !Double.isNaN(cr.controlValue())) return cr.controlValue();
+                    return c.machine().status() == MachineStatus.RUNNING ? 1 : 0;
                 }
-            }));
-            missing = List.copyOf(miss);
+                if (d instanceof ValveBlock.ValveBlockEntity v) return v.opening();
+            }
+            return Double.NaN;
+        }
+
+        private boolean act(ServerLevel level, long now, String key, double value) {
+            if (key.equals(".SIGNAL")) {
+                setSignal(level, (int) value);
+                return true;
+            }
+            int dot = key.indexOf('.');
+            if (dot <= 0) return false;
+            String target = resolveAlias(key.substring(0, dot));
+            String field = key.substring(dot + 1);
+            boolean hit = false;
+            for (DataLabeled d : devices) {
+                if (!d.label().equals(target)) continue;
+                if ("RUN".equals(field) && d instanceof ControllerBlockEntity c) {
+                    hit = true;
+                    boolean enabled = c.machine().status() != MachineStatus.OFF;
+                    if (!enabled && value != 0) c.machine().turnOn(now);
+                    if (enabled && value == 0) c.machine().turnOff(STOPPED_BY_PLC, now);
+                } else if ("OPEN".equals(field)) {
+                    if (d instanceof ValveBlock.ValveBlockEntity v) {
+                        hit = true;
+                        v.setOpening(Math.max(0, (int) value));
+                    } else if (d instanceof ControllerBlockEntity c && c.logic() instanceof ValveControlled vc) {
+                        hit = true;
+                        vc.setValveOpening((int) value);
+                    }
+                } else if (field.endsWith(".REPLACE") && value == 1 && d instanceof ControllerBlockEntity c
+                        && c.logic() instanceof io.github.muxue1230.mi.api.machine.MaintenanceTarget mt) {
+                    String part = field.substring(0, field.length() - ".REPLACE".length()).toLowerCase(java.util.Locale.ROOT);
+                    mt.requestMaintenance(c.context(), part, null);
+                    c.setChanged();
+                    hit = true;
+                }
+            }
+            return hit;
         }
 
         private void setSignal(ServerLevel level, int value) {
@@ -379,12 +412,12 @@ public class BasicControllerBlock extends Block implements EntityBlock {
         }
 
         void report(Player player) {
-            player.displayClientMessage(Component.translatable("mi.basic_controller.status", program.rules().size(), program.cost(),
-                    MiServerConfig.plcBudgetPerScan, signal), false);
+            player.displayClientMessage(Component.translatable("mi.basic_controller.status", program.rules().size(), firmware.cycles(),
+                    BasicFirmware.budget(), signal), false);
             for (ControlProgram.Error e : program.errors()) {
                 player.displayClientMessage(Component.translatable("mi.basic_controller.error", e.line(), io.github.muxue1230.mi.core.gui.MiText.of(e.message())).withStyle(ChatFormatting.RED), false);
             }
-            if (overBudget) player.displayClientMessage(Component.translatable("mi.basic_controller.over_budget").withStyle(ChatFormatting.RED), false);
+            if (!problem().getString().isEmpty()) player.displayClientMessage(problem().copy().withStyle(ChatFormatting.RED), false);
             if (!missing.isEmpty()) {
                 player.displayClientMessage(Component.translatable("mi.basic_controller.missing", String.join(", ", missing)).withStyle(ChatFormatting.GOLD), false);
             }
@@ -396,7 +429,8 @@ public class BasicControllerBlock extends Block implements EntityBlock {
         @Override
         protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
             super.saveAdditional(tag, registries);
-            io.github.muxue1230.mi.core.nbt.LongTextNbt.write(tag, "program", source);
+            firmware.save(tag, source);
+            if (!runtimeError.isEmpty()) tag.putString("basic_fault", runtimeError);
             tag.putInt("signal", signal);
             if (!bindings.isEmpty()) {
                 CompoundTag b = new CompoundTag();
@@ -428,17 +462,15 @@ public class BasicControllerBlock extends Block implements EntityBlock {
         @Override
         public void readConfig(CompoundTag tag, HolderLookup.Provider registries) {
             String prog = io.github.muxue1230.mi.core.nbt.LongTextNbt.read(tag, "program");
-            setProgram(prog == null ? "" : prog);
-            java.util.Map<String, String> bMap = new java.util.LinkedHashMap<>();
+            Map<String, String> bMap = new java.util.LinkedHashMap<>();
             CompoundTag b = tag.getCompound("bindings");
             for (String k : b.getAllKeys()) bMap.put(k, b.getString(k));
-            setBindings(bMap);
-            java.util.Map<String, Double> pMap = new java.util.LinkedHashMap<>();
+            Map<String, Double> pMap = new java.util.LinkedHashMap<>();
             CompoundTag p = tag.getCompound("params");
             for (String k : p.getAllKeys()) {
                 if (p.get(k) instanceof net.minecraft.nbt.NumericTag n) pMap.put(k, n.getAsDouble());
             }
-            setParamOverrides(pMap);
+            install(prog == null ? "" : prog, bMap, pMap);
         }
 
         @Override
@@ -448,10 +480,17 @@ public class BasicControllerBlock extends Block implements EntityBlock {
                 readConfig(tag, registries);
                 return;
             }
-            source = io.github.muxue1230.mi.core.nbt.LongTextNbt.read(tag, "program");
-            pkg = io.github.muxue1230.mi.machines.control.plc.ProgramPackage.parse(source);
+            var loaded = BasicFirmware.load(tag);
+            source = loaded.source();
+            firmware = loaded.firmware();
+            pkg = ProgramPackage.parse(source);
             program = ControlProgram.parse(source);
-            signal = tag.getInt("signal");
+            buildError = "";
+            runtimeError = tag.getString("basic_fault");
+            signal = firmware.ready() && runtimeError.isEmpty() ? Math.clamp(tag.getInt("signal"), 0, 15) : 0;
+            cachedVersion = -1;
+            lastScan = Long.MIN_VALUE / 2;
+            missing = List.of();
             bindings.clear();
             CompoundTag b = tag.getCompound("bindings");
             for (String k : b.getAllKeys()) bindings.put(k, b.getString(k));

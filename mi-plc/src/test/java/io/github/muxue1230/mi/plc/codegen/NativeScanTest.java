@@ -50,6 +50,31 @@ class NativeScanTest {
     }
 
     @TestFactory
+    List<DynamicTest> debuggerPinsSurviveNarrowStoresUntilReleased() {
+        var tests = new ArrayList<DynamicTest>();
+        for (var model : CpuModel.values()) tests.add(DynamicTest.dynamicTest(model.id, () -> {
+            var plc = build(model, """
+                    VAR count, observed : INT; buf : ARRAY[3..6] OF INT; END_VAR
+                    count := count + 1;
+                    buf[4] := 17;
+                    observed := count + buf[4];
+                    """);
+            assertFalse(plc.preset("buf[2]", 17));
+            assertFalse(plc.preset("missing", 0));
+            assertTrue(plc.preset("count", 3));
+            plc.forces(Map.of("count", (double) 0x10304, "buf[4]", (double) 0x20506));
+            scan(plc, Map.of());
+            assertEquals(0x10304, plc.inspect("count"));
+            assertEquals(0x20506, plc.inspect("buf[4]"));
+            assertEquals(0x10304 + 0x20506, plc.inspect("observed"));
+            plc.forces(Map.of());
+            scan(plc, Map.of());
+            assertEquals(0x10305 + 17, plc.inspect("observed"));
+        }));
+        return tests;
+    }
+
+    @TestFactory
     List<DynamicTest> twoThousandElementsExactlyOnceThroughRestarts() {
         var tests = new ArrayList<DynamicTest>();
         for (var model : CpuModel.values()) tests.add(DynamicTest.dynamicTest(model.id, () -> {

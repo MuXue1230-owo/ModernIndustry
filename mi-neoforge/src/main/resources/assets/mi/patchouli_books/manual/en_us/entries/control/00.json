@@ -42,11 +42,11 @@
     },
     {
       "type": "patchouli:text",
-      "text": "$(li)Conditions: $(2)name operator number$(), operators $(2)> < >= <= = !=$(), several conditions joined with $(2)AND$() / $(2)OR$() (evaluated left to right). $(2)redstone$() is the redstone signal the controller itself receives.$(li)Actions: $(2)START name$(), $(2)STOP name$(), $(2)VALVE name opening(0–100)$(), $(2)SIGNAL 0–15$() (the controller's own redstone output); separate several actions with semicolons.$(li)The controller scans every 10 ticks; "
+      "text": "$(li)Conditions: $(2)name operator number$(), operators $(2)> < >= <= = !=$(), several conditions joined with $(2)AND$() / $(2)OR$() (evaluated left to right). $(2)redstone$() is the redstone signal the controller itself receives.$(li)Actions: $(2)START name$(), $(2)STOP name$(), $(2)VALVE name opening(0–100)$(), $(2)SIGNAL 0–15$() (the controller's own redstone output); separate several actions with semicolons.$(li)The basic controller includes a RISC I, "
     },
     {
       "type": "patchouli:text",
-      "text": "if the rules exceed the per-scan instruction budget (1024 by default) execution stops. Both are in the server config."
+      "text": "16 KiB of ROM and 16 KiB of RAM. It scans every 10 ticks by default. A missing sensor skips the whole rule, including its ELSE branch. Independent rules still run."
     }
   ]
 }

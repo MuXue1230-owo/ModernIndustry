@@ -24,6 +24,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.HorizontalDirectionalBlock;
@@ -77,6 +78,7 @@ public final class DevGuiCheck {
             autoCreateWorld(mc);
             return;
         }
+        if (mc.getOverlay() != null && "plc_editor".equals(System.getenv("MI_GUICHECK_SCENE"))) return;
         tick++;
         mc.options.pauseOnLostFocus = false;
         String lang = System.getenv("MI_GUICHECK_LANG");  // 例如 en_us：截图前切换语言
@@ -87,6 +89,10 @@ public final class DevGuiCheck {
         }
         if ("transport".equals(System.getenv("MI_GUICHECK_SCENE"))) {
             transportScene(mc);
+            return;
+        }
+        if ("plc_editor".equals(System.getenv("MI_GUICHECK_SCENE"))) {
+            editorScene(mc);
             return;
         }
         if ("plc".equals(System.getenv("MI_GUICHECK_SCENE"))) {
@@ -231,6 +237,68 @@ public final class DevGuiCheck {
             case 160 -> mc.stop();
             default -> {}
         }
+    }
+
+    private static volatile byte[] editorImage;
+
+    private static void editorScene(Minecraft mc) {
+        switch (tick) {
+            case 35 -> server((level, sp) -> {
+                sp.setGameMode(GameType.CREATIVE);
+                base = sp.blockPosition().offset(0, 0, -3);
+                level.setBlock(base, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 3);
+                level.setBlock(base, MiControl.PLC.get().defaultBlockState(), 3);
+                var plc = (io.github.muxue1230.mi.machines.control.plc.PlcBlock.PlcBlockEntity) level.getBlockEntity(base);
+                plc.setItem(plc.mainRomSlot(), new ItemStack(MiItems.ROM_1.get()));
+                plc.setItem(plc.ramSlot1(), new ItemStack(MiItems.RAM_1.get()));
+                plc.setItem(plc.cpuSlot(), new ItemStack(MiItems.RISC_CPU_2.get()));
+                plc.accept(20_000, 0);
+                GuiDevices.open(sp, plc);
+            });
+            case 82 -> shot("editor_device");
+            case 90 -> press(mc, Component.translatable("mi.plc.editor_button").getString());
+            case 110 -> press(mc, "RISC ASM");
+            case 120 -> press(mc, Component.translatable("mi.plc.editor.build").getString());
+            case 147 -> shot("editor_risc");
+            case 150 -> press(mc, "CISC ASM");
+            case 158 -> press(mc, Component.translatable("mi.plc.editor.build").getString());
+            case 181 -> shot("editor_mismatch");
+            case 188 -> server((level, sp) -> {
+                var plc = (io.github.muxue1230.mi.machines.control.plc.PlcBlock.PlcBlockEntity) level.getBlockEntity(base);
+                editorImage = plc.installedImage();
+                System.out.println("[mi-guicheck] RISC bytes=" + plc.romUsed() + " rejection=" + plc.buildError());
+            });
+            case 195 -> press(mc, Component.translatable("mi.plc.editor.export").getString());
+            case 215 -> shot("editor_export");
+            case 220 -> {
+                if (editorImage == null || mc.screen == null) break;
+                String id = io.github.muxue1230.mi.plc.runtime.Binary.digest(editorImage).substring(0, 16);
+                mc.screen.onFilesDrop(java.util.List.of(mc.gameDirectory.toPath().resolve("mi-plc/plc-" + id + ".mirm")));
+            }
+            case 233 -> shot("editor_confirm");
+            case 240 -> press(mc, Component.translatable("mi.plc.editor.burn_image").getString());
+            case 264 -> shot("editor_loaded");
+            case 269 -> server((level, sp) -> {
+                var plc = (io.github.muxue1230.mi.machines.control.plc.PlcBlock.PlcBlockEntity) level.getBlockEntity(base);
+                System.out.println("[mi-guicheck] same ROM=" + java.util.Arrays.equals(editorImage, plc.installedImage())
+                        + " source=" + plc.programSource().length() + " running=" + plc.running());
+            });
+            case 282 -> mc.stop();
+            default -> {}
+        }
+    }
+
+    private static void press(Minecraft mc, String label) {
+        if (mc.screen != null) {
+            for (var child : mc.screen.children()) {
+                if (child instanceof net.minecraft.client.gui.components.Button button && button.active && button.visible
+                        && label.equals(button.getMessage().getString())) {
+                    button.onPress();
+                    return;
+                }
+            }
+        }
+        System.out.println("[mi-guicheck] missing button " + label + " on " + mc.screen);
     }
 
     /** PLC 界面与程序图（环境变量 MI_GUICHECK_SCENE=plc）。 */

@@ -213,7 +213,7 @@ public final class MiItems {
             () -> new io.github.muxue1230.mi.machines.research.TechnicalDossierItem(new Item.Properties().stacksTo(16)
                     .rarity(net.minecraft.world.item.Rarity.RARE)));
     /** 研究主题「高速数据处理器」：装进可编程控制器，每周期指令预算翻倍。 */
-    public static final RegistryRef<Item> HIGH_SPEED_PROCESSOR = simple("high_speed_processor");
+    public static final RegistryRef<Item> HIGH_SPEED_PROCESSOR = cpu("high_speed_processor", io.github.muxue1230.mi.machines.control.plc.PlcHardware.CPU_CISC_2);
     /** 矿床勘探笔记（开发规格 v1 §4.7）：废弃矿井箱子里的旧笔记，读一次告诉你附近矿床的大致方向。 */
     public static final RegistryRef<Item> DEPOSIT_SURVEY_NOTE = register("deposit_survey_note",
             () -> new io.github.muxue1230.mi.machines.world.DepositSurveyNoteItem(new Item.Properties().stacksTo(16)));
@@ -247,7 +247,7 @@ public final class MiItems {
     public static final RegistryRef<Item> RAM_2 = ram("ram_2", io.github.muxue1230.mi.machines.control.plc.PlcHardware.RAM_2);
     public static final RegistryRef<Item> RAM_3 = ram("ram_3", io.github.muxue1230.mi.machines.control.plc.PlcHardware.RAM_3);
 
-    public static final RegistryRef<Item> CPU_1 = cpu("cpu_1", io.github.muxue1230.mi.machines.control.plc.PlcHardware.CPU_GENERIC_1);
+    public static final RegistryRef<Item> CPU_1 = cpu("cpu_1", io.github.muxue1230.mi.machines.control.plc.PlcHardware.CPU_RISC_1);
     public static final RegistryRef<Item> RISC_CPU_2 = cpu("risc_cpu_2", io.github.muxue1230.mi.machines.control.plc.PlcHardware.CPU_RISC_2);
     public static final RegistryRef<Item> CISC_CPU_3 = cpu("cisc_cpu_3", io.github.muxue1230.mi.machines.control.plc.PlcHardware.CPU_CISC_3);
     public static final RegistryRef<Item> RISC_CPU_3 = cpu("risc_cpu_3", io.github.muxue1230.mi.machines.control.plc.PlcHardware.CPU_RISC_3);
@@ -258,7 +258,7 @@ public final class MiItems {
         return register(name, () -> new Item(new Item.Properties().stacksTo(16)) {
             @Override
             public void appendHoverText(net.minecraft.world.item.ItemStack stack, TooltipContext ctx, java.util.List<net.minecraft.network.chat.Component> tip, net.minecraft.world.item.TooltipFlag flag) {
-                tip.add(net.minecraft.network.chat.Component.translatable("mi.plc.ram.tip", spec.cells(), spec.maxCallDepth(), spec.maxTasks())
+                tip.add(net.minecraft.network.chat.Component.translatable("mi.plc.ram.tip", spec.bytes(), spec.maxCallDepth(), spec.maxTasks())
                         .withStyle(net.minecraft.ChatFormatting.GRAY));
             }
         });

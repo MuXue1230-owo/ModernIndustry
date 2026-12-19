@@ -65,11 +65,11 @@ class PlcHardwareAndArrayTest {
 
     @Test
     void cpuDynamicPowerInterpolatesAndClamps() {
-        PlcHardware.CpuSpec c1 = PlcHardware.CPU_GENERIC_1;
+        PlcHardware.CpuSpec c1 = PlcHardware.CPU_RISC_1;
         assertEquals(100.0, c1.watts(false, 0), 1e-6);
-        assertEquals(300.0, c1.watts(false, 128), 1e-6);
-        assertEquals(500.0, c1.watts(false, 256), 1e-6);
-        assertEquals(500.0, c1.watts(false, 999), 1e-6);
+        assertEquals(300.0, c1.watts(false, 2048), 1e-6);
+        assertEquals(500.0, c1.watts(false, 4096), 1e-6);
+        assertEquals(500.0, c1.watts(false, 10000), 1e-6);
 
         assertTrue(PlcHardware.CPU_CISC_2.fullWatts() > PlcHardware.CPU_RISC_2.fullWatts());
         assertTrue(PlcHardware.CPU_CISC_3.fullWatts() > PlcHardware.CPU_RISC_3.fullWatts());

@@ -347,19 +347,27 @@ public class ParsedProgram {
         builder.diagnostics.addAll(basic.diagnostics());
         for (var rule : basic.rules()) {
             Expr result = null;
+            var guards = new ArrayList<Expr>();
+            var skip = new ArrayList<List<Stmt>>();
             for (var clause : rule.condition()) {
                 var term = clause.term();
                 int dot = term.sensor().indexOf('.');
                 Ref ref = dot <= 0 ? new Ref(term.sensor(), null)
                         : new Ref(term.sensor().substring(0, dot), term.sensor().substring(dot + 1).toUpperCase(Locale.ROOT));
+                // An absent sensor skips this rule, including ELSE. Independent rules still run.
+                String key = ref.field() == null ? ref.name() : ref.name() + "." + ref.field();
+                guards.add(new Unary("NOT", new Ref(key, "$VALID")));
+                skip.add(List.of());
                 Expr test = new Binary(term.op() == BasicProgram.Op.NE ? "<>" : term.op().symbol,
                         ref, new Num(term.value()));
                 result = result == null ? test : new Binary(clause.and() ? "AND" : "OR", result, test);
             }
             var conditional = new If(List.of(result), List.of(rule.then().stream().map(ParsedProgram::basicAction).toList()),
                     rule.otherwise().stream().map(ParsedProgram::basicAction).toList());
+            var guarded = new If(List.copyOf(guards), List.copyOf(skip), List.of(conditional));
+            builder.locations.put(guarded, basic.at(rule.line()));
             builder.locations.put(conditional, basic.at(rule.line()));
-            builder.networks.add(new Network(rule.line(), conditional));
+            builder.networks.add(new Network(rule.line(), guarded));
         }
         return builder.build();
     }

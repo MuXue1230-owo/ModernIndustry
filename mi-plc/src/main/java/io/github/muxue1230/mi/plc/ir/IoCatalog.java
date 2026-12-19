@@ -74,14 +74,24 @@ public final class IoCatalog {
     }
 
     public Point resolve(String label, String field) {
+        if ("$VALID".equals(field)) return Point.input(BOOL);
         var point = points.get(key(label, field));
         if (point != null || !defaults) return point;
         String k = field == null ? "" : field.toUpperCase(Locale.ROOT);
         if (feedback(k)) return Point.input(BOOL);
         if (k.endsWith(".REPLACE")) return new Point(BOOL, true, true, 0, 1, 0);
         return switch (k) {
-            case "RUN", "DIVERT" -> new Point(BOOL, true, true, 0, 1, 0);
-            case "HEAT", "OPEN", "FUEL" -> Point.range(-1, 100, 0, true);
+            case "RUN", "CLOSE", "INVERTING" -> new Point(BOOL, true, true, 0, 1, 0);
+            case "DIVERT" -> new Point(INT, true, true, 0, 2, 0);
+            case "RATIO", "SETTING", "ROLL" -> new Point(INT, true, true, 0, 3, 0);
+            case "FILTER" -> new Point(ID, true, true, 0, Integer.MAX_VALUE, 0);
+            case "X0", "X1", "Z0", "Z1" -> new Point(INT, true, true, -16, 16, 0);
+            case "YMIN", "YMAX" -> new Point(INT, true, true, Integer.MIN_VALUE, Integer.MAX_VALUE, 0);
+            case "MODE" -> new Point(INT, true, true, 0, 1, 0);
+            case "SP", "COIL_SP", "TOWER_SP", "SETPOINT_RPM", "EXCITATION", "OVERSPEED",
+                 "FREQUENCY", "PHASE_OFFSET", "RELIEF", "PRESSURE" ->
+                    Point.range(-Float.MAX_VALUE, Float.MAX_VALUE, 0, true);
+            case "HEAT", "COIL_HEAT", "OPEN", "FUEL" -> Point.range(-1, 100, 0, true);
             case "SPEED" -> Point.range(0, 100, 0, true);
             case "SIGNAL" -> new Point(INT, true, true, 0, 15, 0);
             case "QUOTA" -> new Point(INT, true, true, -1, Integer.MAX_VALUE, 0);

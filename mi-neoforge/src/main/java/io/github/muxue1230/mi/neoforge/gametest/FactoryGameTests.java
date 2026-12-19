@@ -39,7 +39,7 @@ public final class FactoryGameTests {
     private FactoryGameTests() {}
 
     private static double mem(PlcBlock.PlcBlockEntity p, String key) {
-        for (Map.Entry<String, Double> e : p.vm().memory().entrySet()) {
+        for (Map.Entry<String, Double> e : p.variables().entrySet()) {
             if (e.getKey().equalsIgnoreCase(key)) return e.getValue();
         }
         return Double.NaN;
@@ -67,7 +67,7 @@ public final class FactoryGameTests {
         p.setProgram("SCAN 2\n[redstone] -> (带1.run := 1)\n[/redstone] -> (带1.run := 0)");
         check(h, p.program().errors().isEmpty(), "程序应无错误：" + p.program().errors());
         h.runAfterDelay(20, () -> {
-            check(h, belt.readControl("RUN") == 0, "没有红石时 PLC 应停带，缺 " + p.vm().missing());
+            check(h, belt.readControl("RUN") == 0, "没有红石时 PLC 应停带，缺 " + p.missing());
             check(h, board.alarm(), "停带后看板应报警，读数 " + board.signals().get(0).last);
             check(h, level.getSignal(boardPos.east(), Direction.EAST) == 15 || board.alarm(), "看板应输出红石");
             belt.insert(new ItemStack(Items.IRON_INGOT), null, false);
@@ -126,9 +126,9 @@ public final class FactoryGameTests {
                 """);
         check(h, p.program().errors().isEmpty(), "程序应无错误：" + p.program().errors());
         h.runAfterDelay(20, () -> {
-            check(h, mem(p, "top.ITEM") == BuiltInRegistries.ITEM.getId(Items.IRON_INGOT), "优先级高的铁锭订单应排第一：" + p.vm().memory());
-            check(h, mem(p, "top.QTY") == 10 && mem(p, "top.DEADLINE") > 1700, "订单数量与剩余期限不对：" + p.vm().memory());
-            check(h, mem(p, "r.COUNT") >= 1 && mem(p, "r.OUTPUT") >= 1 && mem(p, "r.INPUTS") >= 1, "配方查询不对：" + p.vm().memory());
+            check(h, mem(p, "top.ITEM") == BuiltInRegistries.ITEM.getId(Items.IRON_INGOT), "优先级高的铁锭订单应排第一：" + p.variables());
+            check(h, mem(p, "top.QTY") == 10 && mem(p, "top.DEADLINE") > 1700, "订单数量与剩余期限不对：" + p.variables());
+            check(h, mem(p, "r.COUNT") >= 1 && mem(p, "r.OUTPUT") >= 1 && mem(p, "r.INPUTS") >= 1, "配方查询不对：" + p.variables());
             check(h, mem(p, "inv.COUNT") == 20, "库存应读到 20 粗铁，实际 " + mem(p, "inv.COUNT"));
             check(h, mem(p, "st.STATUS") >= 1, "破碎机应已成型：" + mem(p, "st.STATUS"));
             check(h, crusher.logic() instanceof RecipeSelectable rs && rs.quota() == 3, "应下发 3 批");

@@ -136,27 +136,71 @@ public class DeviceMenu extends AbstractContainerMenu implements SyncedMenu {
         }
     }
 
+    private final FirmwareTransfer.Receiver binary = new FirmwareTransfer.Receiver();
+
+    void receiveFirmware(ServerPlayer player, FirmwareTransfer.Upload part) {
+        if (!(be instanceof io.github.muxue1230.mi.machines.control.plc.ProgramHost host) || !stillValid(player)) return;
+        String result;
+        try {
+            byte[] image = binary.accept(part.id(), part.index(), part.length(), part.bytes());
+            if (image == null) return;
+            result = host.installImage(image);
+            tick = 0;
+            broadcastChanges();
+        } catch (IllegalArgumentException malformed) {
+            result = "INVALID_FORMAT";
+        }
+        ProgramTransferPayloads.sendToPlayer(player, containerId, ProgramTransferPayloads.S2C_RESULT, result);
+    }
+
     void receiveChunk(ServerPlayer p, ProgramTransferPayloads.ProgramChunkC2SPayload payload) {
         if (!(be instanceof io.github.muxue1230.mi.machines.control.plc.ProgramHost host) || !stillValid(p)) return;
-        String full = c2sAssembler.accept(payload.transferId(), payload.index(), payload.total(), payload.chunk());
+        String full = c2sAssembler.accept(payload.containerId(), payload.kind(), payload.transferId(), payload.index(), payload.total(), payload.chunk());
         if (full == null) return;
         switch (payload.kind()) {
+            case ProgramTransferPayloads.C2S_EXPORT -> {
+                byte[] image = host.installedImage();
+                if (image.length > 0) FirmwareTransfer.send(p, containerId, image);
+                else ProgramTransferPayloads.sendToPlayer(p, containerId, ProgramTransferPayloads.S2C_RESULT, "NO_IMAGE");
+            }
+            case ProgramTransferPayloads.C2S_INSTALL -> {
+                String result;
+                try {
+                    var draft = io.github.muxue1230.mi.machines.control.plc.ProgramHost.Draft.decode(full);
+                    result = host.install(draft.source(), draft.bindings(), draft.params());
+                } catch (IllegalArgumentException invalid) {
+                    result = "INVALID_DRAFT";
+                }
+                be.setChanged();
+                tick = 0;
+                broadcastChanges();
+                ProgramTransferPayloads.sendToPlayer(p, containerId, ProgramTransferPayloads.S2C_RESULT, result);
+            }
             case ProgramTransferPayloads.C2S_SAVE_SOURCE -> {
+                if (full.length() > 32000) return;
                 host.setProgram(full);
                 be.setChanged();
                 tick = 0;
                 broadcastChanges();
             }
             case ProgramTransferPayloads.C2S_SAVE_BINDINGS -> {
-                host.applyBindingsText(full);
+                try {
+                    host.applyBindingsText(full);
+                } catch (IllegalArgumentException invalid) {
+                    return;
+                }
                 be.setChanged();
                 tick = 0;
                 broadcastChanges();
             }
             case ProgramTransferPayloads.C2S_REQUEST_SOURCE -> {
                 ProgramTransferPayloads.sendToPlayer(p, containerId, ProgramTransferPayloads.S2C_SOURCE, host.programSource());
-                ProgramTransferPayloads.sendToPlayer(p, containerId, ProgramTransferPayloads.S2C_LIBRARY_META,
-                        io.github.muxue1230.mi.machines.control.plc.PlcLibrary.INSTANCE.serializeMetadata().toString());
+            }
+            case ProgramTransferPayloads.C2S_LIBRARY -> {
+                var library = io.github.muxue1230.mi.machines.control.plc.PlcLibrary.INSTANCE;
+                for (String page : library.metadataPages(host.programTarget())) {
+                    ProgramTransferPayloads.sendToPlayer(p, containerId, ProgramTransferPayloads.S2C_LIBRARY_META, page);
+                }
             }
             case ProgramTransferPayloads.C2S_REQUEST_LIBRARY_BODY -> {
                 var id = net.minecraft.resources.ResourceLocation.tryParse(full.strip());

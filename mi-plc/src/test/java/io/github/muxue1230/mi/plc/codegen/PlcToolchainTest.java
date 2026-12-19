@@ -50,7 +50,8 @@ class PlcToolchainTest {
         bios.beginScan(i, (long) ticks * i, ticks * 50);
         for (var io : cpu.boot().metadata().io()) {
             if (io.output()) continue;
-            double n = input.getOrDefault(io.name(), 0.0);
+            double n = io.validity() ? (input.containsKey(io.sampleName()) ? 1 : 0)
+                    : input.getOrDefault(io.name(), 0.0);
             int bits = io.type() == Scalar.Type.REAL ? Float.floatToIntBits((float) n) : (int) n;
             cpu.bus().initialize(io.address(), ByteBuffer.allocate(4).order(ByteOrder.LITTLE_ENDIAN).putInt(bits).array());
         }

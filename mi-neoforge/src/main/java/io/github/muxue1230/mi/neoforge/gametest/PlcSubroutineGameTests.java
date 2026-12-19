@@ -30,10 +30,10 @@ public final class PlcSubroutineGameTests {
         BlockPos pos = h.absolutePos(new BlockPos(2, 1, 2));
         put(h, pos, MiControl.PLC.get().defaultBlockState());
         var plc = (PlcBlock.PlcBlockEntity) h.getLevel().getBlockEntity(pos);
-        PlcGameTests.equipStandard(plc); // ROM I, RAM I (depth 8), CPU I (256)
-        plc.setItem(plc.cpuSlot(), new ItemStack(MiItems.HIGH_SPEED_PROCESSOR.get())); // CISC II (512)
+        PlcGameTests.equipStandard(plc); // ROM I, RAM I (depth 8), RISC I
+        plc.setItem(plc.cpuSlot(), new ItemStack(MiItems.CISC_CPU_3.get())); // Test call depth independently of software floating-point cost.
 
-        plc.writeProgramToRom("""
+        check(h, plc.writeProgramToRom("""
                 SCAN 2
                 FUNCTION fact : REAL
                   VAR_INPUT n : REAL; END_VAR
@@ -47,22 +47,23 @@ public final class PlcSubroutineGameTests {
                 c();
                 out_c := c.v;
                 out_f := fact(depth);
-                """);
+                """), "递归程序烧录失败 " + plc.buildError());
+        plc.setRunning(true);
         check(h, plc.program().errors().isEmpty(), "程序应无语法错：" + plc.program().errors());
-        plc.vm().memory().put("depth", 10.0); // 超过 RAM I 深度 8
+        check(h, plc.force("depth", 10), "递归输入"); // 超过 RAM I 深度 8
 
         h.runAfterDelay(10, () -> {
             check(h, "mi.plc.fault.stack".equals(plc.fault()), "RAM I 下深度 10 递归应报 mi.plc.fault.stack，实际 " + plc.fault());
             // 换装 RAM II (深度 32) 并重启
             plc.setItem(plc.ramSlot1(), new ItemStack(MiItems.RAM_2.get()));
-            plc.vm().memory().put("depth", 6.0);
+            check(h, plc.force("depth", 6), "递归输入");
             plc.setRunning(true);
         });
 
         h.runAfterDelay(30, () -> {
             check(h, plc.fault() == null, "换 RAM II 后应正常运行，实际 " + plc.fault());
-            check(h, plc.vm().memory().getOrDefault("out_f", 0.0) == 720.0, "6! 应为 720，实际 " + plc.vm().memory().get("out_f"));
-            check(h, plc.vm().memory().getOrDefault("out_c", 0.0) >= 3.0, "功能块实例应跨扫描累加，实际 " + plc.vm().memory().get("out_c"));
+            check(h, plc.variables().getOrDefault("out_f", 0.0) == 720.0, "6! 应为 720，实际 " + plc.variables().get("out_f"));
+            check(h, plc.variables().getOrDefault("out_c", 0.0) >= 3.0, "功能块实例应跨扫描累加，实际 " + plc.variables().get("out_c"));
             h.succeed();
         });
     }
@@ -85,7 +86,8 @@ public final class PlcSubroutineGameTests {
                 END_FUNCTION
                 """;
         ItemStack libRom = new ItemStack(MiItems.ROM_1.get());
-        PlcRomItem.writeProgram(libRom, libSrc, PlcProgram.parse(libSrc).cost());
+        var library = io.github.muxue1230.mi.plc.codegen.PlcToolchain.compile(fc.model().hardware, libSrc);
+        check(h, PlcRomItem.writeImage(libRom, library.image(), libSrc), "库片烧录");
         fc.setItem(fc.libRomSlot(), libRom);
 
         String mainSrc = """
@@ -99,7 +101,7 @@ public final class PlcSubroutineGameTests {
         check(h, fc.program().usesExternalRom(), "应标记使用了中控库 ROM");
 
         h.runAfterDelay(15, () -> {
-            check(h, fc.vm().memory().getOrDefault("y", 0.0) == 100.0, "库 ROM 函数应算出 y=100，实际 " + fc.vm().memory().get("y"));
+            check(h, fc.variables().getOrDefault("y", 0.0) == 100.0, "库 ROM 函数应算出 y=100，实际 " + fc.variables().get("y"));
 
             // 拔下库 ROM -> 引用它的程序立即停机，原因码 HARDWARE
             ItemStack removed = fc.removeItem(fc.libRomSlot(), 1);

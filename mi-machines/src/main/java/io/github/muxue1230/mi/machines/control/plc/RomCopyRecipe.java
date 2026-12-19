@@ -39,10 +39,7 @@ public final class RomCopyRecipe extends CustomRecipe {
             }
         }
         if (src.isEmpty() || dst.isEmpty()) return null;
-        PlcHardware.RomSpec dstSpec = PlcHardware.romOf(dst);
-        int cost = PlcRomItem.storedCost(src);
-        if (cost <= 0) cost = PlcProgram.parse(PlcRomItem.readProgram(src)).cost();
-        if (dstSpec == null || cost > dstSpec.capacity()) return null;
+        if (!PlcRomItem.canCopy(src, dst)) return null;
         return new Pair(srcIdx, src, dst);
     }
 

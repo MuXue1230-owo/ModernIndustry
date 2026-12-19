@@ -1,7 +1,8 @@
 package io.github.muxue1230.mi.machines.control.plc;
 
 import io.github.muxue1230.mi.core.nbt.LongTextNbt;
-import io.github.muxue1230.mi.machines.control.ProgramCardItem;
+import io.github.muxue1230.mi.plc.frontend.ProgramText;
+import io.github.muxue1230.mi.plc.image.Mirm;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
@@ -13,16 +14,14 @@ import net.minecraft.world.item.component.CustomData;
 
 import java.util.List;
 
-/**
- * PLC 程序存储器 ROM（设计规格 §3.6.2 / D20）：
- * 程序正文存在物品数据组件里（使用 {@link LongTextNbt} 支持 32,000 字中文）；
- * 拔下 ROM 程序随之离开，插进另一台 PLC 即可带走程序，工作台可与空 ROM 复制（D31）。
- */
+/** Executable ROM bytes and an optional, independent editor attachment. No live CPU state travels with the chip. */
 public class PlcRomItem extends Item {
-    private static final String KEY_PROGRAM = "mi_rom_program";
-    private static final String KEY_NAME = "mi_rom_name";
-    private static final String KEY_AUTHOR = "mi_rom_author";
-    private static final String KEY_COST = "mi_rom_cost";
+    static final String IMAGE = "mi_rom_image";
+    static final String SOURCE = "mi_rom_source";
+    private static final String LEGACY = "mi_rom_program";
+    private static final String NAME = "mi_rom_name";
+    private static final String AUTHOR = "mi_rom_author";
+    private static final String LICENSE = "mi_rom_license";
 
     private final PlcHardware.RomSpec spec;
 
@@ -31,82 +30,117 @@ public class PlcRomItem extends Item {
         this.spec = spec;
     }
 
-    public PlcHardware.RomSpec spec() {
-        return spec;
-    }
+    public PlcHardware.RomSpec spec() { return spec; }
 
-    public static String readProgram(ItemStack stack) {
-        if (stack.isEmpty()) return "";
+    private static CompoundTag contents(ItemStack stack) {
         CustomData data = stack.get(DataComponents.CUSTOM_DATA);
-        if (data == null) return "";
-        CompoundTag tag = data.copyTag();
-        return LongTextNbt.contains(tag, KEY_PROGRAM) ? LongTextNbt.read(tag, KEY_PROGRAM) : "";
+        return data == null ? new CompoundTag() : data.copyTag();
     }
 
+    public static boolean legacy(ItemStack stack) {
+        CompoundTag tag = contents(stack);
+        return !tag.contains(IMAGE) && !tag.contains(SOURCE) && LongTextNbt.contains(tag, LEGACY);
+    }
+
+    /** For the editor, card export and the explicit legacy migration only. */
+    public static String readProgram(ItemStack stack) {
+        CompoundTag tag = contents(stack);
+        if (tag.contains(SOURCE)) {
+            try {
+                return ProgramText.decompressSource(BinaryTags.get(tag, SOURCE, ProgramText.MAX_UNCOMPRESSED_BYTES));
+            } catch (IllegalArgumentException damaged) {
+                return "";
+            }
+        }
+        if (tag.contains(IMAGE) || !LongTextNbt.contains(tag, LEGACY)) return "";
+        String old = LongTextNbt.read(tag, LEGACY);
+        return old.length() <= ProgramText.MAX_LENGTH ? old : "";
+    }
+
+    /** A malformed or unknown chip is never treated as a blank destination. */
     public static boolean hasProgram(ItemStack stack) {
-        return !readProgram(stack).isEmpty();
+        if (stack.isEmpty()) return false;
+        CompoundTag tag = contents(stack);
+        return tag.contains(IMAGE) || tag.contains(SOURCE) || tag.contains(LEGACY) || tag.contains(LEGACY + "_chunks");
+    }
+
+    public static byte[] readImage(ItemStack stack) {
+        var spec = PlcHardware.romOf(stack);
+        if (spec == null) return new byte[0];
+        return BinaryTags.get(contents(stack), IMAGE, spec.capacity());
     }
 
     public static int storedCost(ItemStack stack) {
-        CustomData data = stack.get(DataComponents.CUSTOM_DATA);
-        return data == null ? 0 : data.copyTag().getInt(KEY_COST);
-    }
-
-    /** 写入程序到 ROM；若 {@code cost > spec.capacity()} 拒绝写入返回 false。 */
-    public static boolean writeProgram(ItemStack stack, String source, int cost) {
-        PlcHardware.RomSpec sp = PlcHardware.romOf(stack);
-        if (sp == null) return false;
-        String clipped = source == null ? "" : (source.length() > ProgramCardItem.MAX_LENGTH
-                ? source.substring(0, ProgramCardItem.MAX_LENGTH) : source);
-        if (!clipped.isEmpty() && cost > sp.capacity()) return false;
-        if (clipped.isEmpty()) {
-            CustomData.update(DataComponents.CUSTOM_DATA, stack, t -> {
-                LongTextNbt.write(t, KEY_PROGRAM, "");
-                t.remove(KEY_NAME);
-                t.remove(KEY_AUTHOR);
-                t.remove(KEY_COST);
-            });
-            return true;
+        var spec = PlcHardware.romOf(stack);
+        if (spec == null) return 0;
+        try {
+            return BinaryTags.size(contents(stack), IMAGE, spec.capacity());
+        } catch (IllegalArgumentException bad) {
+            return -1;
         }
-        ProgramPackage pkg = ProgramPackage.parse(clipped);
-        CustomData.update(DataComponents.CUSTOM_DATA, stack, t -> {
-            LongTextNbt.write(t, KEY_PROGRAM, clipped);
-            if (!pkg.name().isEmpty()) t.putString(KEY_NAME, pkg.name()); else t.remove(KEY_NAME);
-            if (!pkg.author().isEmpty()) t.putString(KEY_AUTHOR, pkg.author()); else t.remove(KEY_AUTHOR);
-            t.putInt(KEY_COST, cost);
-        });
-        return true;
     }
 
-    /** 把 src ROM 里的程序复制到 dst 空 ROM；容量足够返回 true。 */
+    /** Validate before touching the original component. Empty source is valid on a binary-only chip. */
+    public static boolean writeImage(ItemStack stack, byte[] image, String source) {
+        var spec = PlcHardware.romOf(stack);
+        if (spec == null || image.length > spec.capacity() || source.length() > ProgramText.MAX_LENGTH
+                || image.length == 0 && !source.isEmpty()) return false;
+        try {
+            if (image.length > 0) Mirm.read(image);
+            CompoundTag data = contents(stack);
+            LongTextNbt.write(data, LEGACY, "");
+            data.remove("mi_rom_cost");
+            BinaryTags.put(data, IMAGE, image, spec.capacity());
+            BinaryTags.put(data, SOURCE, source.isEmpty() ? new byte[0] : ProgramText.compressSource(source),
+                    ProgramText.MAX_UNCOMPRESSED_BYTES);
+            ProgramPackage pkg = ProgramPackage.parse(source);
+            label(data, NAME, pkg.name());
+            label(data, AUTHOR, pkg.author());
+            label(data, LICENSE, pkg.license());
+            if (data.isEmpty()) stack.remove(DataComponents.CUSTOM_DATA);
+            else stack.set(DataComponents.CUSTOM_DATA, CustomData.of(data));
+            return true;
+        } catch (IllegalArgumentException ex) {
+            return false;
+        }
+    }
+
+    private static void label(CompoundTag tag, String key, String text) {
+        if (text.isEmpty()) tag.remove(key);
+        else tag.putString(key, text.substring(0, text.offsetByCodePoints(0, Math.min(128, text.codePointCount(0, text.length())))));
+    }
+
+    static boolean canCopy(ItemStack src, ItemStack dst) {
+        var spec = PlcHardware.romOf(dst);
+        if (spec == null || hasProgram(dst)) return false;
+        try {
+            byte[] bytes = readImage(src);
+            if (bytes.length == 0 || bytes.length > spec.capacity()) return false;
+            Mirm.read(bytes);
+            return true;
+        } catch (IllegalArgumentException bad) {
+            return false;
+        }
+    }
+
     public static boolean copyInto(ItemStack src, ItemStack dst) {
-        String text = readProgram(src);
-        if (text.isEmpty()) return false;
-        int cost = storedCost(src);
-        if (cost <= 0) cost = PlcProgram.parse(text).cost();
-        return writeProgram(dst, text, cost);
+        return canCopy(src, dst) && writeImage(dst, readImage(src), readProgram(src));
     }
 
     @Override
     public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
-        String text = readProgram(stack);
-        if (text.isEmpty()) {
+        if (!hasProgram(stack)) {
             tooltip.add(Component.translatable("mi.plc.rom.empty", spec.capacity()).withStyle(ChatFormatting.GRAY));
             return;
         }
-        CustomData data = stack.get(DataComponents.CUSTOM_DATA);
-        CompoundTag tag = data == null ? new CompoundTag() : data.copyTag();
-        String name = tag.getString(KEY_NAME);
-        String author = tag.getString(KEY_AUTHOR);
-        int cost = tag.getInt(KEY_COST);
-        if (!name.isEmpty()) {
-            tooltip.add(Component.literal(name + (author.isEmpty() ? "" : " · " + author)).withStyle(ChatFormatting.AQUA));
-        }
-        tooltip.add(Component.translatable("mi.plc.rom.used", cost, spec.capacity()).withStyle(ChatFormatting.GRAY));
+        CompoundTag tag = contents(stack);
+        String name = tag.getString(NAME), author = tag.getString(AUTHOR);
+        if (!name.isEmpty()) tooltip.add(Component.literal(name + (author.isEmpty() ? "" : " · " + author)).withStyle(ChatFormatting.AQUA));
+        int bytes = storedCost(stack);
+        if (bytes > 0) tooltip.add(Component.translatable("mi.plc.rom.used", bytes, spec.capacity()).withStyle(ChatFormatting.GRAY));
+        else tooltip.add(Component.translatable(legacy(stack) ? "mi.plc.rom.legacy" : "mi.plc.rom.invalid").withStyle(ChatFormatting.GOLD));
     }
 
     @Override
-    public boolean isFoil(ItemStack stack) {
-        return hasProgram(stack);
-    }
+    public boolean isFoil(ItemStack stack) { return hasProgram(stack); }
 }

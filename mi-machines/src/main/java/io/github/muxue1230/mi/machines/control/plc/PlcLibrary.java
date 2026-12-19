@@ -37,8 +37,6 @@ public final class PlcLibrary extends SimplePreparableReloadListener<Map<Resourc
                              String target, String kind, int bindCount, int paramCount) {}
 
     private volatile Map<ResourceLocation, Entry> entries = Map.of();
-    /** 客户端缓存的元数据列表（仅同步元数据，不含正文）。 */
-    private static volatile List<ClientMeta> clientCache = List.of();
 
     private PlcLibrary() {}
 
@@ -55,7 +53,11 @@ public final class PlcLibrary extends SimplePreparableReloadListener<Map<Resourc
                 StringBuilder sb = new StringBuilder();
                 char[] buf = new char[1024];
                 int n;
-                while ((n = reader.read(buf)) >= 0) sb.append(buf, 0, n);
+                while ((n = reader.read(buf)) >= 0 && sb.length() <= ProgramPackage.MAX_LENGTH) sb.append(buf, 0, n);
+                if (sb.length() > ProgramPackage.MAX_LENGTH) {
+                    MiCore.LOGGER.warn("Skipping oversized PLC program {}", entryId);
+                    continue;
+                }
                 String text = sb.toString();
                 ProgramPackage meta = ProgramPackage.parse(text);
                 if (!meta.hasLicense()) {
@@ -117,11 +119,27 @@ public final class PlcLibrary extends SimplePreparableReloadListener<Map<Resourc
         return Collections.unmodifiableList(out);
     }
 
-    public static List<ClientMeta> clientEntries() {
-        return clientCache;
-    }
-
-    public static void setClientEntries(List<ClientMeta> metas) {
-        clientCache = metas == null ? List.of() : List.copyOf(metas);
+    /** Split between entries so every payload is valid SNBT even with a large library. */
+    public List<String> metadataPages(String target) {
+        var pages = new ArrayList<String>();
+        var page = new StringBuilder("{entries:[");
+        for (var tag : serializeMetadata().getList("entries", Tag.TAG_COMPOUND)) {
+            var entry = (CompoundTag) tag;
+            String type = entry.getString("target");
+            if (!type.isBlank() && !type.equalsIgnoreCase(target)) continue;
+            String row = entry.toString();
+            if (row.length() > 63970) {
+                MiCore.LOGGER.warn("Skipping oversized PLC metadata {}", entry.getString("id"));
+                continue;
+            }
+            if (page.length() + row.length() + 3 > 64000) {
+                pages.add(page.append("]}").toString());
+                page = new StringBuilder("{append:1b,entries:[");
+            }
+            if (page.charAt(page.length() - 1) != '[') page.append(',');
+            page.append(row);
+        }
+        pages.add(page.append("]}").toString());
+        return pages;
     }
 }

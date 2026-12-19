@@ -30,7 +30,7 @@
     },
     {
       "type": "patchouli:text",
-      "text": "/ $(2)inventory_reserve$() / $(2)inventory_commit$() / $(2)inventory_release$()（库存与预留，经库存传感器或漏斗定位），$(2)device_status$()，$(2)dispatch$()（向设施下发配方与批数），$(2)energy_status$()（储能余量），$(2)item_id$()；查询按扫描的槽位计入指令预算$(li)$(l)遥测看板$()：贴墙屏幕，每行一个信号 $(2)设备.字段 [> 上限] [< 下限]$()，$(2)SAMPLE 1s$() 设采样间隔；显示历史曲线，越限标红并输出 15 级红石；只展示数据，不给建议"
+      "text": "/ $(2)inventory_reserve$() / $(2)inventory_commit$() / $(2)inventory_release$()（库存与预留，经库存传感器或漏斗定位），$(2)device_status$()，$(2)dispatch$()（向设施下发配方与批数），$(2)energy_status$()（储能余量），$(2)item_id$()；查询按扫描的槽位计入设备调用预算$(li)$(l)遥测看板$()：贴墙屏幕，每行一个信号 $(2)设备.字段 [> 上限] [< 下限]$()，$(2)SAMPLE 1s$() 设采样间隔；显示历史曲线，越限标红并输出 15 级红石；只展示数据，不给建议"
     },
     {
       "type": "patchouli:text",

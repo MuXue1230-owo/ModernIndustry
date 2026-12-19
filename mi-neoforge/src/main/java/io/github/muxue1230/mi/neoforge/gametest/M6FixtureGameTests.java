@@ -6,9 +6,7 @@ import io.github.muxue1230.mi.machines.MiControl;
 import io.github.muxue1230.mi.machines.MiItems;
 import io.github.muxue1230.mi.machines.control.ProgramCardItem;
 import io.github.muxue1230.mi.machines.control.plc.PlcBlock.PlcBlockEntity;
-import io.github.muxue1230.mi.machines.control.plc.PlcProgram;
 import io.github.muxue1230.mi.machines.control.plc.PlcRomItem;
-import io.github.muxue1230.mi.machines.control.plc.PlcVm;
 import io.github.muxue1230.mi.machines.logic.FluidTankLogic;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Vec3i;
@@ -43,18 +41,14 @@ public final class M6FixtureGameTests {
         return Files.readString(Path.of(System.getProperty("mi.m6Fixtures"), relative)).replace("\r\n", "\n");
     }
 
+    /** Frozen legacy input, never rewritten by the new machine. */
+    private static CompoundTag legacy(String name) throws Exception {
+        return TagParser.parseTag(read("nbt/" + name + ".snbt"));
+    }
+
     private static CompoundTag fixture(GameTestHelper h, String name, CompoundTag actual) throws Exception {
-        String file = name + ".snbt";
-        String output = System.getProperty("mi.recordM6");
-        String text;
-        if (output != null) {
-            text = actual.toString() + "\n";
-            Files.writeString(Files.createDirectories(Path.of(output, "nbt")).resolve(file), text);
-        } else {
-            text = read("nbt/" + file);
-        }
-        CompoundTag saved = TagParser.parseTag(text);
-        check(h, saved.equals(actual), file + " 与 M6 数据结构不一致，实际 " + actual);
+        var saved = legacy(name);
+        check(h, saved.equals(actual), name + " 与仍须兼容的旧格式不一致");
         return saved;
     }
 
@@ -70,25 +64,23 @@ public final class M6FixtureGameTests {
         return count;
     }
 
-    private static final PlcVm.Io INPUT = new PlcVm.Io() {
-        @Override public double read(String device, String field) { return "go".equals(device) ? 1 : Double.NaN; }
-        @Override public boolean write(String device, String field, double value) { return false; }
-    };
-
     @GameTest(template = TEMPLATE)
     public static void m6ItemComponentsAndSuspendedTask(GameTestHelper h) throws Exception {
         var regs = h.getLevel().registryAccess();
         String task = read("boundary/task.mipl");
         var plc = PlcGameTests.plc(h, new BlockPos(1, 1, 1), task);
-        plc.vm().scan(INPUT, 0.05);
-        check(h, plc.vm().activeTaskCount() == 1 && plc.vm().memory().get("sum") == 10, "任务应在 YIELD 处挂起");
-        var saved = fixture(h, "plc_task", plc.saveWithId(regs));
         var loaded = placePlc(h, 2, 1, false);
-        loaded.loadWithComponents(saved, regs);
-        check(h, items(loaded) == 3 && loaded.hasAllHardware() && task.equals(loaded.programSource()), "PLC 三个硬件及源码");
-        check(h, loaded.vm().activeTaskCount() == 1, "挂起任务必须从存档恢复");
-        loaded.vm().scan(INPUT, 0.05);
-        check(h, loaded.vm().memory().get("sum") == 17 && loaded.vm().memory().get("盘点.DONE") == 1, "恢复后继续执行");
+        loaded.loadWithComponents(legacy("plc_task"), regs);
+        check(h, items(loaded) == 3 && loaded.hasAllHardware() && task.equals(loaded.programSource()), "M6 三件硬件及源码");
+        check(h, !loaded.running() && loaded.runtime() == null && loaded.activeTaskCount() == 0
+                && PlcRomItem.legacy(loaded.getItem(loaded.mainRomSlot())), "旧任务地址绝不能作为新 CPU 地址执行");
+        check(h, loaded.writeProgramToRom(task) && loaded.variables().get("sum") == 0, "手动重建后从冷态开始");
+        plc.setRunning(false);
+        check(h, plc.force("go", 1) && plc.step(h.getLevel()) && plc.activeTaskCount() == 1
+                && plc.variables().get("sum") == 10, "新任务在 YIELD 处挂起");
+        loaded.loadWithComponents(plc.saveWithId(regs), regs);
+        check(h, loaded.activeTaskCount() == 1 && loaded.step(h.getLevel()), "新格式恢复并继续");
+        check(h, loaded.variables().get("sum") == 17 && loaded.variables().get("盘点.DONE") == 1, "恢复结果");
 
         String example = read("examples/tutorials/mining_rig_drain.mipl");
         ItemStack card = new ItemStack(MiItems.PROGRAM_CARD.get());
@@ -103,23 +95,19 @@ public final class M6FixtureGameTests {
     @GameTest(template = TEMPLATE)
     public static void m6FactoryLibraryRom(GameTestHelper h) throws Exception {
         var regs = h.getLevel().registryAccess();
-        var factory = placePlc(h, 1, 1, true);
-        PlcGameTests.equipStandard(factory);
         String lib = read("libraries/温控库.mipl");
         String main = read("boundary/library.mipl");
-        var rom = new ItemStack(MiItems.ROM_1.get());
-        check(h, PlcRomItem.writeProgram(rom, lib, PlcProgram.parse(lib).cost()), "写入温控库");
-        var libData = fixture(h, "library_rom", (CompoundTag) rom.save(regs));
-        factory.setItem(factory.libRomSlot(), ItemStack.parseOptional(regs, libData));
-        check(h, factory.writeProgramToRom(main), "写入主 ROM");
-        var data = fixture(h, "factory", factory.saveWithId(regs));
+        var rom = ItemStack.parseOptional(regs, legacy("library_rom"));
+        check(h, PlcRomItem.legacy(rom) && lib.equals(PlcRomItem.readProgram(rom)), "旧库片只读兼容");
+        var data = legacy("factory");
         var loaded = placePlc(h, 2, 1, true);
         loaded.loadWithComponents(data, regs);
         check(h, items(loaded) == 4 && loaded.hasAllHardware() && main.equals(loaded.programSource())
                 && lib.equals(PlcRomItem.readProgram(loaded.getItem(loaded.libRomSlot()))), "中控四件硬件及主程序、库");
         check(h, loaded.program().usesExternalRom() && loaded.program().errors().isEmpty(), "从第二片解析库");
-        loaded.vm().scan(INPUT, 0.1);
-        check(h, loaded.vm().memory().get("y") == 100, "库函数执行结果");
+        check(h, !loaded.running() && loaded.runtime() == null, "旧中控等待用户重建");
+        check(h, loaded.writeProgramToRom(main) && loaded.step(h.getLevel()), "显式重建并单步 " + loaded.buildError());
+        check(h, loaded.variables().get("y") == 100, "库函数执行结果");
         var removed = loaded.removeItem(loaded.libRomSlot(), 1);
         check(h, !loaded.running() && items(loaded) == 3 && removed.getCount() == 1
                 && lib.equals(PlcRomItem.readProgram(removed)), "拔库后停机并保留库片");
@@ -135,7 +123,7 @@ public final class M6FixtureGameTests {
         plc.setLabel("温控");
         plc.setBindings(Map.of("炉", "砖炉1", "泵", "循环泵"));
         plc.setParamOverrides(Map.of("SP", 700.0));
-        plc.vm().memory().put("私有", 42.0);
+        check(h, plc.force("炉.TEMP", 42.0), "私有调试输入");
         var template = new StructureTemplate();
         template.fillFromWorld(level, plc.getBlockPos(), new Vec3i(1, 1, 1), false, null);
         var saved = fixture(h, "template", template.save(new CompoundTag()));
@@ -144,13 +132,15 @@ public final class M6FixtureGameTests {
         BlockPos pos = h.absolutePos(new BlockPos(3, 1, 1));
         check(h, copy.placeInWorld(level, pos, pos, new StructurePlaceSettings(), level.random, 2), "模板放置");
         var target = (PlcBlockEntity) level.getBlockEntity(pos);
-        var pending = fixture(h, "no_rom", target.saveWithId(regs));
+        var pending = legacy("no_rom");
+        check(h, target.pendingProgram().equals(source) && !target.saveWithId(regs).contains("plc_boundary"),
+                "新模板也只含待烧录配置");
         var loaded = placePlc(h, 5, 1, false);
         loaded.loadWithComponents(pending, regs);
         check(h, source.equals(loaded.pendingProgram()) && loaded.bindings().equals(plc.bindings())
                 && loaded.paramOverrides().equals(plc.paramOverrides()) && loaded.label().equals(plc.label()), "无 ROM 时保留配置");
         check(h, items(plc) == 3 && items(target) == 0 && items(loaded) == 0 && pending.getLong("energy") == 0
-                && !loaded.vm().memory().containsKey("私有"), "模板不得复制硬件、能量和内存");
+                && loaded.runtime() == null && loaded.variables().isEmpty(), "模板不得复制硬件、能量和内存");
         PlcGameTests.equipStandard(loaded);
         // equipStandard 在最后一个槽填好后才供电，待写程序由下一次通电 tick 刷入空片。
         h.runAfterDelay(3, () -> {
@@ -166,8 +156,17 @@ public final class M6FixtureGameTests {
         String rules = "IF temperature > 80 THEN VALVE inlet 0; SIGNAL 15 ELSE VALVE inlet 100; SIGNAL 0";
         var basic = controller(h, new BlockPos(1, 1, 1), rules);
         var restored = controller(h, new BlockPos(2, 1, 1), "");
-        restored.loadWithComponents(fixture(h, "basic", basic.saveWithId(regs)), regs);
-        check(h, rules.equals(restored.programSource()) && restored.program().errors().isEmpty(), "基础控制器规则");
+        restored.loadWithComponents(legacy("basic"), regs);
+        check(h, rules.equals(restored.programSource()) && restored.program().errors().isEmpty()
+                && restored.installedImage().length == 0, "保留旧基础控制器规则，等待手动编译");
+        restored.setProgram(restored.programSource());
+        var binary = basic.saveWithId(regs);
+        check(h, !binary.contains("program") && binary.contains("basic_image")
+                && java.util.Arrays.equals(basic.installedImage(), restored.installedImage()), "基础规则应显式重建为相同镜像");
+        binary.remove("basic_source");
+        restored.loadWithComponents(binary, regs);
+        check(h, restored.programSource().isEmpty() && restored.installedImage().length > 0,
+                "一体机可从不带编辑附件的镜像启动");
         BlockPos from = new BlockPos(2, 2, 4), to = new BlockPos(6, 2, 4);
         var source = build(h, "fluid_tank", from, F, new int[]{1});
         fluidIn(h, from, -1, 0, 0);

@@ -83,7 +83,7 @@ public final class ControlSurfaceGameTests {
         h.runAfterDelay(200, () -> {
             check(h, PlcBlock.PlcBlockEntity.dataPoint(be, "auto") == 0, "写 .heat=0 后应为 auto=0");
             double c = Temperature.toCelsius(logic.temperature());
-            check(h, c < 395, "停热后应开始降温，实际 " + c + "，缺失 " + p.vm().missing());
+            check(h, c < 395, "停热后应开始降温，实际 " + c + "，缺失 " + p.missing());
             put(h, h.absolutePos(new BlockPos(4, 2, 0)), Blocks.AIR.defaultBlockState());
         });
         h.runAfterDelay(240, () -> {
@@ -183,7 +183,7 @@ public final class ControlSurfaceGameTests {
                 [redstone = 0] -> (brk.open := 1) (fnl.filter := item.ID) (cnv.filter := item.ID) (arm.filter := item.ID)
                 [redstone > 0] -> (brk.close := 1) (fnl.filter := 0) (cnv.filter := 0) (arm.filter := 0)
                 """);
-        check(h, fc.program().errors().isEmpty(), "程序应无错误：" + fc.program().errors());
+        check(h, fc.buildError().isEmpty() && fc.program().errors().isEmpty(), "程序应无错误 " + fc.buildError());
         int ironId = BuiltInRegistries.ITEM.getId(Items.IRON_INGOT);
 
         h.runAfterDelay(30, () -> {

@@ -28,6 +28,11 @@ public final class MiClientGui {
 
     public static void init() {
         MiPlatform.get().setClientHandler(io.github.muxue1230.mi.machines.env.WaterTintPayload.TYPE, WaterTint::receive);
+        MiPlatform.get().setClientHandler(io.github.muxue1230.mi.machines.gui.FirmwareTransfer.Download.TYPE, p -> {
+            var mc = Minecraft.getInstance();
+            if (mc.player != null && mc.player.containerMenu.containerId == p.container()
+                    && mc.screen instanceof PlcEditorScreen editor) editor.receiveImage(p);
+        });
         MiPlatform.get().setClientHandler(FacilitySyncPayload.TYPE, p -> {
             var player = Minecraft.getInstance().player;
             if (player != null && player.containerMenu.containerId == p.containerId() && player.containerMenu instanceof SyncedMenu m) {
@@ -35,13 +40,14 @@ public final class MiClientGui {
             }
         });
         MiPlatform.get().setClientHandler(io.github.muxue1230.mi.machines.gui.ProgramTransferPayloads.ProgramChunkS2CPayload.TYPE, p -> {
-            String full = S2C_ASSEMBLER.accept(p.transferId(), p.index(), p.total(), p.chunk());
+            var player = Minecraft.getInstance().player;
+            if (player == null || player.containerMenu.containerId != p.containerId()) return;
+            String full = S2C_ASSEMBLER.accept(p.containerId(), p.kind(), p.transferId(), p.index(), p.total(), p.chunk());
             if (full == null) return;
             if (p.kind() == io.github.muxue1230.mi.machines.gui.ProgramTransferPayloads.S2C_LIBRARY_META) {
                 try {
                     var tag = net.minecraft.nbt.TagParser.parseTag(full);
-                    io.github.muxue1230.mi.machines.control.plc.PlcLibrary.setClientEntries(
-                            io.github.muxue1230.mi.machines.control.plc.PlcLibrary.deserializeMetadata(tag));
+                    if (Minecraft.getInstance().screen instanceof PlcEditorScreen editor) editor.receiveLibrary(tag);
                 } catch (Exception ignored) {}
                 return;
             }
@@ -49,6 +55,7 @@ public final class MiClientGui {
             if (screen instanceof PlcEditorScreen editor) {
                 if (p.kind() == io.github.muxue1230.mi.machines.gui.ProgramTransferPayloads.S2C_SOURCE) editor.receiveSource(full);
                 else if (p.kind() == io.github.muxue1230.mi.machines.gui.ProgramTransferPayloads.S2C_LIBRARY_BODY) editor.receiveLibraryBody(full);
+                else if (p.kind() == io.github.muxue1230.mi.machines.gui.ProgramTransferPayloads.S2C_RESULT) editor.receiveResult(full);
             }
         });
     }

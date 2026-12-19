@@ -6,10 +6,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.Nullable;
 
-/**
- * PLC 硬件部件参数表（设计规格 §3.6.2 / D17–D19 / D27–D29）：
- * ROM（程序容量）、RAM（数据格数 / 栈深 / 后台任务上限）、CPU（架构 ISA / 扫描周期预算 / 动态功率）。
- */
+/** Physical capacities are in bytes. Runtime budgets use the current server profile. */
 public final class PlcHardware {
     public enum Isa {
         GENERIC(0, "generic"),
@@ -27,7 +24,7 @@ public final class PlcHardware {
 
     public record RomSpec(int tier, int capacity) {}
 
-    public record RamSpec(int tier, int cells, int maxCallDepth, int maxTasks) {}
+    public record RamSpec(int tier, int bytes, int maxCallDepth, int maxTasks) {}
 
     public record CpuSpec(int tier, Isa isa, int plcBudget, int centralBudget, int idleWatts, int fullWatts) {
         public int budget(boolean central) {
@@ -42,21 +39,29 @@ public final class PlcHardware {
         }
     }
 
-    public static final RomSpec ROM_1 = new RomSpec(1, 256);
-    public static final RomSpec ROM_2 = new RomSpec(2, 1024);
-    public static final RomSpec ROM_3 = new RomSpec(3, 4096);
-    public static final RomSpec ROM_4 = new RomSpec(4, 16384);
+    public static final RomSpec ROM_1 = new RomSpec(1, 16 * 1024);
+    public static final RomSpec ROM_2 = new RomSpec(2, 32 * 1024);
+    public static final RomSpec ROM_3 = new RomSpec(3, 64 * 1024);
+    public static final RomSpec ROM_4 = new RomSpec(4, 128 * 1024);
+    public static final RomSpec ROM_5 = new RomSpec(5, 256 * 1024);
 
-    public static final RamSpec RAM_1 = new RamSpec(1, 512, 8, 1);
-    public static final RamSpec RAM_2 = new RamSpec(2, 4096, 32, 4);
-    public static final RamSpec RAM_3 = new RamSpec(3, 32768, 128, 16);
+    public static final RamSpec RAM_1 = new RamSpec(1, 16 * 1024, 8, 1);
+    public static final RamSpec RAM_32 = new RamSpec(1, 32 * 1024, 16, 2);
+    public static final RamSpec RAM_2 = new RamSpec(2, 64 * 1024, 32, 4);
+    public static final RamSpec RAM_128 = new RamSpec(2, 128 * 1024, 64, 8);
+    public static final RamSpec RAM_3 = new RamSpec(3, 256 * 1024, 128, 16);
 
-    public static final CpuSpec CPU_GENERIC_1 = new CpuSpec(1, Isa.GENERIC, 256, 1024, 100, 500);
-    /** 现有高速处理器改归 CISC II（规格 §3.6.2 / D28）。 */
-    public static final CpuSpec CPU_CISC_2 = new CpuSpec(2, Isa.CISC, 512, 2048, 400, 2000);
-    public static final CpuSpec CPU_RISC_2 = new CpuSpec(2, Isa.RISC, 768, 3072, 200, 800);
-    public static final CpuSpec CPU_CISC_3 = new CpuSpec(3, Isa.CISC, 2048, 8192, 1200, 8000);
-    public static final CpuSpec CPU_RISC_3 = new CpuSpec(3, Isa.RISC, 3072, 12288, 600, 3000);
+    public static CpuSpec describe(io.github.muxue1230.mi.plc.profile.CpuProfile profile) {
+        var model = profile.model();
+        return new CpuSpec(model.tier, Isa.valueOf(model.hardware.isa().name()), profile.plcBudget(),
+                profile.centralBudget(), profile.idleWatts(), profile.fullWatts());
+    }
+
+    public static final CpuSpec CPU_RISC_1 = describe(CpuModel.RISC_1.defaults());
+    public static final CpuSpec CPU_CISC_2 = describe(CpuModel.CISC_2.defaults());
+    public static final CpuSpec CPU_RISC_2 = describe(CpuModel.RISC_2.defaults());
+    public static final CpuSpec CPU_CISC_3 = describe(CpuModel.CISC_3.defaults());
+    public static final CpuSpec CPU_RISC_3 = describe(CpuModel.RISC_3.defaults());
 
     private PlcHardware() {}
 
@@ -78,7 +83,7 @@ public final class PlcHardware {
 
     public static @Nullable CpuSpec cpuOf(ItemStack stack) {
         return switch (modelOf(stack)) {
-            case RISC_1 -> CPU_GENERIC_1;
+            case RISC_1 -> CPU_RISC_1;
             case CISC_2 -> CPU_CISC_2;
             case RISC_2 -> CPU_RISC_2;
             case CISC_3 -> CPU_CISC_3;
@@ -103,11 +108,4 @@ public final class PlcHardware {
         return romOf(stack) != null || ramOf(stack) != null || cpuOf(stack) != null;
     }
 
-    /** 根据所需指令数给出建议的最小 ROM 等级（1–4；超过 16384 返回 4）。 */
-    public static int minRomTierFor(int cost) {
-        if (cost <= ROM_1.capacity()) return 1;
-        if (cost <= ROM_2.capacity()) return 2;
-        if (cost <= ROM_3.capacity()) return 3;
-        return 4;
-    }
 }

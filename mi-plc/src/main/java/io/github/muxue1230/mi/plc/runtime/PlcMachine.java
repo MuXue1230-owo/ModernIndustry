@@ -116,6 +116,43 @@ public final class PlcMachine {
         return ScanIo.number(s.type(), bus.inspect(s.offset(), s.bytes()));
     }
 
+    /** Debugger access is restricted to named variables and declared array elements. */
+    private Slot variable(String name) {
+        var result = layout.symbols().get(name);
+        if (result != null || !name.endsWith("]")) return result;
+        int start = name.lastIndexOf('[');
+        if (start < 1) return null;
+        var array = layout.arrays().get(name.substring(0, start));
+        if (array == null) return null;
+        try {
+            return array.element(Integer.parseInt(name.substring(start + 1, name.length() - 1)));
+        } catch (NumberFormatException | IndexOutOfBoundsException ignored) {
+            return null;
+        }
+    }
+
+    public boolean preset(String name, double value) {
+        var slot = variable(name);
+        if (slot == null) return false;
+        supply(slot, value);
+        return true;
+    }
+
+    public double inspect(String name) {
+        var slot = variable(name);
+        if (slot == null) throw new IllegalArgumentException("Unknown symbol " + name);
+        return inspect(slot);
+    }
+
+    /** Host sets the complete list before a scan. The list is separate from machine checkpoints. */
+    public void forces(Map<String, Double> values) {
+        io.clearPins();
+        for (var entry : values.entrySet()) {
+            var slot = variable(entry.getKey());
+            if (slot != null) io.pin(slot.offset(), slot.bytes(), ScanIo.encode(slot.type(), entry.getValue()));
+        }
+    }
+
     public double symbol(String name) {
         var slot = layout.symbols().get(name);
         if (slot == null) throw new IllegalArgumentException("Unknown symbol " + name);
@@ -174,31 +211,54 @@ public final class PlcMachine {
             if (!waiting.equals(receipt.request())) continue;
             var spec = commands.get(waiting.instance());
             if (spec != null) {
-                for (var e : spec.outputs().entrySet()) {
-                    double n = receipt.results().getOrDefault(e.getKey(), 0d);
+                for (var e : spec.outputs().entrySet()) { // validate the entire reply before committing it
+                    double n = replyValue(receipt, e.getKey());
                     ScanIo.encode(e.getValue().type(), n);
                 }
             }
             if (!cpu.complete(waiting, receipt.success(), receipt.value())) return false;
-            if (spec != null) spec.outputs().forEach((key, slot) -> supply(slot, receipt.results().getOrDefault(key, 0d)));
+            if (spec != null) spec.outputs().forEach((key, slot) -> supply(slot, replyValue(receipt, key)));
             return true;
         }
         return false;
+    }
+
+    private static double replyValue(Receipt receipt, String key) {
+        return switch (key) {
+            case "BUSY" -> 0;
+            case "ERR" -> receipt.success() ? 0 : 1;
+            case "OK" -> receipt.results().getOrDefault(key, receipt.success() ? 1d : 0d);
+            default -> receipt.results().getOrDefault(key, 0d);
+        };
+    }
+
+    /** Match saved replies against the periodic CPU and every suspended background task. */
+    public Set<Request> waiting() {
+        var pending = new LinkedHashSet<Request>();
+        if (cpu.request() != null) pending.add(cpu.request());
+        background.waiting(pending);
+        return Collections.unmodifiableSet(pending);
     }
 
     void collect() {
         var r = cpu.request();
         if (r == null || r.scan() != cpu.scan()) return;
         var spec = commands.get(r.instance());
+        if (spec != null && spec.outputs().containsKey("BUSY")) supply(spec.outputs().get("BUSY"), 1);
+        calls.add(describe(r));
+    }
+
+    public Call describe(Request r) {
+        var spec = commands.get(r.instance());
         if (spec != null && spec.id() == r.command()) {
             var args = new LinkedHashMap<String, Double>();
             spec.inputs().forEach((key, slot) -> args.put(key, inspect(slot)));
-            calls.add(new Call(r, spec.name(), spec.instance(), spec.strings(), Collections.unmodifiableMap(args)));
+            return new Call(r, spec.name(), spec.instance(), spec.strings(), Collections.unmodifiableMap(args));
         } else {
             String name = cpu.boot().metadata().mailboxes().stream().filter(m -> m.id() == r.command())
                     .findFirst().orElseThrow().name();
-            calls.add(new Call(r, name, "@" + r.instance(), Map.of(),
-                    Map.of("ARG0", (double) r.arg0(), "ARG1", (double) r.arg1())));
+            return new Call(r, name, "@" + r.instance(), Map.of(),
+                    Map.of("ARG0", (double) r.arg0(), "ARG1", (double) r.arg1()));
         }
     }
 }

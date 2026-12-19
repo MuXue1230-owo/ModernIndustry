@@ -24,6 +24,11 @@ public final class MiMenus {
 
     public static void init() {
         MiPlatform.get().registerClientbound(FacilitySyncPayload.TYPE, FacilitySyncPayload.CODEC);
+        MiPlatform.get().registerClientbound(FirmwareTransfer.Download.TYPE, FirmwareTransfer.Download.CODEC);
+        MiPlatform.get().registerServerbound(FirmwareTransfer.Upload.TYPE, FirmwareTransfer.Upload.CODEC, (p, player) -> {
+            if (player.containerMenu.containerId == p.container() && player.containerMenu instanceof DeviceMenu menu)
+                menu.receiveFirmware(player, p);
+        });
         MiPlatform.get().registerClientbound(ProgramTransferPayloads.ProgramChunkS2CPayload.TYPE, ProgramTransferPayloads.ProgramChunkS2CPayload.CODEC);
         MiPlatform.get().registerServerbound(DeviceTextPayload.TYPE, DeviceTextPayload.CODEC, (p, player) -> {
             if (player.containerMenu.containerId == p.containerId() && player.containerMenu instanceof DeviceMenu m) m.text(player, p.id(), p.text());
