@@ -88,6 +88,10 @@ public final class PlcCli {
             cli.options.parse(args);
             if (bridge != null && (cli.options.scans > 16 || extension(cli.options.input()).equals("mirm")))
                 throw new IllegalArgumentException("The editor accepts source and up to 16 preview scans");
+            if (bridge != null && args[0].equals("headers")) {
+                bridge.headers(out, cli.options);
+                return 0;
+            }
             return cli.execute(args[0]);
         } catch (BuildException ex) {
             cli.diagnostic(ex.diagnostic);

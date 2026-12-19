@@ -29,6 +29,35 @@ class EditorBridgeTest {
         return new String(stream.readNBytes(stream.readInt()), UTF_8).split("\0", -1);
     }
 
+    @Test void headerIndexUsesCompilerPacksAndUnsavedFilesWithoutExtractingAnything() throws IOException {
+        var pack = dir.resolve("plant.zip");
+        try (var zip = new java.util.zip.ZipOutputStream(Files.newOutputStream(pack))) {
+            zip.putNextEntry(new java.util.zip.ZipEntry("data/plant/mi/plc_include/control/p.h"));
+            zip.write("#define P 4\n".getBytes(UTF_8));
+            zip.closeEntry();
+        }
+        var header = dir.resolve("units.h");
+        Files.writeString(header, "#error original");
+        var requests = new ByteArrayOutputStream();
+        var replies = new ByteArrayOutputStream();
+        var out = new DataOutputStream(requests);
+        request(out, "mi-editor-1", "", "1", header.toString(), "#define U 1", "headers",
+                dir.resolve("test.c").toString(), "-I", dir.toString(), "--pack", pack.toString());
+        EditorBridge.serve(new ByteArrayInputStream(requests.toByteArray()), replies);
+        var result = answer(new DataInputStream(new ByteArrayInputStream(replies.toByteArray())));
+        assertEquals("0", result[1], result[3]);
+        var lines = result[2].lines().map(s -> s.split("\t", -1))
+                .collect(java.util.stream.Collectors.toMap(x -> x[0], x -> x));
+        assertEquals("sdk", lines.get("miplcstd.h")[1]);
+        assertEquals("pack", lines.get("plant:control/p.h")[1]);
+        assertEquals("file", lines.get("units.h")[1]);
+        var decoder = java.util.Base64.getDecoder();
+        assertEquals("#define U 1", new String(decoder.decode(lines.get("units.h")[3]), UTF_8));
+        assertEquals("#define P 4\n", new String(decoder.decode(lines.get("plant:control/p.h")[3]), UTF_8));
+        assertEquals("#error original", Files.readString(header));
+        assertFalse(Files.exists(dir.resolve("data")));
+    }
+
     @Test void overlaysAndFaultsHaveExactPositionsAcrossBuildsWithoutWritingFiles() throws IOException {
         var requests = new ByteArrayOutputStream();
         var replies = new ByteArrayOutputStream();

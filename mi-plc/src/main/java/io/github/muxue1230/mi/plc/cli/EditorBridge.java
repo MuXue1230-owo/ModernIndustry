@@ -65,7 +65,7 @@ final class EditorBridge {
                 return error("Invalid header overlay");
         }
         String[] args = Arrays.copyOfRange(fields, pos, fields.length);
-        if (!Set.of("check", "simulate", "analyze").contains(args[0])) return error("Read-only editor request");
+        if (!Set.of("check", "simulate", "analyze", "headers").contains(args[0])) return error("Read-only editor request");
         var stdout = new ByteArrayOutputStream();
         var stderr = new ByteArrayOutputStream();
         int code = PlcCli.run(args, new PrintStream(stdout, true, UTF_8), new PrintStream(stderr, true, UTF_8), this);
@@ -82,6 +82,23 @@ final class EditorBridge {
             if (content != null) options.headers.sources.put(name, content);
         });
         return source;
+    }
+
+    /** Use the compiler's include roots, duplicate checks and ZIP reader for editor navigation as well.
+     * A virtual path in a pack is not a file on the host. Send its contents without extracting it. */
+    void headers(PrintStream out, Options options) {
+        source(options);
+        CHeaders.standard().forEach((name, text) -> header(out, name, "sdk", "", text));
+        options.headers.paths.forEach((name, path) -> {
+            boolean physical = path.getFileSystem() == java.nio.file.FileSystems.getDefault();
+            header(out, name, physical ? "file" : "pack", path.toString(), options.headers.sources.get(name));
+        });
+    }
+
+    private static void header(PrintStream out, String name, String kind, String path, String text) {
+        var enc = Base64.getEncoder();
+        out.println(name + "\t" + kind + "\t" + enc.encodeToString(path.getBytes(UTF_8))
+                + "\t" + enc.encodeToString(text.getBytes(UTF_8)));
     }
 
     void diagnostic(PlcDiagnostic d, String path, boolean warning) {
