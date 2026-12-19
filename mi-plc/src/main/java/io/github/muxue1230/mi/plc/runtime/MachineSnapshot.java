@@ -207,7 +207,7 @@ final class MachineSnapshot {
         long ticks = r.i64(), sequence = r.i64();
         int bits = r.u8(), limit = r.i32();
         var bus = machine.bus;
-        if (peak < 0 || peak > cpu.boot().stackTop() - cpu.boot().stackBottom()
+        if (peak < 0 || peak > LOW_RAM.size()
                 || scan > 0 && dt != machine.layout.scanTicks() * 50) {
             throw new IllegalArgumentException("Invalid scan state");
         }

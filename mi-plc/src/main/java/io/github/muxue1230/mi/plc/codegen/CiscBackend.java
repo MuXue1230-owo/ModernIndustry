@@ -59,6 +59,40 @@ final class CiscBackend extends AssemblyBackend {
         if (call.result() != null) store(call.result());
     }
 
+    @Override void display(Display op) {
+        var args = op.arguments();
+        if (args.size() == 1) {
+            load(args.getFirst());
+            line("INT " + op.service());
+            return;
+        }
+        String bx = narrow ? "BX" : "EBX";
+        String done = fresh();
+        if (narrow) {
+            // A 32-bit C coordinate must not wrap into a valid 16-bit one.
+            for (var arg : args) {
+                if (arg instanceof Literal l) {
+                    if ((l.bits() >>> 16) != 0) {
+                        mark(done);
+                        return;
+                    }
+                } else {
+                    line("MOV AX, " + part(arg, 2));
+                    line("CMP AX, 0");
+                    line("JNE " + done);
+                }
+            }
+        }
+        line("PUSH " + bx);
+        word(ax, part(args.get(0), 0));
+        word(cx, part(args.get(1), 0));
+        word(dx, part(args.get(2), 0));
+        word(bx, part(args.get(3), 0));
+        line("INT " + op.service());
+        line("POP " + bx);
+        mark(done);
+    }
+
     private String address(Slot slot, int delta) {
         int n = slot.offset() + delta;
         if (slot.space() == Space.FRAME) return "[" + bp + "+" + n + "]";

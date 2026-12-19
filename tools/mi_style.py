@@ -760,6 +760,30 @@ def telemetry_board():
             el((3, 3, 14), (13, 13, 16), "body")]
 
 
+def dot_matrix_display(w):
+    """16 格宽的台式屏，玻璃净宽 14 格，中心在 y=9。复用控制器机壳和原版方块材质。"""
+    name = "dot_matrix_display"
+    textures = {"shell": "mi:block/machine_casing", "trim": "mi:block/telemetry_board_body",
+                "stand": "mi:block/programmable_controller_top", "glass": "minecraft:block/black_concrete",
+                "port": "mi:block/data_cable_data", "switch": "minecraft:block/oxidized_copper"}
+    parts = [
+        el((2, 0, 3), (14, 1, 13), "trim"),
+        el((5, 1, 5), (11, 3, 11), "stand"),
+        el((0, 3, 1), (16, 15, 5), "shell"),
+        el((1, 4, 5), (15, 14, 11), "stand"),
+        el((3, 5, 11), (13, 13, 14), "trim"),
+        el((6, 7, 14), (10, 11, 16), "port"),
+        el((0.5, 4.5, 0.5), (15.5, 13.5, 1), "trim"),
+        el((1, 5, 0.25), (15, 13, 0.5), "glass"),
+        el((1, 3.5, 0.5), (2.5, 4.25, 1), "switch"),
+        el((3.25, 3.5, 0.5), (4, 4.25, 1), "trim"),
+        el((4.5, 3.5, 0.5), (5.25, 4.25, 1), "trim"),
+    ]
+    for x in (10, 11.5, 13):
+        parts.append(el((x, 3.5, 0.875), (x + 1, 4, 1), "trim"))
+    w.block(name, textures, parts, states={"variants": rot4("mi:block/" + name)})
+
+
 def t_plc():
     img = panel((80, 90, 100), GRAPHITE, 28)
     fill(img, (4, 4, 11, 7), (16, 30, 30))
@@ -1372,6 +1396,7 @@ def apply(assets, controllers, ores):
     w.block("factory_controller", {"panel": t_factory_console(), "top": plain_steel(GRAPHITE, 43)}, plc())
     w.block("telemetry_board", {"screen": t_telemetry_screen(), "body": t_plain(GRAPHITE)}, telemetry_board(),
             states={"variants": rot4("mi:block/telemetry_board")})
+    dot_matrix_display(w)
     w.block("data_cable", {"data": t_data()}, data_cable())
     w.block("overvoltage_protector", {"base": base, "porcelain": t_porcelain(), "cap": t_plain(MV_C)}, arrester())
 

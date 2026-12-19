@@ -40,5 +40,4 @@ public record Hardware(Target cpu, int romBytes, List<Integer> ram, List<Integer
     }
 
     public int taskLimit() { return ram.stream().mapToInt(Integer::intValue).max().orElse(0) / 16384; }
-    public int callLimit() { return taskLimit() * 8; }
 }

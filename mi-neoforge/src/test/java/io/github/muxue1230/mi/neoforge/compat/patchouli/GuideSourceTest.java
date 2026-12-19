@@ -35,7 +35,9 @@ class GuideSourceTest {
                     if (code.startsWith("#!MI-PLC ") || language.equals("io")) continue;
                     if (language.equals("c") && !code.contains("scan(")) continue; // header and include fragments
                     tests.add(DynamicTest.dynamicTest(file.subpath(file.getNameCount() - 4, file.getNameCount()) + " p" + i, () -> {
-                        var build = PlcToolchain.compile(CpuModel.RISC_2.hardware, SourceLanguage.parse(language), code);
+                        var lang = SourceLanguage.parse(language);
+                        var cpu = lang == SourceLanguage.CISC_ASM ? CpuModel.CISC_2 : CpuModel.RISC_2;
+                        var build = PlcToolchain.compile(cpu.hardware, lang, code);
                         assertTrue(build.image().length > 0);
                     }));
                 }

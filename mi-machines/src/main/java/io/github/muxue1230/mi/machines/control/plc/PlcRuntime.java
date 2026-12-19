@@ -151,6 +151,14 @@ public final class PlcRuntime {
         return new Work(next, tick, Map.copyOf(inputs), profiles, budget, List.copyOf(receipts), Map.copyOf(forces));
     }
 
+    /** The host accepts the scan and checks bindings before taking ownership of the FIFO. */
+    List<Bios.Event> takeEvents() {
+        var bios = machine.bios();
+        if (!bios.hasEvents()) return List.of();
+        var events = bios.drainEvents();
+        return last != null && last.success() ? events : List.of();
+    }
+
     int estimate(int budget) {
         // Cold estimate uses the executable text. Subsequent estimates use measured logical time.
         int ticks = last == null ? machine.layout().programBytes() : lastUsed();
@@ -170,6 +178,7 @@ public final class PlcRuntime {
                          List<PlcMachine.Receipt> replies) {
         machine.forces(forces);
         last = machine.scan(tick, inputs, profiles, budget, replies);
+        takeEvents();
         return last;
     }
 }

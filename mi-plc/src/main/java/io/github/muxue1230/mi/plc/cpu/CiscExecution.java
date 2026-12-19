@@ -131,7 +131,6 @@ final class CiscExecution {
                 case 0x8d -> reg(insn.rm(), insn.immediate());
                 case 0xc2, 0xc3 -> {
                     long updated = (long) cpu.r[cpu.sp] + slot() + insn.immediate();
-                    cpu.checkStack(updated);
                     long destination = Integer.toUnsignedLong(peek());
                     cpu.branch(destination);
                     cpu.write(cpu.sp, (int) updated);
@@ -227,14 +226,12 @@ final class CiscExecution {
 
     private void push(int value) {
         int address = cpu.r[cpu.sp] - slot();
-        cpu.checkStack(address);
         cpu.store(address, slot(), value);
         cpu.write(cpu.sp, address);
     }
 
     private int peek() {
         int address = cpu.r[cpu.sp];
-        cpu.checkStack(address + slot());
         return cpu.load(address, slot());
     }
 
@@ -246,7 +243,7 @@ final class CiscExecution {
             case 2 -> {
                 int mode = cpu.r[reg];
                 if (mode < 0 || mode > 2 || (8 << mode) > cpu.bus.configured().bits()
-                        || (mode < 2 && cpu.next > 65535) || (mode == 2 && (cpu.r[cpu.sp] & 3) != 0)) {
+                        || (mode < 2 && cpu.next > 65535)) {
                     throw new CpuFault.Stop(FAULT_CAPABILITY);
                 }
                 if ((8 << mode) != cpu.bits()) cpu.bus.setCiscBits(8 << mode);

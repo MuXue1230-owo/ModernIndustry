@@ -30,6 +30,9 @@ neoForge {
             client()
             systemProperty 'mi.guiCheck', 'true'
             programArguments.addAll '--quickPlaySingleplayer', 'mi_guicheck'
+            if (System.getenv('MI_GUICHECK_SCENE') == 'matrix') {
+                gameDirectory = layout.buildDirectory.dir('matrix-client')
+            }
             if (System.getenv('MI_GUICHECK_SCENE') == 'manual') {
                 // Keep optional-dependency tests and generated gifts out of the shared GUI test world.
                 gameDirectory = layout.buildDirectory.dir(project.hasProperty('without_patchouli') ? 'no-patchouli-client' : 'guide-client')

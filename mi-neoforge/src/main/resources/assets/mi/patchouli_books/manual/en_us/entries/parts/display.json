@@ -1,0 +1,28 @@
+{
+  "name": "Light a Display",
+  "icon": "mi:dot_matrix_display",
+  "category": "mi:parts",
+  "sortnum": 1,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Place three glass panes across the top of the crafting grid. Put a circuit between two piles of redstone dust in the middle row. Place a data cable in the bottom centre slot.$(br2)Stand facing a powered PLC and place the display on its side with the glass facing you. "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Fit a CPU and a 64 KiB chip in S1. Even an empty main ROM slot lets you see the BIOS self-test.$(br2)$(l)Read the first frame$()$(br2)Right-click to zoom in. Press Esc to leave. The values are hexadecimal. Look for $(#155A63)00010000$() beside SRAM on a 64 KiB board. VRAM should read $(#155A63)00007080$(), or 28,800 bytes."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Add a second screen on the opposite side. Both show the same 640×360 monochrome image. Check the PLC again. The second screen uses no extra SRAM.$(br2)$(l)Reclaim the memory$()$(br2)Stop the program and note its RAM usage. Sneak and right-click either panel with an empty hand. Both go dark. Usage falls by 28,800 bytes. Repeat to turn them back on. "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Removing the last panel also releases that space.$(br2)A 16 or 32 KiB board can run a small program with the screen dark. Try 32 plus 16 KiB for a small image. A regular PLC needs a backplane for S2. If the display goes dark after a new burn, check power, the debug switch and free SRAM.$(br2)$(l)Watch a scan$()"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Burn the C line exercise from the purple book. Step once and wait a few ticks. SCANS goes up and READY appears below. Step again to draw a line.$(br2)The rear connector wins. If it is empty, place just one controller against any other side. A factory controller works too. The display leaves X0 and X1 free."
+    }
+  ]
+}

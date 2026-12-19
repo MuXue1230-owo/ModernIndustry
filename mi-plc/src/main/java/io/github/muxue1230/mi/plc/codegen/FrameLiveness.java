@@ -73,6 +73,7 @@ final class FrameLiveness {
                         read(live, b.argument());
                     }
                     case Branch b -> read(live, b.condition());
+                    case Display display -> display.arguments().forEach(value -> read(live, value));
                     case Invoke call -> {
                         write(live, call.result());
                         for (var arg : call.arguments()) read(live, arg);

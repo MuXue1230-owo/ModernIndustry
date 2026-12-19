@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "mi:block/dot_matrix_display"
+    },
+    "facing=east": {
+      "model": "mi:block/dot_matrix_display",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "mi:block/dot_matrix_display",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "mi:block/dot_matrix_display",
+      "y": 270
+    }
+  }
+}

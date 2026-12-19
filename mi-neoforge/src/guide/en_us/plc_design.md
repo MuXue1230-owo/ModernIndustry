@@ -180,6 +180,41 @@ Give each pump its own `mi_timer`. Sharing one state would let two signals overw
 
 To count rising edges give each signal a `mi_edge` and pass it to `mi_rising`. A string of ones counts once. Use `mi_read` and `mi_write` for floats and the `_i32` versions for integers. Limit speed to 0 through 100 with `mi_clamp`.
 
+### video mi:dot_matrix_display Draw a Line in C
+
+Place a panel on a PLC with 64 KiB of SRAM. Wait for the BIOS to light up. Select C and burn this program on a stopped test bench.
+
+Step once. Wait a few ticks and look for READY under TTY. Step again. The status page gives way to a line with one dot missing. Right-click to zoom in.
+
+```c
+#include <miplcstd.h>
+static int step;
+void scan(void) {
+  if (step == 0)
+    mi_print("READY\n");
+  if (step == 1) {
+    mi_screen(MI_SCREEN_CLEAR);
+    mi_hline(160,180,479,true);
+    mi_pixel(320,180,false);
+  }
+  if (step < 2) step=step+1;
+}
+```
+
+**Find the missing dot**
+
+Start at the top left. Count x to the right and y down, both from zero. On row 180, `mi_hline` lights columns 160 through 479, including both ends. That makes 320 dots. Passing false to `mi_pixel` erases column 320, leaving 319 lit.
+
+Change false to true, burn again and step twice. The gap should close. A reversed line or an endpoint outside the screen discards the whole line.
+
+**Try another page**
+
+Call `mi_screen(MI_SCREEN_TEXT)` before the first print for 40 columns and 22 rows. Use `MI_SCREEN_BIOS` for status and nine log rows. `MI_SCREEN_CLEAR` clears the graphics page. Clear once when switching pages to keep earlier strokes.
+
+Use `mi_print` for a literal or `mi_putc(65)` for A. The font uses ASCII and substitutes a question mark for unsupported characters.
+
+Each scan accepts 256 bytes. Count one per text byte and eight per page change, pixel or line. For a large drawing, save the next row in a static variable and continue on the next scan.
+
 ### include - Share a Header
 
 Make the start delay easy to adjust on site. Create a UTF-8 file called `plant.h` with the lines shown here. Drag it into the editor. Find it under Headers and choose Include.
@@ -288,6 +323,44 @@ Both programs use `SETCC NE` to save the result in RLO. Clear the destination, s
 Stop and back up the controller. Build the AX version for CISC III. Look for the invalid register diagnostic. Switch back to EAX, rebuild and confirm that RUN follows the water signal.
 
 Use AX, CX, DX and BX in 16-bit mode. Their 32-bit counterparts are EAX, ECX, EDX and EBX. CISC instructions vary in size. Short .S and long .L jumps both count bytes.
+
+### video mi:dot_matrix_display Screen Calls
+
+Start on the BIOS page. Choose RISC ASM, burn the next listing and step twice. Each step writes A followed by a newline. The service numbers and characters here are decimal.
+
+```risc_asm
+.global main
+main:
+    MOV R0, #65
+    SVC #16
+    MOV R0, #10
+    SVC #16
+    HLT
+```
+
+Choose CISC ASM on CISC II. For CISC III change both occurrences of AX to EAX. Both architectures should print the same A.
+
+```cisc_asm
+.global main
+main:
+    MOV AX, 65
+    INT 16
+    MOV AX, 10
+    INT 16
+    HLT
+```
+
+**Plot one dot**
+
+Load 3, 320, 180 and 0 into R0 through R3. Run `SVC #18` and halt. Zoom in and check the centre. On CISC II use AX, CX, DX and BX with `INT 18`.
+
+Change 3 to 4 to erase the dot. Commands 5 and 6 draw and erase a span. The fourth value is its final column. Use 0, 1 and 2 for BIOS, text and blank graphics. Zero in the first register means queued. A full queue returns minus one.
+
+**When the stack paints the screen**
+
+Pixels share SRAM with variables and the stack. Lower rows can sit just below the stack. It grows down from `0xC000`. If stripes appear along the bottom, stop. Note SP, PEAK/B and V.LO. Check for unmatched PUSH and POP instructions.
+
+Writes to mapped SRAM can change pixels. Continuing into unmapped memory triggers a bus fault. Check ADDR, then inspect the instruction at PC.
 
 ### table - Read an Opcode
 

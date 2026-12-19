@@ -54,6 +54,11 @@ final class RiscBackend extends AssemblyBackend {
         line(root(routine) ? "HLT" : "POP {R4, R11, PC}");
     }
 
+    @Override void display(Display op) {
+        for (int i = 0; i < op.arguments().size(); i++) load("R" + i, op.arguments().get(i));
+        line("SVC #" + op.service());
+    }
+
     @Override void invoke(Invoke call, String symbol) {
         var args = call.arguments();
         for (int i = args.size() - 1; i >= 4; i--) {

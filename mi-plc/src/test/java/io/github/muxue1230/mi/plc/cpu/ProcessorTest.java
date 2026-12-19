@@ -176,7 +176,8 @@ public class ProcessorTest {
         bad.setRegister(13, 0x8008);
         bad.setRegister(0, 12);
         bad.run(100);
-        assertEquals(FAULT_STACK_OVERFLOW, bad.fault().code());
+        assertEquals(FAULT_SEGFAULT, bad.fault().code());
+        assertEquals(0x7ffc, bad.fault().address());
         assertEquals(0x8008, bad.register(13));
         assertEquals(0, bad.bus().read(0x8000, 4));
         var stack = load(R2, "PUSH {R0, R1, LR}\nHLT");
@@ -187,9 +188,9 @@ public class ProcessorTest {
         assertEquals(0xc000, stack.register(13));
         var recurse = load(C2, "CALL main");
         recurse.run(1000);
-        assertEquals(FAULT_CALL_DEPTH, recurse.fault().code());
-        assertEquals(8, recurse.callDepth());
-        assertEquals(0xbff0, recurse.register(4));
+        assertEquals(FAULT_WATCHDOG, recurse.fault().code());
+        assertTrue(recurse.callDepth() > 8);
+        assertEquals(0xc000 - 2 * recurse.callDepth(), recurse.register(4));
         var addr = load(R1, "ADDA R0, R1, R2\nHLT");
         addr.setRegister(1, 0xffffff);
         addr.setRegister(2, 1);

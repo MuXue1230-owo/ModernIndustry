@@ -2,7 +2,7 @@
   "name": "读一只箱子",
   "icon": "mi:data_cable",
   "category": "mi:parts",
-  "sortnum": 3,
+  "sortnum": 4,
   "pages": [
     {
       "type": "patchouli:text",

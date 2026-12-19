@@ -92,7 +92,10 @@ class InstructionExecutionTest {
             assertEquals(op, result.opcode(), line);
             assertEquals(Math.ceilDiv(insn.length(), 4), result.cycles().fetch(), line);
             if (op == 0xcc) assertEquals(FAULT_TRAP, result.fault().code());
-            else if (op == 0x44 || op == 0x4c) assertEquals(FAULT_STACK_OVERFLOW, result.fault().code());
+            else if (op == 0x44 || op == 0x4c) {
+                assertNull(result.fault(), line);
+                assertEquals(op == 0x44 ? 0xc001 : 0xbfff, cpu.register(4));
+            }
             else assertNull(result.fault(), line);
             if (op == 0xca || op == 0xcd) assertEquals(16, cpu.register(0));
             long fee = Integer.parseInt(fields[1]);

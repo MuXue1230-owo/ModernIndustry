@@ -7,6 +7,7 @@ import io.github.muxue1230.mi.machines.blueprint.FactoryBuilderBlock;
 import io.github.muxue1230.mi.machines.control.BasicControllerBlock;
 import io.github.muxue1230.mi.machines.control.DataCableBlock;
 import io.github.muxue1230.mi.machines.control.SensorBlock;
+import io.github.muxue1230.mi.machines.control.plc.DotMatrixBlock;
 import io.github.muxue1230.mi.machines.power.BreakerBlock;
 import io.github.muxue1230.mi.platform.MiPlatform;
 import io.github.muxue1230.mi.platform.RegistryRef;
@@ -100,6 +101,11 @@ public final class MiControl {
     /** 工厂中控（T6）：大号 PLC，带订单簿。 */
     public static final RegistryRef<io.github.muxue1230.mi.machines.control.plc.PlcBlock> FACTORY_CONTROLLER = register("factory_controller",
             () -> new io.github.muxue1230.mi.machines.control.plc.PlcBlock(props().noOcclusion(), true));
+    public static final RegistryRef<DotMatrixBlock> DOT_MATRIX = register("dot_matrix_display",
+            () -> new DotMatrixBlock(props().noOcclusion()));
+    public static final RegistryRef<BlockEntityType<DotMatrixBlock.Panel>> DOT_MATRIX_BLOCK_ENTITY =
+            MiRegistries.BLOCK_ENTITIES.register("dot_matrix_display", () -> MiPlatform.get().createBlockEntityType(
+                    DotMatrixBlock.Panel::new, DOT_MATRIX.get()));
     public static final RegistryRef<io.github.muxue1230.mi.machines.control.TelemetryBoardBlock> TELEMETRY_BOARD = register("telemetry_board",
             () -> new io.github.muxue1230.mi.machines.control.TelemetryBoardBlock(props().noOcclusion()));
     public static final RegistryRef<BlockEntityType<io.github.muxue1230.mi.machines.control.TelemetryBoardBlock.BoardBlockEntity>> TELEMETRY_BLOCK_ENTITY =

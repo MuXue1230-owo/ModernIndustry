@@ -92,7 +92,7 @@ public final class PlcMemoryGameTests {
         check(h, plc.insertHardware(new ItemStack(MiItems.RAM_3.get()))
                 && plc.insertHardware(new ItemStack(MiItems.RAM_3.get()))
                 && plc.insertHardware(new ItemStack(MiItems.RAM_128.get())), "四条 SRAM");
-        check(h, plc.ramCapacity() == (640 + 16) * 1024 && plc.maxTasks() == 16 && plc.maxCallDepth() == 128
+        check(h, plc.ramCapacity() == (640 + 16) * 1024 && plc.maxTasks() == 16
                 && plc.runtime() != null, "低区与扩展区恰好装满，应通过 POST " + plc.bootFault());
         plc.setItem(plc.ramSlot1(), new ItemStack(MiItems.RAM_32.get()));
         check(h, plc.runtime() == null && plc.bootFault().startsWith("INVALID_HARDWARE"), "超过扩展区必须拒绝启动");

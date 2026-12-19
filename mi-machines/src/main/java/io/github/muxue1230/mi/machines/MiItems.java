@@ -278,7 +278,7 @@ public final class MiItems {
         return register(name, () -> new Item(new Item.Properties().stacksTo(16)) {
             @Override
             public void appendHoverText(net.minecraft.world.item.ItemStack stack, TooltipContext ctx, java.util.List<net.minecraft.network.chat.Component> tip, net.minecraft.world.item.TooltipFlag flag) {
-                tip.add(net.minecraft.network.chat.Component.translatable("mi.plc.ram.tip", spec.bytes(), spec.maxCallDepth(), spec.maxTasks())
+                tip.add(net.minecraft.network.chat.Component.translatable("mi.plc.ram.tip", spec.bytes(), spec.maxTasks())
                         .withStyle(net.minecraft.ChatFormatting.GRAY));
             }
         });

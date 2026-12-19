@@ -130,7 +130,7 @@ public final class PlcVm {
     private Io io;
     private double dt;
     private int instructionLimit = PlcProgram.MAX_INSTRUCTIONS;
-    private int maxCallDepth = PlcHardware.RAM_1.maxCallDepth();
+    private int maxCallDepth = 8; // Frozen reference VM, not the physical CPU.
     private int maxRamCells = 512; // M6 fixture baseline in scalar cells.
     private PlcHardware.Isa isa = PlcHardware.Isa.GENERIC;
     private PlcCpuProfiles.Profile cpuProfile = PlcCpuProfiles.DEFAULT_GENERIC_1;

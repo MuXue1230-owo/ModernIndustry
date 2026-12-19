@@ -24,7 +24,7 @@ public final class PlcHardware {
 
     public record RomSpec(int tier, int capacity) {}
 
-    public record RamSpec(int tier, int bytes, int maxCallDepth, int maxTasks) {}
+    public record RamSpec(int tier, int bytes, int maxTasks) {}
 
     public record CpuSpec(int tier, Isa isa, int plcBudget, int centralBudget, int idleWatts, int fullWatts) {
         public int budget(boolean central) {
@@ -45,11 +45,11 @@ public final class PlcHardware {
     public static final RomSpec ROM_4 = new RomSpec(4, 128 * 1024);
     public static final RomSpec ROM_5 = new RomSpec(5, 256 * 1024);
 
-    public static final RamSpec RAM_1 = new RamSpec(1, 16 * 1024, 8, 1);
-    public static final RamSpec RAM_32 = new RamSpec(1, 32 * 1024, 16, 2);
-    public static final RamSpec RAM_2 = new RamSpec(2, 64 * 1024, 32, 4);
-    public static final RamSpec RAM_128 = new RamSpec(2, 128 * 1024, 64, 8);
-    public static final RamSpec RAM_3 = new RamSpec(3, 256 * 1024, 128, 16);
+    public static final RamSpec RAM_1 = new RamSpec(1, 16 * 1024, 1);
+    public static final RamSpec RAM_32 = new RamSpec(1, 32 * 1024, 2);
+    public static final RamSpec RAM_2 = new RamSpec(2, 64 * 1024, 4);
+    public static final RamSpec RAM_128 = new RamSpec(2, 128 * 1024, 8);
+    public static final RamSpec RAM_3 = new RamSpec(3, 256 * 1024, 16);
 
     public static CpuSpec describe(io.github.muxue1230.mi.plc.profile.CpuProfile profile) {
         var model = profile.model();

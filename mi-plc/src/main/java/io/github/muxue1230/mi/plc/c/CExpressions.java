@@ -335,6 +335,31 @@ abstract class CExpressions extends CEmitter {
         if (fn.body() == null && fn.name().at().source().equals("miplcstd.h")) {
             if (POINTS.contains(at.text())) return point(call, fn);
             if (at.is("mi_scan_ticks")) return integer(at, unit.unit.ticks());
+            if (at.is("mi_print")) {
+                if (!(call.args().getFirst() instanceof Text text)) throw at.error("type", "Expected a string literal");
+                byte[] bytes = text.content().getBytes(java.nio.charset.StandardCharsets.UTF_8);
+                if (bytes.length > 256) throw at.error("type", "Terminal literal exceeds 256 bytes");
+                for (byte b : bytes) emit(at, new Display(java.util.List.of(integer(at, b & 255).value())));
+                return new RValue(VOID, null);
+            }
+            if (at.is("mi_putc") || at.is("mi_bios_video") || at.is("mi_pixel") || at.is("mi_hline")) {
+                var values = new ArrayList<Value>();
+                for (int i = 0; i < call.args().size(); i++) {
+                    var arg = call.args().get(i);
+                    values.add(save(at, convert(arg.at(), eval(arg), fn.params().get(i).type())).value());
+                }
+                if (at.is("mi_pixel") || at.is("mi_hline")) {
+                    // Light/erase are consecutive service codes. No extra C frame on small CPUs.
+                    Value lit = values.removeLast();
+                    int erase = at.is("mi_pixel") ? 4 : 6;
+                    Value cmd = lit instanceof Literal flag ? integer(at, erase - flag.bits()).value()
+                            : operation(at, SUB, I32, integer(at, erase).value(), lit).value();
+                    values.addFirst(cmd);
+                    if (at.is("mi_pixel")) values.add(integer(at, 0).value());
+                }
+                emit(at, new Display(values));
+                return new RValue(VOID, null);
+            }
         }
         if (fn.body() == null && fn.name().at().source().equals("math.h") && MATH.contains(at.text())) {
             RValue operand = convert(at, eval(call.args().getFirst()), F32);

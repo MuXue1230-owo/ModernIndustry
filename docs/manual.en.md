@@ -426,6 +426,25 @@ IF level >= 15000 THEN VALVE inlet 0 ELSE VALVE inlet 100
 
 ### Programmable Logic (T4)
 
+For live diagnostics, place the **Dot Matrix Display** with its back against a powered PLC or factory controller. Start with a 64 KiB SRAM chip. Right-click to zoom in. Sneak and right-click with an empty hand to release the 28,800 bytes of shared display memory. Extra panels mirror the same frame.
+
+To test the screen, choose C and step through this program twice. Watch for READY below the BIOS readout, then a horizontal line with one missing dot. Change `false` to `true` to fill the gap. The origin is at the top left. Both endpoints of the line are included.
+
+```c
+#include <miplcstd.h>
+static int step;
+void scan(void) {
+  if (step == 0)
+    mi_print("READY\n");
+  if (step == 1) {
+    mi_screen(MI_SCREEN_CLEAR);
+    mi_hline(160,180,479,true);
+    mi_pixel(320,180,false);
+  }
+  if (step < 2) step=step+1;
+}
+```
+
 Install a CPU, program ROM and data RAM in the **programmable controller**. Enter a program on the screen or right-click with a book and quill. You can mix ladder diagrams, function blocks, sequential function charts and structured text. For C, select C and include `miplcstd.h`. Open **Headers** to browse server libraries or drag a local `.h` into the editor. Local headers travel with your editable source. For assembly, select RISC ASM or CISC ASM to match your CPU. Press Ctrl+S to build and install the program. **Export ROM** saves the installed binary in the game's `mi-plc` folder. Drop one `.mirm` file into the editor and select **Burn ROM** to replace the image and source, leaving the PLC stopped. Back up your source first.
 
 To keep a counter through a power cut, fit a backplane in BP and insert FRAM in N1. Declare the counter with `VAR RETAIN`. FRAM saves every successful scan. EEPROM checks for changes every 20 powered ticks. The four N slots share an 8 KiB limit. A charged UPS keeps ordinary RAM alive during short outages. Above 85 °C the cycle budget halves. Above 105 °C the PLC stops. Cool it down and restart it manually.

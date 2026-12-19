@@ -20,6 +20,26 @@ void  mi_write_i32(const char *point, int value);
 void  mi_write_bool(const char *point, bool value);
 int   mi_scan_ticks(void);
 
+/* BIOS display. Output commits with the scan. mi_print expects a UTF-8 literal.
+ * Up to 256 event bytes per scan. A text byte costs one byte, a video command eight. */
+void mi_putc(int byte_value);
+void mi_print(const char *literal);
+void mi_bios_video(int command, int x, int y, int end);
+
+#define MI_SCREEN_BIOS 0
+#define MI_SCREEN_TEXT 1
+#define MI_SCREEN_CLEAR 2
+#define MI_SCREEN_WIDTH 640
+#define MI_SCREEN_HEIGHT 360
+
+static inline void mi_screen(int mode) {
+    if (mode >= 0 && mode <= MI_SCREEN_CLEAR) mi_bios_video(mode, 0, 0, 0);
+}
+
+void mi_pixel(int x, int y, bool lit);
+/* The last column is inclusive. Invalid spans leave the screen unchanged. */
+void mi_hline(int x, int y, int end, bool lit);
+
 typedef struct {
     int elapsed;
     bool active;

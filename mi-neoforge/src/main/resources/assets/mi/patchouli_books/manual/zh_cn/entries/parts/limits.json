@@ -2,7 +2,7 @@
   "name": "为什么会突然停机",
   "icon": "mi:programmable_controller",
   "category": "mi:parts",
-  "sortnum": 2,
+  "sortnum": 3,
   "pages": [
     {
       "type": "patchouli:text",

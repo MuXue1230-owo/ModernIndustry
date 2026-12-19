@@ -78,6 +78,30 @@ On a central controller, `B` is reserved for a custom BIOS and stays locked. Bui
 
 ROM and SRAM come in 16, 32, 64, 128 and 256 KiB sizes. S1 to S4 allow 656 KiB total. Two 256s, a 128 and a 16 fill that limit exactly. Retained data uses the N slots.
 
+### display mi:dot_matrix_display Light a Display
+
+Place three glass panes across the top of the crafting grid. Put a circuit between two piles of redstone dust in the middle row. Place a data cable in the bottom centre slot.
+
+Stand facing a powered PLC and place the display on its side with the glass facing you. Fit a CPU and a 64 KiB chip in S1. Even an empty main ROM slot lets you see the BIOS self-test.
+
+**Read the first frame**
+
+Right-click to zoom in. Press Esc to leave. The values are hexadecimal. Look for `00010000` beside SRAM on a 64 KiB board. VRAM should read `00007080`, or 28,800 bytes.
+
+Add a second screen on the opposite side. Both show the same 640×360 monochrome image. Check the PLC again. The second screen uses no extra SRAM.
+
+**Reclaim the memory**
+
+Stop the program and note its RAM usage. Sneak and right-click either panel with an empty hand. Both go dark. Usage falls by 28,800 bytes. Repeat to turn them back on. Removing the last panel also releases that space.
+
+A 16 or 32 KiB board can run a small program with the screen dark. Try 32 plus 16 KiB for a small image. A regular PLC needs a backplane for S2. If the display goes dark after a new burn, check power, the debug switch and free SRAM.
+
+**Watch a scan**
+
+Burn the C line exercise from the purple book. Step once and wait a few ticks. SCANS goes up and READY appears below. Step again to draw a line.
+
+The rear connector wins. If it is empty, place just one controller against any other side. A factory controller works too. The display leaves X0 and X1 free.
+
 ### retained mi:fram_1 Cut the Power
 
 Fit a backplane and a FRAM chip in N1 on a test unit. Leave the UPS out. Step the green guide's Power Cut Test twice. With the controller stopped, note both the retained and ordinary counts.

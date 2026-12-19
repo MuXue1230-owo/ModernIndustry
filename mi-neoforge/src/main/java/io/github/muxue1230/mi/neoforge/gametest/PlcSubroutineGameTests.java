@@ -18,20 +18,20 @@ import static io.github.muxue1230.mi.neoforge.gametest.MultiblockGameTests.check
 import static io.github.muxue1230.mi.neoforge.gametest.MvpGameTests.TEMPLATE;
 import static io.github.muxue1230.mi.neoforge.gametest.ProcessGameTests.put;
 
-/** M5c：ST 自定义函数/功能块、显式帧栈递归 STACK 故障、中控库 ROM 独立容量与热拔停机（D32）。 */
+/** ST 函数、功能块、递归、库 ROM 独立容量与热拔停机。 */
 @GameTestHolder(MiConstants.MOD_ID)
 @PrefixGameTestTemplate(false)
 public final class PlcSubroutineGameTests {
     private PlcSubroutineGameTests() {}
 
-    /** 有状态功能块跨扫描保值 + 递归超 RAM I 栈深报 STACK，换 RAM II + CISC II 后算通。 */
+    /** 递归使用物理栈，16 KiB SRAM 也能算出 10!。 */
     @GameTest(template = TEMPLATE, timeoutTicks = 120)
-    public static void customFunctionBlockAndRecursionStackFault(GameTestHelper h) {
+    public static void customFunctionBlockAndRecursiveCalls(GameTestHelper h) {
         BlockPos pos = h.absolutePos(new BlockPos(2, 1, 2));
         put(h, pos, MiControl.PLC.get().defaultBlockState());
         var plc = (PlcBlock.PlcBlockEntity) h.getLevel().getBlockEntity(pos);
-        PlcGameTests.equipStandard(plc); // ROM I, RAM I (depth 8), RISC I
-        plc.setItem(plc.cpuSlot(), new ItemStack(MiItems.CISC_CPU_3.get())); // Test call depth independently of software floating-point cost.
+        PlcGameTests.equipStandard(plc);
+        plc.setItem(plc.cpuSlot(), new ItemStack(MiItems.CISC_CPU_3.get()));
 
         check(h, plc.writeProgramToRom("""
                 SCAN 2
@@ -50,11 +50,11 @@ public final class PlcSubroutineGameTests {
                 """), "递归程序烧录失败 " + plc.buildError());
         plc.setRunning(true);
         check(h, plc.program().errors().isEmpty(), "程序应无语法错：" + plc.program().errors());
-        check(h, plc.force("depth", 10), "递归输入"); // 超过 RAM I 深度 8
+        check(h, plc.force("depth", 10), "递归输入");
 
         h.runAfterDelay(10, () -> {
-            check(h, "mi.plc.fault.stack".equals(plc.fault()), "RAM I 下深度 10 递归应报 mi.plc.fault.stack，实际 " + plc.fault());
-            // 换装 RAM II (深度 32) 并重启
+            check(h, plc.fault() == null && plc.variables().getOrDefault("out_f", 0.0) == 3628800.0,
+                    "16 KiB SRAM 应能计算 10!，实际 " + plc.variables().get("out_f") + " " + plc.fault());
             plc.setItem(plc.ramSlot1(), new ItemStack(MiItems.RAM_2.get()));
             check(h, plc.force("depth", 6), "递归输入");
             plc.setRunning(true);

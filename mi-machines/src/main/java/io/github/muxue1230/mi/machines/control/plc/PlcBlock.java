@@ -7,6 +7,9 @@ import io.github.muxue1230.mi.plc.runtime.RetainedMemory;
 import io.github.muxue1230.mi.plc.codegen.PlcToolchain;
 import io.github.muxue1230.mi.plc.frontend.SourceLanguage;
 import io.github.muxue1230.mi.plc.image.Hardware;
+import io.github.muxue1230.mi.plc.image.ImageException;
+import io.github.muxue1230.mi.plc.bios.Bios;
+import io.github.muxue1230.mi.plc.bios.BiosDisplay;
 import io.github.muxue1230.mi.plc.image.Mirm;
 import io.github.muxue1230.mi.plc.ir.IoCatalog;
 import io.github.muxue1230.mi.plc.ir.IrCompiler;
@@ -213,6 +216,11 @@ public class PlcBlock extends Block implements EntityBlock {
         // The source is editor metadata. Only a successful POST installs an executable runtime.
         private @Nullable PlcProgram diagramProgram;
         private @Nullable PlcRuntime runtime;
+        private @Nullable BiosDisplay display;
+        private @Nullable DisplayFrame captured;
+        private byte[] videoRegisters;
+        private boolean debugOff;
+        private long panelSeen = Long.MIN_VALUE, panelSample = Long.MIN_VALUE;
         private final PlcRequests requests = new PlcRequests();
         private int imageBytes;
         private String bootFault = "";
@@ -350,7 +358,6 @@ public class PlcBlock extends Block implements EntityBlock {
             return installedRam().stream().mapToInt(Integer::intValue).sum();
         }
 
-        public int maxCallDepth() { return maxTasks() * 8; }
 
         public int maxTasks() {
             return installedRam().stream().mapToInt(Integer::intValue).max().orElse(0) / 16384;
@@ -388,7 +395,52 @@ public class PlcBlock extends Block implements EntityBlock {
         }
 
         public int ramUsed() {
-            return runtime == null ? 0 : runtime.ramUsed();
+            return (runtime == null ? 0 : runtime.ramUsed()) + videoBytes();
+        }
+
+        public int videoBytes() { return display == null ? 0 : display.plane().bytes(); }
+        public boolean debugEnabled() { return !debugOff; }
+
+        /** Front-panel switch. The firmware samples the pin on the committed CPU only. */
+        public void setDebugEnabled(boolean enabled) {
+            if (enabled == debugEnabled()) return;
+            debugOff = !enabled;
+            epoch++;
+            if (panelSeen != Long.MIN_VALUE) clockDisplay(true, List.of());
+            setChanged();
+        }
+
+        DisplayFrame scanout(long now) {
+            panelSeen = now;
+            // Panel ticks run between Pre and Post. Never draw into an already detached scan here.
+            if (captured == null) captured = DisplayFrame.capture(display);
+            return captured;
+        }
+
+        private int postCode() {
+            if (!bindFault.isEmpty()) return ImageException.Code.BINDING_MISMATCH.ordinal() + 1;
+            if (bootFault.isEmpty()) return 0;
+            for (var code : ImageException.Code.values()) if (bootFault.startsWith(code.name())) return code.ordinal() + 1;
+            return runtime != null && runtime.fault() != null ? 0 : 255;
+        }
+
+        private void clockDisplay(boolean connected, List<Bios.Event> events) {
+            captured = null;
+            var active = runtime;
+            var bios = active == null ? null : active.machine().bios();
+            if (display == null) {
+                if (!connected || model() == null || isPowerStarvedNow()) return;
+                int capacity = ramCapacity();
+                if (capacity < 16384 || capacity > 656 * 1024) return;
+                display = bios == null ? new BiosDisplay(hardware()) : new BiosDisplay(bios);
+                if (videoRegisters != null) display.resume(videoRegisters);
+                videoRegisters = null;
+            }
+            var pins = new BiosDisplay.Pins(connected, !debugOff, running, postCode(), missing.size(),
+                    lastUsed(), instructionLimit(), (int) Math.round(currentWatts), (int) Math.round(temperature * 10),
+                    active == null ? 0 : active.ramUsed(), active == null ? 0 : active.machine().stackPeak());
+            display.present(bios, pins, events);
+            if (!connected) display = null;
         }
 
         public double currentWatts() {
@@ -523,6 +575,9 @@ public class PlcBlock extends Block implements EntityBlock {
             epoch++;
             bootGeneration++;
             if (runtime != null) safeStop();
+            display = null;
+            captured = null;
+            videoRegisters = null;
             runtime = null;
             diagramProgram = null;
             requests.clear();
@@ -1041,6 +1096,15 @@ public class PlcBlock extends Block implements EntityBlock {
             checkpointDue = false;
             if (!supply(level, now)) return;
             tryFlushPendingProgram();
+            if (panelSeen != Long.MIN_VALUE) {
+                if (now - panelSeen > DotMatrixBlock.PERIOD) {
+                    panelSeen = Long.MIN_VALUE;
+                    clockDisplay(false, List.of());
+                } else if (display == null || panelSample == Long.MIN_VALUE || now - panelSample >= DotMatrixBlock.PERIOD) {
+                    clockDisplay(true, List.of());
+                    panelSample = now;
+                }
+            }
             checkpointDue = ++poweredTicks >= RetainedMemory.CHECK_TICKS;
             if (checkpointDue) poweredTicks = 0;
         }
@@ -1069,7 +1133,7 @@ public class PlcBlock extends Block implements EntityBlock {
             int heat = 0;
             for (var direction : Direction.values()) {
                 var pos = worldPosition.relative(direction);
-                if (!level.hasChunkAt(pos)) continue;
+                if (!level.isLoaded(pos)) continue;
                 var state = level.getBlockState(pos);
                 if (state.getFluidState().is(net.minecraft.tags.FluidTags.LAVA)) heat += 115;
                 else if (state.is(net.minecraft.world.level.block.Blocks.MAGMA_BLOCK) || state.is(net.minecraft.tags.BlockTags.FIRE)) heat += 70;
@@ -1290,6 +1354,11 @@ public class PlcBlock extends Block implements EntityBlock {
                     missing = List.copyOf(unavailable);
                     commitChips(true, false);
                     requests.commit(active.machine(), frame.requests(), io::execute);
+                }
+                var events = active.takeEvents();
+                if (panelSeen != Long.MIN_VALUE) {
+                    clockDisplay(true, events);
+                    panelSample = io.now;
                 }
                 setChanged();
                 return true;
@@ -1791,6 +1860,7 @@ public class PlcBlock extends Block implements EntityBlock {
             tag.putDouble("cpu_temp", temperature);
             tag.putInt("powered_ticks", poweredTicks);
             if (powerFault) tag.putBoolean("power_loss", true);
+            if (debugOff) tag.putBoolean("debug_off", true);
             ContainerHelper.saveAllItems(tag, hw, registries);
             electric.save(tag);
             tag.putBoolean("running", running);
@@ -1826,6 +1896,8 @@ public class PlcBlock extends Block implements EntityBlock {
             if (!bootFault.isEmpty()) tag.putString("plc_fault", bootFault);
             if (!powerFault && runtime != null && runtime.fault() == null && bootFault.isEmpty()) {
                 BinaryTags.put(tag, "plc_boundary", runtime.machine().save(), 1 << 20);
+                if (videoRegisters != null) tag.putByteArray("video_regs", videoRegisters);
+                else if (display != null && display.active()) tag.putByteArray("video_regs", display.registers());
                 requests.save(tag);
             }
             if (!forced().isEmpty()) {
@@ -1951,6 +2023,11 @@ public class PlcBlock extends Block implements EntityBlock {
             nextAmbientSample = 0;
             poweredTicks = Math.clamp(tag.getInt("powered_ticks"), 0, RetainedMemory.CHECK_TICKS - 1);
             powerFault = tag.getBoolean("power_loss");
+            debugOff = tag.getBoolean("debug_off");
+            display = null;
+            captured = null;
+            videoRegisters = null;
+            panelSeen = panelSample = Long.MIN_VALUE;
             poweredLastTick = false;
             boolean legacy = !tag.contains("hw_v");
             if (legacy) {
@@ -2012,6 +2089,8 @@ public class PlcBlock extends Block implements EntityBlock {
                         runtime.machine().restore(BinaryTags.get(tag, "plc_boundary", 1 << 20));
                         if (tag.contains("plc_boot")) bootGeneration = tag.getLong("plc_boot");
                         requests.restore(tag, runtime.machine());
+                        byte[] regs = tag.getByteArray("video_regs");
+                        if (regs.length == 3 && !debugOff) videoRegisters = regs;
                     } else if (tag.contains("plc_requests")) throw new IllegalStateException("PLC_REQUEST_UNCONFIRMED");
                     CompoundTag forces = tag.getCompound("forced");
                     for (String key : forces.getAllKeys()) {

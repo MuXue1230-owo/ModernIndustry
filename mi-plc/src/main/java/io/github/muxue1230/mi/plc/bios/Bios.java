@@ -51,6 +51,7 @@ public final class Bios {
     }
 
     public record Event(int service, int value) {}
+    static final int MAX_EVENTS = 256;
 
     private final PlcExpansionCard first, second;
     private final Processor cpu;
@@ -60,6 +61,7 @@ public final class Bios {
     private final byte[] rescue;
     private final ArrayDeque<Event> events = new ArrayDeque<>();
     private int worldTick;
+    private BiosDisplay.Plane video = BiosDisplay.Plane.OFF;
     private CpuProfiles.Selection selection;
 
     public static Post post(Hardware hardware, byte[] media) {
@@ -100,9 +102,15 @@ public final class Bios {
         bus.register(sys + 20, 4, 0, () -> (int) (cpu.ticks() >>> 32), null);
         bus.register(sys + 24, 4, 0, () -> (int) (cpu.scan() + 1), null);
         bus.register(sys + 28, 4, 0, () -> (int) ((cpu.scan() + 1) >>> 32), null);
+        bus.register(sys + 0x40, 4, 0, () -> video.high(), null);
+        bus.register(sys + 0x44, 4, 0, () -> video.highBytes(), null);
+        bus.register(sys + 0x48, 4, 0, () -> video.low(), null);
+        bus.register(sys + 0x4c, 4, 0, () -> video.lowBytes(), null);
         resetTrace = Bootstrap.reset(cpu);
     }
 
+    void video(BiosDisplay.Plane plane) { video = plane; }
+    public BiosDisplay.Plane video() { return video; }
     public ProgramLayout layout() { return layout; }
     public Processor cpu() { return cpu; }
     public Peripherals devices() { return devices; }
@@ -113,6 +121,7 @@ public final class Bios {
         private final Peripherals.State devices;
         private final byte[] rescue;
         private final int worldTick;
+        private final BiosDisplay.Plane video;
         private final List<Event> events;
         private final CpuProfiles.Selection selection;
 
@@ -121,6 +130,7 @@ public final class Bios {
             devices = machine.devices.save();
             rescue = machine.rescue;
             worldTick = machine.worldTick;
+            video = machine.video;
             events = List.copyOf(machine.events);
             selection = machine.selection;
         }
@@ -151,6 +161,7 @@ public final class Bios {
         events.clear();
         events.addAll(state.events);
         worldTick = state.worldTick;
+        video = state.video;
         if (selection != null || state.selection != null) {
             selection = state.selection;
             cpu.schedule(selection == null ? Processor.STANDARD : selection.profile());
@@ -184,10 +195,10 @@ public final class Bios {
     public String rescueDigest() { return io.github.muxue1230.mi.plc.runtime.Binary.digest(rescue); }
     public int worldTick() { return worldTick; }
     public List<Event> events() { return List.copyOf(events); }
+    public boolean hasEvents() { return !events.isEmpty(); }
 
     public void restoreBoundary(int tick, List<Event> pending) {
-        if (pending.size() > 256 || pending.stream().anyMatch(e -> e.service != 0x10 && e.service != 0x11
-                || (e.value & ~255) != 0)) throw new IllegalArgumentException("Invalid BIOS events");
+        BiosDisplay.validate(pending);
         worldTick = tick;
         events.clear();
         events.addAll(pending);
@@ -204,8 +215,9 @@ public final class Bios {
     private void service(Processor processor, int number) {
         int value = processor.register(0);
         switch (number) {
-            case 0x10, 0x11 -> {
-                if (events.size() == 256) {
+            case BiosDisplay.VIDEO -> processor.setRegister(0, BiosDisplay.queue(processor, events));
+            case BiosDisplay.TTY, 0x11 -> {
+                if (events.size() == MAX_EVENTS) {
                     processor.setRegister(0, -1);
                     return;
                 }
@@ -231,10 +243,12 @@ public final class Bios {
             case 1 -> hw.cpu().bits();
             case 2 -> hw.cpu().fpu() ? 1 : 0;
             case 3 -> hw.romBytes();
-            case 4 -> cpu.bus().layout().ramBytes();
+            case 4 -> cpu.bus().layout().ramBytes() - video.bytes();
             case 5 -> cpu.bus().layout().nvramBytes();
             case 6 -> rescue.length;
             case 7 -> (devices.slot(0) == null ? 0 : 1) | (devices.slot(1) == null ? 0 : 2);
+            case 8 -> cpu.bus().layout().ramBytes();
+            case 9 -> video.bytes();
             default -> -1;
         };
     }

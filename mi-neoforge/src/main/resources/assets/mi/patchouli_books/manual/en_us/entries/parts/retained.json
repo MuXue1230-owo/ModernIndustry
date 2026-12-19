@@ -2,7 +2,7 @@
   "name": "Cut the Power",
   "icon": "mi:fram_1",
   "category": "mi:parts",
-  "sortnum": 1,
+  "sortnum": 2,
   "pages": [
     {
       "type": "patchouli:text",

@@ -137,6 +137,7 @@
     "mi:high_pressure_pipe",
     "mi:gearbox",
     "mi:valve",
+    "mi:dot_matrix_display",
     "mi:basic_controller",
     "mi:factory_builder",
     "mi:programmable_controller",

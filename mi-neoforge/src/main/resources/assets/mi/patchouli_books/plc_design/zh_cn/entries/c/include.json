@@ -2,7 +2,7 @@
   "name": "共用头文件",
   "icon": "mi:rom_1",
   "category": "mi:c",
-  "sortnum": 2,
+  "sortnum": 3,
   "pages": [
     {
       "type": "patchouli:text",

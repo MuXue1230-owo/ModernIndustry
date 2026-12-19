@@ -275,7 +275,6 @@ class MirmTest {
         assertEquals(640 * 1024, full.layout().extendedRam());
         assertEquals(8192, full.layout().nvramBytes());
         assertEquals(16, full.taskLimit());
-        assertEquals(128, full.callLimit());
         for (var bad : List.of(new Hardware(R2, 16384, List.of(262144, 262144, 262144), List.of()),
                 new Hardware(R2, 16384, List.of(16384), List.of(8192, 1024)),
                 new Hardware(R2, 16384, List.of(16384), List.of(1024, 1024, 1024, 1024, 1024)),

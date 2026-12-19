@@ -36,12 +36,17 @@ public final class MemoryBus {
         }
     }
 
-    private record Segment(byte[] data, boolean writable, boolean executable) {}
+    private record Segment(byte[] data, boolean writable, boolean executable, int offset, int length) {
+        Segment(byte[] data, boolean writable, boolean executable) {
+            this(data, writable, executable, 0, data.length);
+        }
+    }
     private record Register(int width, int waitCycles, IntSupplier read, IntConsumer write) {}
 
     private final Target configured;
     private Target target;
     private final MemoryLayout layout;
+    private final boolean service;
     private final NavigableMap<Integer, Segment> memory = new TreeMap<>();
     private final Map<Integer, Register> registers = new HashMap<>();
     private int pc;
@@ -92,9 +97,26 @@ public final class MemoryBus {
     }
 
     public MemoryBus(Target target, MemoryLayout layout) {
+        this(target, layout, false);
+    }
+
+    /** A bank-switched firmware view. Only the supervisor control block, stack and ROM are private.
+     * All bulk working storage has to be mapped from the board's ordinary physical SRAM. */
+    public static MemoryBus service(Target target, MemoryLayout layout) {
+        return new MemoryBus(target, layout, true);
+    }
+
+    private MemoryBus(Target target, MemoryLayout layout, boolean service) {
+        this.service = service;
         this.configured = this.target = Objects.requireNonNull(target);
         this.layout = Objects.requireNonNull(layout);
         addressLimit = target.addressLimit();
+        if (service) {
+            memory.put(LOW_RAM.end - 256, new Segment(new byte[256], true, false));
+            allocate(IO_IN, IO_IN.size(), false, false);
+            allocate(IO_OUT, IO_OUT.size(), true, false);
+            return;
+        }
         allocate(IVT, IVT.size(), false, false);
         allocate(BIOS, BIOS.size(), false, true);
         allocate(MASK_ROM, MASK_ROM.size(), false, true);
@@ -107,6 +129,29 @@ public final class MemoryBus {
 
     private void allocate(Region region, int size, boolean write, boolean execute) {
         if (size > 0) memory.put(region.base, new Segment(new byte[size], write, execute));
+    }
+
+    /** The 16-bit firmware aperture can also see SRAM above a CISC II program's address limit.
+     * The ordinary CPU mapping is unchanged, including SP-relative writes into the same bytes. */
+    public void mapSram(int base, MemoryBus board, int address, int bytes) {
+        if (!service || board.service || !layout.equals(board.layout) || !layout.inRam(address, bytes)
+                || base < USER_ROM.base || base > LOW_RAM.end - 256 - bytes) {
+            throw new IllegalArgumentException("Invalid SRAM window");
+        }
+        var prev = memory.floorEntry(base);
+        var next = memory.higherKey(base);
+        if (prev != null && (prev.getKey() == base ? !prev.getValue().writable
+                : prev.getKey() + prev.getValue().length > base) || next != null && next < base + bytes) {
+            throw new IllegalArgumentException("Overlapping firmware window");
+        }
+        var bank = Region.at(address);
+        memory.put(base, new Segment(board.memory.get(bank.base).data, true, false, address - bank.base, bytes));
+    }
+
+    public void unmapSram(int base) {
+        if (!service || base < USER_ROM.base || base >= LOW_RAM.end - 256) throw new IllegalArgumentException();
+        var bank = memory.get(base);
+        if (bank != null && bank.writable) memory.remove(base);
     }
 
     public Target target() { return target; }
@@ -148,7 +193,7 @@ public final class MemoryBus {
         }
         var previous = memory.floorEntry(base);
         var next = memory.ceilingKey(base);
-        if ((previous != null && previous.getKey() + previous.getValue().data.length > base)
+        if ((previous != null && previous.getKey() + previous.getValue().length > base)
                 || (next != null && base + payload.length > next)) {
             throw new IllegalArgumentException("Overlapping ROM mapping");
         }
@@ -202,7 +247,7 @@ public final class MemoryBus {
 
     private Map.Entry<Integer, Segment> segment(int address, int size, Access access) {
         var entry = memory.floorEntry(address);
-        if (entry == null || address - entry.getKey() > entry.getValue().data.length - size
+        if (entry == null || address - entry.getKey() > entry.getValue().length - size
                 || (access == Access.WRITE && !entry.getValue().writable)
                 || (access == Access.FETCH && !entry.getValue().executable)) {
             throw new Fault(pc, address, size, access);
@@ -220,8 +265,15 @@ public final class MemoryBus {
     public byte[] snapshot(long address, int bytes) {
         int a = checkedAddress(address, bytes, Access.READ);
         var entry = segment(a, bytes, Access.READ);
-        int start = a - entry.getKey();
+        int start = entry.getValue().offset + a - entry.getKey();
         return java.util.Arrays.copyOfRange(entry.getValue().data, start, start + bytes);
+    }
+
+    /** Scanout/DMA. This cannot sample MMIO or cross a mapping boundary. */
+    public void copy(int address, byte[] dest, int offset, int bytes) {
+        var entry = segment(checkedAddress(address, bytes, Access.READ), bytes, Access.READ);
+        var bank = entry.getValue();
+        System.arraycopy(bank.data, bank.offset + address - entry.getKey(), dest, offset, bytes);
     }
 
     /** 在 MMIO 读写或原子块提交前核对权限和总费用。不会调用设备回调。 */
@@ -266,7 +318,7 @@ public final class MemoryBus {
     public int inspect(int address, int width) {
         if (!validWidth(width)) throw new IllegalArgumentException("Invalid width");
         var entry = segment(checkedAddress(address, width, Access.READ), width, Access.READ);
-        return load(entry.getValue().data, address - entry.getKey(), width);
+        return load(entry.getValue().data, entry.getValue().offset + address - entry.getKey(), width);
     }
 
     public void supply(int address, int width, int value) {
@@ -292,7 +344,7 @@ public final class MemoryBus {
             return value & mask(width);
         }
         var entry = segment(a, width, Access.READ);
-        int value = load(entry.getValue().data, a - entry.getKey(), width);
+        int value = load(entry.getValue().data, entry.getValue().offset + a - entry.getKey(), width);
         charge(a, width, 0, Access.READ, value);
         return value;
     }
@@ -308,7 +360,7 @@ public final class MemoryBus {
         }
         var entry = segment(a, width, Access.WRITE);
         var data = entry.getValue().data;
-        int offset = a - entry.getKey();
+        int offset = entry.getValue().offset + a - entry.getKey();
         for (int i = 0; i < width; i++) data[offset + i] = (byte) (value >>> (8 * i));
         charge(a, width, 0, Access.WRITE, value);
     }

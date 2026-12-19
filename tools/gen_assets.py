@@ -689,7 +689,7 @@ def main():
     # c:ores 等通用标签由 tools/unify.py 写
 
     # 战利品表与挖掘工具标签
-    drops = blocks + list(CONTROLLERS) + list(PORTS) + list(LINES) + list(PIPES) + ["gearbox", "valve"] + list(SIMPLE_BLOCKS)
+    drops = blocks + list(CONTROLLERS) + list(PORTS) + list(LINES) + list(PIPES) + ["gearbox", "valve", "dot_matrix_display"] + list(SIMPLE_BLOCKS)
     drops = [d for d in drops if d != "legacy_placeholder"]
     for b in drops:
         loot = self_drop(b)

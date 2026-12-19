@@ -114,7 +114,6 @@ final class RiscExecution {
         boolean push = word.op() == PUSH;
         int mask = word.regList(), count = Integer.bitCount(mask);
         int old = cpu.r[13], updated = old + (push ? -4 : 4) * count;
-        cpu.checkStack(updated);
         int base = push ? updated : old;
         cpu.require(cpu.bus.estimateBlock(base, 4, count, push ? WRITE : READ));
         int[] restored = push ? null : new int[16];

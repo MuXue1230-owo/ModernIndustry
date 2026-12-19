@@ -1,0 +1,492 @@
+; MI-RISC board firmware. Service bank 1000-3fff, shared raster 4000-b07f.
+; R12 input, R10 latches, R11 one, R9 command FIFO. ALU width may be only 8.
+; All pointers use ADDA/SUBA. Dots run left to right from the low bit.
+.global main
+main:
+    MOV R12, #0xe000
+    MOV R10, #0xe800
+    MOV R11, #1
+    MOV R8, #0xf040
+    LDRB R0, [R12]
+    LDRB R1, [R12, #1]
+    AND.S R0, R0, R1
+    BEQ disconnect
+    LDRB R0, [R8]
+    MOV.S R0, R0
+    BNE dispatch
+
+; Need 225 pages in addition to the image. Borrow at most 40 pages under
+; the descending stack, leaving its first KiB clear. No MPU / stack fence.
+    LDRB R0, [R12, #4]
+    CMP R0, #225, R1
+    BCC disconnect
+    LDRB R2, [R12, #2]
+    CMP R2, #8, R1
+    MOV.CC R2, #8
+    SUB R2, R2, R1
+    CMP R2, #40, R1
+    MOV.HI R2, #40
+    MOV R1, #225
+    SUB R3, R1, R2
+    LDRB R0, [R12, #3]
+    CMP R0, R3
+    BCC disconnect
+    STRB R3, [R10, #6]
+    STRB R2, [R10, #7]
+    STRB R11, [R8]
+    LDRB R0, [R8]
+    MOV.S R0, R0
+    BEQ stop
+    LDRB R0, [R12, #80]
+    MOV.S R0, R0
+    BEQ cold
+    LDRB R0, [R12, #81]
+    CMP R0, #2, R1
+    BHI cold
+    STRB R0, [R10]
+    BL home
+    LDRB R2, [R12, #82]
+    LDRB R3, [R12, #83]
+    CMP R3, R1
+    BCC cold
+    CMP R2, #40, R1
+    BCS cold
+    CMP R3, #22, R1
+    BCS cold
+    STRB R2, [R10, #1]
+    STRB R3, [R10, #2]
+    STRB R11, [R10, #3]
+    B dispatch
+cold:
+    MOV R0, #0
+    BL select_page
+    B dispatch
+disconnect:
+    MOV R0, #0
+    STRB R0, [R8]
+stop:
+    HLT
+
+; Preserve all writes to the lower half, even if an overrun caused a trap.
+dispatch:
+    LDRB R0, [R12, #9]
+    LDRB R1, [R12, #10]
+    ORR.S R0, R0, R1
+    BEQ read_fifo
+    LDRB R0, [R10]
+    MOV.S R0, R0
+    BEQ dashboard
+    MOV R0, #0
+    STRB R0, [R10]
+    BL home
+    STRB R11, [R10, #3]
+    B dashboard
+; Earlier writes before a clear have no observable output. Locate the
+; last clear first, even for a full FIFO of form feeds.
+read_fifo:
+    MOV R9, #0xe100
+    MOV R8, R9
+seek:
+    LDRB R0, [R8]
+    MOV.S R0, R0
+    BEQ next
+    CMP R0, #18, R1
+    BEQ seek_packet
+    CMP R0, #16, R1
+    BNE seek_byte
+    LDRB R0, [R8, #1]
+    CMP R0, #12, R1
+    MOV.EQ R9, R8
+seek_byte:
+    MOV R2, #2
+    ADDA R8, R8, R2
+    B seek
+seek_packet:
+    LDRH R0, [R8, #1]
+    MOV.S R1, R0, LSR #8
+    BNE seek_later
+    CMP R0, #2, R1
+    MOV.LS R9, R8
+seek_later:
+    MOV R2, #9
+    ADDA R8, R8, R2
+    B seek
+next:
+    LDRB R0, [R9]
+    MOV.S R0, R0
+    BEQ check_page
+    ADDA R9, R9, R11
+    CMP R0, #18, R1
+    BEQ video
+    CMP R0, #16, R1
+    LDRB R0, [R9]
+    ADDA R9, R9, R11
+    BNE next
+    BL tty
+    B next
+check_page:
+    LDRB R0, [R10]
+    MOV.S R0, R0
+    BNE stop
+
+; The header is static. Only the status and live counters need refreshing.
+dashboard:
+    LDRB R0, [R10, #3]
+    MOV.S R0, R0
+    BEQ status
+    MOV R8, #labels
+    BL strings
+    LDRB R0, [R12, #5]
+    CMP R0, R11
+    MOV.EQ R8, #tag_risc
+    MOV.NE R8, #tag_cisc
+    BL strings
+    LDRB R0, [R12, #6]
+    CMP R0, #16, R1
+    MOV.CC R8, #tag_width8
+    MOV.EQ R8, #tag_width16
+    MOV.HI R8, #tag_width32
+    BL strings
+status:
+    LDRB R0, [R12, #8]
+    MOV.S R0, R0
+    MOV.EQ R8, #tag_idle
+    MOV.NE R8, #tag_run
+    LDRB R0, [R12, #11]
+    MOV.S R0, R0
+    MOV.NE R8, #tag_missing
+    LDRB R0, [R12, #7]
+    MOV.S R0, R0
+    MOV.EQ R8, #tag_empty
+    LDRB R0, [R12, #9]
+    LDRB R1, [R12, #10]
+    ORR.S R0, R0, R1
+    MOV.NE R8, #tag_halted
+    BL strings
+    LDRB R0, [R12, #9]
+    MOV R8, #traps
+    MOV.S R0, R0
+    BNE diagnosis
+    LDRB R0, [R12, #10]
+    MOV.S R0, R0
+    MOV.NE R8, #posts
+    CMP R0, #15, R1
+    MOV.HI R0, #0
+diagnosis:
+    MOV R0, R0, LSL #5
+    ADDA R8, R8, R0
+    BL strings
+    MOV R8, #values
+field:
+    LDRH R5, [R8]
+    MOV.S R5, R5
+    BEQ done
+    LDRB R6, [R8, #2]
+    LDRB R7, [R8, #3]
+    MOV R0, #4
+    ADDA R8, R8, R0
+number:
+    ADDA R0, R12, R6
+    LDRB R4, [R0]
+    ADDA R0, R10, R6
+    LDRB R2, [R0, #256]
+    STRB R4, [R0, #256]
+    LDRB R0, [R10, #3]
+    MOV.S R0, R0
+    BNE paint
+    CMP R2, R4
+    BNE paint
+    MOV R1, #4
+    ADDA R5, R5, R1
+    B advance
+paint:
+    MOV R0, R4, LSR #4
+    BL nibble
+    MOV R0, #15
+    AND R0, R4, R0
+    BL nibble
+advance:
+    SUB R6, R6, R11
+    SUB.S R7, R7, R11
+    BNE number
+    B field
+done:
+    MOV R0, #0
+    STRB R0, [R10, #3]
+    HLT
+
+; R8 points at [raster address, zero-terminated ASCII] lists.
+strings:
+    PUSH {LR}
+record:
+    LDRH R5, [R8]
+    MOV.S R5, R5
+    BEQ end_list
+    MOV R0, #2
+    ADDA R8, R8, R0
+letters:
+    LDRB R0, [R8]
+    ADDA R8, R8, R11
+    MOV.S R0, R0
+    BEQ record
+    BL glyph
+    B letters
+end_list:
+    POP {PC}
+nibble:
+    MOV R1, #digits
+    ADDA R1, R1, R0
+    LDRB R0, [R1]
+glyph:
+    MOV R1, #font
+    MOV R0, R0, LSL #4
+    ADDA R1, R1, R0
+    LDRH R2, [R1, #0]
+    STRH R2, [R5, #0]
+    STRH R2, [R5, #80]
+    LDRH R2, [R1, #2]
+    STRH R2, [R5, #160]
+    STRH R2, [R5, #240]
+    LDRH R2, [R1, #4]
+    STRH R2, [R5, #320]
+    STRH R2, [R5, #400]
+    LDRH R2, [R1, #6]
+    STRH R2, [R5, #480]
+    STRH R2, [R5, #560]
+    LDRH R2, [R1, #8]
+    STRH R2, [R5, #640]
+    STRH R2, [R5, #720]
+    LDRH R2, [R1, #10]
+    STRH R2, [R5, #800]
+    STRH R2, [R5, #880]
+    LDRH R2, [R1, #12]
+    STRH R2, [R5, #960]
+    STRH R2, [R5, #1040]
+    LDRH R2, [R1, #14]
+    STRH R2, [R5, #1120]
+    STRH R2, [R5, #1200]
+    MOV R1, #2
+    ADDA R5, R5, R1
+    RET
+
+select_page:
+    PUSH {LR}
+    STRB R0, [R10]
+    STRB R11, [R10, #3]
+    BL home
+    MOV R0, #0
+    MOV R1, #0x4000
+    MOV R2, #128
+    MOV R3, #225
+wipe:
+    STR R0, [R1, #0]
+    STR R0, [R1, #4]
+    STR R0, [R1, #8]
+    STR R0, [R1, #12]
+    STR R0, [R1, #16]
+    STR R0, [R1, #20]
+    STR R0, [R1, #24]
+    STR R0, [R1, #28]
+    STR R0, [R1, #32]
+    STR R0, [R1, #36]
+    STR R0, [R1, #40]
+    STR R0, [R1, #44]
+    STR R0, [R1, #48]
+    STR R0, [R1, #52]
+    STR R0, [R1, #56]
+    STR R0, [R1, #60]
+    STR R0, [R1, #64]
+    STR R0, [R1, #68]
+    STR R0, [R1, #72]
+    STR R0, [R1, #76]
+    STR R0, [R1, #80]
+    STR R0, [R1, #84]
+    STR R0, [R1, #88]
+    STR R0, [R1, #92]
+    STR R0, [R1, #96]
+    STR R0, [R1, #100]
+    STR R0, [R1, #104]
+    STR R0, [R1, #108]
+    STR R0, [R1, #112]
+    STR R0, [R1, #116]
+    STR R0, [R1, #120]
+    STR R0, [R1, #124]
+    ADDA R1, R1, R2
+    SUB.S R3, R3, R11
+    BNE wipe
+    POP {PC}
+home:
+    MOV R1, #0
+    STRB R1, [R10, #1]
+    LDRB R1, [R10]
+    MOV.S R1, R1
+    MOV.EQ R1, #13
+    MOV.NE R1, #0
+    STRB R1, [R10, #2]
+    STRB R1, [R10, #5]
+    RET
+
+; 40 square cells per row. The diagnostic page owns the top thirteen lines. A full log
+; wraps in place so that it never scrolls the status registers off screen.
+tty:
+    PUSH {LR}
+    LDRB R1, [R10]
+    CMP R1, #2, R2
+    BNE text_mode
+    PUSH {R0}
+    MOV R0, #1
+    BL select_page
+    POP {R0}
+text_mode:
+    LDRB R4, [R10, #1]
+    LDRB R6, [R10, #2]
+    CMP R0, #13, R1
+    BEQ carriage
+    CMP R0, #10, R1
+    BEQ newline
+    CMP R0, #12, R1
+    BEQ formfeed
+    CMP R0, #8, R1
+    BEQ backspace
+    CMP R0, #9, R1
+    BEQ tab
+    CMP R0, #32, R1
+    BCC quiet
+    CMP R0, #128, R1
+    BCC print
+    CMP R0, #192, R1
+    BCC quiet
+    MOV R0, #63
+print:
+    BL position
+    BL glyph
+    ADD R4, R4, R11
+check_x:
+    CMP R4, #40, R1
+    BCS newline
+    STRB R4, [R10, #1]
+quiet:
+    POP {PC}
+tab:
+    MOV R1, #4
+    ADD R4, R4, R1
+    MOV R1, #252
+    AND R4, R4, R1
+    B check_x
+backspace:
+    MOV.S R4, R4
+    BEQ quiet
+    SUB R4, R4, R11
+    STRB R4, [R10, #1]
+    BL position
+    MOV R0, #32
+    BL glyph
+    POP {PC}
+formfeed:
+    MOV R0, #1
+    BL select_page
+    POP {PC}
+newline:
+    ADD R6, R6, R11
+    CMP R6, #22, R1
+    LDRB.CS R6, [R10, #5]
+    STRB R6, [R10, #2]
+    MOV R4, #0
+    BL position
+    MOV R1, #16
+    MOV R2, #80
+erase_line:
+    STR R4, [R5]
+    STR R4, [R5, #4]
+    STR R4, [R5, #8]
+    STR R4, [R5, #12]
+    ADDA R5, R5, R1
+    SUB.S R2, R2, R11
+    BNE erase_line
+carriage:
+    MOV R4, #0
+    STRB R4, [R10, #1]
+    POP {PC}
+position:
+    MOV R5, #0x4140
+    MOV R1, R6, LSL #10
+    ADDA R5, R5, R1
+    MOV R1, R6, LSL #8
+    ADDA R5, R5, R1
+    MOV R1, R4, LSL #1
+    ADDA R5, R5, R1
+    RET
+
+; 12h register packet. Check both bytes before touching any pixel.
+video:
+    LDRH R0, [R9]
+    LDRH R1, [R9, #2]
+    LDRH R2, [R9, #4]
+    LDRH R3, [R9, #6]
+    MOV R4, #8
+    ADDA R9, R9, R4
+    MOV.S R4, R0, LSR #8
+    BNE next
+    CMP R0, #6, R4
+    BHI next
+    CMP R0, #2, R4
+    BHI plot
+    BL select_page
+    B next
+plot:
+    CMP R0, #5, R4
+    MOV.CC R3, R1
+    MOV.S R4, R2, LSR #9
+    BNE next
+    MOV.S R4, R2, LSR #8
+    BEQ row_ok
+    MOV R4, #255
+    AND R4, R2, R4
+    CMP R4, #104, R5
+    BCS next
+row_ok:
+    MOV.S R4, R1, LSR #10
+    BNE next
+    MOV.S R4, R3, LSR #10
+    BNE next
+    MOV R4, R1, LSR #3
+    MOV R5, R3, LSR #3
+    CMP R5, #80, R6
+    BCS next
+    CMP R4, R5
+    BHI next
+    MOV R8, #7
+    AND R1, R1, R8
+    AND R3, R3, R8
+    BNE span_ok
+    CMP R1, R3
+    BHI next
+span_ok:
+    MOV R8, #2
+    STRB R8, [R10]
+    AND R0, R0, R11
+    MOV R6, R2, LSL #6
+    MOV R7, R2, LSL #4
+    ADDA R6, R6, R7
+    MOV R7, #0x4000
+    ADDA R6, R6, R7
+    ADDA R6, R6, R4
+    MOV R7, #255
+    LSL R1, R7, R1
+    MOV R8, #7
+    SUB R3, R8, R3
+    LSR R3, R7, R3
+span:
+    CMP R4, R5
+    AND.EQ R1, R1, R3
+    LDRB R2, [R6]
+    MOV.S R0, R0
+    ORR.NE R2, R2, R1
+    BIC.EQ R2, R2, R1
+    STRB R2, [R6]
+    CMP R4, R5
+    BEQ next
+    ADDA R6, R6, R11
+    ADD R4, R4, R11
+    MOV R1, R7
+    B span

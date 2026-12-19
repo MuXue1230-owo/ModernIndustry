@@ -1,0 +1,40 @@
+{
+  "name": "Screen Calls",
+  "icon": "mi:dot_matrix_display",
+  "category": "mi:native",
+  "sortnum": 3,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Start on the BIOS page. Choose RISC ASM, burn the next listing and step twice. Each step writes A followed by a newline. The service numbers and characters here are decimal."
+    },
+    {
+      "type": "mi:plc_code",
+      "language": "risc_asm",
+      "source": ".global main\nmain:\n    MOV R0, #65\n    SVC #16\n    MOV R0, #10\n    SVC #16\n    HLT",
+      "trace": ""
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Choose CISC ASM on CISC II. For CISC III change both occurrences of AX to EAX. Both architectures should print the same A."
+    },
+    {
+      "type": "mi:plc_code",
+      "language": "cisc_asm",
+      "source": ".global main\nmain:\n    MOV AX, 65\n    INT 16\n    MOV AX, 10\n    INT 16\n    HLT",
+      "trace": ""
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(l)Plot one dot$()$(br2)Load 3, 320, 180 and 0 into R0 through R3. Run $(#155A63)SVC #18$() and halt. Zoom in and check the centre. On CISC II use AX, CX, DX and BX with $(#155A63)INT 18$().$(br2)Change 3 to 4 to erase the dot. Commands 5 and 6 draw and erase a span. The fourth value is its final column. Use 0, 1 and 2 for BIOS, text and blank graphics. "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Zero in the first register means queued. A full queue returns minus one.$(br2)$(l)When the stack paints the screen$()$(br2)Pixels share SRAM with variables and the stack. Lower rows can sit just below the stack. It grows down from $(#155A63)0xC000$(). If stripes appear along the bottom, stop. Note SP, PEAK/B and V.LO. Check for unmatched PUSH and POP instructions."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Writes to mapped SRAM can change pixels. Continuing into unmapped memory triggers a bus fault. Check ADDR, then inspect the instruction at PC."
+    }
+  ]
+}

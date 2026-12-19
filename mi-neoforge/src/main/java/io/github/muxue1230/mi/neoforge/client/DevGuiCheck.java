@@ -80,6 +80,7 @@ public final class DevGuiCheck {
         }
         if (mc.getOverlay() != null && ("plc_editor".equals(System.getenv("MI_GUICHECK_SCENE"))
                 || "manual".equals(System.getenv("MI_GUICHECK_SCENE"))
+                || "matrix".equals(System.getenv("MI_GUICHECK_SCENE"))
                 || "builder".equals(System.getenv("MI_GUICHECK_SCENE"))
                 || "lab".equals(System.getenv("MI_GUICHECK_SCENE")))) return;
         tick++;
@@ -104,6 +105,10 @@ public final class DevGuiCheck {
         }
         if ("plc_editor".equals(System.getenv("MI_GUICHECK_SCENE"))) {
             editorScene(mc);
+            return;
+        }
+        if ("matrix".equals(System.getenv("MI_GUICHECK_SCENE"))) {
+            matrixScene(mc);
             return;
         }
         if ("plc".equals(System.getenv("MI_GUICHECK_SCENE"))) {
@@ -507,6 +512,161 @@ public final class DevGuiCheck {
             }
         }
         System.out.println("[mi-guicheck] missing button " + label + " on " + mc.screen);
+    }
+
+    /** A single board drives all four panel rotations. Capture the live ROM and a real C program. */
+    private static void matrixScene(Minecraft mc) {
+        if (tick == 20) {
+            mc.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
+            mc.getToasts().clear();
+            mc.options.hideGui = true;
+            server((level, player) -> {
+                player.setGameMode(GameType.CREATIVE);
+                level.setDayTime(1000);
+                base = new BlockPos(16, -58, 16);
+                if (level.getBlockEntity(base) instanceof io.github.muxue1230.mi.machines.control.plc.PlcBlock.PlcBlockEntity old) {
+                    old.clearContent();
+                }
+                level.setBlock(base, Blocks.AIR.defaultBlockState(), 3);
+                for (int x = -4; x <= 4; x++) for (int z = -4; z <= 4; z++) {
+                    level.setBlock(base.offset(x, -2, z), Blocks.SMOOTH_STONE.defaultBlockState(), 3);
+                    if (Math.abs(x) + Math.abs(z) <= 1) level.setBlock(base.offset(x, -1, z), Blocks.POLISHED_DEEPSLATE.defaultBlockState(), 3);
+                }
+                level.setBlock(base, MiControl.PLC.get().defaultBlockState(), 3);
+                for (Direction face : Direction.Plane.HORIZONTAL) {
+                    level.setBlock(base.relative(face), MiControl.DOT_MATRIX.get().defaultBlockState()
+                            .setValue(HorizontalDirectionalBlock.FACING, face), 3);
+                }
+                var plc = (io.github.muxue1230.mi.machines.control.plc.PlcBlock.PlcBlockEntity) level.getBlockEntity(base);
+                plc.setItem(plc.mainRomSlot(), new ItemStack(MiItems.ROM_2.get()));
+                plc.setItem(plc.ramSlot1(), new ItemStack(MiItems.RAM_2.get()));
+                plc.setItem(plc.cpuSlot(), new ItemStack(MiItems.RISC_CPU_3.get()));
+                plc.accept(20000, 0);
+                if (!plc.writeProgramToRom("""
+                        #!MI-PLC 2
+                        #@language c
+                        #@target plc
+                        #include <miplcstd.h>
+                        static int scans;
+                        void scan(void) {
+                            scans = scans + 1;
+                            if (scans == 4) mi_print("Cooling loop online.\\n");
+                            if (scans == 6) mi_print("Pump 1   /   ready\\n");
+                            if (scans == 8) mi_print("Waiting for input...\\n");
+                        }
+                        """)) throw new IllegalStateException(plc.buildError());
+                plc.setRunning(true);
+            });
+        }
+        if (tick >= 32 && mc.screen == null) {
+            if (mc.mouseHandler.isMouseGrabbed()) mc.mouseHandler.releaseMouse();
+            var dir = new Direction[]{Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST}[Math.min(3, (tick - 32) / 24)];
+            double distance = dir == Direction.SOUTH ? 3.1 : 2.18;
+            float yaw = dir.getOpposite().toYRot();
+            float pitch = dir == Direction.SOUTH ? 2f : 4.7f;
+            if (tick < 128 && (tick - 32) % 24 == 0) {
+                server((level, player) -> player.teleportTo(level, base.getX() + .5 + distance * dir.getStepX(),
+                        base.getY() - 1, base.getZ() + .5 + distance * dir.getStepZ(), yaw, pitch));
+            }
+            mc.player.setYRot(yaw);
+            mc.player.setXRot(pitch);
+        }
+        switch (tick) {
+            case 54 -> shot("matrix_north");
+            case 78 -> shot("matrix_east");
+            case 102 -> shot("matrix_south");
+            case 126 -> shot("matrix_west");
+            case 131 -> {
+                mc.options.hideGui = false;
+                if (mc.level.getBlockEntity(base.west()) instanceof io.github.muxue1230.mi.machines.control.plc.DotMatrixBlock.Panel panel) {
+                    mc.setScreen(new MatrixScreen(panel));
+                }
+            }
+            case 151 -> shot("matrix_full");
+            case 156 -> server((level, player) -> {
+                var plc = (io.github.muxue1230.mi.machines.control.plc.PlcBlock.PlcBlockEntity) level.getBlockEntity(base);
+                if (!plc.writeProgramToRom("""
+                        #!MI-PLC 2
+                        #@language c
+                        #@target plc
+                        #include <miplcstd.h>
+
+                        static int row;
+                        void scan(void) {
+                            if (row == 0) mi_screen(MI_SCREEN_CLEAR);
+                            for (int i = 0; i < 3; i = i + 1) {
+                                if (row < 96) {
+                                    int y = 132 + row;
+                                    mi_hline(152, y, 247, true);
+                                    mi_hline(272, y, 367, true);
+                                    if (row > 0 && row < 95) mi_hline(273, y, 366, false);
+                                    mi_pixel(272 + row, y, true);
+                                    mi_pixel(367 - row, y, true);
+                                    int x = 392 + (row / 16 % 2) * 16;
+                                    mi_hline(x, y, x + 15, true);
+                                    mi_hline(x + 32, y, x + 47, true);
+                                    mi_hline(x + 64, y, x + 79, true);
+                                    row = row + 1;
+                                }
+                            }
+                        }
+                        """)) throw new IllegalStateException(plc.buildError());
+                plc.setRunning(true);
+            });
+            case 209 -> shot("matrix_squares");
+            case 212 -> {
+                mc.setScreen(null);
+                mc.options.hideGui = true;
+            }
+            case 222 -> shot("matrix_squares_block");
+            case 225 -> {
+                mc.options.hideGui = false;
+                if (mc.level.getBlockEntity(base.west()) instanceof io.github.muxue1230.mi.machines.control.plc.DotMatrixBlock.Panel panel) {
+                    mc.setScreen(new MatrixScreen(panel));
+                }
+            }
+            case 234 -> server((level, player) -> {
+                var plc = (io.github.muxue1230.mi.machines.control.plc.PlcBlock.PlcBlockEntity) level.getBlockEntity(base);
+                if (!plc.writeProgramToRom("""
+                        #!MI-PLC 2
+                        #@language risc_asm
+                        #@isa risc
+                        .global main
+                        main:
+                            MOV R0, #0x33333333
+                            MOV R1, #0xaaaaaaaa
+                            MOV R2, #0x00ff00ff
+                            MOV R3, #0x55555555
+                            MOV R4, #0x77777777
+                            MOV R5, #0xff00ff00
+                            MOV R6, #0xcccccccc
+                            MOV R7, #0xf0f0f0f0
+                            MOV R8, #513
+                            MOV R9, #1
+                        fill:
+                            PUSH {R0,R1,R2,R3,R4,R5,R6,R7}
+                            SUB.S R8, R8, R9
+                            BNE fill
+                            HLT
+                        """)) throw new IllegalStateException(plc.buildError());
+                plc.setRunning(true);
+            });
+            case 259 -> shot("matrix_overrun");
+            case 261 -> {
+                mc.setScreen(null);
+                mc.options.hideGui = true;
+            }
+            case 273 -> shot("matrix_overrun_block");
+            case 278 -> server((level, player) -> {
+                var plc = (io.github.muxue1230.mi.machines.control.plc.PlcBlock.PlcBlockEntity) level.getBlockEntity(base);
+                plc.setDebugEnabled(false);
+            });
+            case 292 -> shot("matrix_off");
+            case 298 -> {
+                mc.options.hideGui = false;
+                mc.stop();
+            }
+        }
     }
 
     /** PLC 界面与程序图（环境变量 MI_GUICHECK_SCENE=plc）。 */

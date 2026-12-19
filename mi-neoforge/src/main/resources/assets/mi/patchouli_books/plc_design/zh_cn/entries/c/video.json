@@ -1,0 +1,30 @@
+{
+  "name": "用 C 画线",
+  "icon": "mi:dot_matrix_display",
+  "category": "mi:c",
+  "sortnum": 2,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "把屏幕贴在装有 64 KiB SRAM 的 PLC 正面，先确认 BIOS 已亮。选 C，在一台停机的试验机上烧录这段程序。$(br2)按单步，等几刻，在 $(#155A63)TTY$() 下找 READY。再按一次，状态页会换成一条中间缺一点的横线。右击放大看缺口。"
+    },
+    {
+      "type": "mi:plc_code",
+      "language": "c",
+      "source": "#include <miplcstd.h>\nstatic int step;\nvoid scan(void) {\n  if (step == 0)\n    mi_print(\"READY\\n\");\n  if (step == 1) {\n    mi_screen(MI_SCREEN_CLEAR);\n    mi_hline(160,180,479,true);\n    mi_pixel(320,180,false);\n  }\n  if (step < 2) step=step+1;\n}",
+      "trace": ""
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(l)缺的是哪个点$()$(br2)原点在左上角。向右数 x，向下数 y，从 0 开始。行号 180 上，$(#155A63)mi_hline$() 从 160 画到 479，含两端共 320 点。$(#155A63)mi_pixel$() 用 false 擦掉第 320 列，只剩 319 个亮点。$(br2)保持停机，改成 true，再烧录、单步两次。缺口应闭合。横线倒着画、端点越界时，整条指令无效。$(br2)$(l)换一页试试$()"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "在第一次打印前调用 $(#155A63)mi_screen(MI_SCREEN_TEXT)$()，得到 40 列、22 行的文字页。$(#155A63)MI_SCREEN_BIOS$() 回到带 9 行日志的状态页。$(#155A63)MI_SCREEN_CLEAR$() 会清空画面进入绘图页。只在换页时清屏，否则每轮都会擦掉上一次画的线。"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(#155A63)mi_print$() 写字符串，$(#155A63)mi_putc(65)$() 写 A。优先用 ASCII 标记测点。内置字库用问号代替中文。每轮最多提交 256 字节。一个文本字节占一格，换页、打点、画线各占八格。画大图时用静态变量记下下一行，分几轮完成。"
+    }
+  ]
+}

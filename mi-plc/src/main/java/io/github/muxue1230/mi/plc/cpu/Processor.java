@@ -2,6 +2,7 @@ package io.github.muxue1230.mi.plc.cpu;
 
 import io.github.muxue1230.mi.plc.Target;
 import io.github.muxue1230.mi.plc.bus.MemoryBus;
+import io.github.muxue1230.mi.plc.bus.Region;
 import io.github.muxue1230.mi.plc.cisc.CiscInstruction;
 import io.github.muxue1230.mi.plc.image.Firmware;
 import io.github.muxue1230.mi.plc.image.Hardware;
@@ -119,6 +120,7 @@ public final class Processor {
         resume(main);
     }
     public int callDepth() { return depth; }
+    public int stackPointer() { return r[sp]; }
     public int stackUsed() { return boot.stackTop() - lowestSp; }
     public int bits() { return bus.target().bits(); }
     public int register(int index) { return risc && index == 15 ? pc : r[index]; }
@@ -215,24 +217,28 @@ public final class Processor {
         public int stackBytes() { return stack.length; }
     }
 
+    // SP is an ordinary register. Scheduling copies only the ABI stack in low SRAM.
+    // A program can move its stack elsewhere. Such storage stays shared, like other globals.
+    private int stackBytes(int value) {
+        return Region.LOW_RAM.contains(value, 1) ? boot.stackTop() - value : 0;
+    }
+
     public Continuation suspend() {
         if (frame != null || status == Status.FAULTED) throw new IllegalStateException("Not at a task boundary");
-        int bytes = boot.stackTop() - r[sp];
+        int bytes = stackBytes(r[sp]);
         return new Continuation(pc, flags, depth, lowestSp, checkpoint, status, request,
                 r, bytes == 0 ? new byte[0] : bus.snapshot(r[sp], bytes));
     }
 
     public void validate(Continuation state) {
         int[] registers = state.registers;
-        if (registers.length != r.length || state.stack.length != boot.stackTop() - registers[sp]
-                || state.lowestSp < boot.stackBottom() || state.lowestSp > registers[sp]
-                || state.lowestSp % bus.target().stackBytes() != 0 || (state.flags & ~127) != 0
-                || state.depth < 0 || state.depth > boot.hardware().callLimit() || state.status == null
+        if (registers.length != r.length || state.stack.length != stackBytes(registers[sp])
+                || state.lowestSp < Region.LOW_RAM.base || state.lowestSp > boot.stackTop() - state.stack.length
+                || (state.flags & ~127) != 0 || state.depth < 0 || state.depth > 0xffff || state.status == null
                 || state.status == Status.FAULTED || state.request != null && state.status != Status.WAITING) {
             throw new IllegalArgumentException("Invalid task context");
         }
         try {
-            checkStack(registers[sp]);
             if (risc) validateRegister(14, registers[14]);
             if (state.status == Status.RUNNING || state.request != null) checkPc(state.pc);
             else if (state.pc < 0 || state.pc > 0x1000000) throw new IllegalArgumentException("Invalid saved PC");
@@ -490,12 +496,11 @@ public final class Processor {
 
     void checkCall(long destination) {
         checkPc(destination);
-        if (depth >= boot.hardware().callLimit()) throw new CpuFault.Stop(FAULT_CALL_DEPTH);
         if (next > bus.addressLimit()) throw new CpuFault.Stop(FAULT_SEGFAULT, next, 0);
     }
 
     void call(int destination) {
-        depth++;
+        if (depth < 0xffff) depth++; // Saturating diagnostic counter, never a call gate.
         next = destination;
         checkpoint = true;
     }
@@ -504,14 +509,7 @@ public final class Processor {
         if (depth > 0) depth--;
     }
 
-    void checkStack(long value) {
-        if (value < boot.stackBottom() || value > boot.stackTop() || value % bus.target().stackBytes() != 0) {
-            throw new CpuFault.Stop(FAULT_STACK_OVERFLOW, value, 0);
-        }
-    }
-
     void validateRegister(int index, int value) {
-        if (index == sp) checkStack(Integer.toUnsignedLong(value));
         if (risc && index == 14 && (value < 0 || value > 0xffffff)) {
             throw new CpuFault.Stop(FAULT_SEGFAULT, Integer.toUnsignedLong(value), 0);
         }
@@ -523,7 +521,7 @@ public final class Processor {
         if (risc && index == 15) {
             branch(Integer.toUnsignedLong(value));
         } else {
-            if (index == sp) lowestSp = Math.min(lowestSp, value);
+            if (index == sp && Region.LOW_RAM.contains(value, 1)) lowestSp = Math.min(lowestSp, value);
             r[index] = value;
         }
     }

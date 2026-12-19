@@ -180,6 +180,39 @@ void scan(void) {
 
 只在上升沿计数时，给每一路信号一份 `mi_edge`，传给 `mi_rising`。一连串 1 只计一次。模拟量读写用 `mi_read` 和 `mi_write`，整数用带 `_i32` 的版本。用 `mi_clamp` 先把速度限制到 0 至 100。
 
+### video mi:dot_matrix_display 用 C 画线
+
+把屏幕贴在装有 64 KiB SRAM 的 PLC 正面，先确认 BIOS 已亮。选 C，在一台停机的试验机上烧录这段程序。
+
+按单步，等几刻，在 `TTY` 下找 READY。再按一次，状态页会换成一条中间缺一点的横线。右击放大看缺口。
+
+```c
+#include <miplcstd.h>
+static int step;
+void scan(void) {
+  if (step == 0)
+    mi_print("READY\n");
+  if (step == 1) {
+    mi_screen(MI_SCREEN_CLEAR);
+    mi_hline(160,180,479,true);
+    mi_pixel(320,180,false);
+  }
+  if (step < 2) step=step+1;
+}
+```
+
+**缺的是哪个点**
+
+原点在左上角。向右数 x，向下数 y，从 0 开始。行号 180 上，`mi_hline` 从 160 画到 479，含两端共 320 点。`mi_pixel` 用 false 擦掉第 320 列，只剩 319 个亮点。
+
+保持停机，改成 true，再烧录、单步两次。缺口应闭合。横线倒着画、端点越界时，整条指令无效。
+
+**换一页试试**
+
+在第一次打印前调用 `mi_screen(MI_SCREEN_TEXT)`，得到 40 列、22 行的文字页。`MI_SCREEN_BIOS` 回到带 9 行日志的状态页。`MI_SCREEN_CLEAR` 会清空画面进入绘图页。只在换页时清屏，否则每轮都会擦掉上一次画的线。
+
+`mi_print` 写字符串，`mi_putc(65)` 写 A。优先用 ASCII 标记测点。内置字库用问号代替中文。每轮最多提交 256 字节。一个文本字节占一格，换页、打点、画线各占八格。画大图时用静态变量记下下一行，分几轮完成。
+
 ### include - 共用头文件
 
 把启动延时交给现场人员设置。新建 UTF-8 文件 `plant.h`，内容如下。拖进编辑器，在「头文件」中选它并点「引用」。
@@ -288,6 +321,44 @@ REAL 的正零和负零只差符号位。左移一位把符号位移出。`MOV.S
 先停机并备份。给 CISC III 编译 AX 版，查看无效寄存器的诊断。换回 EAX 版重新编译，确认图里的泵指令仍然跟随涌水信号。
 
 16 位通用寄存器有 AX、CX、DX、BX，32 位对应 EAX、ECX、EDX、EBX。CISC 指令长度不固定，短跳 .S 和长跳 .L 的位移都按字节计算。
+
+### video mi:dot_matrix_display 从汇编写屏
+
+让屏幕先显示 BIOS。选 RISC ASM，烧录下一段，单步两次。每次都应先写一个 A，再换行。服务号和字符码都用十进制。
+
+```risc_asm
+.global main
+main:
+    MOV R0, #65
+    SVC #16
+    MOV R0, #10
+    SVC #16
+    HLT
+```
+
+在 CISC II 上改用 CISC ASM。换到 CISC III 时，把两处 AX 改为 EAX。两种架构的屏幕应显示相同的 A。
+
+```cisc_asm
+.global main
+main:
+    MOV AX, 65
+    INT 16
+    MOV AX, 10
+    INT 16
+    HLT
+```
+
+**试画一个点**
+
+把第一段改成向 R0 到 R3 依次装入 3、320、180、0，执行 `SVC #18` 后停机。放大看屏幕中央。CISC II 依次用 AX、CX、DX、BX，执行 `INT 18`。
+
+把首个数改成 4 会擦点。5 和 6 用来画线和擦线，第四个数是终点列。0、1、2 分别切到 BIOS、文本和空白图形页。调用后首个寄存器返回 0 表示入队，队列放不下会返回负一。
+
+**为什么栈会扫屏**
+
+显存与变量、栈共用 SRAM。屏幕下部的像素可能正好位于栈下方。栈从 `0xC000` 向低地址增长。看到底边出现条纹时先停机，记下 SP、PEAK/B 和 V.LO，再查未配对的 PUSH 与 POP。
+
+写入有效 SRAM 时即使碰到显存也照常写入。继续写进未映射区域才会触发总线故障。先查 ADDR，再回到 PC 所指的指令。
 
 ### table - 用指令表查错
 

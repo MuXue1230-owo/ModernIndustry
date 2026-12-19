@@ -1,0 +1,192 @@
+package io.github.muxue1230.mi.neoforge.gametest;
+
+import io.github.muxue1230.mi.api.MiConstants;
+import io.github.muxue1230.mi.machines.MiControl;
+import io.github.muxue1230.mi.machines.MiItems;
+import io.github.muxue1230.mi.machines.control.plc.DisplayFrame;
+import io.github.muxue1230.mi.machines.control.plc.DotMatrixBlock.Panel;
+import io.github.muxue1230.mi.machines.control.plc.PlcBlock.PlcBlockEntity;
+import io.github.muxue1230.mi.plc.bios.BiosDisplay;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+
+import java.util.Set;
+
+import static io.github.muxue1230.mi.neoforge.gametest.MultiblockGameTests.check;
+import static io.github.muxue1230.mi.neoforge.gametest.MvpGameTests.TEMPLATE;
+import static io.github.muxue1230.mi.neoforge.gametest.ProcessGameTests.put;
+
+@GameTestHolder(MiConstants.MOD_ID)
+@PrefixGameTestTemplate(false)
+public final class DisplayGameTests {
+    private DisplayGameTests() {}
+
+    private static Panel panel(GameTestHelper h, BlockPos plc, Direction facing) {
+        var pos = plc.relative(facing);
+        put(h, pos, MiControl.DOT_MATRIX.get().defaultBlockState()
+                .setValue(BlockStateProperties.HORIZONTAL_FACING, facing));
+        return (Panel) h.getLevel().getBlockEntity(pos);
+    }
+
+    @GameTest(template = TEMPLATE)
+    public static void sharedRasterSurvivesWorkerSwapAndReleasesOnSwitch(GameTestHelper h) {
+        var level = h.getLevel();
+        var regs = level.registryAccess();
+        var at = h.absolutePos(new BlockPos(3, 2, 3));
+        put(h, at, MiControl.PLC.get().defaultBlockState());
+        var plc = (PlcBlockEntity) level.getBlockEntity(at);
+        PlcGameTests.equipStandard(plc);
+        plc.setItem(plc.ramSlot1(), new ItemStack(MiItems.RAM_2.get()));
+        plc.setItem(plc.cpuSlot(), new ItemStack(MiItems.RISC_CPU_2.get()));
+        check(h, plc.writeProgramToRom("""
+                #!MI-PLC 2
+                #@language c
+                #@target plc
+                #include <miplcstd.h>
+                static int n;
+                void scan(void) {
+                    n = n + 1;
+                    if (n == 1) {
+                        mi_screen(MI_SCREEN_CLEAR);
+                        mi_hline(0, 0, 639, true);
+                    } else {
+                        mi_pixel(9, 0, false);
+                        mi_pixel(639, 359, true);
+                    }
+                }
+                """), "C video program " + plc.buildError());
+        plc.setRunning(false);
+        var front = panel(h, at, Direction.NORTH);
+        var side = panel(h, at, Direction.EAST);
+        var seen = new DisplayFrame[]{DisplayFrame.DARK};
+        h.runAfterDelay(8, () -> {
+            check(h, front.frame().connected() && side.frame().connected() && plc.videoBytes() == 28800,
+                    "Two panels should mirror the same 28,800-byte plane");
+            check(h, plc.ramUsed() == plc.runtime().ramUsed() + BiosDisplay.BYTES, "One SRAM charge");
+            check(h, plc.step(level), "First scan " + plc.bootFault());
+        });
+        h.runAfterDelay(14, () -> {
+            var packet = front.getUpdateTag(regs);
+            check(h, packet.getAllKeys().equals(Set.of("signal", "plane")), "Keyframe must contain only pixels");
+            seen[0] = DisplayFrame.DARK.receive(packet);
+            check(h, seen[0].lit(9, 0) && !seen[0].lit(639, 359) && side.frame().lit(639, 0), "First committed span");
+            check(h, plc.step(level), "Second scan " + plc.bootFault());
+        });
+        h.runAfterDelay(20, () -> {
+            var delta = front.getUpdatePacket().getTag();
+            check(h, delta.getAllKeys().equals(Set.of("signal", "patch")) && delta.getIntArray("patch").length == 2,
+                    "Expect one erasure and one bottom-right pixel");
+            var frame = seen[0].receive(delta);
+            check(h, frame.lit(8, 0) && !frame.lit(9, 0) && frame.lit(639, 359) && side.frame().lit(639, 359),
+                    "Late join and live deltas must agree");
+            var state = plc.saveWithFullMetadata(regs);
+            plc.loadWithComponents(state, regs);
+        });
+        h.runAfterDelay(28, () -> {
+            check(h, front.frame().lit(639, 359) && !side.frame().lit(9, 0), "Chunk reload must not erase SRAM");
+            plc.setDebugEnabled(false);
+            check(h, plc.videoBytes() == 0 && plc.ramUsed() == plc.runtime().ramUsed(), "Switch releases exactly the plane");
+            var state = plc.saveWithFullMetadata(regs);
+            plc.loadWithComponents(state, regs);
+            var plan = new CompoundTag();
+            plc.writeConfig(plan, regs);
+            check(h, !plan.contains("debug_off") && !plan.contains("plc_boundary") && !plan.contains("plane"),
+                    "No debug state in copied configuration");
+        });
+        h.runAfterDelay(36, () -> {
+            check(h, !plc.debugEnabled() && !front.frame().connected() && !side.frame().connected(), "Persistent switch");
+            plc.setDebugEnabled(true);
+            level.setBlockAndUpdate(front.getBlockPos(), Blocks.AIR.defaultBlockState());
+        });
+        h.runAfterDelay(44, () -> {
+            check(h, side.frame().connected() && plc.videoBytes() == BiosDisplay.BYTES, "One remaining viewer");
+            level.setBlockAndUpdate(side.getBlockPos(), Blocks.AIR.defaultBlockState());
+        });
+        h.runAfterDelay(52, () -> {
+            check(h, plc.videoBytes() == 0, "Unplugging the last panel releases SRAM");
+            h.succeed();
+        });
+    }
+
+    @GameTest(template = TEMPLATE)
+    public static void stackReachesThePhysicalPanelBeforeTheBusFault(GameTestHelper h) {
+        var level = h.getLevel();
+        var at = h.absolutePos(new BlockPos(2, 1, 2));
+        put(h, at, MiControl.PLC.get().defaultBlockState());
+        var host = (PlcBlockEntity) level.getBlockEntity(at);
+        PlcGameTests.equipStandard(host);
+        host.setItem(host.ramSlot1(), new ItemStack(MiItems.RAM_2.get()));
+        host.setItem(host.cpuSlot(), new ItemStack(MiItems.RISC_CPU_3.get()));
+        check(h, host.writeProgramToRom("""
+                #!MI-PLC 2
+                #@language risc_asm
+                #@isa risc
+                .global main
+                main:
+                    MOV R0, #0x55555555
+                    MOV R8, #513
+                    MOV R9, #1
+                again:
+                    PUSH {R0,R1,R2,R3,R4,R5,R6,R7}
+                    SUB.S R8, R8, R9
+                    BNE again
+                    HLT
+                """), host.buildError());
+        host.setRunning(false);
+        var screen = panel(h, at, Direction.WEST);
+        h.runAfterDelay(8, () -> {
+            check(h, screen.frame().connected() && !screen.frame().lit(0, 296), "Start with blank TTY rows");
+            check(h, host.step(level), host.bootFault());
+        });
+        h.runAfterDelay(15, () -> {
+            var fault = host.runtime().fault();
+            check(h, fault != null && fault.code() == io.github.muxue1230.mi.plc.cpu.CpuFault.Code.FAULT_SEGFAULT
+                    && fault.address() == 0x7fe0, "Only the 513th 32-byte push lands below SRAM");
+            var frame = screen.frame();
+            check(h, frame.connected() && !frame.lit(0, 295) && frame.lit(0, 296)
+                            && !frame.lit(1, 296) && frame.lit(2, 296) && frame.lit(384, 359),
+                    "The bottom 64 rows must retain the stack bytes from 0x8000 through 0x93ff");
+            h.succeed();
+        });
+    }
+
+    @GameTest(template = TEMPLATE)
+    public static void displayRespectsChipSupplyAndPower(GameTestHelper h) {
+        var level = h.getLevel();
+        var at = h.absolutePos(new BlockPos(2, 1, 2));
+        put(h, at, MiControl.FACTORY_CONTROLLER.get().defaultBlockState());
+        var host = (PlcBlockEntity) level.getBlockEntity(at);
+        PlcGameTests.equipStandard(host);
+        host.setItem(host.ramSlot1(), new ItemStack(MiItems.RAM_32.get()));
+        check(h, host.writeProgramToRom("n := n + 1;"), host.buildError());
+        host.setRunning(true);
+        var screen = panel(h, at, Direction.SOUTH);
+        h.runAfterDelay(12, () -> {
+            check(h, !screen.frame().connected() && host.videoBytes() == 0 && host.scans() > 0 && host.fault() == null,
+                    "Insufficient video memory must not halt a running PLC");
+            host.setItem(host.ramSlot2(), new ItemStack(MiItems.RAM_1.get()));
+        });
+        h.runAfterDelay(20, () -> {
+            check(h, screen.frame().connected() && host.videoBytes() == BiosDisplay.BYTES, "48 KiB BIOS console");
+            host.removeItem(host.mainRomSlot(), 1);
+        });
+        h.runAfterDelay(28, () -> {
+            check(h, host.runtime() == null && screen.frame().connected(), "The board must boot its console without user ROM");
+            var state = host.saveWithFullMetadata(level.registryAccess());
+            state.putLong("energy", 0);
+            host.loadWithComponents(state, level.registryAccess());
+        });
+        h.runAfterDelay(36, () -> {
+            check(h, host.videoBytes() == 0 && !screen.frame().connected(), "No phantom raster after power loss");
+            h.succeed();
+        });
+    }
+}
