@@ -7,7 +7,9 @@ import io.github.muxue1230.mi.machines.MiItems;
 import io.github.muxue1230.mi.machines.control.plc.PlcBlock;
 import io.github.muxue1230.mi.machines.control.plc.PlcCpuProfiles;
 import io.github.muxue1230.mi.machines.control.plc.PlcHardware;
+import io.github.muxue1230.mi.plc.profile.CpuModel;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.item.ItemStack;
@@ -30,6 +32,16 @@ public final class PlcIsaGameTests {
         for (String id : new String[]{"generic_1", "risc_2", "cisc_2", "risc_3", "cisc_3"}) {
             check(h, PlcCpuProfiles.INSTANCE.all().containsKey(id), "缺少 PLC CPU 数据包周期表：" + id);
         }
+        var machine = PlcCpuProfiles.INSTANCE.machine();
+        check(h, machine.version() > 0, "schema 2 数据包整批加载失败，仍在使用内置默认表");
+        for (var model : CpuModel.values()) {
+            var stack = new ItemStack(BuiltInRegistries.ITEM.get(MiConstants.id(model.item)));
+            check(h, PlcHardware.modelOf(stack) == model, "处理器实物映射错误 " + model.item);
+            var profile = machine.select(model.hardware).profile();
+            check(h, profile.prices().size() == model.instructions().size(), "操作码费用缺项 " + model.id);
+        }
+        check(h, PlcHardware.modelOf(ItemStack.EMPTY) == null && PlcHardware.modelOf(new ItemStack(MiItems.ROM_1.get())) == null,
+                "空槽或 ROM 不得认作 CPU");
 
         BlockPos pos = h.absolutePos(new BlockPos(2, 1, 2));
         put(h, pos, MiControl.PLC.get().defaultBlockState());

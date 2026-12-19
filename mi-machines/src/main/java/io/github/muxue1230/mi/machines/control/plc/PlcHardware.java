@@ -1,6 +1,7 @@
 package io.github.muxue1230.mi.machines.control.plc;
 
 import io.github.muxue1230.mi.machines.MiItems;
+import io.github.muxue1230.mi.plc.profile.CpuModel;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.Nullable;
@@ -76,13 +77,25 @@ public final class PlcHardware {
     }
 
     public static @Nullable CpuSpec cpuOf(ItemStack stack) {
+        return switch (modelOf(stack)) {
+            case RISC_1 -> CPU_GENERIC_1;
+            case CISC_2 -> CPU_CISC_2;
+            case RISC_2 -> CPU_RISC_2;
+            case CISC_3 -> CPU_CISC_3;
+            case RISC_3 -> CPU_RISC_3;
+            case null -> null;
+        };
+    }
+
+    /** 同一物品映射供 M6 和机器码后端共用。通用 I 的新目标为 RISC I。 */
+    public static @Nullable CpuModel modelOf(ItemStack stack) {
         if (stack.isEmpty()) return null;
         Item it = stack.getItem();
-        if (it == MiItems.CPU_1.get()) return CPU_GENERIC_1;
-        if (it == MiItems.HIGH_SPEED_PROCESSOR.get()) return CPU_CISC_2;
-        if (it == MiItems.RISC_CPU_2.get()) return CPU_RISC_2;
-        if (it == MiItems.CISC_CPU_3.get()) return CPU_CISC_3;
-        if (it == MiItems.RISC_CPU_3.get()) return CPU_RISC_3;
+        if (it == MiItems.CPU_1.get()) return CpuModel.RISC_1;
+        if (it == MiItems.HIGH_SPEED_PROCESSOR.get()) return CpuModel.CISC_2;
+        if (it == MiItems.RISC_CPU_2.get()) return CpuModel.RISC_2;
+        if (it == MiItems.CISC_CPU_3.get()) return CpuModel.CISC_3;
+        if (it == MiItems.RISC_CPU_3.get()) return CpuModel.RISC_3;
         return null;
     }
 

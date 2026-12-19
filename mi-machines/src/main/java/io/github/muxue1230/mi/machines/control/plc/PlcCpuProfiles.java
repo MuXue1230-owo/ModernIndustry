@@ -3,6 +3,10 @@ package io.github.muxue1230.mi.machines.control.plc;
 import com.google.gson.Gson;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import io.github.muxue1230.mi.core.MiCore;
+import io.github.muxue1230.mi.plc.profile.CpuModel;
+import io.github.muxue1230.mi.plc.profile.CpuProfile;
+import io.github.muxue1230.mi.plc.profile.CpuProfiles;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.server.packs.resources.SimpleJsonResourceReloadListener;
@@ -11,9 +15,11 @@ import net.minecraft.util.profiling.ProfilerFiller;
 import java.util.EnumMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
- * PLC 处理器架构周期表与 ROM 展开系数（M5e，规格 §3.6.8）：
+ * M6 权重和 schema 2 机器码周期表在同一批次校验并发布。
  * 从数据包 {@code data/<ns>/mi/plc_cpu/*.json} 加载，方便不改代码调平衡。
  */
 public final class PlcCpuProfiles extends SimpleJsonResourceReloadListener {
@@ -88,8 +94,14 @@ public final class PlcCpuProfiles extends SimpleJsonResourceReloadListener {
 
     public static final PlcCpuProfiles INSTANCE = new PlcCpuProfiles();
 
-    private volatile Map<String, Profile> byId = defaultMap();
-    private volatile Map<PlcHardware.Isa, Profile> byIsa = defaultIsaMap();
+    private static final Set<String> ITEMS = java.util.Arrays.stream(CpuModel.values())
+            .map(model -> model.item).collect(Collectors.toUnmodifiableSet());
+
+    record Tables(Map<String, Profile> legacy, CpuProfiles machine) {
+        Tables { legacy = Map.copyOf(legacy); }
+    }
+
+    private volatile Tables tables = new Tables(defaultMap(), CpuProfiles.defaults());
 
     private PlcCpuProfiles() {
         super(GSON, "mi/plc_cpu");
@@ -105,20 +117,14 @@ public final class PlcCpuProfiles extends SimpleJsonResourceReloadListener {
         return m;
     }
 
-    private static Map<PlcHardware.Isa, Profile> defaultIsaMap() {
-        Map<PlcHardware.Isa, Profile> m = new EnumMap<>(PlcHardware.Isa.class);
-        m.put(PlcHardware.Isa.GENERIC, DEFAULT_GENERIC_1);
-        m.put(PlcHardware.Isa.RISC, DEFAULT_RISC_2);
-        m.put(PlcHardware.Isa.CISC, DEFAULT_CISC_2);
-        return m;
-    }
-
     public static Profile of(PlcHardware.Isa isa) {
-        return INSTANCE.byIsa.getOrDefault(isa == null ? PlcHardware.Isa.GENERIC : isa, DEFAULT_GENERIC_1);
+        if (isa == PlcHardware.Isa.RISC) return ofId("risc_2");
+        if (isa == PlcHardware.Isa.CISC) return ofId("cisc_2");
+        return ofId("generic_1");
     }
 
     public static Profile ofId(String id) {
-        return INSTANCE.byId.getOrDefault(id, DEFAULT_GENERIC_1);
+        return INSTANCE.tables.legacy.getOrDefault(id, DEFAULT_GENERIC_1);
     }
 
     public static Profile ofCpu(PlcHardware.CpuSpec cpu) {
@@ -132,58 +138,84 @@ public final class PlcCpuProfiles extends SimpleJsonResourceReloadListener {
     }
 
     public Map<String, Profile> all() {
-        return byId;
+        return tables.legacy;
     }
+
+    public CpuProfiles machine() { return tables.machine; }
 
     @Override
     protected void apply(Map<ResourceLocation, JsonElement> objects, ResourceManager manager, ProfilerFiller profiler) {
-        Map<String, Profile> loaded = defaultMap();
-        for (var e : objects.entrySet()) {
-            if (!e.getValue().isJsonObject()) continue;
-            JsonObject obj = e.getValue().getAsJsonObject();
-            String id = e.getKey().getPath();
-            Profile base = loaded.getOrDefault(id, DEFAULT_GENERIC_1);
-            PlcHardware.Isa isa = parseIsa(str(obj, "isa", base.isa.id));
-            JsonObject rom = obj.has("rom_weights") && obj.get("rom_weights").isJsonObject()
-                    ? obj.getAsJsonObject("rom_weights") : new JsonObject();
-            JsonObject cyc = obj.has("cycle_weights") && obj.get("cycle_weights").isJsonObject()
-                    ? obj.getAsJsonObject("cycle_weights") : new JsonObject();
-            loaded.put(id, new Profile(
-                    id, isa,
-                    intVal(obj, "tier", base.tier),
-                    intVal(obj, "plc_budget", base.plcBudget),
-                    intVal(obj, "central_budget", base.centralBudget),
-                    intVal(obj, "idle_watts", base.idleWatts),
-                    intVal(obj, "full_watts", base.fullWatts),
-                    dbl(rom, "alu_op", base.romAlu),
-                    dbl(rom, "branch", base.romBranch),
-                    dbl(rom, "loop_step", base.romLoop),
-                    dbl(rom, "rung_base", base.romRungBase),
-                    dbl(rom, "rung_contact", base.romRungContact),
-                    dbl(rom, "fb_builtin", base.romFbBuiltin),
-                    dbl(rom, "arr_block", base.romArrBlock),
-                    dbl(rom, "sub_call", base.romSubCall),
-                    dbl(rom, "sfc_step", base.romSfc),
-                    dbl(cyc, "alu_op", base.cycAlu),
-                    dbl(cyc, "branch_fallthrough", base.cycBranchFall),
-                    dbl(cyc, "branch_taken", base.cycBranchTaken),
-                    dbl(cyc, "loop_step", base.cycLoopStep),
-                    dbl(cyc, "rung_base", base.cycRungBase),
-                    dbl(cyc, "rung_contact", base.cycRungContact),
-                    dbl(cyc, "fb_builtin", base.cycFbBuiltin),
-                    dbl(cyc, "arr_block_base", base.cycArrBase),
-                    dbl(cyc, "arr_block_per_elem", base.cycArrPerElem),
-                    dbl(cyc, "sub_call_base", base.cycSubBase),
-                    dbl(cyc, "sub_call_per_arg", base.cycSubPerArg),
-                    dbl(cyc, "sfc_step", base.cycSfc)
-            ));
+        try {
+            tables = load(objects, tables.machine);
+        } catch (IllegalArgumentException ex) {
+            MiCore.LOGGER.error("PLC CPU 数据包重载失败，保留版本 {}。{}", tables.machine.version(), ex.getMessage());
         }
-        Map<PlcHardware.Isa, Profile> isaMap = new EnumMap<>(PlcHardware.Isa.class);
-        isaMap.put(PlcHardware.Isa.GENERIC, loaded.getOrDefault("generic_1", DEFAULT_GENERIC_1));
-        isaMap.put(PlcHardware.Isa.RISC, loaded.getOrDefault("risc_2", DEFAULT_RISC_2));
-        isaMap.put(PlcHardware.Isa.CISC, loaded.getOrDefault("cisc_2", DEFAULT_CISC_2));
-        this.byId = Map.copyOf(loaded);
-        this.byIsa = isaMap;
+    }
+
+    static Tables load(Map<ResourceLocation, JsonElement> objects, CpuProfiles previous) {
+        Map<String, Profile> loaded = defaultMap();
+        var profiles = new EnumMap<CpuModel, CpuProfile>(CpuModel.class);
+        for (var e : objects.entrySet()) {
+            String id = e.getKey().getPath();
+            try {
+                if (!e.getValue().isJsonObject()) throw new IllegalArgumentException("Expected profile object");
+                JsonObject obj = e.getValue().getAsJsonObject();
+                if (ITEMS.contains(id) || obj.has("schema") && !isLegacy(obj)) {
+                    var profile = CpuProfileJson.read(id, obj);
+                    if (profiles.putIfAbsent(profile.model(), profile) != null) {
+                        throw new IllegalArgumentException("Duplicate CPU profile " + id);
+                    }
+                } else {
+                    legacy(loaded, id, obj);
+                }
+            } catch (RuntimeException ex) {
+                throw new IllegalArgumentException(e.getKey() + " " + ex.getMessage(), ex);
+            }
+        }
+        return new Tables(loaded, previous.replace(profiles));
+    }
+
+    private static boolean isLegacy(JsonObject obj) {
+        var schema = obj.get("schema");
+        return schema.isJsonPrimitive() && schema.getAsJsonPrimitive().isNumber() && schema.getAsString().equals("1");
+    }
+
+    private static void legacy(Map<String, Profile> loaded, String id, JsonObject obj) {
+        Profile base = loaded.getOrDefault(id, DEFAULT_GENERIC_1);
+        PlcHardware.Isa isa = parseIsa(str(obj, "isa", base.isa.id));
+        JsonObject rom = obj.has("rom_weights") && obj.get("rom_weights").isJsonObject()
+                ? obj.getAsJsonObject("rom_weights") : new JsonObject();
+        JsonObject cyc = obj.has("cycle_weights") && obj.get("cycle_weights").isJsonObject()
+                ? obj.getAsJsonObject("cycle_weights") : new JsonObject();
+        loaded.put(id, new Profile(
+                id, isa,
+                intVal(obj, "tier", base.tier),
+                intVal(obj, "plc_budget", base.plcBudget),
+                intVal(obj, "central_budget", base.centralBudget),
+                intVal(obj, "idle_watts", base.idleWatts),
+                intVal(obj, "full_watts", base.fullWatts),
+                dbl(rom, "alu_op", base.romAlu),
+                dbl(rom, "branch", base.romBranch),
+                dbl(rom, "loop_step", base.romLoop),
+                dbl(rom, "rung_base", base.romRungBase),
+                dbl(rom, "rung_contact", base.romRungContact),
+                dbl(rom, "fb_builtin", base.romFbBuiltin),
+                dbl(rom, "arr_block", base.romArrBlock),
+                dbl(rom, "sub_call", base.romSubCall),
+                dbl(rom, "sfc_step", base.romSfc),
+                dbl(cyc, "alu_op", base.cycAlu),
+                dbl(cyc, "branch_fallthrough", base.cycBranchFall),
+                dbl(cyc, "branch_taken", base.cycBranchTaken),
+                dbl(cyc, "loop_step", base.cycLoopStep),
+                dbl(cyc, "rung_base", base.cycRungBase),
+                dbl(cyc, "rung_contact", base.cycRungContact),
+                dbl(cyc, "fb_builtin", base.cycFbBuiltin),
+                dbl(cyc, "arr_block_base", base.cycArrBase),
+                dbl(cyc, "arr_block_per_elem", base.cycArrPerElem),
+                dbl(cyc, "sub_call_base", base.cycSubBase),
+                dbl(cyc, "sub_call_per_arg", base.cycSubPerArg),
+                dbl(cyc, "sfc_step", base.cycSfc)
+        ));
     }
 
     private static PlcHardware.Isa parseIsa(String s) {

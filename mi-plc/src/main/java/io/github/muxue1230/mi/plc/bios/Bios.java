@@ -8,6 +8,7 @@ import io.github.muxue1230.mi.plc.image.ImageException;
 import io.github.muxue1230.mi.plc.image.Loader;
 import io.github.muxue1230.mi.plc.image.Section;
 import io.github.muxue1230.mi.plc.peripheral.Peripherals;
+import io.github.muxue1230.mi.plc.profile.CpuProfiles;
 
 import java.util.ArrayDeque;
 import java.util.Arrays;
@@ -56,6 +57,7 @@ public final class Bios {
     private final byte[] rescue;
     private final ArrayDeque<Event> events = new ArrayDeque<>();
     private int worldTick;
+    private CpuProfiles.Selection selection;
 
     public static Post post(Hardware hardware, byte[] media) {
         return post(hardware, media, null, new byte[IO_OUT.size()], Options.BARE);
@@ -102,6 +104,7 @@ public final class Bios {
         private final byte[] rescue;
         private final int worldTick;
         private final List<Event> events;
+        private final CpuProfiles.Selection selection;
 
         private State(Bios machine) {
             processor = machine.cpu.save();
@@ -109,6 +112,7 @@ public final class Bios {
             rescue = machine.rescue;
             worldTick = machine.worldTick;
             events = List.copyOf(machine.events);
+            selection = machine.selection;
         }
 
         public Processor.State processor() { return processor; }
@@ -127,12 +131,34 @@ public final class Bios {
         events.clear();
         events.addAll(state.events);
         worldTick = state.worldTick;
+        if (selection != null || state.selection != null) {
+            selection = state.selection;
+            cpu.schedule(selection == null ? Processor.STANDARD : selection.profile());
+        }
     }
 
     public void beginScan(long scan, long tick, int dtMs) {
+        if (selection != null && scan == cpu.scan()) throw new IllegalStateException("Profile already locked");
         cpu.scanEntry(scan, dtMs);
+        if (selection != null) {
+            cpu.schedule(Processor.STANDARD);
+            selection = null;
+        }
         worldTick = (int) tick;
         cpu.interrupts().latch(1);
+    }
+
+    /** 按实际安装的 CPU 选表，低模式的 CISC III 仍使用 III 的功率和预算。 */
+    public CpuProfiles.Selection beginScan(long scan, long tick, int dtMs, CpuProfiles profiles) {
+        if (selection != null && scan == cpu.scan()) {
+            if (worldTick != (int) tick || cpu.dtMs() != dtMs) throw new IllegalArgumentException("Scan clock changed");
+            return selection;
+        }
+        var next = profiles.select(cpu.boot().hardware().cpu());
+        beginScan(scan, tick, dtMs);
+        selection = next;
+        cpu.schedule(next.profile());
+        return next;
     }
 
     public List<Event> drainEvents() {
