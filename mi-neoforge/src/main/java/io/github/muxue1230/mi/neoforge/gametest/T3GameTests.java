@@ -94,7 +94,7 @@ public final class T3GameTests {
         form(h, be, "电解车间");
         in.setItem(0, new ItemStack(MiItems.NICKEL_CONCENTRATE.get(), 2));
         acid.tank().fill(new TemperedFluid(MiFluids.SULFURIC_ACID.get(), 100, Temperature.ofCelsius(25)), false);
-        h.succeedWhen(() -> check(h, out.count(s -> s.is(part("nickel", "ingot"))
+        h.succeedWhen(() -> check(h, out.count(s -> s.is(io.github.muxue1230.mi.process.OutputUnification.targetOf(part("nickel", "ingot")))
                         && s.get(MiDataComponents.PURITY.get()) == PurityGrade.HIGH) == 1,
                 "应电积出 1 个高纯镍锭，状态 " + reason(be)));
     }

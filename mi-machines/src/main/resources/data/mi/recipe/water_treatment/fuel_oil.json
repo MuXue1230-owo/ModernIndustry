@@ -5,7 +5,8 @@
   "fluid_inputs": [
     {
       "fluid": "mi:fuel_oil",
-      "amount": 1000
+      "amount": 1000,
+      "fluid_tag": "c:fuel_oil"
     }
   ],
   "item_outputs": [

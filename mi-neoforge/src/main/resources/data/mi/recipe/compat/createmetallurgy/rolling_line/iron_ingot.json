@@ -1,0 +1,44 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "createmetallurgy"
+    }
+  ],
+  "type": "mi:process",
+  "process": "mi:rolling_line",
+  "fluid_inputs": [
+    {
+      "fluid": "createmetallurgy:molten_iron",
+      "amount": 90
+    },
+    {
+      "fluid": "minecraft:water",
+      "amount": 50
+    }
+  ],
+  "item_outputs": [
+    {
+      "result": {
+        "id": "minecraft:iron_ingot",
+        "count": 1
+      },
+      "byproduct": false
+    }
+  ],
+  "duration": 40,
+  "energy": {
+    "medium": "mi:mechanical",
+    "power": 20000
+  },
+  "operations": [
+    {
+      "operation": "mi:casting",
+      "duration": 20
+    },
+    {
+      "operation": "mi:shearing",
+      "duration": 20
+    }
+  ]
+}

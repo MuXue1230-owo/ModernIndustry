@@ -1,0 +1,14 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "pneumaticcraft"
+    }
+  ],
+  "type": "pneumaticcraft:fuel_quality",
+  "fluid": {
+    "tag": "c:refinery_gas"
+  },
+  "air_per_bucket": 900000,
+  "burn_rate": 1.0
+}

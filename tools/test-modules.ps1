@@ -5,7 +5,7 @@ $ErrorActionPreference = "Stop"
 if (-not $env:JAVA_HOME -or -not (Test-Path "$env:JAVA_HOME\bin\java.exe")) {
     $env:JAVA_HOME = "D:\Program Files\Java\jdk-21.0.10"
 }
-$modules = "mi-plc", "mi-core", "mi-material", "mi-multiblock", "mi-process", "mi-energy", "mi-logistics", "mi-machines"
+$modules = "mi-plc", "mi-core", "mi-material", "mi-multiblock", "mi-process", "mi-energy", "mi-logistics", "mi-machines", "mi-neoforge"
 $failed = @()
 foreach ($m in $modules) {
     Write-Host "== $m"

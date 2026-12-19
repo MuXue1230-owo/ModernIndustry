@@ -23,10 +23,7 @@ public final class ImmersiveEngineeringGameTests {
     /** 互通配方都加载上了：破碎机粉碎现代工业矿石、柴油发电机烧现代工业柴油、现代工业锅炉烧生物柴油。 */
     @GameTest(template = TEMPLATE)
     public static void interopRecipesLoad(GameTestHelper h) {
-        if (!MiCompat.active("immersiveengineering")) {
-            h.succeed();
-            return;
-        }
+        if (!CompatTestGuard.requireAdapter(h, "immersiveengineering", "ImmersiveEngineeringGameTests.interopRecipesLoad")) return;
         var rm = h.getLevel().getRecipeManager();
         for (String id : new String[]{"compat/immersiveengineering/crusher/sphalerite_ore", "compat/immersiveengineering/crusher/bauxite",
                 "compat/immersiveengineering/generator_fuel/diesel", "compat/immersiveengineering/small_boiler_biodiesel",
@@ -41,10 +38,7 @@ public final class ImmersiveEngineeringGameTests {
     /** 并网变流器送出模式往下方的沉浸工程 LV 蓄电器推 FE（蓄电器默认只有顶面输入）。 */
     @GameTest(template = TEMPLATE, timeoutTicks = 100)
     public static void converterPushesIntoCapacitor(GameTestHelper h) {
-        if (!MiCompat.active("immersiveengineering")) {
-            h.succeed();
-            return;
-        }
+        if (!CompatTestGuard.requireAdapter(h, "immersiveengineering", "ImmersiveEngineeringGameTests.converterPushesIntoCapacitor")) return;
         BlockPos pos = h.absolutePos(new BlockPos(2, 1, 2));
         ProcessGameTests.put(h, pos, io.github.muxue1230.mi.machines.MiPower.GRID_TIE_CONVERTER.get().defaultBlockState());
         var c = (io.github.muxue1230.mi.machines.power.GridTieConverterBlock.ConverterBlockEntity) h.getLevel().getBlockEntity(pos);

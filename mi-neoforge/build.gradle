@@ -46,12 +46,64 @@ neoForge {
             // 性能基准：gradlew :mi-neoforge:runGameTestServer -Pmi_bench=1000
             if (project.hasProperty('mi_bench')) systemProperty 'mi.bench', project.property('mi_bench')
             if (project.hasProperty('mi_bench_grid')) systemProperty 'mi.bench.grid', project.property('mi_bench_grid')
+            def expected = []
+            def allCompat = project.hasProperty('with_compat')
+            def withFe = project.hasProperty('with_fe_compat')
+            def withOil = project.hasProperty('with_oil_compat')
+            def withProtection = project.hasProperty('with_protection_compat')
+            def withTech = project.hasProperty('with_tech_compat')
+            def withLogistics = project.hasProperty('with_logistics_compat')
+            def withNuclear = project.hasProperty('with_nuclear_compat')
+            def withCreate = allCompat || project.hasProperty('with_create') || withFe || project.hasProperty('with_create_ca') || project.hasProperty('with_create_new_age') || withOil || project.hasProperty('with_cdg') || project.hasProperty('with_tfmg') || project.hasProperty('with_clf') || withTech || project.hasProperty('with_create_metallurgy')
+            def withMek = allCompat || project.hasProperty('with_mekanism') || withNuclear || project.hasProperty('with_mekanism_generators')
+            def withIe = allCompat || project.hasProperty('with_ie') || withOil || project.hasProperty('with_ip')
+            if (withCreate) expected << 'create'
+            if (withMek) expected << 'mekanism'
+            if (withIe) expected << 'immersiveengineering'
+            if (allCompat || project.hasProperty('with_ae2')) expected << 'ae2'
+            if (project.hasProperty('with_rs')) expected << 'refinedstorage'
+            if (project.hasProperty('with_kubejs')) expected << 'kubejs'
+            if (project.hasProperty('with_emi')) expected << 'emi'
+            if (withFe || project.hasProperty('with_powah')) expected << 'powah'
+            if (withFe || project.hasProperty('with_flux')) expected << 'fluxnetworks'
+            if (withFe || project.hasProperty('with_create_ca')) expected << 'createaddition'
+            if (withFe || project.hasProperty('with_create_new_age')) expected << 'create_new_age'
+            if (withFe || withTech || project.hasProperty('with_oritech')) expected << 'oritech'
+            if (withOil || project.hasProperty('with_ip')) expected << 'immersivepetroleum'
+            if (withOil || project.hasProperty('with_cdg')) expected << 'createdieselgenerators'
+            if (withOil || project.hasProperty('with_tfmg')) expected << 'tfmg'
+            if (withOil || project.hasProperty('with_pnc')) expected << 'pneumaticcraft'
+            if (withOil || project.hasProperty('with_clf')) expected << 'createliquidfuel'
+            if (withProtection || project.hasProperty('with_carryon')) expected << 'carryon'
+            if (withProtection || project.hasProperty('with_bg2')) expected << 'buildinggadgets2'
+            if (withProtection || project.hasProperty('with_alltheores')) expected << 'alltheores'
+            if (withProtection || project.hasProperty('with_ftbmaterials')) expected << 'ftbmaterials'
+            if (withTech || project.hasProperty('with_create_metallurgy')) expected << 'createmetallurgy'
+            if (withTech || project.hasProperty('with_enderio')) expected << 'enderio'
+            if (withTech || project.hasProperty('with_if')) expected << 'industrialforegoing'
+            if (withLogistics || project.hasProperty('with_pipez')) expected << 'pipez'
+            if (withLogistics || project.hasProperty('with_laserio')) expected << 'laserio'
+            if (withLogistics || project.hasProperty('with_integrated_dynamics')) {
+                expected << 'integrateddynamics'
+                expected << 'integratedtunnels'
+            }
+            if (withLogistics || project.hasProperty('with_xnet')) expected << 'xnet'
+            if (withLogistics || project.hasProperty('with_modular_routers')) expected << 'modularrouters'
+            if (withLogistics || project.hasProperty('with_sfm')) expected << 'sfm'
+            if (withLogistics || project.hasProperty('with_functional_storage')) expected << 'functionalstorage'
+            if (withLogistics || project.hasProperty('with_sophisticated_storage')) expected << 'sophisticatedstorage'
+            if (withNuclear || project.hasProperty('with_mekanism_generators')) expected << 'mekanismgenerators'
+            if (withNuclear || project.hasProperty('with_extreme_reactors')) expected << 'bigreactors'
+            if (withNuclear || project.hasProperty('with_nuclearcraft')) expected << 'nuclearcraft'
+            if (!expected.isEmpty()) systemProperty 'mi.expectedCompat', expected.join(',')
         }
         configureEach {
             systemProperty 'forge.logging.markers', 'REGISTRIES'
             logLevel = org.slf4j.event.Level.INFO
         }
     }
+
+    addModdingDependenciesTo(sourceSets.test)
 
     // 开发环境中，所有通用模块的源集都算作同一个模组 "mi"
     mods {
@@ -92,10 +144,15 @@ repositories {
         url = 'https://maven.blamejared.com'
         content { includeGroup 'blusunrize.immersiveengineering' }
     }
-    // Jade、AE2（Modrinth 的 maven）
+    // Jade、AE2、RS2、EMI、KubeJS 等（Modrinth 的 maven）
     exclusiveContent {
         forRepository { maven { url = 'https://api.modrinth.com/maven' } }
         filter { includeGroup 'maven.modrinth' }
+    }
+    // CurseMaven（用于仅在 CurseForge 发布的验证模组：Flux Networks / Building Gadgets 2 / ATO / FTB Materials / LaserIO）
+    exclusiveContent {
+        forRepository { maven { url = 'https://cursemaven.com' } }
+        filter { includeGroup 'curse.maven' }
     }
 }
 
@@ -103,7 +160,19 @@ dependencies {
     commonProjects.each { p -> implementation project(p) }
     // 可选兼容：编译时用 API，开发环境运行时带上完整模组；发布的 jar 不打包它们
     compileOnly "mezz.jei:jei-${minecraft_version}-neoforge-api:${jei_version}"
-    runtimeOnly "mezz.jei:jei-${minecraft_version}-neoforge:${jei_version}"
+    if (!project.hasProperty('with_emi') || project.hasProperty('with_jei')) {
+        runtimeOnly "mezz.jei:jei-${minecraft_version}-neoforge:${jei_version}"
+    }
+    compileOnly("maven.modrinth:emi:${emi_version}") { transitive = false }
+    if (project.hasProperty('with_emi')) {
+        runtimeOnly("maven.modrinth:emi:${emi_version}") { transitive = false }
+    }
+    compileOnly("maven.modrinth:kubejs:${kubejs_version}") { transitive = false }
+    compileOnly("maven.modrinth:rhino:${rhino_version}") { transitive = false }
+    if (project.hasProperty('with_kubejs')) {
+        runtimeOnly("maven.modrinth:kubejs:${kubejs_version}") { transitive = false }
+        runtimeOnly("maven.modrinth:rhino:${rhino_version}") { transitive = false }
+    }
     implementation "maven.modrinth:jade:${jade_version}"
     compileOnly "net.createmod.ponder:ponder-neoforge:${ponder_version}"
     // 首批兼容模组：编译期用它们的 jar（Adapter 只在对方装了时加载），开发环境用 -Pwith_xxx 带上运行（-Pwith_compat 全带）
@@ -111,15 +180,130 @@ dependencies {
     compileOnly("mekanism:Mekanism:${mekanism_version}") { transitive = false }
     compileOnly("blusunrize.immersiveengineering:ImmersiveEngineering:${ie_version}") { transitive = false }
     compileOnly("maven.modrinth:ae2:${ae2_version}") { transitive = false }
+    compileOnly("maven.modrinth:refined-storage:${rs_version}") { transitive = false }
     def withAll = project.hasProperty('with_compat')
-    if (withAll || project.hasProperty('with_mekanism')) runtimeOnly("mekanism:Mekanism:${mekanism_version}") { transitive = false }
-    if (withAll || project.hasProperty('with_ie')) runtimeOnly("blusunrize.immersiveengineering:ImmersiveEngineering:${ie_version}") { transitive = false }
-    if (withAll || project.hasProperty('with_ae2')) {
-        runtimeOnly("maven.modrinth:ae2:${ae2_version}") { transitive = false }
-        runtimeOnly("maven.modrinth:guideme:${guideme_version}") { transitive = false }
+    def withFe = project.hasProperty('with_fe_compat')
+    def withOil = project.hasProperty('with_oil_compat')
+    def withProtection = project.hasProperty('with_protection_compat')
+    def withTech = project.hasProperty('with_tech_compat')
+    def withLogistics = project.hasProperty('with_logistics_compat')
+    def withNuclear = project.hasProperty('with_nuclear_compat')
+    def withCreate = withAll || project.hasProperty('with_create') || withFe || project.hasProperty('with_create_ca') || project.hasProperty('with_create_new_age') || withOil || project.hasProperty('with_cdg') || project.hasProperty('with_tfmg') || project.hasProperty('with_clf') || withTech || project.hasProperty('with_create_metallurgy')
+    def withMek = withAll || project.hasProperty('with_mekanism') || withNuclear || project.hasProperty('with_mekanism_generators')
+    def withIe = withAll || project.hasProperty('with_ie') || withOil || project.hasProperty('with_ip')
+    def needGuideMe = withAll || project.hasProperty('with_ae2') || withFe || project.hasProperty('with_powah')
+    def needArchitectury = withFe || withTech || project.hasProperty('with_oritech') || withProtection || project.hasProperty('with_ftbmaterials')
+    def needTitanium = withTech || project.hasProperty('with_if') || withLogistics || project.hasProperty('with_functional_storage')
+    if (withMek) runtimeOnly("mekanism:Mekanism:${mekanism_version}") { transitive = false }
+    if (withIe) runtimeOnly("blusunrize.immersiveengineering:ImmersiveEngineering:${ie_version}") { transitive = false }
+    if (withAll || project.hasProperty('with_ae2')) runtimeOnly("maven.modrinth:ae2:${ae2_version}") { transitive = false }
+    if (project.hasProperty('with_rs')) runtimeOnly("maven.modrinth:refined-storage:${rs_version}") { transitive = false }
+    if (needGuideMe) runtimeOnly("maven.modrinth:guideme:${guideme_version}") { transitive = false }
+    if (needArchitectury) runtimeOnly("maven.modrinth:architectury-api:${architectury_version}") { transitive = false }
+    if (needTitanium) runtimeOnly("maven.modrinth:titanium:${titanium_version}") { transitive = false }
+    // 阶段 4 C3 FE 验证组（仅 runtimeOnly，零编译依赖与适配代码）
+    if (withFe || project.hasProperty('with_powah')) {
+        runtimeOnly("maven.modrinth:powah:${powah_version}") { transitive = false }
+        runtimeOnly("maven.modrinth:cloth-config:${cloth_config_version}") { transitive = false }
     }
-    // 开发环境默认单独带 Ponder；-Pwith_create 换成只带 Create（Create 自带 Ponder，用来核对「只装 Create」也能 W 思考）
-    if (withAll || project.hasProperty('with_create')) {
+    if (withFe || project.hasProperty('with_flux')) {
+        runtimeOnly("curse.maven:flux-networks-248020:${flux_networks_curse_file}") { transitive = false }
+    }
+    if (withFe || project.hasProperty('with_create_ca')) {
+        runtimeOnly("maven.modrinth:createaddition:${createaddition_version}") { transitive = false }
+    }
+    if (withFe || project.hasProperty('with_create_new_age')) {
+        runtimeOnly("maven.modrinth:create-new-age:${create_new_age_version}") { transitive = false }
+    }
+    if (withFe || withTech || project.hasProperty('with_oritech')) {
+        runtimeOnly("maven.modrinth:oritech:${oritech_version}") { transitive = false }
+        runtimeOnly("maven.modrinth:athena-ctm:${athena_version}") { transitive = false }
+        runtimeOnly("maven.modrinth:geckolib:${geckolib_version}") { transitive = false }
+    }
+    // 石油与天然气衍生模组兼容验证组（仅 runtimeOnly，纯数据 + 核心流体标签互通）
+    if (withOil || project.hasProperty('with_ip')) {
+        runtimeOnly("maven.modrinth:immersivepetroleum:${ip_version}") { transitive = false }
+    }
+    if (withOil || project.hasProperty('with_cdg')) {
+        runtimeOnly("maven.modrinth:create-diesel-generators:${cdg_version}") { transitive = false }
+    }
+    if (withOil || project.hasProperty('with_tfmg')) {
+        runtimeOnly("maven.modrinth:create-tfmg:${tfmg_version}") { transitive = false }
+    }
+    if (withOil || project.hasProperty('with_pnc')) {
+        runtimeOnly("maven.modrinth:pneumaticcraft-repressurized:${pnc_version}") { transitive = false }
+    }
+    if (withOil || project.hasProperty('with_clf')) {
+        runtimeOnly("maven.modrinth:create-liquid-fuel:${clf_version}") { transitive = false }
+    }
+    // 非油气第一批：防搬动 + 大型整合包产物统一验证（仅 runtimeOnly）
+    if (withProtection || project.hasProperty('with_carryon')) {
+        runtimeOnly("maven.modrinth:carry-on:${carryon_version}") { transitive = false }
+    }
+    if (withProtection || project.hasProperty('with_bg2')) {
+        runtimeOnly("curse.maven:building-gadgets-298187:${bg2_curse_file}") { transitive = false }
+    }
+    if (withProtection || project.hasProperty('with_alltheores')) {
+        runtimeOnly("curse.maven:alltheores-405593:${alltheores_curse_file}") { transitive = false }
+    }
+    if (withProtection || project.hasProperty('with_ftbmaterials')) {
+        runtimeOnly("curse.maven:ftb-materials-1124942:${ftbmaterials_curse_file}") { transitive = false }
+    }
+    // 非油气第二批：冶金/科技/化工 C2 互通组（仅 runtimeOnly）
+    if (withTech || project.hasProperty('with_create_metallurgy')) {
+        runtimeOnly("maven.modrinth:create-metallurgy:${create_metallurgy_version}") { transitive = false }
+    }
+    if (withTech || project.hasProperty('with_enderio')) {
+        runtimeOnly("maven.modrinth:enderio:${enderio_version}") { transitive = false }
+    }
+    if (withTech || project.hasProperty('with_if')) {
+        runtimeOnly("maven.modrinth:industrial-foregoing:${industrial_foregoing_version}") { transitive = false }
+    }
+    // 非油气第三批：物流管道 + 高容存储 C3 验证组（仅 runtimeOnly）
+    if (withLogistics || project.hasProperty('with_pipez')) {
+        runtimeOnly("maven.modrinth:pipez:${pipez_version}") { transitive = false }
+    }
+    if (withLogistics || project.hasProperty('with_laserio')) {
+        runtimeOnly("curse.maven:laserio-626839:${laserio_curse_file}") { transitive = false }
+    }
+    if (withLogistics || project.hasProperty('with_integrated_dynamics')) {
+        runtimeOnly("maven.modrinth:cyclops-core:${cyclops_core_version}") { transitive = false }
+        runtimeOnly("maven.modrinth:common-capabilities:${common_capabilities_version}") { transitive = false }
+        runtimeOnly("maven.modrinth:integrated-dynamics:${integrated_dynamics_version}") { transitive = false }
+        runtimeOnly("maven.modrinth:integrated-tunnels:${integrated_tunnels_version}") { transitive = false }
+    }
+    if (withLogistics || project.hasProperty('with_xnet')) {
+        runtimeOnly("maven.modrinth:mcjtylib:${mcjtylib_version}") { transitive = false }
+        runtimeOnly("maven.modrinth:rftools-base:${rftools_base_version}") { transitive = false }
+        runtimeOnly("maven.modrinth:xnet:${xnet_version}") { transitive = false }
+    }
+    if (withLogistics || project.hasProperty('with_modular_routers')) {
+        runtimeOnly("maven.modrinth:modular-routers:${modular_routers_version}") { transitive = false }
+    }
+    if (withLogistics || project.hasProperty('with_sfm')) {
+        runtimeOnly("maven.modrinth:super-factory-manager:${sfm_version}") { transitive = false }
+    }
+    if (withLogistics || project.hasProperty('with_functional_storage')) {
+        runtimeOnly("maven.modrinth:functional-storage:${functional_storage_version}") { transitive = false }
+    }
+    if (withLogistics || project.hasProperty('with_sophisticated_storage')) {
+        runtimeOnly("maven.modrinth:sophisticated-core:${sophisticated_core_version}") { transitive = false }
+        runtimeOnly("maven.modrinth:sophisticated-storage:${sophisticated_storage_version}") { transitive = false }
+    }
+    // 非油气第三批：核电与蒸汽发电 C3 验证组（仅 runtimeOnly）
+    if (withNuclear || project.hasProperty('with_mekanism_generators')) {
+        runtimeOnly("maven.modrinth:mekanism-generators:${mekanism_generators_version}") { transitive = false }
+    }
+    if (withNuclear || project.hasProperty('with_extreme_reactors')) {
+        runtimeOnly("maven.modrinth:zerocore:${zerocore_version}") { transitive = false }
+        runtimeOnly("maven.modrinth:extreme-reactors:${extreme_reactors_version}") { transitive = false }
+    }
+    if (withNuclear || project.hasProperty('with_nuclearcraft')) {
+        runtimeOnly("maven.modrinth:nuclear-radiation:${nuclear_radiation_version}") { transitive = false }
+        runtimeOnly("maven.modrinth:nuclearcraft-neoteric:${nuclearcraft_version}") { transitive = false }
+    }
+    // 开发环境默认单独带 Ponder；带 Create 时换成只带 Create（Create 自带 Ponder，用来核对「只装 Create」也能 W 思考）
+    if (withCreate) {
         // 发布版 Create 把 Ponder、Flywheel、Registrate 都打包在 jar 里（jar-in-jar），不拉传递依赖
         runtimeOnly("com.simibubi.create:create-${minecraft_version}:${create_version}") { transitive = false }
     } else {

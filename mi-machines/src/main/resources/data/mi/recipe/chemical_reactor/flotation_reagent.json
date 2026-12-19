@@ -4,7 +4,8 @@
   "fluid_inputs": [
     {
       "fluid": "mi:diesel",
-      "amount": 100
+      "amount": 100,
+      "fluid_tag": "c:diesel"
     },
     {
       "fluid": "mi:sulfuric_acid",

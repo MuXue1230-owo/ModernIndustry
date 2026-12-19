@@ -1,0 +1,10 @@
+{
+  "replace": false,
+  "values": [
+    "mi:ethylene",
+    {
+      "id": "tfmg:ethylene",
+      "required": false
+    }
+  ]
+}

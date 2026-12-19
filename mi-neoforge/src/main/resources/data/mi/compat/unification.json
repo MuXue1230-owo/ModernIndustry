@@ -1,0 +1,56 @@
+{
+  "mi:zinc_ingot": [
+    "create:zinc_ingot",
+    "alltheores:zinc_ingot",
+    "ftbmaterials:zinc_ingot"
+  ],
+  "mi:brass_ingot": [
+    "create:brass_ingot",
+    "alltheores:brass_ingot",
+    "ftbmaterials:brass_ingot"
+  ],
+  "mi:steel_ingot": [
+    "immersiveengineering:ingot_steel",
+    "mekanism:ingot_steel",
+    "createmetallurgy:steel_ingot",
+    "oritech:steel_ingot",
+    "alltheores:steel_ingot",
+    "ftbmaterials:steel_ingot"
+  ],
+  "mi:lead_ingot": [
+    "mekanism:ingot_lead",
+    "immersiveengineering:ingot_lead",
+    "alltheores:lead_ingot",
+    "ftbmaterials:lead_ingot"
+  ],
+  "mi:tin_ingot": [
+    "mekanism:ingot_tin",
+    "alltheores:tin_ingot",
+    "ftbmaterials:tin_ingot"
+  ],
+  "mi:bronze_ingot": [
+    "mekanism:ingot_bronze",
+    "alltheores:bronze_ingot",
+    "ftbmaterials:bronze_ingot"
+  ],
+  "mi:aluminum_ingot": [
+    "immersiveengineering:ingot_aluminum",
+    "alltheores:aluminum_ingot",
+    "ftbmaterials:aluminum_ingot"
+  ],
+  "mi:nickel_ingot": [
+    "immersiveengineering:ingot_nickel",
+    "oritech:nickel_ingot",
+    "alltheores:nickel_ingot",
+    "ftbmaterials:nickel_ingot"
+  ],
+  "mi:platinum_ingot": [
+    "oritech:platinum_ingot",
+    "alltheores:platinum_ingot",
+    "ftbmaterials:platinum_ingot"
+  ],
+  "mi:tungsten_ingot": [
+    "createmetallurgy:tungsten_ingot",
+    "ftbmaterials:tungsten_ingot"
+  ]
+}

@@ -8,7 +8,7 @@
 
 ## What's inside
 
-**Multiblock plants.** Fixed, modular (1 to 16 segments) and combined structures that form in any facing, break when a member is removed and recover when repaired. Right-click any block of a structure with the wrench to form it or see what is missing, and Jade shows the plant status on any of its blocks. Item and fluid ports are optional: every plant has a small internal store you can fill by hand. Every plant shows its status and the reason it stopped. JEI shows a rotatable 3D build preview with a layer view and material list; the in-game manual can project the outline into the world.
+**Multiblock plants.** Fixed, modular (1 to 16 segments) and combined structures that form in any facing, break when a member is removed and recover when repaired. Right-click any block of a structure with the wrench to form it or see what is missing, and Jade shows the plant status on any of its blocks. Item and fluid ports are optional: every plant has a small internal store you can fill by hand. Every plant shows its status and the reason it stopped. JEI and EMI show a rotatable 3D build preview with a layer view and material list; the in-game manual can project the outline into the world.
 
 **Metallurgy.** Jaw crusher, grinding and flotation, coke oven, blast furnace with hot-blast stove, converter, electric arc furnace, direct-reduction shaft furnace and a continuous casting and rolling line (ingots, plates, rods, wire, pipe). Copper-zinc smelter with acid plant and electrolysis, alumina refinery and aluminum pot lines, chromium and nickel, stainless and alloy steel, superalloy and investment casting. Heat treatment, forge press and drawing bench; scrap shredding with magnetic and eddy-current separation; tungsten and carbide tools from ancient debris (wolframite), platinum-group metals from sperrylite. Furnace linings, rolls, electrodes and turbine blades wear out and are repaired by hand.
 
@@ -38,10 +38,12 @@
 
 ## Optional compatibility
 
-- **Create, Mekanism, Immersive Engineering**: deep integration (shared materials and recipes, power coupler for Create stress, chemical interfaces for Mekanism).
-- **Applied Energistics 2**: read-only inventory for sensors and PLCs.
-- When you create a world you choose, per mod, **original values**, **Modern Industry balance** (default) or **custom**. The grid-tie converter is the only bridge between Modern Industry power and FE, and it is lossy.
-- **JEI**, **Jade**, **Ponder** and **Patchouli** (in-game manual in English and Chinese) are supported.
+- **Create, Mekanism, Immersive Engineering**: deep integration (shared materials and recipes, power coupler for Create stress, public-API chemical interfaces with fluid-state filtering for Mekanism, and world-creation balance presets: **original**, **Modern Industry balance** (default), or **custom**).
+- **Applied Energistics 2 & Refined Storage 2**: read-only inventory for sensors and PLCs.
+- **Petroleum, Metallurgy & Tech Add-ons**: bidirectional oil, gas and fuel interop with **Immersive Petroleum**, **Create: Diesel Generators**, **Create: TFMG**, **PneumaticCraft: Repressurized** and **Create: Liquid Fuel**; metallurgy, crushing, plastics and biofuel interop with **Create: Metallurgy**, **Ender IO**, **Industrial Foregoing** and **Oritech**.
+- **Modpack Tools & Unification**: **KubeJS** (`mi:process` typed schema), **Almost Unified** support, and data-driven ingot unification across **Create**, **Mekanism**, **Immersive Engineering**, **Create: Metallurgy**, **Oritech**, **All The Ores** and **FTB Materials**.
+- **Power, Logistics & Protection**: the grid-tie converter bridges Modern Industry grids with FE mods (**Powah**, **Flux Networks**, **Create C&A**, **Create: New Age**, **Mekanism Generators**, **Extreme Reactors**, **NuclearCraft**); **Pipez**, **LaserIO**, **Integrated Dynamics/Tunnels**, **XNet**, **Modular Routers**, **SFM**, **Functional Storage** and **Sophisticated Storage** are tested; multiblock members are protected against **Carry On** and **Building Gadgets 2**.
+- **Viewers & Guides**: **JEI**, **EMI** (native plugin), **Jade**, **Ponder** and **Patchouli** (in-game manual in English and Chinese) are supported.
 
 None of these are required.
 
@@ -61,3 +63,4 @@ LGPL-3.0-only.
 
 - Source and issues: https://github.com/Nexa-MC/ModernIndustry
 - Player manual: https://github.com/Nexa-MC/ModernIndustry/blob/main/docs/manual.en.md
+- Mod compatibility matrix: https://github.com/Nexa-MC/ModernIndustry/blob/main/docs/compat.md

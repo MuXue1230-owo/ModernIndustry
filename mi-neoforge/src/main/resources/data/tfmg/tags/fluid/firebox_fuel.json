@@ -1,0 +1,9 @@
+{
+  "replace": false,
+  "values": [
+    "mi:fuel_oil",
+    "mi:natural_gas",
+    "mi:refinery_gas",
+    "mi:fuel_gas"
+  ]
+}

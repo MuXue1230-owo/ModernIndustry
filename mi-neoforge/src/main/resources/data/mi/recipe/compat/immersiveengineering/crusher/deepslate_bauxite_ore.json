@@ -1,0 +1,24 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "immersiveengineering"
+    }
+  ],
+  "type": "immersiveengineering:crusher",
+  "energy": 6000,
+  "input": {
+    "item": "mi:deepslate_bauxite_ore"
+  },
+  "result": {
+    "id": "mi:bauxite"
+  },
+  "secondaries": [
+    {
+      "chance": 0.5,
+      "output": {
+        "item": "mi:bauxite"
+      }
+    }
+  ]
+}

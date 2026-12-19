@@ -95,15 +95,16 @@ public record ProcessRecipe(ResourceLocation process, List<ItemInput> itemInputs
         }
     }
 
-    /** 流体输入，可要求温度区间（例如转炉要求铁水不低于 1300 °C）。 */
     /**
-     * 流体原料。{@code min_purity} / {@code max_purity} 限定进料流体的纯度等级（主规格 5.2：纯度随流体保存），
-     * 例如多晶硅只收电子级三氯氢硅，精馏只收还没到高纯的料（避免把已提纯的料反复回炉）。
+     * 流体原料。可指定具体流体 {@code fluid}，也可同时或单独指定流体标签 {@code fluid_tag}（例如 {@code c:crude_oil}）
+     * 以兼容外部石油/化工模组的同类流体；{@code min_purity} / {@code max_purity} 限定进料纯度等级。
      */
-    public record FluidInput(Fluid fluid, long amount, Optional<Integer> minTemperature, Optional<Integer> maxTemperature,
+    public record FluidInput(Fluid fluid, Optional<net.minecraft.tags.TagKey<Fluid>> fluidTag, long amount,
+                             Optional<Integer> minTemperature, Optional<Integer> maxTemperature,
                              Optional<PurityGrade> minPurity, Optional<PurityGrade> maxPurity) {
         public static final Codec<FluidInput> CODEC = RecordCodecBuilder.create(i -> i.group(
-                BuiltInRegistries.FLUID.byNameCodec().fieldOf("fluid").forGetter(FluidInput::fluid),
+                BuiltInRegistries.FLUID.byNameCodec().optionalFieldOf("fluid", net.minecraft.world.level.material.Fluids.EMPTY).forGetter(FluidInput::fluid),
+                net.minecraft.tags.TagKey.codec(net.minecraft.core.registries.Registries.FLUID).optionalFieldOf("fluid_tag").forGetter(FluidInput::fluidTag),
                 Codec.LONG.fieldOf("amount").forGetter(FluidInput::amount),
                 CELSIUS.optionalFieldOf("min_temperature").forGetter(FluidInput::minTemperature),
                 CELSIUS.optionalFieldOf("max_temperature").forGetter(FluidInput::maxTemperature),
@@ -111,8 +112,35 @@ public record ProcessRecipe(ResourceLocation process, List<ItemInput> itemInputs
                 PurityGrade.CODEC.optionalFieldOf("max_purity").forGetter(FluidInput::maxPurity)
         ).apply(i, FluidInput::new));
 
+        public FluidInput(Fluid fluid, long amount, Optional<Integer> minTemperature, Optional<Integer> maxTemperature,
+                          Optional<PurityGrade> minPurity, Optional<PurityGrade> maxPurity) {
+            this(fluid, Optional.empty(), amount, minTemperature, maxTemperature, minPurity, maxPurity);
+        }
+
         public FluidInput(Fluid fluid, long amount, Optional<Integer> minTemperature, Optional<Integer> maxTemperature) {
-            this(fluid, amount, minTemperature, maxTemperature, Optional.empty(), Optional.empty());
+            this(fluid, Optional.empty(), amount, minTemperature, maxTemperature, Optional.empty(), Optional.empty());
+        }
+
+        /** 候选流体是否匹配本条目（优先匹配指定 fluid，其次匹配 fluid_tag）。 */
+        public boolean matches(Fluid candidate) {
+            if (candidate == null || candidate == net.minecraft.world.level.material.Fluids.EMPTY) return false;
+            if (fluid != net.minecraft.world.level.material.Fluids.EMPTY && candidate == fluid) return true;
+            return fluidTag.isPresent() && candidate.builtInRegistryHolder().is(fluidTag.get());
+        }
+
+        /** 列出全部匹配的源流体（主 fluid 排在首位，供 JEI / EMI 展示）。 */
+        public List<Fluid> matchingFluids() {
+            var out = new java.util.LinkedHashSet<Fluid>();
+            if (fluid != net.minecraft.world.level.material.Fluids.EMPTY) out.add(fluid);
+            if (fluidTag.isPresent()) {
+                for (var holder : BuiltInRegistries.FLUID.getTagOrEmpty(fluidTag.get())) {
+                    Fluid f = holder.value();
+                    if (f != net.minecraft.world.level.material.Fluids.EMPTY && f.isSource(f.defaultFluidState())) {
+                        out.add(f);
+                    }
+                }
+            }
+            return List.copyOf(out);
         }
 
         public boolean acceptsTemperature(int t) {
@@ -129,13 +157,17 @@ public record ProcessRecipe(ResourceLocation process, List<ItemInput> itemInputs
         }
     }
 
-    /** 物品产出；chance < 1 为概率副产（例如 10% 碎石）。 */
-    public record ItemOutput(ItemStack stack, float chance, boolean byproduct) {
+    /** 物品产出；chance < 1 为概率副产（例如 10% 碎石）。访问 {@link #stack()} 时实时套用产物统一。 */
+    public record ItemOutput(ItemStack rawStack, float chance, boolean byproduct) {
         public static final Codec<ItemOutput> CODEC = RecordCodecBuilder.create(i -> i.group(
-                ItemStack.STRICT_CODEC.xmap(OutputUnification::apply, st -> st).fieldOf("result").forGetter(ItemOutput::stack),
+                ItemStack.STRICT_CODEC.fieldOf("result").forGetter(ItemOutput::rawStack),
                 Codec.floatRange(0, 1).optionalFieldOf("chance", 1f).forGetter(ItemOutput::chance),
                 Codec.BOOL.optionalFieldOf("byproduct", false).forGetter(ItemOutput::byproduct)
         ).apply(i, ItemOutput::new));
+
+        public ItemStack stack() {
+            return OutputUnification.apply(rawStack);
+        }
     }
 
     /** 流体产出，带出料温度。 */

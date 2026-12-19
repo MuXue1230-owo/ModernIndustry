@@ -1,0 +1,82 @@
+{
+  "values": {
+    "mi:diesel": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:mod_loaded",
+          "modid": "createliquidfuel"
+        }
+      ],
+      "neoforge:value": {
+        "burnTime": 20,
+        "superHeat": true,
+        "amountConsumedPerTick": 1
+      }
+    },
+    "mi:fuel_oil": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:mod_loaded",
+          "modid": "createliquidfuel"
+        }
+      ],
+      "neoforge:value": {
+        "burnTime": 20,
+        "superHeat": true,
+        "amountConsumedPerTick": 1
+      }
+    },
+    "mi:naphtha": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:mod_loaded",
+          "modid": "createliquidfuel"
+        }
+      ],
+      "neoforge:value": {
+        "burnTime": 16,
+        "superHeat": true,
+        "amountConsumedPerTick": 1
+      }
+    },
+    "mi:natural_gas": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:mod_loaded",
+          "modid": "createliquidfuel"
+        }
+      ],
+      "neoforge:value": {
+        "burnTime": 12,
+        "superHeat": false,
+        "amountConsumedPerTick": 2
+      }
+    },
+    "mi:refinery_gas": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:mod_loaded",
+          "modid": "createliquidfuel"
+        }
+      ],
+      "neoforge:value": {
+        "burnTime": 10,
+        "superHeat": false,
+        "amountConsumedPerTick": 2
+      }
+    },
+    "mi:fuel_gas": {
+      "neoforge:conditions": [
+        {
+          "type": "neoforge:mod_loaded",
+          "modid": "createliquidfuel"
+        }
+      ],
+      "neoforge:value": {
+        "burnTime": 10,
+        "superHeat": false,
+        "amountConsumedPerTick": 2
+      }
+    }
+  }
+}

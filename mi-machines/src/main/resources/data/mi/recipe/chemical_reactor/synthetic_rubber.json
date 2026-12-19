@@ -12,7 +12,8 @@
   "fluid_inputs": [
     {
       "fluid": "mi:butadiene",
-      "amount": 500
+      "amount": 500,
+      "fluid_tag": "c:butadiene"
     }
   ],
   "item_outputs": [

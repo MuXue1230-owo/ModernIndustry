@@ -1,0 +1,1 @@
+io.github.muxue1230.mi.neoforge.compat.kubejs.MiKubeJsPlugin

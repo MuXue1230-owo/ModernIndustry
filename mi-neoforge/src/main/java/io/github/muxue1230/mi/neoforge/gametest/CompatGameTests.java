@@ -76,4 +76,81 @@ public final class CompatGameTests {
         check(h, CompatBalance.tierOf("create", n) == CompatBalance.Tier.NATIVE && n.equals(base), "原始数值应去掉两个包");
         h.succeed();
     }
+
+    /** G4 验收：有平衡内容的模组有真实平衡包，AE2 没有空壳平衡包也不出现在平衡适配器列表里。 */
+    @GameTest(template = TEMPLATE)
+    public static void balancePacksMatchRealContent(GameTestHelper h) {
+        check(h, CompatBalance.hasPack("create_balanced"), "create_balanced 应包含实际配方文件");
+        check(h, CompatBalance.hasPack("mekanism_balanced"), "mekanism_balanced 应包含实际配方文件");
+        check(h, CompatBalance.hasPack("immersiveengineering_balanced"), "immersiveengineering_balanced 应包含实际配方文件");
+        check(h, !CompatBalance.hasPack("ae2_balanced"), "ae2 不应存在空壳平衡包");
+        check(h, io.github.muxue1230.mi.neoforge.compat.MiCompat.balanceAdapters().stream()
+                .noneMatch(a -> a.modId().equals("ae2")), "ae2 不应出现在平衡适配器列表中");
+        h.succeed();
+    }
+
+    /** 阶段 1 / D3 + 非油气扩展验收：按当前已加载的兼容模组核对全部 10 种重名金属锭的主产物统一和隐藏列表。 */
+    @GameTest(template = TEMPLATE)
+    public static void unificationCoversAllOverlappingMetals(GameTestHelper h) {
+        boolean create = io.github.muxue1230.mi.neoforge.compat.MiCompat.active("create");
+        boolean mek = io.github.muxue1230.mi.neoforge.compat.MiCompat.active("mekanism");
+        boolean ie = io.github.muxue1230.mi.neoforge.compat.MiCompat.active("immersiveengineering");
+        boolean cm = io.github.muxue1230.mi.neoforge.compat.MiCompat.loaded("createmetallurgy");
+        boolean oritech = io.github.muxue1230.mi.neoforge.compat.MiCompat.loaded("oritech");
+        boolean ato = io.github.muxue1230.mi.neoforge.compat.MiCompat.loaded("alltheores");
+        boolean ftb = io.github.muxue1230.mi.neoforge.compat.MiCompat.loaded("ftbmaterials");
+
+        assertUnified(h, "mi:zinc_ingot", create ? "create:zinc_ingot" : ato ? "alltheores:zinc_ingot" : ftb ? "ftbmaterials:zinc_ingot" : "mi:zinc_ingot");
+        assertUnified(h, "mi:brass_ingot", create ? "create:brass_ingot" : ato ? "alltheores:brass_ingot" : ftb ? "ftbmaterials:brass_ingot" : "mi:brass_ingot");
+        assertUnified(h, "mi:steel_ingot", ie ? "immersiveengineering:ingot_steel" : mek ? "mekanism:ingot_steel" : cm ? "createmetallurgy:steel_ingot" : oritech ? "oritech:steel_ingot" : ato ? "alltheores:steel_ingot" : ftb ? "ftbmaterials:steel_ingot" : "mi:steel_ingot");
+        assertUnified(h, "mi:lead_ingot", mek ? "mekanism:ingot_lead" : ie ? "immersiveengineering:ingot_lead" : ato ? "alltheores:lead_ingot" : ftb ? "ftbmaterials:lead_ingot" : "mi:lead_ingot");
+        assertUnified(h, "mi:tin_ingot", mek ? "mekanism:ingot_tin" : ato ? "alltheores:tin_ingot" : ftb ? "ftbmaterials:tin_ingot" : "mi:tin_ingot");
+        assertUnified(h, "mi:bronze_ingot", mek ? "mekanism:ingot_bronze" : ato ? "alltheores:bronze_ingot" : ftb ? "ftbmaterials:bronze_ingot" : "mi:bronze_ingot");
+        assertUnified(h, "mi:aluminum_ingot", ie ? "immersiveengineering:ingot_aluminum" : ato ? "alltheores:aluminum_ingot" : ftb ? "ftbmaterials:aluminum_ingot" : "mi:aluminum_ingot");
+        assertUnified(h, "mi:nickel_ingot", ie ? "immersiveengineering:ingot_nickel" : oritech ? "oritech:nickel_ingot" : ato ? "alltheores:nickel_ingot" : ftb ? "ftbmaterials:nickel_ingot" : "mi:nickel_ingot");
+        assertUnified(h, "mi:platinum_ingot", oritech ? "oritech:platinum_ingot" : ato ? "alltheores:platinum_ingot" : ftb ? "ftbmaterials:platinum_ingot" : "mi:platinum_ingot");
+        assertUnified(h, "mi:tungsten_ingot", cm ? "createmetallurgy:tungsten_ingot" : ftb ? "ftbmaterials:tungsten_ingot" : "mi:tungsten_ingot");
+        h.succeed();
+    }
+
+    private static void assertUnified(GameTestHelper h, String srcId, String expectedId) {
+        var src = net.minecraft.core.registries.BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.parse(srcId));
+        var actual = io.github.muxue1230.mi.process.OutputUnification.targetOf(src);
+        var actualId = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(actual).toString();
+        check(h, actualId.equals(expectedId), srcId + " 应统一到 " + expectedId + "，实际 " + actualId);
+        boolean shouldHide = !srcId.equals(expectedId);
+        check(h, io.github.muxue1230.mi.process.OutputUnification.replaced(src) == shouldHide,
+                srcId + " replaced 应为 " + shouldHide);
+        boolean inHidden = io.github.muxue1230.mi.process.OutputUnification.hiddenItems().stream().anyMatch(s -> s.is(src));
+        check(h, inHidden == shouldHide, srcId + " hiddenItems 状态应为 " + shouldHide);
+    }
+
+    /** 阶段 1 / D4 验收：原版活塞推不动多方块外壳、端口和控制器（PushReaction.BLOCK + 标签）。 */
+    @GameTest(template = TEMPLATE, timeoutTicks = 40)
+    public static void pistonCannotMoveMultiblockMembers(GameTestHelper h) {
+        var level = h.getLevel();
+        var memberTag = net.minecraft.tags.TagKey.create(net.minecraft.core.registries.Registries.BLOCK, MiConstants.id("multiblock_members"));
+        var nonMovableTag = net.minecraft.tags.TagKey.create(net.minecraft.core.registries.Registries.BLOCK,
+                net.minecraft.resources.ResourceLocation.parse("create:non_movable"));
+        var casing = io.github.muxue1230.mi.machines.MiBlocks.MACHINE_CASING.get();
+        var port = io.github.muxue1230.mi.logistics.MiLogistics.ITEM_INPUT_PORT.get();
+        var ctrl = io.github.muxue1230.mi.machines.MiBlocks.BLAST_FURNACE_CONTROLLER.get();
+        for (var b : List.of(casing, port, ctrl)) {
+            check(h, b.defaultBlockState().getPistonPushReaction() == net.minecraft.world.level.material.PushReaction.BLOCK,
+                    b + " 推动反应应为 BLOCK");
+            check(h, b.defaultBlockState().is(memberTag), b + " 应挂 #mi:multiblock_members");
+            check(h, b.defaultBlockState().is(nonMovableTag), b + " 应挂 #create:non_movable");
+        }
+        BlockPos pistonPos = h.absolutePos(new BlockPos(1, 1, 2));
+        BlockPos targetPos = pistonPos.east();
+        put(h, targetPos, casing.defaultBlockState());
+        put(h, pistonPos, net.minecraft.world.level.block.Blocks.PISTON.defaultBlockState()
+                .setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.FACING, net.minecraft.core.Direction.EAST));
+        put(h, pistonPos.west(), net.minecraft.world.level.block.Blocks.REDSTONE_BLOCK.defaultBlockState());
+        h.runAfterDelay(10, () -> {
+            check(h, level.getBlockState(targetPos).is(casing), "原版活塞不应推动外壳方块");
+            check(h, level.getBlockState(targetPos.east()).isAir(), "外壳后方应保持空气");
+            h.succeed();
+        });
+    }
 }

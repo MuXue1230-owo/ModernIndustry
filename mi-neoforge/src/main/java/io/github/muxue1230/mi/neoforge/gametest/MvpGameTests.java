@@ -133,7 +133,8 @@ public final class MvpGameTests {
         in.setItem(1, new ItemStack(Items.COAL, 1));
         acid.tank().fill(new TemperedFluid(MiFluids.SULFURIC_ACID.get(), 100, Temperature.ofCelsius(25)), false);
         h.succeedWhen(() -> {
-            check(h, out.count(s -> s.is(part("zinc", "ingot"))) == 1, "应电积出 1 个锌锭，状态 " + reason(be));
+            check(h, out.count(s -> s.is(io.github.muxue1230.mi.process.OutputUnification.targetOf(part("zinc", "ingot")))) == 1,
+                    "应电积出 1 个锌锭，状态 " + reason(be));
             check(h, gas.tank().fluid() == MiFluids.SULFUR_DIOXIDE.get() && gas.tank().amount() == 500, "应排出 500 mB 二氧化硫");
         });
     }
@@ -1020,7 +1021,8 @@ public final class MvpGameTests {
         fs.itemIn().setItem(0, new ItemStack(MiItems.CRUSHED_COPPER_ORE.get(), 3));
         fs.itemIn().setItem(1, new ItemStack(MiItems.CRUSHED_TIN_ORE.get(), 1));
         fs.itemIn().setItem(2, new ItemStack(Items.COAL, 8));
-        h.succeedWhen(() -> check(h, fs.itemOut().count(s -> s.is(part("bronze", "ingot"))) == 4, "应熔出 4 青铜锭，状态 " + reason(be)));
+        h.succeedWhen(() -> check(h, fs.itemOut().count(s -> s.is(io.github.muxue1230.mi.process.OutputUnification.targetOf(part("bronze", "ingot")))) == 4,
+                "应熔出 4 青铜锭，状态 " + reason(be)));
     }
 
     /** 热处理炉：刀具淬火回火后带 mi:heat_treatment，换上后寿命 ×1.5。 */
@@ -1150,11 +1152,15 @@ public final class MvpGameTests {
                 new ItemStack(Items.DIAMOND_PICKAXE));
         check(h, drops.size() == 1 && drops.getFirst().is(MiItems.SPERRYLITE.get()), "砷铂矿石应掉砷铂矿，实际 " + drops);
 
-        // 挖掘等级
+        // 挖掘等级（AllTheOres 会把 #c:ores/sulfur 全局写入 minecraft:needs_iron_tool）
         java.util.function.BiFunction<net.minecraft.world.item.Item, net.minecraft.world.level.block.Block, Boolean> can =
                 (tool, b) -> new ItemStack(tool).isCorrectToolForDrops(b.defaultBlockState());
         check(h, can.apply(Items.STONE_PICKAXE, MiBlocks.SPHALERITE_ORE.get()), "闪锌矿石镐可挖");
-        check(h, can.apply(Items.STONE_PICKAXE, MiBlocks.NATIVE_SULFUR_ORE.get()), "下界硫矿石镐可挖");
+        if (io.github.muxue1230.mi.neoforge.compat.MiCompat.loaded("alltheores")) {
+            check(h, can.apply(Items.IRON_PICKAXE, MiBlocks.NATIVE_SULFUR_ORE.get()), "装 AllTheOres 时下界硫矿铁镐可挖");
+        } else {
+            check(h, can.apply(Items.STONE_PICKAXE, MiBlocks.NATIVE_SULFUR_ORE.get()), "下界硫矿石镐可挖");
+        }
         check(h, !can.apply(Items.STONE_PICKAXE, MiBlocks.MAGNETITE_ORE.get()) && can.apply(Items.IRON_PICKAXE, MiBlocks.MAGNETITE_ORE.get()),
                 "磁铁矿要铁镐");
         check(h, !can.apply(Items.STONE_PICKAXE, MiBlocks.DEEPSLATE_SPHALERITE_ORE.get())

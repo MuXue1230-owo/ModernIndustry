@@ -861,7 +861,7 @@ for l, props in LIQ4.items():
 # 高温合金（镍基）：镍 + 铬铁 + 铝 → 电弧炉；精密铸造：钢水换成高温合金熔体浇陶瓷型壳出透平叶片
 recipe("electric_arc_furnace", "superalloy", [("mi:nickel_ingot", 6), ("mi:ferrochrome", 2), ("mi:aluminum_ingot", 1)], [],
        [("mi:slag", 1, 1, True)], [("mi:molten_superalloy", 1296, 1450)], duration=800, energy=("electric", 600000))
-recipe("electric_arc_furnace", "superalloy_scrap", [("mi:superalloy_scrap", 9)], [], [("mi:slag", 1, 1, True)],
+recipe("electric_arc_furnace", "superalloy_scrap", [("mi:superalloy_scrap", 9)], [], [],
        [("mi:molten_superalloy", 1296, 1450)], duration=800, energy=("electric", 600000), priority=-2)
 structure("precision_casting", {
     "kind": "fixed", "controller": "mi:precision_casting_controller",

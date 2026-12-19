@@ -71,10 +71,10 @@ public final class CompatBalance {
         return out;
     }
 
-    /** 注册内置的平衡包与自定义标记包（对方模组装了才有）。MI 平衡包默认启用：新世界默认 MI 平衡。 */
+    /** 注册内置的平衡包与自定义标记包（对方模组装了且确有平衡内容才有）。MI 平衡包默认启用：新世界默认 MI 平衡。 */
     public static void onAddPackFinders(AddPackFindersEvent event) {
         if (event.getPackType() != PackType.SERVER_DATA) return;
-        for (MiCompat.Adapter a : MiCompat.activeAdapters()) {
+        for (MiCompat.Adapter a : MiCompat.balanceAdapters()) {
             if (!hasPack(a.modId() + "_balanced")) continue;
             String name = a.displayName();
             event.addPackFinders(ResourceLocation.fromNamespaceAndPath(MiConstants.MOD_ID, "compat/" + a.modId() + "_balanced"),
@@ -82,11 +82,25 @@ public final class CompatBalance {
             event.addPackFinders(ResourceLocation.fromNamespaceAndPath(MiConstants.MOD_ID, "compat/" + a.modId() + "_custom"),
                     PackType.SERVER_DATA, Component.translatable("mi.compat.pack.custom", name), PackSource.FEATURE, false, Pack.Position.TOP);
         }
+        // 条件数据映射包：仅在安装了 Create: Liquid Fuel 时挂载，避免未装时 NeoForge DataMapLoader 报未知 DataMap 警告
+        if (ModList.get().isLoaded("createliquidfuel") && hasPack("createliquidfuel_data")) {
+            event.addPackFinders(ResourceLocation.fromNamespaceAndPath(MiConstants.MOD_ID, "compat/createliquidfuel_data"),
+                    PackType.SERVER_DATA, Component.literal("MI Create: Liquid Fuel"), PackSource.BUILT_IN, true, Pack.Position.TOP);
+        }
     }
 
-    private static boolean hasPack(String name) {
+    public static boolean hasPack(String name) {
         var file = ModList.get().getModFileById(MiConstants.MOD_ID);
-        return file != null && Files.exists(file.getFile().findResource("compat", name, "pack.mcmeta"));
+        if (file == null) return false;
+        Path root = file.getFile().findResource("compat", name);
+        if (!Files.exists(root.resolve("pack.mcmeta"))) return false;
+        Path dataDir = root.resolve("data");
+        if (!Files.isDirectory(dataDir)) return false;
+        try (Stream<Path> walk = Files.walk(dataDir)) {
+            return walk.anyMatch(Files::isRegularFile);
+        } catch (IOException e) {
+            return false;
+        }
     }
 
     /**
@@ -97,7 +111,7 @@ public final class CompatBalance {
         Collection<String> selected = repo.getSelectedIds();
         List<String> added = new ArrayList<>();
         Path packs = server.getWorldPath(LevelResource.DATAPACK_DIR);
-        for (MiCompat.Adapter a : MiCompat.activeAdapters()) {
+        for (MiCompat.Adapter a : MiCompat.balanceAdapters()) {
             if (tierOf(a.modId(), selected) != Tier.CUSTOM) continue;
             Path target = packs.resolve(customFolder(a.modId()));
             if (Files.exists(target)) continue;

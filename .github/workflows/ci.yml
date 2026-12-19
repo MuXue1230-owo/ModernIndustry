@@ -25,7 +25,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        module: [mi-plc, mi-core, mi-material, mi-multiblock, mi-process, mi-energy, mi-logistics, mi-machines]
+        module: [mi-plc, mi-core, mi-material, mi-multiblock, mi-process, mi-energy, mi-logistics, mi-machines, mi-neoforge]
     steps:
       # 本仓库是 SHA-256 对象格式，actions/checkout 只建 SHA-1 仓库、取不到提交，所以手动浅取。
       - name: Checkout (SHA-256)
@@ -103,8 +103,31 @@ jobs:
         run: python tools/model_check.py
 
   gametest:
+    name: gametest (${{ matrix.combo }})
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - combo: mi-only
+            args: ""
+            min_runs: 0
+          - combo: create
+            args: "-Pwith_create"
+            min_runs: 7
+          - combo: mekanism
+            args: "-Pwith_mekanism"
+            min_runs: 4
+          - combo: ie
+            args: "-Pwith_ie"
+            min_runs: 2
+          - combo: ae2
+            args: "-Pwith_ae2"
+            min_runs: 2
+          - combo: all-compat
+            args: "-Pwith_compat"
+            min_runs: 15
     steps:
       # 本仓库是 SHA-256 对象格式，actions/checkout 只建 SHA-1 仓库、取不到提交，所以手动浅取。
       - name: Checkout (SHA-256)
@@ -123,16 +146,19 @@ jobs:
           java-version: '21'
       - uses: gradle/actions/setup-gradle@v5
       - run: chmod +x gradlew
-      - name: GameTest server
+      - name: GameTest server (${{ matrix.combo }})
         run: |
           set -o pipefail
-          ./gradlew :mi-neoforge:runGameTestServer --no-daemon --console=plain 2>&1 | tee gametest.log
+          ./gradlew :mi-neoforge:runGameTestServer --no-daemon --console=plain ${{ matrix.args }} 2>&1 | tee gametest.log
           grep -E "All [0-9]+ required tests passed" gametest.log
+          RAN=$(grep -c '\[MI-COMPAT-RUN\]' gametest.log || true)
+          echo "Compat tests executed: $RAN (min ${{ matrix.min_runs }})"
+          test "$RAN" -ge "${{ matrix.min_runs }}"
       - name: GameTest log
         if: failure()
         uses: actions/upload-artifact@v5
         with:
-          name: gametest-log
+          name: gametest-log-${{ matrix.combo }}
           path: gametest.log
 
   build:
@@ -154,6 +180,9 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
       - uses: gradle/actions/setup-gradle@v5
       - run: chmod +x gradlew
       - name: Build mod jar
@@ -162,11 +191,24 @@ jobs:
         run: |
           ls -l mi-neoforge/build/libs/
           sha256sum mi-neoforge/build/libs/*.jar
-      # 发布 jar 不含 gametest 等只在开发环境的类；检查 jar 里的类没有引用 jar 外的本模组类（issue #4）
+      # 发布 jar 不含 gametest 等只在开发环境的类；检查 jar 里的类没有引用 jar 外的本模组类（issue #4）且无第三方类泄漏
       - name: Jar link check
         env:
           PYTHONIOENCODING: utf-8
         run: python3 tools/jar_link_check.py mi-neoforge/build/libs/modern-industry-neoforge-*.jar
+      - name: Arbitrage check (balanced + per-mod native)
+        env:
+          PYTHONIOENCODING: utf-8
+        run: |
+          pip install -q numpy scipy
+          python3 tools/arbitrage_check.py --mods create mekanism immersiveengineering ae2 --tier balanced
+          for m in create mekanism immersiveengineering ae2; do
+            python3 tools/arbitrage_check.py --mods "$m" --tier native
+          done
+      - name: Balance pack override ID check
+        env:
+          PYTHONIOENCODING: utf-8
+        run: python3 tools/compat_balance_check.py
       - uses: actions/upload-artifact@v5
         with:
           name: mi-neoforge-jar

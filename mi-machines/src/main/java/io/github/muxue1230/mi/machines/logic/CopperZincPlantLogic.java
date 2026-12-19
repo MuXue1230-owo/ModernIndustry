@@ -134,18 +134,31 @@ public final class CopperZincPlantLogic implements StructureLogic, io.github.mux
     }
 
     private long countFluid(ProcessRecipe.FluidInput in, PortSet ports) {
-        long own = in.acceptsPurity(TemperedFluid.DEFAULT_PURITY) ? tanks.getOrDefault(in.fluid(), 0L) : 0;
+        long own = 0;
+        if (in.acceptsPurity(TemperedFluid.DEFAULT_PURITY)) {
+            for (var e : tanks.entrySet()) {
+                if (in.matches(e.getKey())) own += e.getValue();
+            }
+        }
         return own + ports.countFluid(in);
     }
 
     private void takeFluid(ProcessRecipe.FluidInput in, PortSet ports) {
-        long have = in.acceptsPurity(TemperedFluid.DEFAULT_PURITY) ? tanks.getOrDefault(in.fluid(), 0L) : 0;
-        long take = Math.min(have, in.amount());
-        if (take > 0) {
-            if (have == take) tanks.remove(in.fluid());
-            else tanks.put(in.fluid(), have - take);
+        long left = in.amount();
+        if (in.acceptsPurity(TemperedFluid.DEFAULT_PURITY)) {
+            for (Fluid f : List.copyOf(tanks.keySet())) {
+                if (left <= 0) break;
+                if (!in.matches(f)) continue;
+                long have = tanks.getOrDefault(f, 0L);
+                long take = Math.min(have, left);
+                if (take > 0) {
+                    if (have == take) tanks.remove(f);
+                    else tanks.put(f, have - take);
+                    left -= take;
+                }
+            }
         }
-        if (in.amount() > take) ports.extractFluid(in, in.amount() - take);
+        if (left > 0) ports.extractFluid(in, left);
     }
 
     private boolean available(ProcessRecipe r, PortSet ports) {

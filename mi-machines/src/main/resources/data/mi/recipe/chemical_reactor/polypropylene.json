@@ -12,7 +12,8 @@
   "fluid_inputs": [
     {
       "fluid": "mi:propylene",
-      "amount": 1000
+      "amount": 1000,
+      "fluid_tag": "c:propylene"
     }
   ],
   "item_outputs": [

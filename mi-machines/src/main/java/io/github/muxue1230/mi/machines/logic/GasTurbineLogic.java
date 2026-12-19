@@ -42,8 +42,10 @@ public final class GasTurbineLogic implements StructureLogic, io.github.muxue123
     private static final int SWAP_SECONDS = 120;
     private final MaintenanceSession maint = new MaintenanceSession();
     public static final ResourceLocation TYPE = MiConstants.id("gas_turbine");
-    /** 燃料每 mB 的热值 J。 */
+    /** 燃料每 mB 的热值 J（按精确流体 ID）。 */
     public static final Map<ResourceLocation, Long> FUELS = new LinkedHashMap<>();
+    /** 燃料每 mB 的热值 J（按 c: 流体标签，兼容沉浸原油、Create 柴油发电机、TFMG、气动工艺等衍生模组）。 */
+    public static final Map<net.minecraft.tags.TagKey<Fluid>, Long> FUEL_TAGS = new LinkedHashMap<>();
 
     static {
         FUELS.put(MiConstants.id("natural_gas"), 8_000L);
@@ -52,6 +54,24 @@ public final class GasTurbineLogic implements StructureLogic, io.github.muxue123
         FUELS.put(MiConstants.id("hydrogen"), 3_000L);
         FUELS.put(MiConstants.id("diesel"), 40_000L);
         FUELS.put(MiConstants.id("fuel_oil"), 40_000L);
+
+        FUEL_TAGS.put(fluidTag("c:gasoline"), 42_000L);
+        FUEL_TAGS.put(fluidTag("c:diesel_sulfur"), 36_000L);
+        FUEL_TAGS.put(fluidTag("c:diesel"), 40_000L);
+        FUEL_TAGS.put(fluidTag("c:kerosene"), 40_000L);
+        FUEL_TAGS.put(fluidTag("c:fuel_oil"), 40_000L);
+        FUEL_TAGS.put(fluidTag("c:biodiesel"), 36_000L);
+        FUEL_TAGS.put(fluidTag("c:biofuel"), 32_000L);
+        FUEL_TAGS.put(fluidTag("c:lpg"), 24_000L);
+        FUEL_TAGS.put(fluidTag("c:natural_gas"), 8_000L);
+        FUEL_TAGS.put(fluidTag("c:petroleum_gas"), 6_000L);
+        FUEL_TAGS.put(fluidTag("c:refinery_gas"), 4_000L);
+        FUEL_TAGS.put(fluidTag("c:fuel_gas"), 4_000L);
+        FUEL_TAGS.put(fluidTag("c:fuels/hydrogen"), 3_000L);
+    }
+
+    private static net.minecraft.tags.TagKey<Fluid> fluidTag(String id) {
+        return net.minecraft.tags.TagKey.create(net.minecraft.core.registries.Registries.FLUID, ResourceLocation.parse(id));
     }
 
     private final long heatPerSegment;
@@ -128,9 +148,20 @@ public final class GasTurbineLogic implements StructureLogic, io.github.muxue123
         return List.of(blades, sync.generator());
     }
 
+    /** 查询某流体在燃气轮机里的热值（J/mB），优先精确表、其次 c: 流体标签。 */
+    public static long heatValueFor(Fluid f) {
+        return heatValue(f);
+    }
+
     private static long heatValue(Fluid f) {
+        if (f == null || f == net.minecraft.world.level.material.Fluids.EMPTY) return 0;
         Long v = FUELS.get(BuiltInRegistries.FLUID.getKey(f));
-        return v == null ? 0 : v;
+        if (v != null) return v;
+        var holder = f.builtInRegistryHolder();
+        for (var e : FUEL_TAGS.entrySet()) {
+            if (holder.is(e.getKey())) return e.getValue();
+        }
+        return 0;
     }
 
     @Override

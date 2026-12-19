@@ -27,7 +27,7 @@ public class PortBlock extends Block implements EntityBlock, io.github.muxue1230
 
     public PortBlock(Properties properties, PortType type, PortRole role,
                      BiFunction<BlockPos, BlockState, ? extends PortBlockEntity> factory) {
-        super(properties);
+        super(properties.pushReaction(net.minecraft.world.level.material.PushReaction.BLOCK));
         this.type = type;
         this.role = role;
         this.factory = factory;

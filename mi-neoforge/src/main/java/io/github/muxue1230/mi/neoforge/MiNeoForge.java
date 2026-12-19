@@ -55,6 +55,7 @@ public final class MiNeoForge {
         });
 
         PlatformEvents events = MiPlatform.get().events();
+        io.github.muxue1230.mi.neoforge.compat.UnificationLoader.registerNetwork();
         modBus.addListener(FMLCommonSetupEvent.class, e -> e.enqueueWork(() -> {
             io.github.muxue1230.mi.neoforge.compat.MiCompat.unifyOutputs();
             events.fireCommonSetup();
@@ -76,7 +77,12 @@ public final class MiNeoForge {
         bus.addListener(net.neoforged.neoforge.event.RegisterCommandsEvent.class, e -> MiCommands.register(e.getDispatcher()));
         bus.addListener(ServerStartedEvent.class, e -> events.fireServerStarted(e.getServer()));
         bus.addListener(ServerStoppedEvent.class, e -> events.fireServerStopped(e.getServer()));
-        bus.addListener(AddReloadListenerEvent.class, e -> events.serverReloadListeners().values().forEach(e::addListener));
+        bus.addListener(AddReloadListenerEvent.class, e -> {
+            events.serverReloadListeners().values().forEach(e::addListener);
+            io.github.muxue1230.mi.neoforge.compat.UnificationLoader.onAddReloadListener(e);
+        });
+        bus.addListener(net.neoforged.neoforge.event.OnDatapackSyncEvent.class,
+                io.github.muxue1230.mi.neoforge.compat.UnificationLoader::onDatapackSync);
         bus.addListener(net.neoforged.neoforge.event.village.VillagerTradesEvent.class, MiTrades::onTrades);
 
         bus.addListener(net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.RightClickBlock.class, MemberInteraction::onRightClick);

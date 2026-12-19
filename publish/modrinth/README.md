@@ -1,4 +1,4 @@
-# Modrinth 发布材料 · 现代工业 0.3.1
+# Modrinth 发布材料 · 现代工业 0.4.0
 
 | 文件 | 用途 |
 |---|---|
@@ -9,7 +9,7 @@
 | `description.zh.md` | 正文中文版；想中英双语就把它接在英文版后面 |
 | `version-changelog.md` | 版本页的 Changelog |
 | `gallery/` | 画廊截图，标题和说明见下表 |
-| jar | GitHub Release v0.3.1 的 `modern-industry-neoforge-0.3.1.jar` |
+| jar | GitHub Release v0.4.0 的 `modern-industry-neoforge-0.4.0.jar` |
 
 ## 项目设置
 
@@ -24,11 +24,11 @@
 
 ## 版本设置
 
-- **版本号**：`0.3.1`，名称 `0.3.1`，渠道 **Release**（想先小范围试玩可以选 Beta）
+- **版本号**：`0.4.0`，名称 `0.4.0`，渠道 **Release**（想先小范围试玩可以选 Beta）
 - **加载器**：NeoForge
 - **游戏版本**：1.21.1
-- **依赖**（全部 Optional）：JEI、Jade、Patchouli、Ponder、Create、Mekanism、Immersive Engineering、Applied Energistics 2
-- **文件**：`modern-industry-neoforge-0.3.1.jar`（主文件）
+- **依赖**（全部 Optional）：JEI、EMI、Jade、Patchouli、KubeJS、Create、Mekanism、Immersive Engineering、Applied Energistics 2、Refined Storage（注：Ponder 1.21.1 已随 Create 内置，Modrinth 上无 Create 团队官方独立 Ponder 项目，勿挂第三方 `the-ponderer`）
+- **文件**：`modern-industry-neoforge-0.4.0.jar`（主文件）
 
 ## 画廊
 

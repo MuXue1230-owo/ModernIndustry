@@ -4,7 +4,8 @@
   "fluid_inputs": [
     {
       "fluid": "mi:naphtha",
-      "amount": 1000
+      "amount": 1000,
+      "fluid_tag": "c:naphtha"
     },
     {
       "fluid": "mi:low_pressure_steam",

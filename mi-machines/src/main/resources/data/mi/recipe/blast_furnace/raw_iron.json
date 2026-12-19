@@ -11,7 +11,7 @@
     },
     {
       "ingredient": {
-        "item": "mi:coke"
+        "tag": "c:coal_coke"
       },
       "count": 4
     },

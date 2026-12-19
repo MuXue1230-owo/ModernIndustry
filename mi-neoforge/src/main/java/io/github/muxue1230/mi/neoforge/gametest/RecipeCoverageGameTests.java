@@ -59,6 +59,9 @@ public final class RecipeCoverageGameTests {
             if (path.equals("off_spec_alloy")) continue;
             // 废旧易损钢件由换件产出（见 MaintenanceGameTests，可进电弧炉回炉）
             if (path.startsWith("worn_")) continue;
+            // 产物统一：MI 物品被替代成外部模组同种物品后，改为校验替代目标物品有配方产出
+            if (io.github.muxue1230.mi.process.OutputUnification.replaced(item)
+                    && items.contains(io.github.muxue1230.mi.process.OutputUnification.apply(new ItemStack(item)).getItem())) continue;
             missing.add(path);
         }
         return missing;

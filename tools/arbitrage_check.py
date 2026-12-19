@@ -33,6 +33,14 @@ JARS = {
     "mekanism": "modules-2/files-2.1/mekanism/Mekanism/*/*/Mekanism-*.jar",
     "immersiveengineering": "modules-2/files-2.1/blusunrize.immersiveengineering/ImmersiveEngineering/*/*/ImmersiveEngineering-*.jar",
     "ae2": "modules-2/files-2.1/maven.modrinth/ae2/*/*/ae2-*.jar",
+    "immersivepetroleum": "modules-2/files-2.1/maven.modrinth/immersivepetroleum/*/*/immersivepetroleum-*.jar",
+    "createdieselgenerators": "modules-2/files-2.1/maven.modrinth/create-diesel-generators/*/*/create-diesel-generators-*.jar",
+    "tfmg": "modules-2/files-2.1/maven.modrinth/create-tfmg/*/*/create-tfmg-*.jar",
+    "pneumaticcraft": "modules-2/files-2.1/maven.modrinth/pneumaticcraft-repressurized/*/*/pneumaticcraft-repressurized-*.jar",
+    "createmetallurgy": "modules-2/files-2.1/maven.modrinth/create-metallurgy/*/*/create-metallurgy-*.jar",
+    "enderio": "modules-2/files-2.1/maven.modrinth/enderio/*/*/enderio-*.jar",
+    "industrialforegoing": "modules-2/files-2.1/maven.modrinth/industrial-foregoing/*/*/industrial-foregoing-*.jar",
+    "oritech": "modules-2/files-2.1/maven.modrinth/oritech/*/*/oritech-*.jar",
 }
 RECIPE = re.compile(r"^data/([^/]+)/recipes?/(.+)\.json$")
 TAG = re.compile(r"^data/([^/]+)/tags/(items?|fluids?)/(.+)\.json$")
@@ -61,7 +69,7 @@ class Source:
 def find_jar(mod):
     hits = sorted(p for p in glob.glob(os.path.join(GRADLE, JARS[mod])) if "sources" not in p and "-api" not in p)
     if not hits:
-        sys.exit(f"找不到 {mod} 的 jar；先用 -Pwith_compat 跑一次开发环境让 Gradle 下载")
+        sys.exit(f"找不到 {mod} 的 jar；先用 -Pwith_compat / -Pwith_oil_compat 跑一次开发环境让 Gradle 下载")
     return hits[-1]
 
 
@@ -98,14 +106,24 @@ def load(sources, loaded):
     return recipes, tags
 
 
+def _cond_ok(c, loaded):
+    t = c.get("type", "")
+    if t == "neoforge:mod_loaded":
+        return c.get("modid") in loaded
+    if t == "neoforge:not":
+        return not _cond_ok(c.get("value", {}), loaded)
+    if t == "neoforge:or":
+        return any(_cond_ok(v, loaded) for v in c.get("values", []))
+    if t == "neoforge:and":
+        return all(_cond_ok(v, loaded) for v in c.get("values", []))
+    if t == "neoforge:false":
+        return False
+    return True
+
+
 def conditions_ok(data, loaded):
     for c in data.get("neoforge:conditions", []) if isinstance(data, dict) else []:
-        t = c.get("type", "")
-        if t == "neoforge:mod_loaded" and c.get("modid") not in loaded:
-            return False
-        if t == "neoforge:not" and c.get("value", {}).get("type") == "neoforge:mod_loaded" and c["value"].get("modid") in loaded:
-            return False
-        if t == "neoforge:false":
+        if not _cond_ok(c, loaded):
             return False
     return True
 
@@ -129,7 +147,11 @@ def stack(obj, default_count=1.0):
         return [(k, v * chance) for k, v in stack(obj["result"], default_count)]
     if "output" in obj and isinstance(obj["output"], dict):  # 沉浸工程的概率副产 {chance, output}
         return [(k, v * chance) for k, v in stack(obj["output"], default_count)]
-    if "fluid" in obj or ("tag" in obj and "amount" in obj and "count" not in obj and obj.get("type", "").find("fluid") >= 0):
+    if "item" in obj and isinstance(obj["item"], dict):  # Ender IO SAG / Create: Metallurgy 铸造 {chance?, item: {id, count}}
+        return [(k, v * chance) for k, v in stack(obj["item"], default_count)]
+    if "fluid_tag" in obj:
+        return [(f"#fluid:{obj['fluid_tag']}", obj.get("amount", 1000) / FLUID_UNIT * chance)]
+    if "fluid" in obj or ("tag" in obj and "amount" in obj and "count" not in obj):
         amount = obj.get("amount", 1000) / FLUID_UNIT
         if "fluid" in obj:
             return [(f"fluid:{obj['fluid']}", amount * chance)]
@@ -144,8 +166,6 @@ def stack(obj, default_count=1.0):
             return [(f"item:{obj[key]}", count * chance)]
     if "tag" in obj:
         return [(f"#item:{obj['tag']}", count * chance)]
-    if "fluid_tag" in obj:
-        return [(f"#fluid:{obj['fluid_tag']}", obj.get("amount", 1000) / FLUID_UNIT * chance)]
     return []
 
 
@@ -154,9 +174,20 @@ IN_KEYS = ("ingredients", "ingredient", "item_inputs", "fluid_inputs", "input", 
            "left_chemical_input", "right_chemical_input", "base", "addition", "template", "input0", "input1")
 OUT_KEYS = ("result", "results", "item_outputs", "fluid_outputs", "output", "outputs", "itemOutput", "fluidOutput",
             "item_output", "chemical_output", "fluid_output", "main_output", "secondary_output",
-            "mainOutput", "secondaryOutput", "secondary", "slag", "secondaries")
-# 种植类：种子 / 树苗不消耗，相当于农场，本来就是可再生来源，不算循环
-SKIP_TYPES = ("immersiveengineering:cloche", "immersiveengineering:fertilizer", "minecraft:crafting_special", "minecraft:crafting_decorated_pot", "minecraft:smithing_trim")
+            "mainOutput", "secondaryOutput", "secondary", "slag", "secondaries", "byproducts")
+# 种植/开采/刷石/生物熔炼类：可再生来源而非材料转换，不算循环
+SKIP_TYPES = (
+    "immersiveengineering:cloche",
+    "immersiveengineering:fertilizer",
+    "industrialforegoing:laser_drill_ore",
+    "industrialforegoing:laser_drill_fluid",
+    "industrialforegoing:fluid_extractor",
+    "industrialforegoing:stonework_generate",
+    "createmetallurgy:entity_melting",
+    "minecraft:crafting_special",
+    "minecraft:crafting_decorated_pot",
+    "minecraft:smithing_trim",
+)
 
 
 def parse(rid, data):
@@ -187,6 +218,10 @@ def parse(rid, data):
             for item in (val if isinstance(val, list) else [val]):
                 for k, v in stack(item):
                     outs[k] += v * scale
+    # Create: Metallurgy 铸造模具不消耗（催化剂），去掉模具输入以校验真实金属守恒
+    if t == "createmetallurgy:casting_in_table":
+        for k in [x for x in ins if x.startswith("item:createmetallurgy:graphite_") and x.endswith("_mold")]:
+            ins.pop(k, None)
     # 不消耗的东西：Create 的手持物品、催化剂之类
     if t.endswith("sequenced_assembly"):
         outs = defaultdict(float)
@@ -238,10 +273,19 @@ def expand_tags(tags):
     return {t: members(t) for t in tags}
 
 
-# 适配器里的等价互换（双向 1:1）：Mekanism 化学品 ↔ 现代工业流体（同 MekanismCompat.CHEMICALS）
-EQUIV = {"mekanism": [("mekanism:hydrogen", "mi:hydrogen"), ("mekanism:chlorine", "mi:chlorine"),
-                      ("mekanism:sulfur_dioxide", "mi:sulfur_dioxide"), ("mekanism:sulfuric_acid", "mi:sulfuric_acid"),
-                      ("mekanism:ethene", "mi:ethylene"), ("mekanism:brine", "mi:brine"), ("mekanism:steam", "mi:low_pressure_steam")]}
+def load_mekanism_equiv():
+    path = os.path.join(ROOT, "mi-neoforge/src/main/resources/data/mi/compat/mekanism_chemicals.json")
+    if os.path.isfile(path):
+        with open(path, encoding="utf-8") as f:
+            raw = json.load(f)
+        return [(k, v) for k, v in raw.items() if not k.startswith("_") and isinstance(v, str) and v]
+    return [("mekanism:hydrogen", "mi:hydrogen"), ("mekanism:chlorine", "mi:chlorine"),
+            ("mekanism:sulfur_dioxide", "mi:sulfur_dioxide"), ("mekanism:sulfuric_acid", "mi:sulfuric_acid"),
+            ("mekanism:ethene", "mi:ethylene"), ("mekanism:brine", "mi:brine"), ("mekanism:steam", "mi:low_pressure_steam")]
+
+
+# 适配器里的等价互换（双向 1:1）：Mekanism 化学品 ↔ 现代工业流体（直接读取 data/mi/compat/mekanism_chemicals.json）
+EQUIV = {"mekanism": load_mekanism_equiv()}
 
 
 def check(recipes, tags, mods=()):

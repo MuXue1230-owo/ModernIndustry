@@ -1,0 +1,19 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "mekanism"
+    }
+  ],
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "mi:bronze_ingot"
+    }
+  ],
+  "result": {
+    "id": "mekanism:ingot_bronze",
+    "count": 1
+  }
+}

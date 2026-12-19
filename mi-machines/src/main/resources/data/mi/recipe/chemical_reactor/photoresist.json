@@ -4,7 +4,8 @@
   "fluid_inputs": [
     {
       "fluid": "mi:naphtha",
-      "amount": 500
+      "amount": 500,
+      "fluid_tag": "c:naphtha"
     },
     {
       "fluid": "mi:sulfuric_acid",

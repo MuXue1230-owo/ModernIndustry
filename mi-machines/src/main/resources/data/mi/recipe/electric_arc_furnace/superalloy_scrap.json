@@ -10,15 +10,6 @@
       "count": 9
     }
   ],
-  "item_outputs": [
-    {
-      "result": {
-        "id": "mi:slag",
-        "count": 1
-      },
-      "byproduct": true
-    }
-  ],
   "fluid_outputs": [
     {
       "fluid": "mi:molten_superalloy",

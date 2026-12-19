@@ -1,0 +1,32 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "enderio"
+    }
+  ],
+  "type": "mi:process",
+  "process": "mi:jaw_crusher",
+  "item_inputs": [
+    {
+      "ingredient": {
+        "item": "enderio:powdered_quartz"
+      },
+      "count": 1
+    }
+  ],
+  "item_outputs": [
+    {
+      "result": {
+        "id": "mi:quartz_sand",
+        "count": 1
+      },
+      "byproduct": false
+    }
+  ],
+  "duration": 40,
+  "energy": {
+    "medium": "mi:mechanical",
+    "power": 2500
+  }
+}

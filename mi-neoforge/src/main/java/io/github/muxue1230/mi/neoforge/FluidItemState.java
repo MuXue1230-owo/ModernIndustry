@@ -58,6 +58,13 @@ public final class FluidItemState {
         if (g != null) to.set(MiDataComponents.PURITY.get(), g);
     }
 
+    /** 流体是否处于默认状态（常温、常压、默认工业级纯度，未附带偏离常态的组件）。 */
+    public static boolean isDefaultState(FluidStack stack) {
+        return !stack.has(MiDataComponents.TEMPERATURE.get())
+                && !stack.has(MiDataComponents.PRESSURE.get())
+                && !stack.has(MiDataComponents.PURITY.get());
+    }
+
     static int defaultTemperature(FluidStack stack) {
         int kelvin = stack.getFluidType().getTemperature(stack);
         return kelvin > 0 ? Temperature.ofKelvin(kelvin) : Temperature.AMBIENT;
