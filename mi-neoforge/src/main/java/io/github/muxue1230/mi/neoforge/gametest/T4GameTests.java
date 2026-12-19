@@ -100,7 +100,7 @@ public final class T4GameTests {
     }
 
     /** 高纯铜锭在电解车间再精炼一次，得到电子级铜。 */
-    @GameTest(template = TEMPLATE, timeoutTicks = 800)
+    @GameTest(template = TEMPLATE, timeoutTicks = 1_600)
     public static void electrolysisMakesElectronicCopper(GameTestHelper h) {
         BlockPos ctrl = new BlockPos(4, 2, 1);
         ControllerBlockEntity be = build(h, "electrolysis_plant", ctrl, F, new int[]{1});
@@ -120,14 +120,15 @@ public final class T4GameTests {
                 supplied[0] += port.supply(Math.min(8_000, batchJoules - supplied[0]), 0);
             }
         });
-        h.runAfterDelay(780, () -> {
+        // Shared CI batches can defer a facility tick. Each process tick advances at most ten game
+        // ticks, even when dt is larger. Stop at the first complete batch and verify actual consumption.
+        h.succeedWhen(() -> {
             check(h, out.count(s -> s.is(Items.COPPER_INGOT) && isGrade(s, PurityGrade.ELECTRONIC)) == 1,
                     "应得 1 个电子级铜锭，状态 " + reason(be) + "，已供 " + supplied[0] + " J，口存 "
                             + port.buffer().stored() + " J，余酸 " + acid.tank().amount() + " mB");
             check(h, supplied[0] - port.buffer().stored() == batchJoules, "一批电解应消耗 480 kJ");
             check(h, acid.tank().amount() == 90 && in.count(s -> s.is(Items.COPPER_INGOT)) == 0,
                     "一批电解应消耗 10 mB 硫酸和 1 个高纯铜锭");
-            h.succeed();
         });
     }
 
