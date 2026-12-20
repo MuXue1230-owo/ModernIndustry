@@ -1,0 +1,26 @@
+{
+  "name": "从箱子取三件",
+  "icon": "mi:inventory_sensor",
+  "category": "mi:io",
+  "sortnum": 4,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "先在旁边单独搭一台试验机。箱子里放 20 个铁锭，库存传感器朝向箱子，命名为 $(#155A63)warehouse$()。接上 PLC，停机烧录。先移开漏斗和机械臂，方便数掉出来的铁锭。"
+    },
+    {
+      "type": "mi:plc_code",
+      "language": "mixed",
+      "source": "VAR stage : INT; END_VAR\nIF stage = 0 THEN\n  r := CALL(\"mi:inventory_reserve\", DEVICE := \"warehouse\", ITEM := \"minecraft:iron_ingot\", QTY := 3);\n  IF r.OK THEN\n    stage := 1;\n  ELSIF r.ERR THEN\n    stage := -1;\n  END_IF;\nEND_IF;\n\nIF stage = 1 THEN\n  c := CALL(\"mi:inventory_commit\", DEVICE := \"warehouse\", ID := r.ID);\n  IF c.OK AND c.STATUS = 0 THEN\n    stage := 2;\n  ELSIF c.ERR OR c.STATUS <> 0 THEN\n    stage := -2;\n  END_IF;\nEND_IF;",
+      "trace": ""
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(l)每次点一步$()$(li)第一步发出预留。箱里仍有 20 个。预留有期限，默认 60 秒。$(li)第二步拿到 r.ID，stage 变成 1。只有这台机箱在这次启动中能凭它取料。箱里应剩 17 个，上方掉出 3 个。$(li)第三步确认 c.OK 为真且 c.STATUS 为 0。stage 变为 2，再点几步也不会多取。"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(l)检查失败$()$(br2)预留失败看 stage 是否为 -1，取料失败是 -2。先看箱里余量，确认传感器没有改向，预留没有过期。$(br2)遇到结果不明，先捡起容器旁的物品，数清箱内和地上的总量。复位或掉电会清空 stage，重启可再次取料。结束练习后先移走测试物品，再复位。"
+    }
+  ]
+}

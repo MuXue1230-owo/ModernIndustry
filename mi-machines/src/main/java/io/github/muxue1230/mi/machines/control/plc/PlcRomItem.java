@@ -1,6 +1,8 @@
 package io.github.muxue1230.mi.machines.control.plc;
 
 import io.github.muxue1230.mi.core.nbt.LongTextNbt;
+import io.github.muxue1230.mi.plc.codegen.NativeProgram;
+import io.github.muxue1230.mi.plc.codegen.ProgramSourceMap;
 import io.github.muxue1230.mi.plc.frontend.ProgramText;
 import io.github.muxue1230.mi.plc.image.Mirm;
 import net.minecraft.ChatFormatting;
@@ -22,6 +24,7 @@ import java.util.List;
 public class PlcRomItem extends Item {
     static final String IMAGE = "mi_rom_image";
     static final String SOURCE = "mi_rom_source";
+    private static final String LINES = "mi_rom_lines";
     private static final String LEGACY = "mi_rom_program";
     private static final String ROLE = "mi_rom_role";
     private static final String NAME = "mi_rom_name";
@@ -48,8 +51,9 @@ public class PlcRomItem extends Item {
     }
 
     /** For the editor, card export and the explicit legacy migration only. */
-    public static String readProgram(ItemStack stack) {
-        CompoundTag tag = contents(stack);
+    public static String readProgram(ItemStack stack) { return readProgram(contents(stack)); }
+
+    private static String readProgram(CompoundTag tag) {
         if (tag.contains(SOURCE)) {
             try {
                 return ProgramText.decompressSource(BinaryTags.get(tag, SOURCE, ProgramText.MAX_UNCOMPRESSED_BYTES));
@@ -64,8 +68,10 @@ public class PlcRomItem extends Item {
 
     /** A malformed or unknown chip is never treated as a blank destination. */
     public static boolean hasProgram(ItemStack stack) {
-        if (stack.isEmpty()) return false;
-        CompoundTag tag = contents(stack);
+        return !stack.isEmpty() && hasProgram(contents(stack));
+    }
+
+    private static boolean hasProgram(CompoundTag tag) {
         return tag.contains(IMAGE) || tag.contains(SOURCE) || tag.contains(LEGACY) || tag.contains(LEGACY + "_chunks");
     }
 
@@ -77,9 +83,12 @@ public class PlcRomItem extends Item {
 
     public static int storedCost(ItemStack stack) {
         var spec = PlcHardware.romOf(stack);
-        if (spec == null) return 0;
+        return spec == null ? 0 : storedCost(contents(stack), spec);
+    }
+
+    private static int storedCost(CompoundTag tag, PlcHardware.RomSpec spec) {
         try {
-            return BinaryTags.size(contents(stack), IMAGE, spec.capacity());
+            return BinaryTags.size(tag, IMAGE, spec.capacity());
         } catch (IllegalArgumentException bad) {
             return -1;
         }
@@ -87,14 +96,59 @@ public class PlcRomItem extends Item {
 
     /** Validate before touching the original component. Empty source is valid on a binary-only chip. */
     public static boolean writeImage(ItemStack stack, byte[] image, String source) {
-        return writeImage(stack, image, source, false);
+        return writeImage(stack, image, source, false, new byte[0]);
     }
 
-    static boolean writeBios(ItemStack stack, byte[] image, String source) {
-        return writeImage(stack, image, source, true);
+    static boolean writeProgram(ItemStack stack, NativeProgram program, byte[] image, String source) {
+        return writeImage(stack, image, source, false, ProgramSourceMap.encode(program, image, source));
     }
 
-    private static boolean writeImage(ItemStack stack, byte[] image, String source, boolean boot) {
+    public record Fingerprints(String image, String symbols) {}
+
+    /** The map belongs to the original build. Never infer it from a later data pack or editor. */
+    public static Fingerprints fingerprints(ItemStack stack) {
+        return fingerprints(contents(stack), PlcHardware.romOf(stack));
+    }
+
+    private static Fingerprints fingerprints(CompoundTag tag, PlcHardware.RomSpec rom) {
+        if (rom == null) return new Fingerprints("", "");
+        String image = "";
+        try {
+            byte[] bytes = BinaryTags.get(tag, IMAGE, rom.capacity());
+            if (bytes.length == 0) return new Fingerprints("", "");
+            image = io.github.muxue1230.mi.plc.runtime.Binary.digest(bytes);
+            if (tag.contains(LINES) && tag.contains(SOURCE)) {
+                byte[] map = BinaryTags.get(tag, LINES, ProgramSourceMap.LIMIT);
+                return new Fingerprints(image, ProgramSourceMap.mapDigest(map, image, readProgram(tag)));
+            }
+        } catch (IllegalArgumentException damaged) {
+            // A damaged editor attachment must not hide the actual image fingerprint.
+        }
+        return new Fingerprints(image, "");
+    }
+
+    static boolean hasLines(ItemStack stack) {
+        var data = stack.get(DataComponents.CUSTOM_DATA);
+        return data != null && data.contains(LINES) && data.contains(SOURCE);
+    }
+
+    private static byte[] lines(ItemStack stack) {
+        try {
+            return BinaryTags.get(contents(stack), LINES, ProgramSourceMap.LIMIT);
+        } catch (IllegalArgumentException damaged) {
+            return new byte[0];
+        }
+    }
+
+    static ProgramSourceMap.Site locate(ItemStack stack, String imageId, String source, int pc) {
+        return ProgramSourceMap.locate(lines(stack), imageId, source, pc);
+    }
+
+    static boolean writeBios(ItemStack stack, byte[] image, String source, byte[] lines) {
+        return writeImage(stack, image, source, true, lines);
+    }
+
+    private static boolean writeImage(ItemStack stack, byte[] image, String source, boolean boot, byte[] lines) {
         var spec = PlcHardware.romOf(stack);
         if (spec == null || image.length > spec.capacity() || source.length() > ProgramText.MAX_LENGTH
                 || image.length == 0 && !source.isEmpty()) return false;
@@ -108,6 +162,7 @@ public class PlcRomItem extends Item {
             BinaryTags.put(data, IMAGE, image, spec.capacity());
             BinaryTags.put(data, SOURCE, source.isEmpty() ? new byte[0] : ProgramText.compressSource(source),
                     ProgramText.MAX_UNCOMPRESSED_BYTES);
+            BinaryTags.put(data, LINES, lines, ProgramSourceMap.LIMIT);
             ProgramPackage pkg = ProgramPackage.parse(source);
             label(data, NAME, pkg.name());
             label(data, AUTHOR, pkg.author());
@@ -139,8 +194,11 @@ public class PlcRomItem extends Item {
     }
 
     public static boolean copyInto(ItemStack src, ItemStack dst) {
-        if (!canCopy(src, dst) || !writeImage(dst, readImage(src), readProgram(src), bios(src))) return false;
-        if (!bios(src)) setRescue(dst, rescue(src));
+        if (!canCopy(src, dst)) return false;
+        boolean boot = bios(src);
+        String source = readProgram(src);
+        if (!writeImage(dst, readImage(src), source, boot, source.isEmpty() ? new byte[0] : lines(src))) return false;
+        if (!boot) setRescue(dst, rescue(src));
         return true;
     }
 
@@ -174,18 +232,24 @@ public class PlcRomItem extends Item {
 
     @Override
     public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
-        tooltip.add(Component.translatable(bios(stack) ? "mi.plc.bios.chip" : rescue(stack) ? "mi.plc.rescue" : "mi.plc.library")
-                .withStyle(bios(stack) ? ChatFormatting.GOLD : ChatFormatting.DARK_GRAY));
-        if (!hasProgram(stack)) {
+        var tag = contents(stack);
+        String role = tag.getString(ROLE);
+        tooltip.add(Component.translatable(role.equals("BIOS") ? "mi.plc.bios.chip" : role.equals("RESCUE") ? "mi.plc.rescue" : "mi.plc.library")
+                .withStyle(role.equals("BIOS") ? ChatFormatting.GOLD : ChatFormatting.DARK_GRAY));
+        if (!hasProgram(tag)) {
             tooltip.add(Component.translatable("mi.plc.rom.empty", spec.capacity()).withStyle(ChatFormatting.GRAY));
             return;
         }
-        CompoundTag tag = contents(stack);
         String name = tag.getString(NAME), author = tag.getString(AUTHOR);
         if (!name.isEmpty()) tooltip.add(Component.literal(name + (author.isEmpty() ? "" : " · " + author)).withStyle(ChatFormatting.AQUA));
-        int bytes = storedCost(stack);
+        int bytes = storedCost(tag, spec);
         if (bytes > 0) tooltip.add(Component.translatable("mi.plc.rom.used", bytes, spec.capacity()).withStyle(ChatFormatting.GRAY));
         else tooltip.add(Component.translatable(legacy(stack) ? "mi.plc.rom.legacy" : "mi.plc.rom.invalid").withStyle(ChatFormatting.GOLD));
+        if (bytes > 0 && flag.isAdvanced()) {
+            var ids = fingerprints(tag, spec);
+            if (!ids.image().isEmpty()) tooltip.add(Component.literal("MIRM  " + ids.image().substring(0, 16)).withStyle(ChatFormatting.GRAY));
+            if (!ids.symbols().isEmpty()) tooltip.add(Component.literal("MAP   " + ids.symbols().substring(0, 16)).withStyle(ChatFormatting.GRAY));
+        }
     }
 
     @Override

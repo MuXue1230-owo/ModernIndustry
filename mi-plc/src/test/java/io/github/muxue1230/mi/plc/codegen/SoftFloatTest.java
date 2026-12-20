@@ -153,6 +153,62 @@ class SoftFloatTest {
     }
 
     @Test
+    void zeroAndSparseSignificandsUseTheSameRoundingAndExceptionalCasesAsBinary32() {
+        int[] samples = {0, 0x80000000, 1, 0x80000001, 0x007fffff, 0x00800000, 0x00800001,
+                0x300fffff, 0x3effffff, 0x3f800000, 0xbf800000, 0x3f800001, 0x7f7fffff,
+                0xff7fffff, 0x7f800000, 0x7fc00000};
+        for (var target : TARGETS) {
+            var runner = new Runner(target);
+            for (int x : samples) {
+                for (int y : new int[]{0, 0x80000000, x, x ^ Integer.MIN_VALUE}) {
+                    for (var op : List.of(FADD, FSUB, FCMP, FDIV)) runner.check(op, x, y);
+                }
+                for (int y : new int[]{1, 0x00800000, 0x3f000000, 0xbf800000, 0x40000000, 0x7f000000}) {
+                    runner.check(FDIV, x, y);
+                    runner.check(FMUL, x, y);
+                }
+                for (int high = 0; high < 8; high++) {
+                    int y = 0x3f800000 | high << 20;
+                    runner.check(FMUL, x, y);
+                    runner.check(FMUL, y ^ Integer.MIN_VALUE, x);
+                    runner.check(FMUL, x, y | 1);
+                }
+            }
+        }
+    }
+
+    @Test
+    void comparisonRespectsTheFirstDifferingLaneAndRejectsNonFiniteInputs() {
+        int[] magnitudes = {0, 1, 0xff, 0x100, 0x10000, 0x007fffff, 0x00800000, 0x3f800000,
+                0x3f800001, 0x3f800080, 0x3f808000, 0x3f810000, 0x40000000, 0x7f7fffff, 0x7f800000, 0x7fc00000};
+        for (var target : TARGETS) {
+            var runner = new Runner(target, EnumSet.of(FCMP));
+            for (int a : magnitudes) for (int b : magnitudes) {
+                runner.check(FCMP, a, b);
+                runner.check(FCMP, a | Integer.MIN_VALUE, b | Integer.MIN_VALUE);
+                runner.check(FCMP, a | Integer.MIN_VALUE, b);
+                runner.check(FCMP, a, b | Integer.MIN_VALUE);
+            }
+        }
+    }
+
+    @Test
+    void roundingRespectsTiesAtEveryShiftCountAndCarriesIntoTheExponent() {
+        for (var target : TARGETS) {
+            var runner = new Runner(target);
+            for (int bit = 0; bit <= 23; bit++) {
+                float power = Math.scalb(1.0f, bit);
+                for (float half : new float[]{power - 0.5f, power + 0.5f}) {
+                    for (float x : new float[]{Math.nextDown(half), half, Math.nextUp(half)}) {
+                        runner.check(FROUND, Float.floatToRawIntBits(x), 0);
+                        runner.check(FROUND, Float.floatToRawIntBits(-x), 0);
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
     void seededRawPatternsMatchForEveryOperation() {
         for (var target : TARGETS) {
             var runner = new Runner(target);
@@ -167,6 +223,117 @@ class SoftFloatTest {
                 for (Op op : Op.values()) runner.check(op, x, y);
             }
         }
+    }
+
+    @Test
+    void pairedCiscHelpersMatchThePublicRoutinesWithoutAnArgumentStack() {
+        var code = new StringBuilder(".global main\nmain:\n");
+        for (Op op : Op.values()) code.append(".global call_").append(op).append("\ncall_").append(op)
+                .append(":\nCALL ").append(CiscWords.pairedName(op.symbol())).append("\nHLT\n");
+        var library = SoftFloat.object(C2, EnumSet.allOf(Op.class), true);
+        var linked = Linker.link(List.of(Assembler.assemble(C2, "caller", code.toString()), library));
+        var cpu = bootCiscPair(linked);
+        var reference = new Runner(C2);
+        int[] values = {0, 0x80000000, 1, -1, 0x007fffff, 0x00800000, 0x3f800000, 0xbf800000,
+                0x40200000, 0x4f000000, 0x7f7fffff, 0x7fc00000};
+        var initial = cpu.save();
+        for (Op op : Op.values()) for (int i = 0; i < values.length; i++) {
+            int x = values[i], y = values[(i * 5 + 1) % values.length];
+            reference.check(op, x, y);
+            cpu.restore(initial);
+            cpu.startAt(linked.exports().get("call_" + op));
+            cpu.setRegister(0, x & 65535);
+            cpu.setRegister(2, x >>> 16);
+            cpu.setRegister(3, y & 65535);
+            cpu.setRegister(1, y >>> 16);
+            cpu.setRegister(7, 0x4567);
+            int sp = cpu.stackPointer();
+            cpu.run(200_000);
+            var actual = cpu.fault() == null
+                    ? new Result((cpu.register(0) & 65535) | (cpu.register(2) << 16), null)
+                    : Result.error(cpu.fault().code());
+            assertEquals(expected(op, x, y), actual, op.name());
+            if (cpu.fault() == null) {
+                assertEquals(Processor.Status.HALTED, cpu.status());
+                assertEquals(sp, cpu.stackPointer());
+                assertEquals(0, cpu.callDepth());
+                assertEquals(y & 65535, cpu.register(3));
+                assertEquals(0x4567, cpu.register(7));
+            }
+        }
+    }
+
+    @Test
+    void pairedLoadsMustPayForTheirEntryAndKeepEachCallerMappedToItsOwnLine() {
+        var cases = Map.of("x + y", "_load_ab", "x + 2.5", "_load_a", "2.5 + y", "_load_b");
+        for (var expression : cases.entrySet()) {
+            for (int copies : new int[]{1, 3}) {
+                String source = "VAR x, y, q : REAL; END_VAR\n"
+                        + ("q := " + expression.getKey() + ";\n").repeat(copies) + "match := x = y;";
+                var program = PlcToolchain.compile(C2, source);
+                var linked = program.linked();
+                String entry = FADD.symbol() + (copies == 1 ? "_regs" : expression.getValue());
+                assertEquals(copies, program.assembly().lines().filter(s -> s.equals("CALL " + entry)).count());
+                assertEquals(copies == 3, linked.exports().containsKey(FADD.symbol() + expression.getValue()));
+                var obj = Assembler.assemble(C2, "check.mcasm", program.assembly());
+                var rows = program.assembly().lines().toList();
+                int base = linked.firmware().text(CISC).address();
+                int expectedLine = 2;
+                for (var line : obj.lines()) {
+                    if (!rows.get(line.number() - 1).startsWith("CALL ")) continue;
+                    var where = linked.locate(base + line.offset());
+                    assertNotNull(where);
+                    assertEquals(expectedLine++, where.line().number());
+                }
+                assertEquals(3 + copies, expectedLine);
+            }
+        }
+    }
+
+    @Test
+    void sharedAddressEntriesReadLowThenHighInSourceOrderAndKeepTheCallerFrame() {
+        String symbol = FSUB.symbol();
+        var entries = new java.util.HashSet<String>();
+        StringBuilder caller = new StringBuilder(".global main\nmain:\n");
+        int[] variants = {CiscPairLoads.LEFT, CiscPairLoads.RIGHT, CiscPairLoads.BOTH};
+        for (int v : variants) {
+            String name = CiscPairLoads.name(symbol, v);
+            entries.add(name);
+            caller.append(".global start_").append(v).append("\nstart_").append(v)
+                    .append(":\nCALL ").append(name).append("\nHLT\n");
+        }
+        var lib = SoftFloat.object(C2, EnumSet.of(FSUB), true, entries);
+        var linked = Linker.link(List.of(Assembler.assemble(C2, "calls", caller.toString()), lib));
+        for (int v : variants) {
+            var cpu = bootCiscPair(linked);
+            cpu.startAt(linked.exports().get("start_" + v));
+            int x = floatToRawIntBits(12.75f), y = floatToRawIntBits(-1.25f);
+            cpu.bus().write(32768, 4, x);
+            cpu.bus().write(32772, 4, y);
+            cpu.setRegister(0, x & 65535);
+            cpu.setRegister(2, v == CiscPairLoads.RIGHT ? x >>> 16 : 32768);
+            cpu.setRegister(3, y & 65535);
+            cpu.setRegister(1, v == CiscPairLoads.LEFT ? y >>> 16 : 32772);
+            var addresses = new java.util.ArrayList<Integer>();
+            cpu.bus().observe((pc, access, address, width, value) -> {
+                if (address >= 32768 && address < 32776) addresses.add(address);
+            });
+            int sp = cpu.stackPointer();
+            cpu.run(200_000);
+            assertNull(cpu.fault());
+            assertEquals(sp, cpu.stackPointer());
+            assertEquals(0, cpu.callDepth());
+            assertEquals(14f, intBitsToFloat(cpu.register(0) & 65535 | cpu.register(2) << 16));
+            assertEquals(v == CiscPairLoads.LEFT ? List.of(32768, 32770)
+                    : v == CiscPairLoads.RIGHT ? List.of(32772, 32774)
+                    : List.of(32768, 32770, 32772, 32774), addresses);
+        }
+    }
+
+    private static Processor bootCiscPair(LinkedProgram linked) {
+        var boot = Bios.post(Hardware.minimum(C2), linked.image());
+        assertTrue(boot.ready(), () -> String.valueOf(boot.failure()));
+        return boot.machine().cpu();
     }
 
     @Test

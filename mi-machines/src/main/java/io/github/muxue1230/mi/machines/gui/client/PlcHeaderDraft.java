@@ -21,6 +21,7 @@ final class PlcHeaderDraft {
     }
 
     private Map<String, String> local = Map.of();
+    private String lastSource, project;
     private final Map<String, String> shared = new TreeMap<>();
     private final List<Entry> entries = new ArrayList<>();
     Entry viewing;
@@ -29,6 +30,7 @@ final class PlcHeaderDraft {
     PlcHeaderDraft() { refresh(); }
 
     private void refresh() {
+        lastSource = null;
         entries.clear();
         local.forEach((name, text) -> entries.add(new Entry(name, Kind.LOCAL, CHeaders.digest(text))));
         shared.forEach((name, digest) -> entries.add(new Entry(name, Kind.SHARED, digest)));
@@ -58,6 +60,19 @@ final class PlcHeaderDraft {
     }
 
     String pack(String source) { return local.isEmpty() ? source : new CProject(source, local).pack(); }
+
+    /** Reuse the packed project digest across frames while a diagnostic is visible. */
+    boolean matches(String source, String fingerprint) {
+        if (!source.equals(lastSource)) {
+            try {
+                project = io.github.muxue1230.mi.plc.codegen.ProgramSourceMap.project(pack(source));
+            } catch (IllegalArgumentException tooLarge) {
+                project = null;
+            }
+            lastSource = source;
+        }
+        return fingerprint.equals(project);
+    }
 
     void attach(String source, List<Path> files) throws IOException {
         if (files.isEmpty() || files.size() > CHeaders.MAX_COUNT) throw new IllegalArgumentException("C_HEADER_COUNT");

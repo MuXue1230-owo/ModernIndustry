@@ -105,6 +105,22 @@ class PlcCliTest {
     }
 
     @Test
+    void offlinePinsMatchTheGamesFieldSpellingAndKeepTheDeviceLabel() throws IOException {
+        Path source = dir.resolve("pins.mipl");
+        Files.writeString(source, "pump.run := sensor.auto;");
+        run(0, "build", source.toString(), "--cpu", "cisc_2,risc_2");
+        String image = dir.resolve("pins.mirm").toString();
+        assertEquals(2, run(0, "test", image, "--input", "sensor.auto=1", "--expect", "pump.rUn=1")
+                .lines().filter(l -> l.equals("pump.rUn=1.0")).count());
+        run(0, "test", source.toString(), "--input", "sensor.AuTo=0", "--expect", "pump.run=0");
+        assertTrue(run(1, "simulate", image, "--input", "Sensor.auto=1").contains("Unknown input Sensor.auto"));
+        assertTrue(run(1, "simulate", image, "--input", "sensor.auto=0", "--input", "sensor.AUTO=1")
+                .contains("Duplicate input sensor.AUTO"));
+        assertTrue(run(1, "test", image, "--expect", "pump.run=0", "--expect", "pump.RUN=0")
+                .contains("Duplicate output pump.RUN"));
+    }
+
+    @Test
     void dualTargetAnalysisAndWatchdogAreBudgeted() throws IOException {
         var src = dir.resolve("dual.mipl");
         Files.writeString(src, "pump.run := sensor.auto;");
@@ -117,6 +133,54 @@ class PlcCliTest {
         Files.writeString(src, "WHILE 1 DO x := 1; END_WHILE;");
         assertTrue(run(2, "simulate", src.toString()).contains("FAULT_WATCHDOG"));
     }
+    @Test void sharedMathFaultsReferToTheActualExpressionAndRetainTheHardwarePc() throws IOException {
+        var src = dir.resolve("计量.st");
+        Files.writeString(src, """
+                VAR x, y, a, b : REAL; j, z, q : INT; END_VAR
+                x := 2;
+                y := x + x;
+                a := x + y;
+                b := y + a;
+                j := 4;
+                z := 0;
+                q := j / z;
+                """);
+        for (var model : CpuModel.values()) {
+            var message = run(2, "simulate", src.toString(), "--cpu", model.id, "--central");
+            assertTrue(message.contains(src + ":8:6: FAULT_DIVIDE_BY_ZERO PC="), model.id + " " + message);
+            var image = dir.resolve(model.id + ".mirm");
+            run(0, "build", src.toString(), "--cpu", model.id, "--central", "-o", image.toString());
+            var raw = run(2, "simulate", image.toString(), "--cpu", model.id, "--central");
+            assertFalse(raw.contains(src.toString()));
+            assertEquals(raw.lines().toList().getLast(), message.lines().toList().getLast());
+            assertTrue(raw.lines().toList().getLast().matches("FAULT_DIVIDE_BY_ZERO PC=[0-9A-F]{6} address=-1 detail=0"));
+        }
+    }
+
+    @Test void bootFaultReportsAHeaderSiteButOnlyTheRealPcForARawRom() throws IOException {
+        var src = dir.resolve("reset.c");
+        var hdr = dir.resolve("calc.h");
+        var image = dir.resolve("reset.mirm");
+        String code = "#!MI-PLC 2\n#@target bios\n#@language c\n#include \"calc.h\"\nint divisor, result;\n"
+                + "void scan(void) { result = ratio(12, divisor); }";
+        String helper = "static int ratio(int n, int d) {\n    return n / d;\n}\n";
+        Files.writeString(src, code);
+        Files.writeString(hdr, helper);
+        for (var cpu : CpuModel.values()) {
+            byte[] rom = PlcToolchain.compile(cpu.hardware, SourceLanguage.C, code,
+                    io.github.muxue1230.mi.plc.ir.IoCatalog.offline(), java.util.Map.of(), key -> null,
+                    java.util.Map.of("calc.h", helper)).image();
+            Files.write(image, rom);
+            var raw = run(1, "verify", image.toString(), "--cpu", cpu.id);
+            assertFalse(raw.contains("calc.h"));
+            assertTrue(raw.contains("BIOS_FAULT_DIVIDE_BY_ZERO PC=0x"), cpu.id + " " + raw);
+            var listing = run(1, "build", src.toString(), "--cpu", cpu.id, "-I", dir.toString());
+            assertTrue(listing.contains(hdr + ":2:14: BIOS_FAULT_DIVIDE_BY_ZERO PC="), cpu.id + " " + listing);
+            assertTrue(listing.endsWith(raw), "Keep the raw hardware PC");
+            assertArrayEquals(rom, Files.readAllBytes(image));
+        }
+    }
+
     @Test void sourceAndBinaryRunOneBoardResetWithTheSameDecision() throws IOException {
         var src = Path.of("examples", "boot.c");
         var image = dir.resolve("board.mirm");

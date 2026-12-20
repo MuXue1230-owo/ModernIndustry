@@ -26,8 +26,9 @@ public final class Timers {
 
     public void advance(long cycles) {
         if (cycles < 0) throw new IllegalArgumentException("Negative clock delta");
-        if (cycles == 0) return;
-        for (var ch : channels) ch.tick(cycles);
+        if (cycles == 0 || ((channels[0].control | channels[1].control) & ENABLE) == 0) return;
+        channels[0].tick(cycles);
+        channels[1].tick(cycles);
     }
 
     public State save() { return new State(channels[0].save(), channels[1].save()); }

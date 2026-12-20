@@ -47,13 +47,19 @@ public final class MemoryBus {
     private Target target;
     private final MemoryLayout layout;
     private final boolean service;
+    // Ordinary CPUs always have the full low bank. A service view can bank-switch this
+    // address range and must go through the segment lookup even for stack accesses.
+    private final byte[] lowRam;
     private final NavigableMap<Integer, Segment> memory = new TreeMap<>();
+    // Reuse the last executable and data mappings. A hit never bypasses the requested width,
+    // address limit or access policy. MMIO is resolved separately and always runs its callbacks.
+    private Map.Entry<Integer, Segment> fetchBank, dataBank;
     private final Map<Integer, Register> registers = new HashMap<>();
     private int pc;
     private int addressLimit;
     private long transferCycles;
     private long waitCycles;
-    private Observer observer;
+    private Observer observer, scanIo;
 
     /** 主机快照覆盖物理芯片、影子表和中断向量。客机当前模式和 CR_LIMIT 不截断物理存储。 */
     public static final class State {
@@ -96,6 +102,20 @@ public final class MemoryBus {
         beginInstruction(0);
     }
 
+    /** Transfer a committed boundary to an inactive worker machine. Never share writable arrays.
+     * ROM, firmware windows, callbacks and observers remain owned by the destination. */
+    public void copyBanksFrom(MemoryBus source) {
+        if (source == this || service || source.service || !configured.equals(source.configured)
+                || !layout.equals(source.layout)) throw new IllegalArgumentException("Incompatible worker memory");
+        for (var region : State.BANKS) {
+            var from = source.memory.get(region.base);
+            if (from != null) System.arraycopy(from.data, 0, memory.get(region.base).data, 0, from.length);
+        }
+        target = source.target;
+        addressLimit = source.addressLimit;
+        beginInstruction(0);
+    }
+
     public MemoryBus(Target target, MemoryLayout layout) {
         this(target, layout, false);
     }
@@ -112,6 +132,7 @@ public final class MemoryBus {
         this.layout = Objects.requireNonNull(layout);
         addressLimit = target.addressLimit();
         if (service) {
+            lowRam = null;
             memory.put(LOW_RAM.end - 256, new Segment(new byte[256], true, false));
             allocate(IO_IN, IO_IN.size(), false, false);
             allocate(IO_OUT, IO_OUT.size(), true, false);
@@ -120,7 +141,8 @@ public final class MemoryBus {
         allocate(IVT, IVT.size(), false, false);
         allocate(BIOS, BIOS.size(), false, true);
         allocate(MASK_ROM, MASK_ROM.size(), false, true);
-        allocate(LOW_RAM, LOW_RAM.size(), true, false);
+        lowRam = new byte[LOW_RAM.size()];
+        memory.put(LOW_RAM.base, new Segment(lowRam, true, false));
         allocate(EXT_RAM, layout.extendedRam(), true, false);
         allocate(NVRAM, layout.nvramBytes(), true, false);
         allocate(IO_IN, IO_IN.size(), false, false);
@@ -146,12 +168,16 @@ public final class MemoryBus {
         }
         var bank = Region.at(address);
         memory.put(base, new Segment(board.memory.get(bank.base).data, true, false, address - bank.base, bytes));
+        dataBank = null;
     }
 
     public void unmapSram(int base) {
         if (!service || base < USER_ROM.base || base >= LOW_RAM.end - 256) throw new IllegalArgumentException();
         var bank = memory.get(base);
-        if (bank != null && bank.writable) memory.remove(base);
+        if (bank != null && bank.writable) {
+            memory.remove(base);
+            dataBank = null;
+        }
     }
 
     public Target target() { return target; }
@@ -159,6 +185,9 @@ public final class MemoryBus {
     public MemoryLayout layout() { return layout; }
     public int addressLimit() { return addressLimit; }
     public void observe(Observer observer) { this.observer = observer; }
+
+    /** The runtime's shadow table and forced values are independent of debugger watchpoints. */
+    public void bindScanIo(Observer scanIo) { this.scanIo = scanIo; }
 
     /** BIOS 从 Mode 0 升至所选 TEXT 的执行模式，不能超出该镜像声明的地址能力。 */
     public void setCiscBits(int bits) {
@@ -246,12 +275,18 @@ public final class MemoryBus {
     }
 
     private Map.Entry<Integer, Segment> segment(int address, int size, Access access) {
-        var entry = memory.floorEntry(address);
-        if (entry == null || address - entry.getKey() > entry.getValue().length - size
-                || (access == Access.WRITE && !entry.getValue().writable)
-                || (access == Access.FETCH && !entry.getValue().executable)) {
-            throw new Fault(pc, address, size, access);
+        boolean fetch = access == Access.FETCH;
+        var entry = fetch ? fetchBank : dataBank;
+        if (entry == null || address < entry.getKey() || address - entry.getKey() > entry.getValue().length - size) {
+            entry = memory.floorEntry(address);
+            if (entry == null || address - entry.getKey() > entry.getValue().length - size
+                    || fetch && !entry.getValue().executable) {
+                throw new Fault(pc, address, size, access);
+            }
+            if (fetch) fetchBank = entry;
+            else dataBank = entry;
         }
+        if (access == Access.WRITE && !entry.getValue().writable) throw new Fault(pc, address, size, access);
         return entry;
     }
 
@@ -282,7 +317,7 @@ public final class MemoryBus {
         int a = checkedAddress(address, width, access);
         int wait = 0;
         if (a >= SYS.base && a < EXT_1.end) wait = registerFor(a, width, access).waitCycles;
-        else segment(a, width, access);
+        else if (lowRam == null || !LOW_RAM.contains(a, width)) segment(a, width, access);
         return transfer(a, width) + wait;
     }
 
@@ -305,12 +340,16 @@ public final class MemoryBus {
     }
 
     private long transfer(int address, int width) {
-        return Math.ceilDiv(width, target.busBytes()) + (address % width == 0 ? 0 : 1);
+        // Both the transfer width and the bus width are powers of two.
+        int bus = target.busBytes();
+        int beats = width <= bus ? 1 : width >> (bus == 2 ? 1 : 0);
+        return beats + ((address & (width - 1)) == 0 ? 0 : 1);
     }
 
     private void charge(int address, int width, int wait, Access access, int value) {
         transferCycles += transfer(address, width);
         waitCycles += wait;
+        if (scanIo != null) scanIo.transferred(pc, access, address, width, value & mask(width));
         if (observer != null) observer.transferred(pc, access, address, width, value & mask(width));
     }
 
@@ -337,6 +376,11 @@ public final class MemoryBus {
     public int read(long address, int width) {
         if (!validWidth(width)) throw new Fault(pc, address, width, Access.READ);
         int a = checkedAddress(address, width, Access.READ);
+        if (lowRam != null && LOW_RAM.contains(a, width)) {
+            int value = load(lowRam, a - LOW_RAM.base, width);
+            charge(a, width, 0, Access.READ, value);
+            return value;
+        }
         if (a >= SYS.base && a < EXT_1.end) {
             Register reg = registerFor(a, width, Access.READ);
             int value = reg.read.getAsInt();
@@ -352,6 +396,11 @@ public final class MemoryBus {
     public void write(long address, int width, int value) {
         if (!validWidth(width)) throw new Fault(pc, address, width, Access.WRITE);
         int a = checkedAddress(address, width, Access.WRITE);
+        if (lowRam != null && LOW_RAM.contains(a, width)) {
+            store(lowRam, a - LOW_RAM.base, width, value);
+            charge(a, width, 0, Access.WRITE, value);
+            return;
+        }
         if (a >= SYS.base && a < EXT_1.end) {
             Register reg = registerFor(a, width, Access.WRITE);
             reg.write.accept(value & mask(width));
@@ -361,7 +410,7 @@ public final class MemoryBus {
         var entry = segment(a, width, Access.WRITE);
         var data = entry.getValue().data;
         int offset = entry.getValue().offset + a - entry.getKey();
-        for (int i = 0; i < width; i++) data[offset + i] = (byte) (value >>> (8 * i));
+        store(data, offset, width, value);
         charge(a, width, 0, Access.WRITE, value);
     }
 
@@ -382,8 +431,18 @@ public final class MemoryBus {
     }
 
     private static int load(byte[] data, int offset, int width) {
-        int value = 0;
-        for (int i = 0; i < width; i++) value |= (data[offset + i] & 255) << (i * 8);
+        int value = data[offset] & 255;
+        if (width > 1) value |= (data[offset + 1] & 255) << 8;
+        if (width == 4) value |= (data[offset + 2] & 255) << 16 | data[offset + 3] << 24;
         return value;
+    }
+
+    private static void store(byte[] data, int offset, int width, int value) {
+        data[offset] = (byte) value;
+        if (width > 1) data[offset + 1] = (byte) (value >>> 8);
+        if (width == 4) {
+            data[offset + 2] = (byte) (value >>> 16);
+            data[offset + 3] = (byte) (value >>> 24);
+        }
     }
 }

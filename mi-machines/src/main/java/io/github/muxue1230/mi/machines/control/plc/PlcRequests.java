@@ -1,5 +1,7 @@
 package io.github.muxue1230.mi.machines.control.plc;
 
+import io.github.muxue1230.mi.api.MiApi;
+import io.github.muxue1230.mi.api.plc.PlcCall;
 import io.github.muxue1230.mi.api.plc.PlcCommand;
 import io.github.muxue1230.mi.plc.cpu.Processor.Request;
 import io.github.muxue1230.mi.plc.runtime.PlcMachine;
@@ -9,11 +11,14 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NumericTag;
 import net.minecraft.nbt.Tag;
+import net.minecraft.resources.ResourceLocation;
 
 import java.util.*;
 
 /** Main-thread mailbox. Completed commands survive until the exact waiting CPU consumes the reply. */
 final class PlcRequests {
+    static final String UNCONFIRMED = "PLC_REQUEST_UNCONFIRMED";
+
     interface Handler {
         PlcCommand.Status execute(Call call, CompoundTag state, CompoundTag result);
     }
@@ -40,6 +45,16 @@ final class PlcRequests {
     boolean hasTickets() { return !tickets.isEmpty(); }
     void clear() { tickets.clear(); }
 
+    /** Abandoning a non-idempotent call can lose the only record of work already done. */
+    boolean hasTransactions() {
+        for (var ticket : tickets.values()) {
+            var id = ResourceLocation.tryParse(ticket.call.command());
+            if (ticket.uncertain || id == null || MiApi.plc().command(id)
+                    .map(command -> command.schema().effect() == PlcCall.Effect.TRANSACTION).orElse(true)) return true;
+        }
+        return false;
+    }
+
     void commit(PlcMachine cpu, List<Call> created, Handler handler) {
         if (tickets.isEmpty() && created.isEmpty()) return;
         Set<Request> live = cpu.waiting();
@@ -57,7 +72,7 @@ final class PlcRequests {
             try {
                 status = Objects.requireNonNull(handler.execute(ticket.call, ticket.state, result));
             } catch (RuntimeException failed) {
-                throw new IllegalStateException("PLC_REQUEST_UNCONFIRMED", failed);
+                throw new IllegalStateException(UNCONFIRMED, failed);
             }
             if (status != PlcCommand.Status.PENDING) {
                 ticket.reply = receipt(ticket.call.request(), status == PlcCommand.Status.DONE, result);
@@ -77,7 +92,7 @@ final class PlcRequests {
     }
 
     private static IllegalStateException uncertain() {
-        return new IllegalStateException("PLC_REQUEST_UNCONFIRMED");
+        return new IllegalStateException(UNCONFIRMED);
     }
 
     void save(CompoundTag tag) {

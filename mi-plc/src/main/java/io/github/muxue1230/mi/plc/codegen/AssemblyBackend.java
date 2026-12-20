@@ -40,13 +40,19 @@ abstract class AssemblyBackend {
     private int sequence, scope;
     private int scratch;
     private int stack;
+    boolean closedUnit, pairedHelpers;
+    final CiscPairLoads pairLoads = new CiscPairLoads();
 
     AssemblyBackend(Target target) { this.target = target; }
 
     abstract void enter(Routine routine, int bytes);
     abstract void leave(Routine routine);
-    abstract void compute(Compute op);
+    final void compute(Compute op) { compute(op, false); }
+    abstract void compute(Compute op, boolean registerOnly);
     abstract void test(Compute op, boolean when, String destination);
+    void testAndPublish(Compute op, boolean when, String label, Slot output) {
+        throw new AssertionError("No paired counter backend");
+    }
     abstract void indexed(Array array, Value index, Slot destination, Value source);
     abstract void industrial(Industrial op);
     abstract void biosCall(BiosCall op);
@@ -89,6 +95,10 @@ abstract class AssemblyBackend {
 
     final NativeProgram build(MiIr ir, Map<String, String> libraries, ProgramLayout.Contract contract,
                               List<ObjectFile> modules) {
+        // A closed CISC II program can link private helpers using register pairs.
+        // Keep the documented stack interface for all mixed or externally linked objects.
+        closedUnit = modules.isEmpty();
+        pairedHelpers = closedUnit && target.isa() == Target.Isa.CISC && target.bits() == 16;
         for (var r : ir.routines()) {
             String name = modules.isEmpty() ? "sub_" + symbols.size() : r.name();
             symbols.put(r.name(), r.kind() == Kind.SCAN ? "main" : name);
@@ -97,21 +107,29 @@ abstract class AssemblyBackend {
             if (symbol.global() && symbol.segment() == ObjectFile.Segment.TEXT)
                 symbols.putIfAbsent(symbol.name(), symbol.name());
         }
-        for (var r : ir.routines()) routine(r, modules.isEmpty());
+        for (var r : ir.routines()) routine(r, closedUnit);
         data(ir);
         String source = assembly.toString(), unit = "generated." + target.isa().sourceExtension;
+        if (pairedHelpers) source = pairLoads.rewrite(source, positions);
         var object = Assembler.assemble(target, unit, source);
+        if (target.isa() == Target.Isa.CISC) {
+            String compact = CiscBranches.shorten(source, object);
+            if (!compact.equals(source)) {
+                source = compact;
+                object = Assembler.assemble(target, unit, source);
+            }
+        }
         var objects = new ArrayList<ObjectFile>();
         objects.add(object);
         objects.addAll(modules);
         int programBytes = objects.stream().mapToInt(o -> o.size(ObjectFile.Segment.TEXT)).sum();
         if (!analogue.isEmpty()) {
-            var lib = RiscAnalog.build(target, analogue);
+            var lib = RiscAnalog.build(target, analogue, ir.scanTicks());
             floating.addAll(lib.required());
             objects.add(lib.object());
         }
-        if (!floating.isEmpty()) objects.add(SoftFloat.object(target, floating));
-        if (!wide.isEmpty()) objects.add(WideInteger.build(target, wide));
+        if (!floating.isEmpty()) objects.add(SoftFloat.object(target, floating, pairedHelpers, pairLoads.entries()));
+        if (!wide.isEmpty()) objects.add(WideInteger.build(target, wide, pairedHelpers, pairLoads.entries()));
         var script = new LinkScript(0, 0, Region.LOW_RAM.base, 0, 0, stack, 0,
                 runtime(target), List.of());
         var linked = Linker.link(objects, "main", script);
@@ -144,6 +162,25 @@ abstract class AssemblyBackend {
         return new NativeProgram(program, source, layout, ir);
     }
 
+    /** R0 and (DX:)AX hold the previous result. Both backends can reuse the first
+     * operand without a store/reload. Narrow memory operands may need that register
+     * for sign extension. Never reorder two visible memory reads. */
+    private Compute forward(Slot value, Compute next) {
+        if (target.isa() == Target.Isa.RISC && (next.op() == GT || next.op() == LE)) return null;
+        if (value.equals(next.a())) {
+            return next.b() instanceof Slot s && s.bytes() < 4 ? null : next;
+        }
+        if (next.a() instanceof Slot s && s.bytes() < 4) return null;
+        // A private Boolean used as an accumulator may have only its low byte
+        // initialized. Do not turn that read into a full-width memory operand.
+        if (target.isa() == Target.Isa.CISC && next.a().type() == BOOL
+                && next.op() != AND && next.op() != OR && next.op() != XOR) return null;
+        return switch (next.op()) {
+            case ADD, MUL, AND, OR, XOR, EQ, NE -> new Compute(next.op(), next.dst(), value, next.a());
+            default -> null;
+        };
+    }
+
     private void routine(Routine r, boolean closed) {
         ++scope;
         origin = r.code().isEmpty() ? Span.UNKNOWN : r.code().getFirst().at();
@@ -157,16 +194,35 @@ abstract class AssemblyBackend {
         stack = Math.max(stack, bytes + 128);
         if (stack > Region.LOW_RAM.size()) throw issue("codegen.stack", r.name());
         enter(r, bytes);
-        var last = closed ? FrameLiveness.lastConsumers(r) : new java.util.BitSet();
+        var carried = new java.util.BitSet();
+        var last = closed ? FrameLiveness.lastConsumers(r, pairedHelpers ? carried : null) : new java.util.BitSet();
+        Compute forwarded = null;
         for (int i = 0; i < r.code().size(); i++) {
             Line row = r.code().get(i);
             origin = row.at();
-            if (last.get(i + 1) && row.instruction() instanceof Compute op) {
+            Instruction instruction = forwarded == null ? row.instruction() : forwarded;
+            forwarded = null;
+            if (carried.get(i) && instruction instanceof Compute op) {
+                if (op.op() == GT || op.op() == LT) {
+                    var branch = (Branch) r.code().get(++i).instruction();
+                    var publish = (Compute) r.code().get(++i).instruction();
+                    testAndPublish(op, branch.when(), label(branch.target()), publish.dst());
+                } else compute(op, true);
+                continue;
+            }
+            if (last.get(i + 1) && instruction instanceof Compute op) {
                 var next = r.code().get(i + 1).instruction();
-                if (next instanceof Compute move) {
-                    compute(new Compute(op.op(), move.dst(), op.a(), op.b()));
-                    i++;
-                    continue;
+                if (next instanceof Compute use) {
+                    if (use.op() == MOVE) {
+                        compute(new Compute(op.op(), use.dst(), op.a(), op.b()));
+                        i++;
+                        continue;
+                    }
+                    forwarded = forward(op.dst(), use);
+                    if (forwarded != null) {
+                        compute(op, true);
+                        continue;
+                    }
                 }
                 if (next instanceof Branch br && switch (op.op()) {
                     case LT, LE, GT, GE, EQ, NE, TRUTH, NOT -> true;
@@ -177,7 +233,7 @@ abstract class AssemblyBackend {
                     continue;
                 }
             }
-            switch (row.instruction()) {
+            switch (instruction) {
                 case Compute op -> compute(op);
                 case Address a -> address(a);
                 case Indirect memory -> indirect(memory);

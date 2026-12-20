@@ -47,6 +47,7 @@ public final class PlcMachine {
     private SegmentPlan plan;
     private int maxFee = 8;
     private int stackPeak;
+    private FaultTrace trace;
 
     public PlcMachine(Bios bios, CpuProfiles profiles, boolean central) {
         this.bios = Objects.requireNonNull(bios);
@@ -60,6 +61,16 @@ public final class PlcMachine {
         for (var command : layout.commands()) commands.put(command.address(), command);
         identity = Binary.digest(Mirm.write(cpu.boot().firmware()));
         price(profiles.select(cpu.boot().hardware().cpu()).profile());
+    }
+
+    public void traceFaults() {
+        if (trace == null) trace = new FaultTrace(bios);
+    }
+
+    /** Address for source lookup. The processor fault always retains its real PC. */
+    public int faultSourcePc() {
+        if (fault == null) throw new IllegalStateException("No fault");
+        return trace == null ? fault.pc() : trace.locate(fault.pc());
     }
 
     private void price(CpuProfile profile) {
@@ -89,7 +100,8 @@ public final class PlcMachine {
         if (fault != null || spare == this) throw new IllegalStateException("No boundary to copy");
         var dst = spare == null ? new PlcMachine(bios.sibling(), profiles, central) : spare;
         if (central != dst.central || !identity.equals(dst.identity)) throw new IllegalArgumentException("Mismatched image");
-        dst.bios.restore(bios.save());
+        if (trace != null) dst.traceFaults();
+        dst.bios.copyBoundaryFrom(bios);
         dst.background.copyFrom(background);
         dst.calls.clear();
         dst.io.clearPins();
@@ -211,6 +223,7 @@ public final class PlcMachine {
         var profile = profiles.select(cpu.boot().hardware().cpu()).profile();
         price(profile);
         int budget = limit > 0 ? limit : profile.budget(central);
+        if (trace != null) trace.clear();
         long start = cpu.ticks();
         calls.clear();
         io.begin(inputs);

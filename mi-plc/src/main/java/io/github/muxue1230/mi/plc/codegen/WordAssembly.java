@@ -18,7 +18,7 @@ abstract class WordAssembly {
     final String source() { return source.toString(); }
     final String label() { return "sf_" + serial++; }
     final void mark(String label) { emit(label + ":"); }
-    final void entry(String name) {
+    void entry(String name) {
         emit(".global " + name);
         mark(name);
     }
@@ -34,12 +34,41 @@ abstract class WordAssembly {
     abstract void odd(Word src, boolean expected, String label);
     /** 只用于已知范围 1..255 的循环计数。 */
     abstract void countDown(Word counter, String loop);
+    /** A and B are unsigned magnitudes that fit the ALU, B != 0. Return A / B or A % B in A. */
+    abstract void divideLow(boolean remainder);
+    /** Inputs and difference are in [0,255], so no borrowing beyond the low byte. */
+    abstract void byteDifference(Word dst, Word lhs, Word rhs);
     abstract void bitClear(Word src, int index, String label);
     abstract void lowClear(Word src, int count, String label);
     abstract void math(Word dst, boolean add, Word src, int constant);
     abstract void branch(Word lhs, Test test, Word rhs, int constant, String label);
+    /** Unsigned order of two complete words. Fall through on equality. */
+    abstract void order(Word lhs, Word rhs, String less, String greater);
     /** 两个输入都在 0..255 内，可以直接比较低字。 */
     abstract void byteBranch(Word lhs, Test test, Word rhs, int constant, String label);
+
+    /** Extract the low 23 binary32 fraction bits, excluding the implicit bit. */
+    void fraction(Word dst, Word raw) {
+        shift(dst, raw, 9);
+        shift(dst, dst, -9);
+    }
+
+    /** The fraction is known to fit 23 bits. Include the normal number's leading one. */
+    void hidden(Word fraction) { add(fraction, 1 << 23); }
+
+    /** Combine the rounded significand, exponent and sign. The significand's
+     * hidden bit supplies one unit of the biased exponent for normal results. */
+    void packFloat() {
+        String sign = label();
+        copy(Word.A, Word.M);
+        branch(Word.M, Test.LO, 1 << 23, sign);
+        add(Word.E, -1);
+        shift(Word.E, Word.E, 23);
+        add(Word.A, Word.E);
+        mark(sign);
+        shift(Word.S, Word.S, 31);
+        add(Word.A, Word.S);
+    }
 
     final void add(Word dst, Word src) { math(dst, true, src, 0); }
     final void add(Word dst, int value) { math(dst, true, null, value); }

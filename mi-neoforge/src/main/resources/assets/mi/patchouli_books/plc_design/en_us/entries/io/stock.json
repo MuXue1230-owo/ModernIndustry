@@ -1,0 +1,30 @@
+{
+  "name": "Take Three Ingots",
+  "icon": "mi:inventory_sensor",
+  "category": "mi:io",
+  "sortnum": 4,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Use an isolated chest with 20 iron ingots. Point an inventory sensor named $(#155A63)warehouse$() at the chest. Wire it to a stopped PLC. Remove any funnels or arms so you can count loose ingots. Build the program below."
+    },
+    {
+      "type": "mi:plc_code",
+      "language": "mixed",
+      "source": "VAR stage : INT; END_VAR\nIF stage = 0 THEN\n  r := CALL(\"mi:inventory_reserve\", DEVICE := \"warehouse\", ITEM := \"minecraft:iron_ingot\", QTY := 3);\n  IF r.OK THEN\n    stage := 1;\n  ELSIF r.ERR THEN\n    stage := -1;\n  END_IF;\nEND_IF;\n\nIF stage = 1 THEN\n  c := CALL(\"mi:inventory_commit\", DEVICE := \"warehouse\", ID := r.ID);\n  IF c.OK AND c.STATUS = 0 THEN\n    stage := 2;\n  ELSIF c.ERR OR c.STATUS <> 0 THEN\n    stage := -2;\n  END_IF;\nEND_IF;",
+      "trace": ""
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(l)Step through the transfer$()$(li)Step once to reserve three ingots. All 20 stay in the chest. The hold lasts 60 seconds by default.$(li)Step again to read r.ID. Only this controller can use the handle during this boot. Stage 1 sends the withdrawal. Look for 17 in the chest and three above it."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)Step once more. With c.OK true and c.STATUS at zero, stage reaches 2. Further steps leave the chest at 17.$(br2)$(l)If the count looks wrong$()$(br2)A failed reservation sets stage to -1. A failed withdrawal sets it to -2. Check stock, the sensor face and the time limit.$(br2)For an unknown result, "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "collect any loose items and count them with the contents of the chest. A reset or power loss clears stage. Remove the test stock before resetting to prevent another withdrawal."
+    }
+  ]
+}

@@ -1,5 +1,6 @@
 package io.github.muxue1230.mi.plc.cpu;
 
+import io.github.muxue1230.mi.plc.risc.RiscCondition;
 import io.github.muxue1230.mi.plc.risc.RiscForm;
 import io.github.muxue1230.mi.plc.risc.RiscOp;
 import io.github.muxue1230.mi.plc.risc.RiscWord;
@@ -17,8 +18,9 @@ final class RiscExecution {
 
     static void execute(Processor cpu, RiscWord word) {
         RiscOp op = word.op();
-        boolean active = word.condition().test(cpu.negative(), cpu.zero(), cpu.carry(), cpu.overflow());
-        cpu.charge(op, active, active, op.form == RiscForm.MEMORY, 0);
+        var condition = word.condition();
+        boolean active = condition == RiscCondition.AL || condition.test(cpu.negative(), cpu.zero(), cpu.carry(), cpu.overflow());
+        cpu.chargeRisc(op, active, op.form == RiscForm.MEMORY);
         if (!active) return;
         if (op.needsFpu() && !cpu.boot.hardware().cpu().fpu()) throw new CpuFault.Stop(FAULT_CAPABILITY);
         switch (op) {
@@ -33,7 +35,9 @@ final class RiscExecution {
                 cpu.call((int) address);
             }
             case PUSH, POP -> stack(cpu, word);
-            case LDRB, LDRSB, LDRH, LDRSH, LDR, STRB, STRH, STR -> memory(cpu, word);
+            case LDR -> cpu.write(word.rd(), cpu.load(effective(cpu, word), 4));
+            case STR -> cpu.store(effective(cpu, word), 4, read(cpu, word.rd()));
+            case LDRB, LDRSB, LDRH, LDRSH, STRB, STRH -> memory(cpu, word);
             case SVC -> cpu.service(word.immediate());
             case TRAP -> throw new CpuFault.Stop(FAULT_TRAP, -1, word.immediate());
             case WFI, HLT -> cpu.halt(op == WFI);
@@ -57,9 +61,29 @@ final class RiscExecution {
         int bits = op == MOV ? 32 : cpu.bits();
         int a = read(cpu, word.rn()), b = read(cpu, word.rm());
         int carry = cpu.carry() ? 1 : 0;
-        var shifted = shift(b, word.shift().ordinal(), word.shiftCount(), bits, cpu.carry());
-        int right = shifted.value();
-        Result result = switch (op) {
+        // Plain register operands never need to synthesize shifter flags for arithmetic.
+        // An unshifted MOV still transfers all 32 bits on narrow machines and may return via LR.
+        int count = word.shiftCount();
+        if (!word.setFlags() && count == 0) {
+            switch (op) {
+                case MOV -> {
+                    cpu.write(word.rd(), b);
+                    if (word.rd() == 15 && word.rm() == 14) cpu.returned();
+                    return;
+                }
+                case ADD, SUB -> {
+                    cpu.write(word.rd(), low(op == ADD ? a + b : a - b, bits));
+                    return;
+                }
+            }
+        }
+        if (op == CMP && count == 0) {
+            cpu.flags(NZCV, flags(subtract(a, b, 0, bits, true)));
+            return;
+        }
+        var shifted = shift(b, word.shift().ordinal(), count, bits, cpu.carry());
+        int right = value(shifted);
+        long result = switch (op) {
             case MOV -> shifted;
             case MVN -> logic(~right, bits);
             case ADD, CMN -> add(a, right, 0, bits);
@@ -76,15 +100,15 @@ final class RiscExecution {
             default -> throw new CpuFault.Stop(FAULT_ILLEGAL_INSTRUCTION);
         };
         if (op.form != RiscForm.COMPARE) {
-            cpu.write(word.rd(), result.value());
+            cpu.write(word.rd(), value(result));
             if (op == MOV && word.rd() == 15 && word.rm() == 14 && word.shiftCount() == 0) cpu.returned();
         }
         if (word.setFlags()) {
             switch (op) {
-                case ADD, ADC, SUB, SBC, CMN, CMP -> cpu.flags(NZCV, result.flags());
-                case MUL, SDIV, UDIV -> cpu.flags(NZ, result.flags());
-                case LSL, LSR, ASR, ROR -> cpu.flags(NZ | C, result.flags());
-                default -> cpu.flags(NZ | C, result.flags() | (shifted.flags() & C));
+                case ADD, ADC, SUB, SBC, CMN, CMP -> cpu.flags(NZCV, flags(result));
+                case MUL, SDIV, UDIV -> cpu.flags(NZ, flags(result));
+                case LSL, LSR, ASR, ROR -> cpu.flags(NZ | C, flags(result));
+                default -> cpu.flags(NZ | C, flags(result) | (flags(shifted) & C));
             }
         }
     }
@@ -94,18 +118,20 @@ final class RiscExecution {
         return value;
     }
 
+    private static long effective(Processor cpu, RiscWord word) {
+        return address(read(cpu, word.rn())) + word.immediate();
+    }
+
     private static void memory(Processor cpu, RiscWord word) {
-        long a = address(read(cpu, word.rn())) + word.immediate();
+        long a = effective(cpu, word);
         int rd = word.rd();
         switch (word.op()) {
             case LDRB -> cpu.write(rd, cpu.load(a, 1));
             case LDRSB -> cpu.write(rd, (byte) cpu.load(a, 1));
             case LDRH -> cpu.write(rd, cpu.load(a, 2));
             case LDRSH -> cpu.write(rd, (short) cpu.load(a, 2));
-            case LDR -> cpu.write(rd, cpu.load(a, 4));
             case STRB -> cpu.store(a, 1, read(cpu, rd));
             case STRH -> cpu.store(a, 2, read(cpu, rd));
-            case STR -> cpu.store(a, 4, read(cpu, rd));
             default -> throw new AssertionError();
         }
     }

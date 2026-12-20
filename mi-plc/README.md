@@ -34,8 +34,9 @@ java -jar build/libs/mi-plc-cli.jar disasm pump-c.mirm
 java -jar build/libs/mi-plc-cli.jar simulate pump-r.mirm --scans 2 --input rig.FLOODED=1
 ```
 
-- `MIRM` 决定 ROM 至少要多大。`TEXT` 是当前机型的可执行代码大小。
+- `MIRM` 是完整镜像的大小，选 ROM 时看这个数。`TEXT` 包含当前机型的全部可执行代码。`user` 排除共享库，与游戏编辑器里的「用户代码」对应。
 - `cycles` 显示扫描用量和上限。`missing` 列出读过但没有提供的输入。若泵没开，先查这里，再核对 `writes`。
+- `--input` 和 `--expect` 保留设备标签的大小写。`rig.flooded` 与 `rig.FLOODED` 指同一点，`Rig` 与 `rig` 是不同设备。同一方向的同一个点只填一次。
 - `check` 只做检查。`verify` 校验镜像。`--help` 列出链接、参数、库和容量选项。
 
 支持混合源码 `.mipl`、梯形图 `.ld`、功能块图 `.fbd`、顺序功能图 `.sfc`、结构化文本 `.st`、基础控制器规则 `.rules`、C `.c` 和[两种汇编](../docs/plc-asm.md)。
@@ -52,6 +53,10 @@ java -jar build/libs/mi-plc-cli.jar test tank.mirm --input tank.LEVEL=22 --expec
 ```
 
 [tank.c](examples/tank.c) 同时用到三个来源。内置库随编译器提供。`-I` 添加本地目录，也可以用 `--header plant.h=examples/include/plant.h` 指定单个文件。`--pack` 接受含有 `data/` 的文件夹或 ZIP，服主可以直接给玩家同一份数据包。用 `--map` 查看实际引用的头文件及其 SHA-256。编译器将换行统一为 LF，并去掉 UTF-8 BOM。若出现差异，请先核对服务器「头文件 → 查看」显示的摘要前缀。
+
+把 `tank.mirm` 和 `tank.map` 一起保存。在 PowerShell 里执行 `Get-FileHash tank.mirm, tank.map -Algorithm SHA256`，对照游戏中按 **F3 + H** 后程序 ROM 上的 `MIRM` 和 `MAP` 前 16 位。只有一项时，先找烧录时留下的符号表。仅改注释也可能改变行号。
+
+遇到运行时故障，用十六进制 PC 查 `.map` 中的 `LINE`。例如 `LINE 001000 001008 8 15 28 program.c` 对应 `0x1000` 到 `0x1007`，从第 8 行第 15 列开始。若地址落在共享算术库，直接模拟原始源文件还可以看到调用它的表达式。
 
 ### C 类型和调用约定
 
@@ -94,6 +99,8 @@ java -jar build/libs/mi-plc-cli.jar test console.mirm --expect "@VIDEO=1" --expe
 ```
 
 `@VIDEO=1` 表示固件登记了自制显示入口。工具会分别试接和断开屏幕。`@TTY_BYTES` 可检查启动时输出的文本字节数。启动检查不执行主片中的控制程序。要看画面，在游戏里将 `console.mirm` 拖入[中控 BIOS 编辑器](../docs/plc.md#写自己的-bios)，在普通编辑器运行 [scroll.c](examples/scroll.c)。
+
+要找启动超时的位置，运行 `simulate console.mrasm --cpu risc_3 --central --ram 65536`。保留源文件和引用的头文件时，诊断会带上文件、行、列和处理器停机时的 PC。直接运行无源码的 `.mirm` 时，用 PC 和原构建的符号表排查。
 
 ## 升级旧世界
 

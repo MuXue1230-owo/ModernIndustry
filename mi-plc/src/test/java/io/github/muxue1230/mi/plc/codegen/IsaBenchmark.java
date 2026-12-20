@@ -129,7 +129,15 @@ public final class IsaBenchmark {
         var csv = new ArrayList<String>();
         csv.add("workload,case,source_sha256,model,profile,status,scans,cycles,user_text,shared_text,mirm,budget,peak_stack,mean_w,joules,out,image_sha256");
         var report = new ArrayList<String>();
-        boolean pass = true;
+        boolean pass = true, textPass = true;
+        var summary = new ArrayList<>(List.of(
+                "### Native PLC benchmark",
+                "",
+                "Each ISA needs at least four wins of 20% or more by completed scan count. "
+                        + "The CISC executable TEXT target is a mean saving of at least 25%.",
+                "",
+                "| Workload | Tier | RISC wins | CISC wins | Ties | Incomplete pairs | CISC TEXT saved | Scan target | TEXT target |",
+                "|:--|:--|--:|--:|--:|--:|--:|:--|:--|"));
         for (boolean batch : List.of(false, true)) {
             String kind = batch ? "batch-" + BATCH : "frozen";
             var results = new EnumMap<CpuModel, List<Run>>(CpuModel.class);
@@ -165,15 +173,29 @@ public final class IsaBenchmark {
                     if (r.scans == c.scans) tied++;
                 }
                 double mean = total / names.size();
-                boolean met = rw >= 4 && cw >= 4 && mean >= .25;
-                if (!batch) pass &= met;
+                boolean speed = rw >= 4 && cw >= 4, text = mean >= .25;
+                boolean met = speed && text;
+                if (!batch) {
+                    pass &= met;
+                    textPass &= text;
+                }
+                summary.add(String.format(Locale.ROOT, "| %s | %s | %d | %d | %d | %d | %.4f%% | %s | %s |",
+                        kind, tier == 2 ? "II" : "III", rw, cw, tied, failed, mean * 100,
+                        batch ? "Supplemental" : speed ? "Met" : "**Unmet**",
+                        batch ? "Supplemental" : text ? "Met" : "**Unmet**"));
                 report.add(String.format(Locale.ROOT, "%s tier=%d RISC>=20%%=%d CISC>=20%%=%d tied=%d incompletePairs=%d CISC_TEXT_SAVING=%.4f%% %s",
                         kind, tier, rw, cw, tied, failed, mean * 100, batch ? "SUPPLEMENTAL" : met ? "PASS" : "NOT_MET"));
             }
-            Files.write(dir.resolve("isa.csv"), csv, UTF_8);
-            Files.write(dir.resolve("summary.txt"), report, UTF_8);
         }
+        summary.add("");
+        summary.add("Only the twelve original jobs per tier count towards the release targets. "
+                + "A timeout earns no win. The 32-job run is reported separately. "
+                + "The CSV includes budgets, cycles, watts, energy, stack use, linked library size and image digests.");
+        Files.write(dir.resolve("isa.csv"), csv, UTF_8);
+        Files.write(dir.resolve("summary.txt"), report, UTF_8);
+        Files.write(dir.resolve("summary.md"), summary, UTF_8);
         report.forEach(System.out::println);
-        if (!pass && args.length > 1 && args[1].equals("--require-targets")) throw new AssertionError("IC-6 targets not met");
+        if (!pass && Arrays.asList(args).contains("--require-targets")) throw new AssertionError("IC-6 targets not met");
+        if (!textPass && Arrays.asList(args).contains("--require-text")) throw new AssertionError("CISC TEXT target not met");
     }
 }

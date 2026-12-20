@@ -13,6 +13,7 @@ import io.github.muxue1230.mi.plc.profile.CpuModel;
 import io.github.muxue1230.mi.plc.profile.CpuProfiles;
 import io.github.muxue1230.mi.plc.runtime.PlcMachine;
 import org.junit.jupiter.api.DynamicTest;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestFactory;
 
 import java.io.IOException;
@@ -25,6 +26,12 @@ import static org.junit.jupiter.api.Assertions.*;
 
 /** Replay reviewed M6 fixtures, with no call to a legacy interpreter. Timing is checked independently. */
 class FirmwareRegressionTest {
+    @Test
+    void interpreterWarmupChecksBothInstructionSetsWithoutALevel() {
+        PlcScans.primeInterpreters();
+        PlcScans.primeInterpreters();
+    }
+
     private static final Gson JSON = new Gson();
     private static final CpuProfiles PROFILES = CpuProfiles.defaults();
     private static final Bios.Options FROZEN = new Bios.Options(f -> true, f -> true, null, null, null);

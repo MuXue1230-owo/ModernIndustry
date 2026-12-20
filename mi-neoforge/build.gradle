@@ -1,3 +1,5 @@
+import org.apache.tools.ant.filters.FixCrLfFilter
+
 // mi-neoforge：NeoForge 平台实现 + 模组入口 + 打包。最终发布的 jar 由本项目产出，包含全部通用模块的类和资源。
 
 def commonProjects = [':mi-api', ':mi-plc', ':mi-platform', ':mi-core', ':mi-material', ':mi-multiblock',
@@ -30,6 +32,9 @@ neoForge {
             client()
             systemProperty 'mi.guiCheck', 'true'
             programArguments.addAll '--quickPlaySingleplayer', 'mi_guicheck'
+            if (System.getenv('MI_GUICHECK_SCENE') == 'plc_editor') {
+                gameDirectory = layout.buildDirectory.dir('editor-client')
+            }
             if (System.getenv('MI_GUICHECK_SCENE') == 'matrix') {
                 gameDirectory = layout.buildDirectory.dir('matrix-client')
             }
@@ -47,9 +52,26 @@ neoForge {
         }
         gameTestServer {
             type = 'gameTestServer'
+            // Never open a developer's run/world or re-use a previous mod set's custom data packs.
+            gameDirectory = layout.buildDirectory.dir('gametest-server')
             // A separate namespace keeps unrelated GameTests out of the idle and factory samples.
             def soak = project.findProperty('mi_factory_ticks')
-            systemProperty 'neoforge.enabledGameTestNamespaces', soak == null ? project.mod_id : 'mi_soak'
+            def plcTicks = project.findProperty('mi_plc_ticks')
+            if (plcTicks != null) {
+                def terms = project.findProperty('mi_plc_terms') ?: '512'
+                if (!plcTicks.isInteger() || !(100..240000).contains(plcTicks.toInteger())) {
+                    throw new GradleException('mi_plc_ticks must be 100..240000')
+                }
+                if (!terms.isInteger() || !(1..4096).contains(terms.toInteger())) {
+                    throw new GradleException('mi_plc_terms must be 1..4096')
+                }
+                gameDirectory = layout.buildDirectory.dir('plc-load-server')
+                systemProperty 'mi.plcLoadTicks', plcTicks
+                systemProperty 'mi.plcLoadTerms', terms
+                systemProperty 'mi.plcLoadSamples', layout.buildDirectory.dir('plc-load').get().asFile.absolutePath
+            }
+            if (soak != null && plcTicks != null) throw new GradleException('Run factory and PLC samples separately')
+            systemProperty 'neoforge.enabledGameTestNamespaces', (soak != null || plcTicks != null) ? 'mi_soak' : project.mod_id
             if (soak != null) {
                 if (!(soak in ['24000', '240000'])) throw new GradleException('mi_factory_ticks must be 24000 or 240000')
                 gameDirectory = layout.buildDirectory.dir('factory-server')
@@ -333,6 +355,17 @@ dependencies {
 
 // 把通用模块的类与资源合并进同一个模组 jar（单一发布 jar，见主规格第七章）
 tasks.named('jar', Jar) {
+    includeEmptyDirs = false
+    preserveFileTimestamps = false
+    reproducibleFileOrder = true
+    // 合并各模块时只统一文本资源的换行，避免碰到贴图、结构 NBT 和编译后的固件。
+    def textResources = ['**/*.json', '**/*.mcmeta', '**/*.mipl', '**/*.h', '**/*.cfg',
+                         '**/*.txt', '**/*.toml', 'META-INF/services/*']
+    inputs.property('lfResources', textResources)
+    filteringCharset = 'UTF-8'
+    filesMatching(textResources) {
+        filter([eol: FixCrLfFilter.CrLf.newInstance('lf'), fixlast: false], FixCrLfFilter)
+    }
     commonProjects.each { p ->
         from(project(p).sourceSets.main.output)
     }
@@ -360,6 +393,12 @@ var generateModMetadata = tasks.register('generateModMetadata', ProcessResources
 }
 sourceSets.main.resources.srcDir generateModMetadata
 
+if (!project.hasProperty('mi_factory_ticks') && !project.hasProperty('mi_plc_ticks')) {
+    def resetGameTestWorld = tasks.register('resetGameTestWorld', Delete) {
+        delete layout.buildDirectory.dir('gametest-server/world')
+    }
+    tasks.named('runGameTestServer') { dependsOn resetGameTestWorld }
+}
 if (project.hasProperty('mi_factory_ticks')) {
     // The deposit coordinates are seed-based. A previous run's forced chunks and machines would
     // contaminate the idle baseline. Only discard this task's disposable world and sample directory.
@@ -367,6 +406,14 @@ if (project.hasProperty('mi_factory_ticks')) {
         delete layout.buildDirectory.dir('factory-server/world'), layout.buildDirectory.dir('factory-test')
     }
     tasks.named('runGameTestServer') { dependsOn resetFactoryTest }
+}
+if (project.hasProperty('mi_plc_ticks')) {
+    def resetPlcLoad = tasks.register('resetPlcLoad', Delete) {
+        delete layout.buildDirectory.dir('plc-load-server/world'), layout.buildDirectory.dir('plc-load')
+    }
+    tasks.named('runGameTestServer') { dependsOn resetPlcLoad }
+}
+if (project.hasProperty('mi_factory_ticks') || project.hasProperty('mi_plc_ticks')) {
     tasks.named('processResources') {
         from('src/main/resources/data/mi/structure/empty_9x9.nbt') { into 'data/mi_soak/structure' }
     }

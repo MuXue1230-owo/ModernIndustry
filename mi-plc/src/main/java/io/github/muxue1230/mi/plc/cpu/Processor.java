@@ -2,15 +2,17 @@ package io.github.muxue1230.mi.plc.cpu;
 
 import io.github.muxue1230.mi.plc.Target;
 import io.github.muxue1230.mi.plc.bus.MemoryBus;
+import io.github.muxue1230.mi.plc.bus.MemoryLayout;
 import io.github.muxue1230.mi.plc.bus.Region;
-import io.github.muxue1230.mi.plc.cisc.CiscInstruction;
 import io.github.muxue1230.mi.plc.image.Firmware;
 import io.github.muxue1230.mi.plc.image.Hardware;
 import io.github.muxue1230.mi.plc.image.Loader;
 import io.github.muxue1230.mi.plc.isa.EncodingException;
 import io.github.muxue1230.mi.plc.isa.InstructionSpec;
 import io.github.muxue1230.mi.plc.peripheral.InterruptController;
+import io.github.muxue1230.mi.plc.risc.RiscOp;
 import io.github.muxue1230.mi.plc.risc.RiscWord;
+import io.github.muxue1230.mi.plc.runtime.ScanCancellation;
 
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
@@ -37,11 +39,18 @@ public final class Processor {
     @FunctionalInterface
     public interface Schedule {
         long execute(InstructionSpec op, int bits, boolean taken, boolean memory, long count);
+        default boolean immutable() { return false; }
     }
 
     @FunctionalInterface
     public interface Services {
         void invoke(Processor cpu, int number);
+    }
+
+    /** Optional debugger hook. Observes a taken BL or CALL without tracing every instruction. */
+    @FunctionalInterface
+    public interface CallObserver {
+        void called(int from, int destination);
     }
 
     private record Frame(int pc, int flags) {}
@@ -52,6 +61,12 @@ public final class Processor {
     final int[] r;
     final boolean risc;
     final int sp;
+    private record Decoded(int pc, RiscWord word) {}
+    private final Decoded[] riscWords;
+    private final int riscFetch;
+    private final long[] riscFees;
+    private Schedule priced;
+    private final CiscExecution cisc;
     private final InterruptController irq = new InterruptController();
     private Schedule schedule = STANDARD;
     private Map<Integer, Integer> commandCosts = Map.of();
@@ -59,7 +74,8 @@ public final class Processor {
     private LongConsumer advance = ignored -> {};
     private IntConsumer probes = ignored -> {};
     private Consumer<Step> observer;
-    private BooleanSupplier cancelled = () -> false;
+    private CallObserver callObserver;
+    private BooleanSupplier cancelled = ScanCancellation.NONE;
     private Frame frame;
     private boolean checkpoint = true;
     private long ticks;
@@ -81,6 +97,10 @@ public final class Processor {
         risc = boot.target().isa() == Target.Isa.RISC;
         r = new int[risc ? 16 : 8];
         sp = risc ? 13 : 4;
+        riscFetch = risc ? 4 / boot.target().busBytes() : 0;
+        riscWords = risc ? new Decoded[256] : null;
+        riscFees = risc ? new long[64] : null;
+        cisc = risc ? null : new CiscExecution(this);
         r[sp] = lowestSp = boot.stackTop();
         pc = boot.entry();
         irq.attach(bus);
@@ -136,6 +156,27 @@ public final class Processor {
         private final Firmware firmware;
         private final Hardware hardware;
         private final MemoryBus.State memory;
+        private final Registers core;
+
+        private State(Processor cpu) {
+            firmware = cpu.boot.firmware();
+            hardware = cpu.boot.hardware();
+            memory = cpu.bus.save();
+            core = new Registers(cpu);
+        }
+
+        public MemoryBus.State memory() { return memory; }
+        public Request request() { return core.request; }
+        public long scan() { return core.scan; }
+        public long ticks() { return core.ticks; }
+        public int pc() { return core.pc; }
+
+        public boolean compatible(Loader.Boot boot) {
+            return hardware.equals(boot.hardware()) && firmware.equals(boot.firmware());
+        }
+    }
+
+    private static final class Registers {
         private final int[] registers;
         private final int pc, flags, depth, lowestSp, dtMs;
         private final long ticks, scan, sequence;
@@ -146,10 +187,7 @@ public final class Processor {
         private final CpuFault fault;
         private final Map<Integer, Integer> commandCosts;
 
-        private State(Processor cpu) {
-            firmware = cpu.boot.firmware();
-            hardware = cpu.boot.hardware();
-            memory = cpu.bus.save();
+        private Registers(Processor cpu) {
             registers = cpu.r.clone();
             pc = cpu.pc;
             flags = cpu.flags;
@@ -166,16 +204,6 @@ public final class Processor {
             fault = cpu.fault;
             commandCosts = cpu.commandCosts;
         }
-
-        public MemoryBus.State memory() { return memory; }
-        public Request request() { return request; }
-        public long scan() { return scan; }
-        public long ticks() { return ticks; }
-        public int pc() { return pc; }
-
-        public boolean compatible(Loader.Boot boot) {
-            return hardware.equals(boot.hardware()) && firmware.equals(boot.firmware());
-        }
     }
 
     /** IRQ 锁存器和外设快照由 Bios 统一持有，直接保存处理器只含核心和内存。 */
@@ -184,6 +212,20 @@ public final class Processor {
     public void restore(State state) {
         if (!state.compatible(boot)) throw new IllegalArgumentException("Hardware or firmware changed");
         bus.restore(state.memory);
+        restoreRegisters(state.core);
+    }
+
+    public boolean compatible(Processor source) {
+        return boot.hardware().equals(source.boot.hardware()) && boot.firmware().equals(source.boot.firmware());
+    }
+
+    public void copyBoundaryFrom(Processor source) {
+        if (!compatible(source)) throw new IllegalArgumentException("Hardware or firmware changed");
+        bus.copyBanksFrom(source.bus);
+        restoreRegisters(new Registers(source));
+    }
+
+    private void restoreRegisters(Registers state) {
         System.arraycopy(state.registers, 0, r, 0, r.length);
         pc = next = state.pc;
         flags = state.flags;
@@ -291,6 +333,7 @@ public final class Processor {
     public void probes(IntConsumer probes) { this.probes = Objects.requireNonNull(probes); }
     void probe(int id) { probes.accept(id); }
     public void observe(Consumer<Step> observer) { this.observer = observer; }
+    public void observeCalls(CallObserver observer) { callObserver = observer; }
     public void cancellation(BooleanSupplier cancelled) { this.cancelled = Objects.requireNonNull(cancelled); }
 
     public void setRegister(int index, int value) {
@@ -381,12 +424,25 @@ public final class Processor {
     public long run(long budget) {
         if (budget < 0) throw new IllegalArgumentException("Negative budget");
         long start = ticks;
-        while (runnable()) step(budget - (ticks - start));
+        while (runnable()) perform(budget - (ticks - start), false);
         return ticks - start;
     }
 
     public Step step(long available) {
+        return executeOne(available, true);
+    }
+
+    /** Execute a task instruction without retaining a debugger record unless a trace is attached. */
+    public void runInstruction(long available) {
+        executeOne(available, false);
+    }
+
+    private Step executeOne(long available, boolean stepping) {
         if (available < 0 || !runnable()) throw new IllegalStateException("CPU cannot step");
+        return perform(available, stepping);
+    }
+
+    private Step perform(long available, boolean stepping) {
         budget = available;
         fetch = execution = extension = 0;
         opcode = -1;
@@ -404,13 +460,15 @@ public final class Processor {
             }
             checkpoint = false;
             if (risc) {
-                fetch(4);
-                var word = new RiscWord(bus.fetchWord(pc));
-                RiscExecution.execute(this, word);
+                length = 4;
+                next = pc + 4;
+                if (available < riscFetch) throw new CpuFault.Stop(FAULT_WATCHDOG);
+                fetch = riscFetch;
+                RiscExecution.execute(this, decodeRisc());
             } else {
-                var insn = CiscInstruction.fetch(bus, pc);
+                var insn = cisc.decode();
                 fetch(insn.length());
-                CiscExecution.execute(this, insn);
+                cisc.execute(insn);
             }
             pc = next;
         } catch (MemoryBus.Fault ex) {
@@ -420,9 +478,14 @@ public final class Processor {
         } catch (CpuFault.Stop stop) {
             fail(stop.code, stop.address, stop.detail);
         }
+        long elapsed = spent();
+        ticks += elapsed;
+        if (!stepping && observer == null) {
+            advance.accept(elapsed);
+            return null;
+        }
         var cost = new Cycles(fetch, execution, bus.transferCycles(), bus.waitCycles(), extension);
-        ticks += cost.total();
-        advance.accept(cost.total());
+        advance.accept(elapsed);
         var step = new Step(start, pc, opcode, length, executed, vector, cost, status, fault);
         if (observer != null) observer.accept(step);
         return step;
@@ -433,12 +496,49 @@ public final class Processor {
         status = Status.FAULTED;
     }
 
+    private RiscWord decodeRisc() {
+        // A RISC target has a fixed address width. Only mapped user ROM is immutable.
+        // BIOS and mask ROM can be replaced between calls, even at the same PC.
+        int index = (pc >>> 2) & (riscWords.length - 1);
+        var hit = riscWords[index];
+        if (hit != null && hit.pc == pc) return hit.word;
+        var word = new RiscWord(bus.fetchWord(pc));
+        if (MemoryLayout.inUserRom(pc, 4)) riscWords[index] = new Decoded(pc, word);
+        return word;
+    }
+
     private void fetch(int bytes) {
         length = bytes;
         next = pc + bytes;
         long cycles = Math.ceilDiv(bytes, bus.target().busBytes());
         require(cycles);
         fetch = cycles;
+    }
+
+    // RISC has fixed width, no repeated operands and a fixed memory form per opcode. An
+    // inactive condition always costs one cycle. Keep arbitrary tracing schedules dynamic.
+    void chargeRisc(RiscOp op, boolean active, boolean memory) {
+        opcode = op.code();
+        executed = active;
+        long cycles = 1;
+        if (active) {
+            if (priced != schedule) {
+                if (schedule != STANDARD && !schedule.immutable()) {
+                    charge(op, true, true, memory, 0);
+                    return;
+                }
+                java.util.Arrays.fill(riscFees, -1);
+                priced = schedule;
+            }
+            cycles = riscFees[opcode];
+            if (cycles < 0) {
+                cycles = schedule.execute(op, bits(), true, memory, 0);
+                if (cycles < 0) throw new IllegalStateException("Negative execution fee");
+                riscFees[opcode] = cycles;
+            }
+        }
+        require(cycles);
+        execution = cycles;
     }
 
     void charge(InstructionSpec op, boolean active, boolean taken, boolean memory, long n) {
@@ -500,6 +600,7 @@ public final class Processor {
     }
 
     void call(int destination) {
+        if (callObserver != null) callObserver.called(pc, destination);
         if (depth < 0xffff) depth++; // Saturating diagnostic counter, never a call gate.
         next = destination;
         checkpoint = true;
@@ -517,10 +618,10 @@ public final class Processor {
     }
 
     void write(int index, int value) {
-        validateRegister(index, value);
         if (risc && index == 15) {
             branch(Integer.toUnsignedLong(value));
         } else {
+            if (risc && index == 14) validateRegister(index, value);
             if (index == sp && Region.LOW_RAM.contains(value, 1)) lowestSp = Math.min(lowestSp, value);
             r[index] = value;
         }

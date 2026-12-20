@@ -135,6 +135,40 @@ Stop the pump locally first. Disconnect the rig's data cable. The controller sho
 
 To test with a lamp, use `SIGNAL 15` and `SIGNAL 0` as the actions. Place a redstone lamp beside the controller. A target mismatch usually means you picked a PLC instead of the Basic Controller.
 
+### faults mi:rom_1 Find a Fault
+
+Use a spare PLC with a RISC II and no production equipment attached. Back up the program, stop the PLC and choose ST. Flash these three lines and step once.
+
+```st
+VAR seconds, rate : INT; END_VAR
+seconds := 0;
+rate := 12 / seconds;
+```
+
+Division by zero stops the scan. Reopen the editor and press F8. The red line number and underline point to the expression. PC gives the address of the instruction that stopped the CPU.
+
+**Check before dividing**
+
+Keep the first two lines. Replace the third with this guard, flash and step. With zero seconds, rate should be 0.
+
+```st
+IF seconds > 0 THEN
+  rate := 12 / seconds;
+ELSE
+  rate := 0;
+END_IF
+```
+
+Change the 0 in line 2 to 3. Flash and step again. Look for rate = 4 in the variable list. If a sensor supplies the divisor, check that it is online too.
+
+F8 also opens a matching C header. Check the original files if the source or header changed. With a binary-only ROM, look up the PC in the map from the original build.
+
+**Match the map**
+
+Press F3 + H and hover over the ROM. Compare MIRM with the first 16 digits of the image SHA-256. If MAP appears, compare it with the .map file too.
+
+A blank line can move the line numbers without changing the executable. Keep the original map when sharing a binary.
+
 ## c mi:rom_1 C & Headers
 
 Start with a scan function. Add a timer, move its delay into a local header and share the setting with another player.
@@ -396,6 +430,12 @@ In debug_console, change the value 13 to 14. Leave the address alone. This moves
 
 Burn the edit. In the main editor, run the scrolling exercise from the C display lesson. Expect T through Z and a blank line. Change 14 back to 13 and try again. S should now appear at the top.
 
+**Find a boot loop**
+
+On a spare CISC III controller, flash the diagnostics example. Note the ROM[B] size. Replace the first MOV under main with `JMP main` and flash again.
+
+The watchdog stops the trial. Press F8 to locate the loop. B still holds the previous program. Load the example again to restore the MOV, then flash it.
+
 **Backup and recovery**
 
 Copy Pkg preserves the source. Export Image reads the installed binary. Drag it into another BIOS editor, check the CPU and capacity and confirm. An image alone has no editable source.
@@ -497,3 +537,46 @@ With just that order, need should read 9. The seconds in due should fall. Add a 
 Point an inventory sensor named `dock` at the finished goods barrel. Query plates with `mi:inventory_count`. Once COUNT is sufficient, pass ID and QTY to `mi:order_deliver`. Wait for its response before crediting the shipment.
 
 For a full delivery, check both OK and FINISHED. Plates remain in the barrel. Subtract previously credited stock on the next order. Follow the Starter Guide's steel line exercise twice. The second order should wait for 18 plates in total.
+
+**Unknown result**
+
+If power fails while reporting three plates, disable the delivery trigger. At the receiving controller, enter `?7` for order 7. Use your own ID. Check the delivered count, balance and last credit. Enter `?` for the queue. Six remaining out of nine means three were credited. All nine can still be in the barrel.
+
+Check completed orders before clearing them. A missing order tells you nothing about delivery. Make sure the program starts with delivery disabled. Click “Reset after review” on the sending controller. This clears working variables and leaves it stopped. Step once and check the balance before you run. A CPU swap or a world reload cannot acknowledge a delivery.
+
+### stock mi:inventory_sensor Take Three Ingots
+
+Use an isolated chest with 20 iron ingots. Point an inventory sensor named `warehouse` at the chest. Wire it to a stopped PLC. Remove any funnels or arms so you can count loose ingots. Build the program below.
+
+```mixed
+VAR stage : INT; END_VAR
+IF stage = 0 THEN
+  r := CALL("mi:inventory_reserve", DEVICE := "warehouse", ITEM := "minecraft:iron_ingot", QTY := 3);
+  IF r.OK THEN
+    stage := 1;
+  ELSIF r.ERR THEN
+    stage := -1;
+  END_IF;
+END_IF;
+
+IF stage = 1 THEN
+  c := CALL("mi:inventory_commit", DEVICE := "warehouse", ID := r.ID);
+  IF c.OK AND c.STATUS = 0 THEN
+    stage := 2;
+  ELSIF c.ERR OR c.STATUS <> 0 THEN
+    stage := -2;
+  END_IF;
+END_IF;
+```
+
+**Step through the transfer**
+
+- Step once to reserve three ingots. All 20 stay in the chest. The hold lasts 60 seconds by default.
+- Step again to read r.ID. Only this controller can use the handle during this boot. Stage 1 sends the withdrawal. Look for 17 in the chest and three above it.
+- Step once more. With c.OK true and c.STATUS at zero, stage reaches 2. Further steps leave the chest at 17.
+
+**If the count looks wrong**
+
+A failed reservation sets stage to -1. A failed withdrawal sets it to -2. Check stock, the sensor face and the time limit.
+
+For an unknown result, collect any loose items and count them with the contents of the chest. A reset or power loss clears stage. Remove the test stock before resetting to prevent another withdrawal.

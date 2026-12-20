@@ -24,11 +24,11 @@
     },
     {
       "type": "patchouli:text",
-      "text": "Use $(#155A63)mi_print$() for a literal or $(#155A63)mi_putc(65)$() for A. The font uses ASCII and substitutes a question mark for unsupported characters.$(br2)Each scan accepts 256 bytes. Count one per text byte and eight per page change, pixel or line. For a large drawing, save the next row in a static variable and continue on the next scan.$(br2)$(l)Watch the log scroll$()"
+      "text": "Use $(#155A63)mi_print$() for a literal or $(#155A63)mi_putc(65)$() for A. The font uses ASCII and substitutes a question mark for unsupported characters.$(br2)Each scan accepts 256 bytes. Count one per text byte and eight per page change, pixel or line. For a large drawing, save the next row in a static variable and continue on the next scan."
     },
     {
       "type": "patchouli:text",
-      "text": "Stop and save the line exercise. Leave the built-in BIOS in place. Run the next program on the main chip. It prints one letter and one line feed per scan."
+      "text": "$(l)Watch the log scroll$()$(br2)Stop and save the line exercise. Leave the built-in BIOS in place. Run the next program on the main chip. It prints one letter and one line feed per scan."
     },
     {
       "type": "mi:plc_code",

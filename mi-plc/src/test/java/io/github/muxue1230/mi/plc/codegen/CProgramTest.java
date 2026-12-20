@@ -146,6 +146,45 @@ class CProgramTest {
         });
     }
     @TestFactory
+    List<DynamicTest> integerFastPathsPreserveTheFullWordAndTheSignOfTheRemainder() {
+        return machines(model -> {
+            var program = PlcToolchain.compile(model.hardware, C, """
+                    int a, b, product, q, r, uq, ur;
+                    void scan(void) {
+                        product = a * b;
+                        q = a / b;
+                        r = a % b;
+                        uq = (unsigned)a / (unsigned)b;
+                        ur = (unsigned)a % (unsigned)b;
+                    }
+                    """);
+            var plc = cold(model, program);
+            int[] edges = {0, 1, -1, 3, -7, 127, 128, 255, -255, 256, -256, 257,
+                    32767, 32768, -32768, 65535, -65535, 65536, -65536, 65537,
+                    0x80000001, 0x40000000, Integer.MIN_VALUE, Integer.MAX_VALUE};
+            var random = new java.util.Random(0x41ace);
+            int n = edges.length, pairs = n * n;
+            for (int i = 0; i < pairs + 256; i++) {
+                int a = i < pairs ? edges[i / n] : random.nextInt();
+                int b = i < pairs ? edges[i % n] : random.nextInt();
+                if (b == 0) continue;
+                assertTrue(plc.preset("a", a) && plc.preset("b", b));
+                var scan = plc.scan(i + 1L, Map.of(), PROFILES, 1_000_000, List.of());
+                String context = model + " " + a + " / " + b;
+                assertNull(scan.fault(), context);
+                assertEquals(a * b, plc.inspect("product"), context);
+                assertEquals(a / b, plc.inspect("q"), context);
+                assertEquals(a % b, plc.inspect("r"), context);
+                assertEquals(Integer.divideUnsigned(a, b), plc.inspect("uq"), context);
+                assertEquals(Integer.remainderUnsigned(a, b), plc.inspect("ur"), context);
+            }
+            assertTrue(plc.preset("b", 0));
+            var fault = plc.scan(999, Map.of(), PROFILES, 1_000_000, List.of()).fault();
+            assertEquals(io.github.muxue1230.mi.plc.cpu.CpuFault.Code.FAULT_DIVIDE_BY_ZERO, fault.code());
+        });
+    }
+
+    @TestFactory
     List<DynamicTest> unsignedAndNarrowPromotions() {
         return machines(m -> {
             var plc = run(m, """

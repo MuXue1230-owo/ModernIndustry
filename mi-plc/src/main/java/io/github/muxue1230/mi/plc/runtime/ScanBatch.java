@@ -2,7 +2,6 @@ package io.github.muxue1230.mi.plc.runtime;
 
 import java.util.*;
 import java.util.concurrent.*;
-import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.BooleanSupplier;
 
 /**
@@ -35,6 +34,13 @@ public final class ScanBatch<T> implements AutoCloseable {
             Objects.requireNonNull(status);
             if (queueDepth < 0 || waited < 0) throw new IllegalArgumentException("Invalid timing data");
         }
+    }
+
+    /** Wall times through the Post barrier only. Dispatch includes submission and queueing.
+     * Workers may still be in flight at the cutoff. No timing is used to alter the deadline. */
+    public record Timing(long executionNanos, long maxDispatchNanos, long maxExecutionNanos,
+                         int notStarted, int running) {
+        public static final Timing EMPTY = new Timing(0, 0, 0, 0, 0);
     }
 
     public record Result<T>(Event event, T value, RuntimeException error, BooleanSupplier exited) {
@@ -80,12 +86,12 @@ public final class ScanBatch<T> implements AutoCloseable {
         Packet packet;
         final Job<T> job;
         final CountDownLatch ready;
-        final AtomicBoolean cancel = new AtomicBoolean();
+        final ScanCancellation cancel = new ScanCancellation();
         final int queued;
         final long started = System.nanoTime();
         volatile boolean exited;
         volatile long finished;
-        long workStart;
+        volatile long workStart;
         T value;
         RuntimeException error;
         Status rejected;
@@ -98,9 +104,9 @@ public final class ScanBatch<T> implements AutoCloseable {
 
         @Override public void run() {
             try {
-                if (!cancel.get()) {
+                if (!cancel.getAsBoolean()) {
                     workStart = System.nanoTime();
-                    value = Objects.requireNonNull(job.work.run(cancel::get));
+                    value = Objects.requireNonNull(job.work.run(cancel));
                 }
             } catch (RuntimeException e) {
                 error = e;
@@ -121,10 +127,12 @@ public final class ScanBatch<T> implements AutoCloseable {
         }
 
         void abandon() {
-            cancel.set(true);
+            cancel.request();
             // A queued packet has not started any member. Its members share this deadline.
             if (packet != null && executor.remove(packet)) packet.reject(Status.TIMEOUT);
         }
+
+        BooleanSupplier exitFlag() { return exited ? DONE : () -> exited; }
 
         Result<T> resolve(long deadline, long waited, boolean direct) {
             boolean complete = exited;
@@ -138,7 +146,7 @@ public final class ScanBatch<T> implements AutoCloseable {
             }
             var event = new Event(job.id, job.epoch, status, queued, started, end, waited);
             return new Result<>(event, status == Status.OK ? value : null, status == Status.FAILED ? error : null,
-                    exited ? DONE : () -> exited);
+                    exitFlag());
         }
     }
 
@@ -147,6 +155,7 @@ public final class ScanBatch<T> implements AutoCloseable {
         private final CountDownLatch ready;
         private final boolean direct;
         private boolean closed;
+        private long observedAt;
 
         private Pending(List<Job<T>> input, Map<UUID, Event> replay, boolean offline) {
             var sorted = new ArrayList<>(input);
@@ -206,6 +215,32 @@ public final class ScanBatch<T> implements AutoCloseable {
             return total;
         }
 
+        /** Diagnostics for an observed batch. The Pre/Post path never waits for a late worker here. */
+        public Timing timing() {
+            if (!closed) throw new IllegalStateException("Batch has not been collected");
+            long total = 0, dispatch = 0, execution = 0;
+            int notStarted = 0, running = 0;
+            for (var job : jobs) {
+                if (job.rejected == Status.OVERLOAD) continue;
+                long start = job.workStart;
+                if (start == 0 || start - observedAt > 0) {
+                    notStarted++;
+                    dispatch = Math.max(dispatch, observedAt - job.started);
+                    continue;
+                }
+                dispatch = Math.max(dispatch, start - job.started);
+                long end = job.finished;
+                if (end == 0 || end - observedAt > 0) {
+                    end = observedAt;
+                    running++;
+                }
+                long elapsed = end - start;
+                execution = Math.max(execution, elapsed);
+                total += elapsed;
+            }
+            return new Timing(total, dispatch, execution, notStarted, running);
+        }
+
         /** A single timed wait. Even a job that finishes while results are being collected must meet the original deadline. */
         public List<Result<T>> post() {
             if (closed) throw new IllegalStateException("Batch already closed");
@@ -218,16 +253,28 @@ public final class ScanBatch<T> implements AutoCloseable {
                     Thread.currentThread().interrupt();
                 }
             }
-            long waited = direct ? 0 : System.nanoTime() - start;
+            observedAt = System.nanoTime();
+            long waited = direct ? 0 : observedAt - start;
             var out = new ArrayList<Result<T>>(jobs.size());
             for (var ticket : jobs) out.add(ticket.resolve(deadline, waited, direct));
             return List.copyOf(out);
         }
 
-        public void cancel() {
-            if (closed) return;
+        public void cancel() { cancelAndTrack(); }
+
+        /**
+         * Drop a level without waiting for Post. Removing a queued packet is synchronous,
+         * but an executing worker may still own a snapshot for this chassis ID.
+         */
+        public Map<UUID, BooleanSupplier> cancelAndTrack() {
+            if (closed) return Map.of();
             closed = true;
+            observedAt = System.nanoTime();
+            for (var ticket : jobs) if (!ticket.exited) ticket.cancel.request();
             for (var ticket : jobs) if (!ticket.exited) ticket.abandon();
+            var draining = new HashMap<UUID, BooleanSupplier>();
+            for (var ticket : jobs) if (!ticket.exited) draining.put(ticket.job.id(), ticket.exitFlag());
+            return Map.copyOf(draining);
         }
     }
 

@@ -4,6 +4,7 @@ import io.github.muxue1230.mi.plc.runtime.ProgramLayout;
 import io.github.muxue1230.mi.plc.ir.MiIr;
 import io.github.muxue1230.mi.plc.link.LinkedProgram;
 
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
 
@@ -22,6 +23,13 @@ public record NativeProgram(LinkedProgram linked, String assembly, ProgramLayout
     public Map<String, Integer> entries() { return layout.entries(); }
     public List<ProgramLayout.Gate> checkpoints() { return layout.gates(); }
     public byte[] image() { return linked.image(); }
+
+    /** Canonical UTF-8 layout and header manifest used for single-target build comparisons. */
+    public byte[] symbolMap() {
+        var report = new StringBuilder(linked.map());
+        headers.forEach((name, digest) -> report.append("\nHEADER ").append(name).append(' ').append(digest));
+        return report.toString().getBytes(StandardCharsets.UTF_8);
+    }
 
     public int sharedBytes() {
         return linked.firmware().sections().stream().filter(s -> s.type().text()).mapToInt(s -> s.size()).sum() - programBytes();

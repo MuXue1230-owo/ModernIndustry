@@ -7,7 +7,11 @@ final class Arithmetic {
     static final int N = 1, Z = 2, C = 4, V = 8, P = 16, RLO = 32, I = 64;
     static final int NZ = N | Z, NZCV = NZ | C | V, SZPCO = NZCV | P;
 
-    record Result(int value, int flags) {}
+    // The ALU hands two 32-bit values to the instruction. Keep both in a primitive even when
+    // the JVM cannot inline a large opcode switch. Negative results must not extend into flags.
+    private static long result(int value, int flags) { return (long) flags << 32 | Integer.toUnsignedLong(value); }
+    static int value(long result) { return (int) result; }
+    static int flags(long result) { return (int) (result >>> 32); }
 
     private Arithmetic() {}
 
@@ -21,30 +25,30 @@ final class Arithmetic {
                 | ((Integer.bitCount(value & 255) & 1) == 0 ? P : 0);
     }
 
-    static Result logic(int value, int bits) { return new Result(low(value, bits), nzp(value, bits)); }
+    static long logic(int value, int bits) { return result(low(value, bits), nzp(value, bits)); }
 
-    static Result add(int a, int b, int carry, int bits) {
+    static long add(int a, int b, int carry, int bits) {
         long sum = unsigned(a, bits) + unsigned(b, bits) + carry;
         int value = low((int) sum, bits);
         boolean overflow = (~(a ^ b) & (a ^ value) & (1 << (bits - 1))) != 0;
-        return new Result(value, nzp(value, bits) | (sum >>> bits != 0 ? C : 0) | (overflow ? V : 0));
+        return result(value, nzp(value, bits) | (sum >>> bits != 0 ? C : 0) | (overflow ? V : 0));
     }
 
-    static Result subtract(int a, int b, int borrow, int bits, boolean risc) {
+    static long subtract(int a, int b, int borrow, int bits, boolean risc) {
         long delta = unsigned(a, bits) - unsigned(b, bits) - borrow;
         int value = low((int) delta, bits);
         boolean overflow = ((a ^ b) & (a ^ value) & (1 << (bits - 1))) != 0;
-        return new Result(value, nzp(value, bits) | ((delta < 0) != risc ? C : 0) | (overflow ? V : 0));
+        return result(value, nzp(value, bits) | ((delta < 0) != risc ? C : 0) | (overflow ? V : 0));
     }
 
-    static Result divide(int a, int b, int bits, boolean signed) {
+    static long divide(int a, int b, int bits, boolean signed) {
         if (low(b, bits) == 0) throw new CpuFault.Stop(FAULT_DIVIDE_BY_ZERO);
         return logic(signed ? signed(a, bits) / signed(b, bits) :
                 Integer.divideUnsigned(low(a, bits), low(b, bits)), bits);
     }
 
     /** kind 0..3 对应 LSL、LSR、ASR、ROR。零移位保留原进位。 */
-    static Result shift(int raw, int kind, int amount, int bits, boolean previousCarry) {
+    static long shift(int raw, int kind, int amount, int bits, boolean previousCarry) {
         int count = amount & 31;
         long x = unsigned(raw, bits);
         boolean carry = previousCarry;
@@ -72,7 +76,7 @@ final class Arithmetic {
                 default -> throw new IllegalArgumentException("Invalid shift");
             }
         }
-        return new Result(value, nzp(value, bits) | (carry ? C : 0));
+        return result(value, nzp(value, bits) | (carry ? C : 0));
     }
 
     static float finite(int bits) {

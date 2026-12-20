@@ -87,6 +87,58 @@ class EditorBridgeTest {
         assertFalse(Files.exists(dir.resolve("data")));
     }
 
+    @Test void arithmeticFaultInUnsavedCHeaderPointsToTheOperatorOnEveryCpu() throws IOException {
+        var requests = new ByteArrayOutputStream();
+        var replies = new ByteArrayOutputStream();
+        var out = new DataOutputStream(requests);
+        Path header = dir.resolve("calc.h");
+        Files.writeString(header, "#error on disk");
+        String overlay = "static int ratio(int n, int d) {\n    return n / d;\n}\n";
+        String app = "#include \"calc.h\"\nint divisor, result;\nvoid scan(void) { result = ratio(12, divisor); }";
+        var targets = io.github.muxue1230.mi.plc.profile.CpuModel.values();
+        for (var model : targets) {
+            request(out, "mi-editor-1", app, "1", header.toString(), overlay,
+                    "simulate", dir.resolve("panel.c").toString(), "-I", dir.toString(), "--cpu", model.id);
+        }
+        EditorBridge.serve(new ByteArrayInputStream(requests.toByteArray()), replies);
+        var in = new DataInputStream(new ByteArrayInputStream(replies.toByteArray()));
+        for (var model : targets) {
+            var answer = answer(in);
+            assertEquals("2", answer[1], model.id + " " + answer[3]);
+            assertEquals(header.toString(), answer[5], model.id);
+            assertEquals("2", answer[6]);
+            assertEquals("14", answer[7]);
+            assertEquals("15", answer[8]);
+            assertEquals("FAULT_DIVIDE_BY_ZERO", answer[9]);
+            assertTrue(answer[10].matches("PC=[0-9A-F]{6}"));
+        }
+        assertEquals("#error on disk", Files.readString(header));
+    }
+
+    @Test void unsavedBootHeaderHasTheSameFaultRangeAsAnApplicationHeader() throws IOException {
+        var input = new ByteArrayOutputStream();
+        var replies = new ByteArrayOutputStream();
+        var out = new DataOutputStream(input);
+        Path header = dir.resolve("boot.h");
+        Files.writeString(header, "#error old");
+        String text = "#!MI-PLC 2\n#@target bios\n#@language c\n#include \"boot.h\"\n"
+                + "int x, result;\nvoid scan(void) { result = ratio(12, x); }";
+        String overlay = "static int ratio(int n, int d) {\n    return n / d;\n}\n";
+        request(out, "mi-editor-1", text, "1", header.toString(), overlay,
+                "check", dir.resolve("boot.c").toString(), "-I", dir.toString(), "--cpu", "cisc_2");
+        EditorBridge.serve(new ByteArrayInputStream(input.toByteArray()), replies);
+        var result = answer(new DataInputStream(new ByteArrayInputStream(replies.toByteArray())));
+        assertEquals("1", result[1]);
+        assertEquals(11, result.length, result[3]);
+        assertEquals(header.toString(), result[5]);
+        assertEquals("2", result[6]);
+        assertEquals("14", result[7]);
+        assertEquals("15", result[8]);
+        assertEquals("BIOS_FAULT_DIVIDE_BY_ZERO", result[9]);
+        assertTrue(result[10].matches("PC=[0-9A-F]{6}"));
+        assertEquals("#error old", Files.readString(header));
+    }
+
     @Test void overlaysAndFaultsHaveExactPositionsAcrossBuildsWithoutWritingFiles() throws IOException {
         var requests = new ByteArrayOutputStream();
         var replies = new ByteArrayOutputStream();

@@ -10,7 +10,7 @@ import static io.github.muxue1230.mi.plc.ir.Scalar.Type.*;
 /** CISC II and III. DX:AX carries a complete word on a 16-bit machine. */
 final class CiscBackend extends AssemblyBackend {
     private final boolean narrow;
-    private final String ax, cx, dx, bp, sp, si;
+    private final String ax, cx, dx, bp, sp, si, di;
 
     CiscBackend(Target target) {
         super(target);
@@ -23,12 +23,66 @@ final class CiscBackend extends AssemblyBackend {
         bp = prefix + "BP";
         sp = prefix + "SP";
         si = prefix + "SI";
+        di = prefix + "DI";
+    }
+
+    // A signed eight-bit displacement covers a 256-byte window. Keep DI for the
+    // densest one if the estimated byte savings pay for its initial MOV. The ABI
+    // preserves DI across calls. Frame and pointer operands keep their normal bases.
+    private int dataBase = -1;
+    private boolean preserveBx, zeroSi;
+    private java.util.BitSet bytePredicates;
+
+    private boolean compact(Slot s) {
+        return s.space() == Space.FRAME && s.type() == BOOL && s.bytes() == 4 && bytePredicates.get(s.offset() / 4);
+    }
+
+    private void countAddress(java.util.Map<Integer, Integer> pages, Value value) {
+        if (value instanceof Slot slot && slot.space() != Space.FRAME) {
+            int uses = narrow && slot.bytes() == 4 ? 2 : 1;
+            pages.merge(slot.offset() & ~255, uses, Integer::sum);
+        }
+    }
+
+    private void selectBase(Routine r) {
+        dataBase = -1;
+        if (!root(r)) return;
+        var pages = new java.util.LinkedHashMap<Integer, Integer>();
+        for (var row : r.code()) {
+            if (row.instruction() instanceof Compute c) {
+                countAddress(pages, c.a());
+                countAddress(pages, c.b());
+                countAddress(pages, c.dst());
+            } else if (row.instruction() instanceof Load l) {
+                countAddress(pages, l.array().first());
+            } else if (row.instruction() instanceof Store st) {
+                countAddress(pages, st.array().first());
+            }
+        }
+        int saved = 2 + target.busBytes();
+        for (var page : pages.entrySet()) {
+            int bytes = page.getValue() * (narrow ? 1 : 2);
+            if (bytes > saved) {
+                dataBase = page.getKey() + 128;
+                saved = bytes;
+            }
+        }
+        if (dataBase >= 0) line("MOV " + di + ", " + dataBase);
     }
 
     @Override void enter(Routine r, int bytes) {
-        line("PUSH " + bp);
-        if (bytes > 0) line("SUB " + sp + ", " + bytes);
-        line("MOV " + bp + ", " + sp);
+        bytePredicates = closedUnit ? FrameLiveness.bytePredicates(r) : new java.util.BitSet();
+        selectBase(r);
+        preserveBx = !root(r);
+        zeroSi = narrow && root(r) && r.code().stream().filter(row -> row.instruction() instanceof Compute c
+                && c.op() == MOVE && c.a() instanceof Literal l && c.dst().bytes() == 4 && c.dst().space() != Space.FRAME
+                && ((l.bits() & 65535) == 0 || (l.bits() >>> 16) == 0)).limit(2).count() == 2;
+        if (zeroSi) word(si, "0");
+        if (bytes > 0 || !root(r)) {
+            line("PUSH " + bp);
+            if (bytes > 0) line("SUB " + sp + ", " + bytes);
+            line("MOV " + bp + ", " + sp);
+        }
         for (int i = 0; i < r.arguments().size(); i++) {
             Slot arg = r.arguments().get(i);
             load(new Slot(Space.FRAME, bytes + target.stackBytes() * 2 + i * 4, arg.type(), 4));
@@ -41,8 +95,8 @@ final class CiscBackend extends AssemblyBackend {
 
     @Override void leave(Routine routine) {
         if (routine.result() != null) load(routine.result());
-        if (frameBytes != 0) line("ADD " + sp + ", " + frameBytes);
-        line("POP " + bp);
+        if (frameBytes != 0) line("LEA " + sp + ", [" + bp + "+" + frameBytes + "]");
+        if (frameBytes != 0 || !root(routine)) line("POP " + bp);
         line(root(routine) ? "HLT" : "RET");
     }
 
@@ -79,7 +133,7 @@ final class CiscBackend extends AssemblyBackend {
                     }
                 } else {
                     line("MOV AX, " + part(arg, 2));
-                    line("CMP AX, 0");
+                    line("OR AX, AX");
                     line("JNE " + done);
                 }
             }
@@ -98,6 +152,9 @@ final class CiscBackend extends AssemblyBackend {
         int n = slot.offset() + delta;
         if (slot.space() == Space.FRAME) return "[" + bp + "+" + n + "]";
         if (n > target.addressLimit()) throw issue("link.unreachable", Integer.toString(n));
+        int deltaBase = n - dataBase;
+        if (dataBase >= 0 && deltaBase >= -128 && deltaBase <= 127)
+            return indexedAddress(di, deltaBase);
         return "[" + n + "]";
     }
 
@@ -108,6 +165,12 @@ final class CiscBackend extends AssemblyBackend {
 
     private int frameStore = -1;
     private Slot saved;
+    private Slot rlo;
+    private int rloAt = -1;
+
+    private boolean holdsRlo(Value v) {
+        return position() == rloAt && rlo.equals(v);
+    }
 
     private boolean holds(Value v) {
         return position() == frameStore && v.equals(saved);
@@ -119,9 +182,54 @@ final class CiscBackend extends AssemblyBackend {
         else line("MOV " + reg + ", " + operand);
     }
 
+    // During a straight run of descriptor stores the four volatile words are scratch
+    // registers in the scan entry. HW.* changes RLO and descriptor memory only. Labels,
+    // calls and every other instruction invalidate this information via position().
+    private static final String[] PARTS = {"AX", "DX", "BX", "CX"};
+    private final int[] known = new int[PARTS.length];
+    private int knownAt = -1, replace;
+
+    private String half(int value) {
+        if (value == 0) return si;
+        for (int i = 0; i < known.length; i++) if (known[i] == value) return PARTS[i];
+        int i = replace;
+        replace = (replace + 1) % known.length;
+        known[i] = value;
+        String reg = PARTS[i];
+        // SI holds zero. A positive disp8 needs one fewer byte than MOV r16, imm16.
+        if (value <= 127) line("LEA " + reg + ", [SI+" + value + "]");
+        else word(reg, Integer.toString(value));
+        return reg;
+    }
+
+    private boolean storeConstant(Compute c) {
+        if (!zeroSi || c.op() != MOVE || !(c.a() instanceof Literal l)
+                || c.dst().space() == Space.FRAME || c.dst().bytes() != 4) return false;
+        if (position() != knownAt) {
+            java.util.Arrays.fill(known, 0);
+            replace = 0;
+        }
+        line("MOV " + address(c.dst(), 0) + ", " + half(l.bits() & 65535));
+        line("MOV " + address(c.dst(), 2) + ", " + half(l.bits() >>> 16));
+        knownAt = position();
+        return true;
+    }
+
+    private String high(Value value) {
+        return zeroSi && value instanceof Literal l && (l.bits() >>> 16) == 0 ? si : part(value, 2);
+    }
+
     private void load(Value v) {
+        if (holdsRlo(v)) {
+            materializePredicate();
+            return;
+        }
         if (holds(v)) return;
-        if (v instanceof Slot s && s.bytes() < 4) {
+        if (v instanceof Slot s && compact(s)) {
+            word(ax, "0");
+            line("MOV AL, " + address(s, 0));
+            if (narrow) word(dx, "0");
+        } else if (v instanceof Slot s && s.bytes() < 4) {
             readSmall(address(s, 0), s.bytes() == 2 && !narrow ? address(s, 1) : null, s.bytes(), s.unsigned() || s.type() == BOOL);
         } else {
             word(ax, part(v, 0));
@@ -129,10 +237,14 @@ final class CiscBackend extends AssemblyBackend {
         }
     }
 
-    private void store(Slot s) {
-        line("MOV " + address(s, 0) + ", " + (s.bytes() < target.bits() / 8 ? "AL" : ax));
-        if (!narrow && s.bytes() == 2) line("MOV " + address(s, 1) + ", AH");
-        if (narrow && s.bytes() == 4) line("MOV " + address(s, 2) + ", DX");
+    private void store(Slot s) { store(s, false); }
+
+    private void store(Slot s, boolean registerOnly) {
+        if (!registerOnly) {
+            line("MOV " + address(s, 0) + ", " + (s.bytes() < target.bits() / 8 ? "AL" : ax));
+            if (!narrow && s.bytes() == 2) line("MOV " + address(s, 1) + ", AH");
+            if (narrow && s.bytes() == 4) line("MOV " + address(s, 2) + ", DX");
+        }
         if (s.space() == Space.FRAME && s.bytes() == 4) {
             saved = s;
             frameStore = position();
@@ -173,7 +285,7 @@ final class CiscBackend extends AssemblyBackend {
         load(b.index());
         String fail = fresh(), valid = fresh();
         if (narrow) {
-            line("CMP DX, 0");
+            line("OR DX, DX");
             line("JNE " + fail);
         }
         line("CMP " + ax + ", " + b.count());
@@ -187,7 +299,7 @@ final class CiscBackend extends AssemblyBackend {
         load(m.pointer());
         String ok = fresh(), bad = fresh();
         if (narrow) {
-            line("CMP DX, 0");
+            line("OR DX, DX");
             line("JNE " + bad);
         }
         line("CMP " + ax + ", " + Region.LOW_RAM.base);
@@ -240,29 +352,69 @@ final class CiscBackend extends AssemblyBackend {
     }
 
     private void zero(boolean real) {
-        if (real) line(narrow ? "AND DX, 32767" : "AND EAX, 2147483647");
-        line(narrow ? "OR AX, DX" : "CMP EAX, 0");
+        // A left shift discards just the sign. Both signed zeros must test false.
+        if (real) line(narrow ? "ADD DX, DX" : "ADD EAX, EAX");
+        if (narrow) line("OR AX, DX");
+        else if (!real) line("OR EAX, EAX");
     }
 
-    private void predicate(String condition) {
-        if (condition != null) line("SETCC " + condition);
+    private void materializePredicate() {
         word(ax, "0");
         if (narrow) word(dx, "0");
         line("RLO.ST AL");
     }
 
-    private void addend(Value v, boolean add) {
-        line((add ? "ADD " : "SUB ") + ax + ", " + part(v, 0));
-        if (narrow) line((add ? "ADC DX, " : "SBB DX, ") + part(v, 2));
+    private boolean predicate(Compute op, boolean registerOnly) {
+        if (op.dst().type() != BOOL) return false;
+        switch (op.op()) {
+            case AND, OR -> {
+                if (!(op.b() instanceof Slot b) || b.type() != BOOL || op.a().type() != BOOL) return false;
+                if (!holdsRlo(op.a())) {
+                    if (!(op.a() instanceof Slot a) || holds(a)) return false;
+                    line("RLO.LD " + address(a, 0));
+                }
+                line("RLO." + op.op() + " " + address(b, 0));
+            }
+            case TRUTH, NOT, LT, LE, GT, GE, EQ, NE -> {
+                String cond = compare(op);
+                if (cond != null) line("SETCC " + cond);
+            }
+            default -> { return false; }
+        }
+        // Keep the one-bit result through an immediately adjacent private consumer.
+        // An unaliased Boolean spill uses a byte. Incoming whole-word uses are
+        // zero-extended by load(). A public four-byte result is always canonical.
+        if (registerOnly || compact(op.dst())) {
+            if (!registerOnly) line("RLO.ST " + address(op.dst(), 0));
+            rlo = op.dst();
+            rloAt = position();
+            frameStore = -1;
+        } else if (op.dst().bytes() == 1) {
+            line("RLO.ST " + address(op.dst(), 0));
+        } else {
+            materializePredicate();
+            store(op.dst());
+        }
+        return true;
     }
 
-    private void pointer(Array array, Value index, boolean check) {
+    private void addend(Value v, boolean add) {
+        // INC/DEC preserve carry. A narrow two-word calculation needs the low-half carry.
+        if (!narrow && v instanceof Literal l && (l.bits() == 1 || l.bits() == -1)) {
+            line(add == (l.bits() == 1) ? "INC EAX" : "DEC EAX");
+            return;
+        }
+        line((add ? "ADD " : "SUB ") + ax + ", " + part(v, 0));
+        if (narrow) line((add ? "ADC DX, " : "SBB DX, ") + high(v));
+    }
+
+    private void offset(Array array, Value index, boolean check) {
         load(index);
         if (array.lower() != 0) addend(integer(array.lower()), false);
         if (check) {
             String valid = fresh(), fail = fresh();
             if (narrow) {
-                line("CMP DX, 0");
+                line("OR DX, DX");
                 line("JNE " + fail);
             }
             line("CMP " + ax + ", " + array.count());
@@ -271,6 +423,9 @@ final class CiscBackend extends AssemblyBackend {
             faultIndex();
             mark(valid);
         }
+    }
+
+    private void scalePointer(Array array) {
         if (array.first().bytes() == 4) {
             line("ADD " + ax + ", " + ax);
             line("ADD " + ax + ", " + ax);
@@ -279,34 +434,64 @@ final class CiscBackend extends AssemblyBackend {
         if (array.first().offset() != 0) line("ADD " + ax + ", " + array.first().offset());
     }
 
+    private void pointer(Array array, Value index) {
+        offset(array, index, false);
+        scalePointer(array);
+    }
+
+    private static String indexedAddress(String base, int delta) {
+        return "[" + base + (delta == 0 ? "" : delta > 0 ? "+" + delta : delta) + "]";
+    }
+
     @Override void indexed(Array array, Value index, Slot destination, Value source) {
-        pointer(array, index, true);
-        line("MOV " + cx + ", " + ax);
-        boolean packed = array.first().bytes() == 1;
-        if (destination == null) {
-            load(source);
-            line("MOV [" + cx + "], " + (packed ? "AL" : ax));
-            if (narrow && !packed) line("MOV [CX+2], DX");
+        // Validate both halves and the declared lower bound before combining
+        // the base, index, scale and displacement in a CISC memory operand.
+        offset(array, index, true);
+        boolean frame = array.first().space() == Space.FRAME;
+        int width = array.first().bytes();
+        boolean packed = width == 1;
+        int delta = array.first().offset() - (frame ? 0 : dataBase);
+        String base;
+        if ((frame || dataBase >= 0) && delta >= Short.MIN_VALUE && delta <= Short.MAX_VALUE - 2) {
+            base = (frame ? bp : di) + "+" + cx + "*" + width;
         } else {
-            if (packed) line("MOV " + ax + ", 0");
-            line("MOV " + (packed ? "AL" : ax) + ", [" + cx + "]");
-            if (narrow) line(packed ? "MOV DX, 0" : "MOV DX, [CX+2]");
+            scalePointer(array);
+            base = cx;
+            delta = 0;
+        }
+        line("MOV " + cx + ", " + ax);
+        String low = indexedAddress(base, delta);
+        String high = indexedAddress(base, delta + 2);
+        if (destination == null) {
+            // Signed subword extension uses CX for the shift count.
+            boolean saveIndex = source instanceof Slot s && s.type() == INT && s.bytes() < 4 && !s.unsigned();
+            if (saveIndex) line("PUSH " + cx);
+            load(source);
+            if (saveIndex) line("POP " + cx);
+            line("MOV " + low + ", " + (packed ? "AL" : ax));
+            if (narrow && !packed) line("MOV " + high + ", DX");
+        } else {
+            if (packed) word(ax, "0");
+            line("MOV " + (packed ? "AL" : ax) + ", " + low);
+            if (narrow) line(packed ? "XOR DX, DX" : "MOV DX, " + high);
             store(destination);
         }
     }
 
     @Override void industrial(Industrial op) {
+        boolean keep = knownAt == position();
         line("HW." + op.type() + " [" + op.address() + "]");
+        if (keep) knownAt = position();
     }
 
     @Override boolean nativeBlock(Block b, Slot descriptor) {
         // Hardware SUM adds integer lanes. REAL reductions require floating-point instructions.
         if (b.op() != BlockOp.COPY && b.array().first().type() == REAL) return false;
         if (b.op() == BlockOp.SUM && narrow) return false;
-        pointer(b.array(), b.start(), false);
+        pointer(b.array(), b.start());
         store(descriptor);
         if (b.op() == BlockOp.COPY) {
-            pointer(b.destination(), b.argument(), false);
+            pointer(b.destination(), b.argument());
             store(descriptor.plus(4));
         } else move(descriptor.plus(4), b.argument() == null ? integer(0) : b.argument());
         move(descriptor.plus(8), b.count());
@@ -331,7 +516,46 @@ final class CiscBackend extends AssemblyBackend {
         return true;
     }
 
+    private boolean addressableWord(Value v) {
+        return v instanceof Slot slot && slot.bytes() == 4 && slot.type() != BOOL
+                && (slot.space() == Space.FRAME || slot.space() == Space.RAM || slot.space() == Space.RETAIN);
+    }
+
+    // Only private, statically linked CISC II helpers use this path. DX:AX carries
+    // the left operand and result, CX:BX the right. The guest still executes every
+    // instruction of the software routine. A user-defined function must preserve BX.
+    private void pairedCall(String symbol, Value a, Value b) {
+        int first = position();
+        load(a);
+        String right = addressableWord(b) ? part(b, 0) : null;
+        // Do not defer the first read past an observable second memory access.
+        String left = position() == first + 2 && addressableWord(a)
+                && (b == null || b instanceof Literal || right != null) ? part(a, 0) : null;
+        if (b != null) {
+            if (preserveBx) line("PUSH BX");
+            if (b instanceof Slot slot && slot.bytes() < 4) {
+                line("PUSH DX");
+                line("PUSH AX");
+                load(b);
+                line("MOV BX, AX");
+                line("MOV CX, DX");
+                line("POP AX");
+                line("POP DX");
+            } else {
+                word("BX", part(b, 0));
+                word("CX", part(b, 2));
+            }
+        }
+        pairLoads.record(symbol, position(), first, left, right);
+        line("CALL " + CiscWords.pairedName(symbol));
+        if (b != null && preserveBx) line("POP BX");
+    }
+
     private void software(String symbol, Value a, Value b) {
+        if (pairedHelpers) {
+            pairedCall(symbol, a, b);
+            return;
+        }
         if (b != null && holds(a) && (!(b instanceof Slot s) || s.bytes() == 4)) {
             // DX:AX already holds the left operand. Build the right operand on the stack via CX.
             if (narrow) {
@@ -356,7 +580,7 @@ final class CiscBackend extends AssemblyBackend {
         if (!target.fpu() || which == SoftFloat.Op.FMOD) {
             floating.add(which);
             software(which.symbol(), op.a(), op.b());
-            if (which == SoftFloat.Op.FCMP) line("CMP " + ax + ", 0");
+            if (which == SoftFloat.Op.FCMP) line("OR " + ax + ", " + ax);
         } else {
             load(op.a());
             String rhs = ax;
@@ -371,9 +595,18 @@ final class CiscBackend extends AssemblyBackend {
     }
 
     /** A narrow two-word comparison leaves its result in the RLO. Other cases leave flags. */
-    private String compare(Compute op) {
+    private String compare(Compute op) { return compare(op, false); }
+
+    private String compare(Compute op, boolean carried) {
         boolean real = op.a().type() == REAL;
         if (op.op() == TRUTH || op.op() == NOT) {
+            if (holdsRlo(op.a())) {
+                if (op.op() == NOT) {
+                    line("RLO.ST AL");
+                    line("RLO.LDN AL");
+                }
+                return null;
+            }
             load(op.a());
             zero(real);
             return op.op() == NOT ? "E" : "NE";
@@ -387,27 +620,53 @@ final class CiscBackend extends AssemblyBackend {
             math(op, SoftFloat.Op.FCMP);
             return type;
         }
-        load(op.a());
+        if (!carried) load(op.a());
         if (!narrow) {
             line("CMP EAX, " + part(op.b(), 0));
             return type;
         }
-        // Compare high halves as signed, then low halves as unsigned if equal.
+        // Preserve full-width equality. For a strict order, the low compare feeds
+        // its borrow into the high subtraction; SF xor OF is then the 32-bit sign.
+        if (op.op() == EQ || op.op() == NE) {
+            if (!(op.b() instanceof Literal l) || (l.bits() & 65535) != 0) line("XOR AX, " + part(op.b(), 0));
+            if (!(op.b() instanceof Literal l) || (l.bits() >>> 16) != 0) line("XOR DX, " + part(op.b(), 2));
+            line("OR AX, DX");
+            return type;
+        }
+        Value rhs = op.b();
+        if ((op.op() == GT || op.op() == LE) && rhs instanceof Literal l && l.bits() != Integer.MAX_VALUE) {
+            rhs = integer(l.bits() + 1);
+            type = op.op() == GT ? "GE" : "L";
+        }
+        if (type.equals("L") || type.equals("GE")) {
+            if (carried) line("MOV CX, DX");
+            line("CMP AX, " + part(rhs, 0));
+            line("SBB " + (carried ? "CX" : "DX") + ", " + high(rhs));
+            return type;
+        }
+        // For variable GT/LE, compare high halves as signed and low halves as unsigned.
         String done = fresh();
         line("CMP DX, " + part(op.b(), 2));
         line("SETCC " + type);
         line("JNE " + done);
         line("CMP AX, " + part(op.b(), 0));
-        line("SETCC " + switch (op.op()) {
-            case LT -> "B"; case LE -> "BE"; case GT -> "A"; case GE -> "AE";
-            default -> type;
-        });
+        line(op.op() == GT ? "SETCC A" : "SETCC BE");
         mark(done);
         return null;
     }
 
+    @Override void testAndPublish(Compute op, boolean when, String destination, Slot output) {
+        // Both predecessors leave the next index in DX:AX. The compare uses CX so that
+        // the public store still happens on every successful trip through the header.
+        branchOn(compare(op, true), when, destination);
+        store(output);
+    }
+
     @Override void test(Compute op, boolean when, String destination) {
-        String cond = compare(op);
+        branchOn(compare(op), when, destination);
+    }
+
+    private void branchOn(String cond, boolean when, String destination) {
         if (cond == null) {
             line((when ? "JR " : "JNR ") + destination);
             return;
@@ -439,14 +698,20 @@ final class CiscBackend extends AssemblyBackend {
         }
     }
 
-    @Override void compute(Compute op) {
+    @Override void compute(Compute op, boolean registerOnly) {
+        if (!registerOnly && storeConstant(op)) return;
+        if (predicate(op, registerOnly)) return;
         boolean real = op.a().type() == REAL;
         switch (op.op()) {
             case MOVE -> load(op.a());
-            case TRUTH, NOT, LT, LE, GT, GE, EQ, NE -> predicate(compare(op));
+            case TRUTH, NOT, LT, LE, GT, GE, EQ, NE -> {
+                String condition = compare(op);
+                if (condition != null) line("SETCC " + condition);
+                materializePredicate();
+            }
             case AND, OR, XOR -> {
                 load(op.a());
-                String dest = op.b() instanceof Slot s && s.bytes() == 1 ? "AL" : ax;
+                String dest = op.b() instanceof Slot s && (s.bytes() == 1 || compact(s)) ? "AL" : ax;
                 line(op.op().name() + " " + dest + ", " + part(op.b(), 0));
                 if (narrow && op.dst().type() != BOOL) line(op.op().name() + " DX, " + part(op.b(), 2));
             }
@@ -458,7 +723,7 @@ final class CiscBackend extends AssemblyBackend {
                 } else {
                     String done = fresh();
                     if (op.op() == ABS) {
-                        line("CMP " + (narrow ? dx : ax) + ", 0");
+                        line(narrow ? "OR DX, DX" : "OR EAX, EAX");
                         line("JGE " + done);
                     }
                     line("XOR " + ax + ", " + (narrow ? 65535 : -1));
@@ -488,10 +753,18 @@ final class CiscBackend extends AssemblyBackend {
                 } else product(op);
             }
             case TO_INT -> math(op, SoftFloat.Op.F2I);
-            case TO_REAL -> math(op, SoftFloat.Op.I2F);
+            case TO_REAL -> {
+                if (narrow && op.a().type() == BOOL) {
+                    // binary32 encodes false/true as 0000:0000 and 3f80:0000.
+                    load(op.a());
+                    line("MOV DX, 16256");
+                    line("MUL DX, AX");
+                    word("AX", "0");
+                } else math(op, SoftFloat.Op.I2F);
+            }
             case SQRT -> math(op, SoftFloat.Op.FSQRT);
             case ROUND -> math(op, SoftFloat.Op.FROUND);
         }
-        store(op.dst());
+        store(op.dst(), registerOnly);
     }
 }

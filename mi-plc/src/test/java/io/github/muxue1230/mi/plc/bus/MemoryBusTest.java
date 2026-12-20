@@ -145,4 +145,99 @@ class MemoryBusTest {
         assertThrows(MemoryBus.Fault.class, () -> high.write(0x10001, 4, 0));
         assertEquals(-1, high.read(0x10000, 4));
     }
+
+    @Test
+    void ordinaryLowRamUsesTheSameCostsBoundariesAndWatchpointsAsExtendedRam() {
+        for (int bits : new int[]{8, 16, 32}) {
+            var board = bus(RISC, bits);
+            var seen = new AtomicInteger();
+            board.observe((pc, access, address, width, value) -> {
+                assertEquals(0x1234, pc);
+                assertEquals(0x89abcdef & (-1 >>> (32 - 8 * width)), value);
+                seen.incrementAndGet();
+            });
+            for (int width : new int[]{1, 2, 4}) for (int offset = 0; offset < width; offset++) {
+                int beats = Math.ceilDiv(width, bits / 8) + (offset == 0 ? 0 : 1);
+                for (var region : new Region[]{LOW_RAM, EXT_RAM}) {
+                    int address = region.base + offset;
+                    board.beginInstruction(0x1234);
+                    assertEquals(beats, board.estimate(address, width, WRITE));
+                    board.write(address, width, 0x89abcdef);
+                    assertEquals(beats, board.estimate(address, width, READ));
+                    assertEquals(0x89abcdef & (-1 >>> (32 - 8 * width)), board.read(address, width));
+                    assertEquals(2L * beats, board.transferCycles());
+                    assertEquals(0, board.waitCycles());
+                }
+            }
+            assertThrows(MemoryBus.Fault.class, () -> board.write(LOW_RAM.end - 3, 4, 1));
+            assertThrows(MemoryBus.Fault.class, () -> board.estimate(LOW_RAM.end - 1, 2, READ));
+            assertThrows(MemoryBus.Fault.class, () -> board.fetchWord(LOW_RAM.base));
+            assertEquals(28, seen.get());
+        }
+        var limited = bus(CISC, 32);
+        limited.write(LOW_RAM.base, 4, 42);
+        limited.setAddressLimit(LOW_RAM.base + 2);
+        assertThrows(MemoryBus.Fault.class, () -> limited.write(LOW_RAM.base, 4, 0));
+        assertThrows(MemoryBus.Fault.class, () -> limited.read(LOW_RAM.base, 4));
+        assertThrows(MemoryBus.Fault.class, () -> limited.estimate(LOW_RAM.base, 4, WRITE));
+        assertEquals(42, limited.read(LOW_RAM.base, 2));
+    }
+
+    @Test
+    void repeatedHitsStillCheckWidthsPermissionsAndFirmwareWindowChanges() {
+        var board = bus(RISC, 32);
+        var window = MemoryBus.service(board.target(), board.layout());
+        board.write(0x8000, 4, 17);
+        board.write(0x8010, 4, 32);
+        window.mapSram(0x4000, board, 0x8000, 4);
+        assertEquals(17, window.read(0x4000, 4));
+        assertThrows(MemoryBus.Fault.class, () -> window.read(0x4001, 4));
+        assertThrows(MemoryBus.Fault.class, () -> window.fetchWord(0x4000));
+        window.mapSram(0x4000, board, 0x8010, 4);
+        assertEquals(32, window.read(0x4000, 4));
+        window.write(0x4000, 4, 55);
+        assertEquals(55, board.read(0x8010, 4));
+        assertEquals(17, board.read(0x8000, 4));
+        window.unmapSram(0x4000);
+        assertThrows(MemoryBus.Fault.class, () -> window.inspect(0x4000, 4));
+        window.mapRom(0x4000, new byte[8], true);
+        assertEquals(0, window.fetchWord(0x4000));
+        assertEquals(0, window.read(0x4000, 4));
+        assertThrows(MemoryBus.Fault.class, () -> window.write(0x4000, 4, 3));
+        assertThrows(MemoryBus.Fault.class, () -> window.estimate(0x4000, 4, WRITE));
+        assertThrows(MemoryBus.Fault.class, () -> window.fetchWord(0x4008));
+    }
+
+    @Test
+    void workerCopiesOnlyMutableBanksAndKeepsItsOwnAccessHooks() {
+        var main = bus(CISC, 32);
+        var worker = bus(CISC, 32);
+        int[] words = {0x04, 0x8000, 0x10000, 0xc000, 0xe000, 0xe800};
+        main.mapRom(0x1000, new byte[]{1, 2, 3, 4}, true);
+        worker.mapRom(0x1000, new byte[]{4, 3, 2, 1}, true);
+        for (int address : words) main.initialize(address, new byte[]{53});
+        var checkpoint = main.save();
+        var calls = new AtomicInteger();
+        worker.observe((pc, access, address, width, value) -> calls.incrementAndGet());
+        worker.copyBanksFrom(main);
+        assertEquals(0, calls.get());
+        for (int address : words) {
+            assertEquals(53, worker.read(address, 1));
+            worker.initialize(address, new byte[]{88});
+            assertEquals(53, main.read(address, 1));
+            main.initialize(address, new byte[]{99});
+            assertEquals(88, worker.inspect(address, 1));
+        }
+        assertEquals(words.length, calls.get());
+        assertEquals(0x01020304, worker.fetchWord(0x1000));
+        worker.restore(checkpoint);
+        for (int address : words) assertEquals(53, worker.inspect(address, 1));
+        main.setCiscBits(16);
+        worker.copyBanksFrom(main);
+        assertEquals(16, worker.target().bits());
+        assertThrows(MemoryBus.Fault.class, () -> worker.read(0x10000, 1));
+        assertThrows(IllegalArgumentException.class, () -> worker.copyBanksFrom(worker));
+        assertThrows(IllegalArgumentException.class, () -> worker.copyBanksFrom(bus(RISC, 32)));
+        assertThrows(IllegalArgumentException.class, () -> worker.copyBanksFrom(MemoryBus.service(main.configured(), main.layout())));
+    }
 }

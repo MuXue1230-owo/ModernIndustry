@@ -16,7 +16,7 @@ final class BiosPreview {
     private BiosPreview() {}
 
     static boolean run(String action, CpuModel model, byte[] image, Bios loaded, Options opts,
-                       CpuProfiles profiles, PrintStream out, PrintStream err) throws IOException {
+                       CpuProfiles profiles, PrintStream out, PrintStream err, boolean traceFaults) throws IOException {
         if (!opts.readings.isEmpty()) throw new IllegalArgumentException("The B socket has no application inputs");
         if (action.equals("test") && opts.expected.isEmpty()) throw new IllegalArgumentException("Missing --expect");
         byte[] main = opts.mainRom == null ? new byte[0] : Options.bytes(opts.mainRom, 262144);
@@ -29,12 +29,12 @@ final class BiosPreview {
                 || Integer.bitCount(capacity) != 1)) throw new IllegalArgumentException("Invalid --main-capacity");
         var boot = loaded.cpu().boot();
         var board = new Hardware(model.hardware, capacity, boot.hardware().ram(), boot.hardware().nvram());
-        var result = BoardBios.start(loaded, capacity, main, profiles);
+        var result = BoardBios.start(loaded, capacity, main, profiles, traceFaults);
         BoardBios.checkConsole(board, result);
-        out.printf(Locale.ROOT, "%s MIRM=%d B TEXT=%d B user=%d B BIOS cycles=%d/%d hold=%d video=%s main=%d/%d B%n",
+        out.printf(Locale.ROOT, "%s MIRM=%d B TEXT=%d B user=%d B BIOS cycles=%d/%d hold=%d video=%s main=%d/%d B peakStack=%d B%n",
                 model.id, image.length, boot.firmware().text(model.hardware.isa()).size(), loaded.layout().programBytes(),
                 result.cycles(), Math.min(model.defaults().budget(true), BoardBios.MAX_BOOT_CYCLES),
-                result.hold(), result.video() == null ? "basic" : "custom", main.length, capacity);
+                result.hold(), result.video() == null ? "basic" : "custom", main.length, capacity, result.stackPeak());
         if (action.equals("build") || action.equals("check") || action.equals("verify")) return true;
 
         // Never forward firmware control sequences to the user's terminal.

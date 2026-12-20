@@ -104,6 +104,9 @@ public final class PlcCli {
                 return 0;
             }
             return cli.execute(args[0]);
+        } catch (BoardBios.BootFault stop) {
+            cli.faultDiagnostic(stop.sourcePc(), stop.fault().pc(), "BIOS_" + stop.fault().code().name());
+            err.println("mi-plc " + stop.getMessage());
         } catch (BuildException ex) {
             cli.diagnostic(ex.diagnostic);
         } catch (IrCompiler.Failure ex) {
@@ -112,6 +115,16 @@ public final class PlcCli {
             err.println("mi-plc " + ex.getMessage());
         }
         return 1;
+    }
+
+    private void faultDiagnostic(int sourcePc, int pc, String code) {
+        if (active == null) return;
+        var where = active.linked().locate(sourcePc);
+        if (where == null) where = active.linked().locate(pc);
+        if (where == null) return;
+        var row = where.line();
+        diagnostic(new PlcDiagnostic(where.source(), row.number(), row.column(), row.endColumn(),
+                code, List.of(String.format(Locale.ROOT, "PC=%06X", pc))));
     }
 
     private void diagnostic(PlcDiagnostic d) { diagnostic(d, false); }
@@ -215,11 +228,7 @@ public final class PlcCli {
             if (options.listing != null) options.checkPath(options.listing, first.linked().target().isa().sourceExtension);
             if (options.map != null) options.checkPath(options.map, "map");
             if (options.listing != null) Options.save(options.listing, first.assembly().getBytes(UTF_8));
-            if (options.map != null) {
-                var report = new StringBuilder(first.linked().map());
-                first.headers().forEach((name, digest) -> report.append("\nHEADER ").append(name).append(' ').append(digest));
-                Options.save(options.map, report.toString().getBytes(UTF_8));
-            }
+            if (options.map != null) Options.save(options.map, first.symbolMap());
             Options.save(file, image);
             out.println(file);
         }
@@ -237,7 +246,8 @@ public final class PlcCli {
             return true;
         }
         if (post.machine().layout().contract().target().equals("bios")) {
-            return BiosPreview.run(action, model, image, post.machine(), options, profiles, out, err);
+            return BiosPreview.run(action, model, image, post.machine(), options, profiles, out, err,
+                    active != null && active.ir() != null);
         }
         if (options.mainRom != null || options.mainCapacity != 0) {
             throw new IllegalArgumentException("Use --main-rom and --main-capacity with #@target bios");
@@ -317,16 +327,39 @@ public final class PlcCli {
         }
     }
 
+    /** Keep literal assembly names and device labels intact. Only PLC fields use catalog spelling. */
+    private static String pointName(String name, Set<String> points) {
+        int dot = name.indexOf('.');
+        if (points.contains(name) || dot <= 0 || dot == name.length() - 1) return name;
+        return IoCatalog.key(name.substring(0, dot), name.substring(dot + 1));
+    }
+
     private boolean simulate(String action, PlcMachine plc) {
         if (action.equals("test") && options.expected.isEmpty()) throw new IllegalArgumentException("Missing --expect");
         var cpu = plc.bios().cpu();
+        if (active != null && active.ir() != null) plc.traceFaults();
         var inputs = new LinkedHashMap<String, Double>();
-        var ports = cpu.boot().metadata().io();
+        var sensors = new HashSet<String>();
+        var outputs = new HashMap<String, Metadata.Io>();
+        for (var port : cpu.boot().metadata().io()) {
+            if (port.output()) outputs.put(port.name(), port);
+            else sensors.add(port.sampleName());
+        }
         options.readings.forEach((name, value) -> {
-            var input = ports.stream().filter(p -> !p.output() && p.name().equals(name)).findFirst()
-                    .orElseThrow(() -> new IllegalArgumentException("Unknown input " + name));
-            inputs.put(input.name(), value);
+            String point = pointName(name, sensors);
+            if (!sensors.contains(point)) throw new IllegalArgumentException("Unknown input " + name);
+            if (inputs.put(point, value) != null) throw new IllegalArgumentException("Duplicate input " + point);
         });
+        var assertions = new HashMap<String, Metadata.Io>();
+        var checked = new HashSet<Integer>();
+        for (var key : options.expected.keySet()) {
+            var port = outputs.get(key);
+            if (port == null && !plc.layout().symbols().containsKey(key))
+                port = outputs.get(pointName(key, outputs.keySet()));
+            if (port == null) continue;
+            if (!checked.add(port.slot())) throw new IllegalArgumentException("Duplicate output " + port.name());
+            assertions.put(key, port);
+        }
         int period = plc.layout().scanTicks();
         long total = 0;
         double joules = 0;
@@ -340,14 +373,7 @@ public final class PlcCli {
                         s.missing(), s.requests().size());
             }
             if (!s.success()) {
-                if (active != null) {
-                    var where = active.linked().locate(s.fault().pc());
-                    if (where != null) {
-                        var row = where.line();
-                        diagnostic(new PlcDiagnostic(where.source(), row.number(), row.column(), row.endColumn(),
-                                s.fault().code().name(), List.of(String.format(Locale.ROOT, "PC=%06X", s.fault().pc()))));
-                    }
-                }
+                faultDiagnostic(plc.faultSourcePc(), s.fault().pc(), s.fault().code().name());
                 err.printf("%s PC=%06X address=%d detail=%d%n", s.fault().code(), s.fault().pc(),
                         s.fault().address(), s.fault().detail());
                 return false;
@@ -358,11 +384,10 @@ public final class PlcCli {
                 cpu.boot().target().isa() == Target.Isa.RISC ? "R0" : "EAX", cpu.register(0));
         for (var pair : options.expected.entrySet()) {
             String key = pair.getKey();
-            var output = ports.stream().filter(p -> p.output() && p.name().equals(key)).findFirst();
+            var slot = assertions.get(key);
             boolean real = false;
             double actual;
-            if (output.isPresent()) {
-                var slot = output.get();
+            if (slot != null) {
                 int raw = cpu.bus().inspect(slot.address(), 4);
                 real = slot.type() == Scalar.Type.REAL;
                 actual = real ? (double) Float.intBitsToFloat(raw) : raw;

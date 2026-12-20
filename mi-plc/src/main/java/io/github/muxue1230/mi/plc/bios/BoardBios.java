@@ -11,6 +11,7 @@ import io.github.muxue1230.mi.plc.image.Mirm;
 import io.github.muxue1230.mi.plc.image.Section;
 import io.github.muxue1230.mi.plc.profile.CpuProfiles;
 import io.github.muxue1230.mi.plc.runtime.Binary;
+import io.github.muxue1230.mi.plc.runtime.FaultTrace;
 import io.github.muxue1230.mi.plc.runtime.ProgramLayout;
 
 import java.util.List;
@@ -25,7 +26,23 @@ public final class BoardBios {
     public static final int READ_MAIN = 0x14, INFO = 0x15, DECISION = 0x17, VIDEO_VECTOR = 0x18;
     public static final int MAX_BOOT_CYCLES = 196608;
 
-    public record Result(String identity, long cycles, int hold, List<Bios.Event> events, Video video) {
+    /** Source lookup is optional. The original hardware fault remains authoritative. */
+    public static final class BootFault extends IllegalArgumentException {
+        private final CpuFault fault;
+        private final int sourcePc;
+
+        private BootFault(CpuFault fault, FaultTrace trace) {
+            super("BIOS_" + fault.code().name() + " PC=0x" + Integer.toHexString(fault.pc()));
+            this.fault = fault;
+            sourcePc = trace == null ? fault.pc() : trace.locate(fault.pc());
+        }
+
+        public CpuFault fault() { return fault; }
+        public int sourcePc() { return sourcePc; }
+    }
+
+    public record Result(String identity, long cycles, int programBytes, int stackPeak,
+                         int hold, List<Bios.Event> events, Video video) {
         public Result { events = List.copyOf(events); }
         public boolean held() { return hold != 0; }
     }
@@ -80,14 +97,23 @@ public final class BoardBios {
     /** Execute exactly one reset. A return code of zero requests the main bank. */
     public static Result reset(Hardware board, int capacity, byte[] image, byte[] main, Bios.Options options,
                                CpuProfiles profiles) {
+        return reset(board, capacity, image, main, options, profiles, false);
+    }
+
+    public static Result reset(Hardware board, int capacity, byte[] image, byte[] main, Bios.Options options,
+                               CpuProfiles profiles, boolean traceFaults) {
         var hw = new Hardware(board.cpu(), capacity, board.ram(), board.nvram());
         var result = Bios.post(hw, image, null, new byte[Region.IO_OUT.size()], options);
         if (!result.ready()) throw result.failure();
-        return start(result.machine(), board.romBytes(), main, profiles);
+        return start(result.machine(), board.romBytes(), main, profiles, traceFaults);
     }
 
     /** Consume the fresh B-bank POST once. The CLI uses this path after inspecting the target type. */
     public static Result start(Bios bios, int mainCapacity, byte[] main, CpuProfiles profiles) {
+        return start(bios, mainCapacity, main, profiles, false);
+    }
+
+    public static Result start(Bios bios, int mainCapacity, byte[] main, CpuProfiles profiles, boolean traceFaults) {
         var program = bios.layout();
         var cpu = bios.cpu();
         var metadata = cpu.boot().metadata();
@@ -100,14 +126,15 @@ public final class BoardBios {
         cpu.services(control::invoke);
         var profile = profiles.select(cpu.boot().hardware().cpu()).profile();
         cpu.schedule(profile);
+        var trace = traceFaults ? new FaultTrace(bios) : null;
         long cycles = cpu.run(Math.min(profile.budget(true), MAX_BOOT_CYCLES));
         if (cpu.status() != Processor.Status.HALTED || cpu.inHandler()) {
-            var fault = cpu.fault();
-            throw new IllegalArgumentException(fault == null ? "BIOS_HANDOFF"
-                    : "BIOS_" + fault.code().name() + " PC=0x" + Integer.toHexString(fault.pc()));
+            if (cpu.fault() != null) throw new BootFault(cpu.fault(), trace);
+            throw new IllegalArgumentException("BIOS_HANDOFF");
         }
         Video video = control.vector == 0 ? null : new Video(cpu, control.vector);
-        return new Result(Binary.digest(Mirm.write(cpu.boot().firmware())), cycles, control.hold, bios.drainEvents(), video);
+        return new Result(Binary.digest(Mirm.write(cpu.boot().firmware())), cycles, program.programBytes(),
+                cpu.stackUsed(), control.hold, bios.drainEvents(), video);
     }
 
     private static final class Control {

@@ -182,6 +182,9 @@ def paginate(bs, first):
                 queue.insert(0, tail)
             else:
                 queue.insert(0, piece)
+                # Keep a short heading with its first paragraph when the paragraph moves.
+                if len(cur) > 1 and re.fullmatch(r"\$\(l\)[^$]+\$\(\)", cur[-1]):
+                    queue.insert(0, cur.pop())
             pages.append(cur)
             cur, used, budget = [], 0, PAGE_LINES
             continue

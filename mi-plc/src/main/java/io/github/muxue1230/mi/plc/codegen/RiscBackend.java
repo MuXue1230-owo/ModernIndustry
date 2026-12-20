@@ -5,7 +5,10 @@ import io.github.muxue1230.mi.plc.bus.Region;
 import io.github.muxue1230.mi.plc.ir.MiIr;
 import io.github.muxue1230.mi.plc.ir.MiIr.*;
 
+import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.Locale;
+import java.util.Map;
 
 import static io.github.muxue1230.mi.plc.ir.MiIr.Op.*;
 import static io.github.muxue1230.mi.plc.ir.Scalar.Type.REAL;
@@ -14,6 +17,9 @@ import static io.github.muxue1230.mi.plc.ir.Scalar.Type.REAL;
 final class RiscBackend extends AssemblyBackend {
     private int bytes;
     private final boolean lowBank, ioBank, keepBank;
+    private int localOffset = -1;
+    private String localRegister;
+    private final Map<Integer, String> constants = new LinkedHashMap<>();
 
     RiscBackend(Target target, MiIr ir) {
         super(target);
@@ -22,10 +28,53 @@ final class RiscBackend extends AssemblyBackend {
         ioBank = !ir.metadata().io().isEmpty();
     }
 
+    // R5 and R6 are preserved by the ABI. Lift literal operands in root loops into
+    // these registers once. No mutable variable, including a forced counter, is hoisted.
+    private void loopConstants(Routine routine) {
+        if (target.bits() != 32) return;
+        var starts = new HashMap<Integer, Integer>();
+        var loops = new java.util.BitSet();
+        var code = routine.code();
+        for (int i = 0; i < code.size(); i++) {
+            var op = code.get(i).instruction();
+            if (op instanceof Label l) starts.put(l.id(), i);
+            if (op instanceof Jump j && starts.containsKey(j.target())) loops.set(starts.get(j.target()), i);
+            if (op instanceof Branch b && starts.containsKey(b.target())) loops.set(starts.get(b.target()), i);
+        }
+        // An unused callee-saved bank register can hold an entire unaliased loop word.
+        // Keep all published RAM, including the user-visible FOR counter, observable.
+        if (closedUnit && (!keepBank || !ioBank)) {
+            localOffset = FrameLiveness.loopWord(routine, loops);
+            localRegister = keepBank ? "R9" : "R8";
+        }
+        var uses = new LinkedHashMap<Integer, Integer>();
+        for (int i = loops.nextSetBit(0); i >= 0; i = loops.nextSetBit(i + 1)) {
+            if (!(code.get(i).instruction() instanceof Compute c) || !nativeInteger(c)) continue;
+            if (c.a() instanceof Literal a && a.bits() != 0) uses.merge(a.bits(), 1, Integer::sum);
+            if (c.b() instanceof Literal b && b.bits() != 0) uses.merge(b.bits(), 1, Integer::sum);
+        }
+        uses.entrySet().stream().sorted(Map.Entry.<Integer, Integer>comparingByValue().reversed())
+                .limit(2).forEach(e -> {
+                    String reg = constants.isEmpty() ? "R5" : "R6";
+                    constants.put(e.getKey(), reg);
+                    line("MOV " + reg + ", #" + e.getKey());
+                });
+    }
+
+    private boolean nativeInteger(Compute op) {
+        return target.bits() == 32 && op.a().type() != REAL && switch (op.op()) {
+            case LT, LE, GT, GE, EQ, NE, ADD, SUB, MUL, DIV, UDIV -> true;
+            default -> false;
+        };
+    }
+
     @Override void enter(Routine routine, int frame) {
+        constants.clear();
+        localOffset = -1;
         bytes = frame;
         if (root(routine)) {
             line("MOV R7, #0");
+            loopConstants(routine);
             if (keepBank) line("MOV R8, #" + (Region.NVRAM.base + 4096));
             if (ioBank) line("MOV R9, #" + Region.IO_OUT.base);
             if (lowBank) line("MOV R10, #" + (Region.LOW_RAM.base + 4096));
@@ -98,17 +147,31 @@ final class RiscBackend extends AssemblyBackend {
     private Slot saved;
     private String savedRegister;
 
+    private boolean local(Value v) {
+        return localOffset >= 0 && v instanceof Slot slot && slot.space() == Space.FRAME && slot.offset() == localOffset;
+    }
+
     private void load(String reg, Value value) {
+        if (local(value)) {
+            if (!reg.equals(localRegister)) line("MOV " + reg + ", " + localRegister);
+            return;
+        }
         if (position() == frameStore && reg.equals(savedRegister) && value.equals(saved)) return;
-        if (value instanceof Literal l) line("MOV " + reg + ", " + (l.bits() == 0 ? "R7" : "#" + l.bits()));
+        if (value instanceof Literal l) line("MOV " + reg + ", " + (l.bits() == 0 ? "R7" : constants.getOrDefault(l.bits(), "#" + l.bits())));
         else {
             Slot slot = (Slot) value;
             line(read(slot.bytes(), slot.unsigned() || slot.type() == io.github.muxue1230.mi.plc.ir.Scalar.Type.BOOL) + reg + ", " + address(slot));
         }
     }
 
-    private void store(Slot slot, String reg) {
-        line(write(slot.bytes()) + reg + ", " + address(slot));
+    private void store(Slot slot, String reg) { store(slot, reg, false); }
+
+    private void store(Slot slot, String reg, boolean registerOnly) {
+        if (local(slot)) {
+            if (!reg.equals(localRegister)) line("MOV " + localRegister + ", " + reg);
+            return;
+        }
+        if (!registerOnly) line(write(slot.bytes()) + reg + ", " + address(slot));
         if (slot.space() == Space.FRAME && slot.bytes() == 4) {
             frameStore = position();
             saved = slot;
@@ -344,8 +407,10 @@ final class RiscBackend extends AssemblyBackend {
             return op.op() == NOT ? "EQ" : "NE";
         }
         if (real) floating(SoftFloat.Op.FCMP);
-        else if (target.bits() == 32) line("CMP R0, R1");
-        else {
+        else if (target.bits() == 32) {
+            boolean reverse = op.op() == GT || op.op() == LE;
+            binary("CMP ", reverse ? op.b() : op.a(), reverse ? op.a() : op.b());
+        } else {
             line("BL mi_cmp32");
             line("MOV.S R0, R0");
         }
@@ -369,13 +434,39 @@ final class RiscBackend extends AssemblyBackend {
         line("B" + condition + " " + destination);
     }
 
+    private String operand(String scratch, Value value) {
+        if (local(value)) return localRegister;
+        if (value instanceof Literal literal) {
+            if (literal.bits() == 0) return "R7";
+            String register = constants.get(literal.bits());
+            if (register != null) return register;
+        }
+        load(scratch, value);
+        return scratch;
+    }
+
+    private void binary(String mnemonic, Value a, Value b) {
+        String left = operand("R0", a);
+        String right = operand("R1", b);
+        line(mnemonic + left + ", " + right);
+    }
+
     private void operands(Compute op) {
+        if (nativeInteger(op)) return;
         boolean reverse = op.op() == GT || op.op() == LE;
         load("R0", reverse ? op.b() : op.a());
         if (op.b() != null) load("R1", reverse ? op.a() : op.b());
     }
 
-    @Override void compute(Compute op) {
+    @Override void compute(Compute op, boolean registerOnly) {
+        if (!registerOnly && op.op() == MOVE && local(op.a())) {
+            store(op.dst(), localRegister);
+            return;
+        }
+        if (local(op.dst()) && op.op() == MOVE) {
+            load(localRegister, op.a());
+            return;
+        }
         boolean real = op.a().type() == REAL;
         operands(op);
         switch (op.op()) {
@@ -385,7 +476,14 @@ final class RiscBackend extends AssemblyBackend {
             case SHL, SHR, SAR -> shift(op);
             case ADD, SUB, MUL, DIV, MOD, UDIV, UMOD -> {
                 if (real) floating(SoftFloat.Op.valueOf("F" + op.op()));
-                else arithmetic(op.op());
+                else if (nativeInteger(op)) {
+                    String mnemonic = op.op() == DIV ? "SDIV" : op.op().name();
+                    if (local(op.dst())) {
+                        binary(mnemonic + " " + localRegister + ", ", op.a(), op.b());
+                        return;
+                    }
+                    binary(mnemonic + " R0, ", op.a(), op.b());
+                } else arithmetic(op.op());
             }
             case NEG, ABS -> {
                 if (real) {
@@ -419,6 +517,6 @@ final class RiscBackend extends AssemblyBackend {
             case SQRT -> floating(SoftFloat.Op.FSQRT);
             case ROUND -> floating(SoftFloat.Op.FROUND);
         }
-        store(op.dst(), "R0");
+        store(op.dst(), "R0", registerOnly);
     }
 }

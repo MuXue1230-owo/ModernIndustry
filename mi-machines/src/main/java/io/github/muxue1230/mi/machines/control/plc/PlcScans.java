@@ -2,8 +2,13 @@ package io.github.muxue1230.mi.machines.control.plc;
 
 import io.github.muxue1230.mi.machines.control.plc.PlcBlock.PlcBlockEntity;
 import io.github.muxue1230.mi.platform.MiPlatform;
+import io.github.muxue1230.mi.plc.codegen.PlcToolchain;
+import io.github.muxue1230.mi.plc.image.Hardware;
+import io.github.muxue1230.mi.plc.profile.CpuModel;
+import io.github.muxue1230.mi.plc.profile.CpuProfiles;
 import io.github.muxue1230.mi.plc.runtime.PlcMachine;
 import io.github.muxue1230.mi.plc.runtime.ScanBatch;
+import io.github.muxue1230.mi.plc.runtime.ScanCancellation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 
@@ -21,8 +26,10 @@ public final class PlcScans {
 
     /** Optional level-thread telemetry. Pre is input capture; Post includes the shared barrier.
      * Worker time is summed across completed jobs and can overlap the server tick. */
-    public record Sample(long preNanos, long executionNanos, long postNanos, long waitNanos,
-                         int jobs, int queued, int timeouts, int failed, boolean direct, long cycles) {}
+    public record Sample(long preNanos, ScanBatch.Timing timing, long postNanos, long waitNanos,
+                         int jobs, int queued, int timeouts, int failed, boolean direct, long cycles) {
+        public long executionNanos() { return timing.executionNanos(); }
+    }
 
     public static AutoCloseable observe(ServerLevel level, java.util.function.Consumer<Sample> observer) {
         if (!level.getServer().isSameThread()) throw new IllegalStateException("Level thread required");
@@ -33,8 +40,47 @@ public final class PlcScans {
         return () -> { if (world.observer == observer) world.observer = null; };
     }
 
+    // Resolve the two interpreters and their common scan paths once before the first
+    // level tick. No player ROM, data pack, device, world, or scheduler is used here.
+    private static boolean primed;
+
+    static synchronized void primeInterpreters() {
+        if (primed) return;
+        long start = System.nanoTime();
+        var profiles = CpuProfiles.defaults();
+        for (var model : List.of(CpuModel.CISC_3, CpuModel.RISC_3)) {
+            var program = PlcToolchain.compile(model.hardware, """
+                    SCAN 1
+                    square := 0;
+                    FOR k := 1 TO 192 DO
+                        square := square + k * 2 - 1;
+                    END_FOR;
+                    passes := passes + 1;
+                    """);
+            var vm = PlcRuntime.boot(Hardware.minimum(model.hardware), true, profiles, program.image(), null, "", null);
+            for (int tick = 1; tick <= 64; tick++) {
+                var work = vm.prepare(tick, Map.of(), profiles, 0, List.of());
+                var result = work.run(ScanCancellation.NONE);
+                if (!result.success()) throw new IllegalStateException("PLC self-test " + model + " " + result.fault());
+                vm.accept(work, result);
+            }
+            if (vm.memory().get("square") != 192d * 192 || vm.memory().get("passes") != 64d)
+                throw new IllegalStateException("PLC self-test failed for " + model);
+        }
+        primed = true;
+        com.mojang.logging.LogUtils.getLogger().info("PLC interpreters ready in {} ms", (System.nanoTime() - start) / 1_000_000);
+    }
+
     public static void register() {
         var events = MiPlatform.get().events();
+        events.onServerStarted(ignored -> {
+            try {
+                primeInterpreters();
+            } catch (RuntimeException error) {
+                // A failed warm-up must not prevent players from loading or recovering a world.
+                com.mojang.logging.LogUtils.getLogger().error("PLC interpreter warm-up failed", error);
+            }
+        });
         events.onLevelTickStart(level -> {
             var server = SERVERS.get(level.getServer());
             if (server == null || !level.tickRateManager().runsNormally()) return;
@@ -164,13 +210,13 @@ public final class PlcScans {
                     if (!result.success() || !result.value().success()) failed++;
                     if (result.success()) cycles += result.value().cycles();
                 }
-                probe.accept(new Sample(preNanos, batch == null ? 0 : batch.executionNanos(), post, wait,
+                probe.accept(new Sample(preNanos, batch == null ? ScanBatch.Timing.EMPTY : batch.timing(), post, wait,
                         results.size(), queued, timeouts, failed, batch == null || batch.direct(), cycles));
             }
         }
 
         void cancel() {
-            if (pending != null) pending.cancel();
+            if (pending != null) quarantine.putAll(pending.cancelAndTrack());
             pending = null;
             active.clear();
             scans.clear();

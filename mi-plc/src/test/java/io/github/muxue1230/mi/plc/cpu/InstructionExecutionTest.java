@@ -111,23 +111,23 @@ class InstructionExecutionTest {
         for (int a = 0; a < 256; a++) for (int b = 0; b < 256; b++) for (int c = 0; c <= 1; c++) {
             var add = Arithmetic.add(a, b, c, 8);
             int sum = a + b + c, signedSum = (byte) a + (byte) b + c;
-            assertEquals(sum & 255, add.value());
-            assertEquals(sum > 255, (add.flags() & Arithmetic.C) != 0);
-            assertEquals(signedSum != (byte) signedSum, (add.flags() & Arithmetic.V) != 0);
+            assertEquals(sum & 255, Arithmetic.value(add));
+            assertEquals(sum > 255, (Arithmetic.flags(add) & Arithmetic.C) != 0);
+            assertEquals(signedSum != (byte) signedSum, (Arithmetic.flags(add) & Arithmetic.V) != 0);
             var risc = Arithmetic.subtract(a, b, c, 8, true);
             var cisc = Arithmetic.subtract(a, b, c, 8, false);
             int delta = a - b - c, signedDelta = (byte) a - (byte) b - c;
-            assertEquals(delta & 255, risc.value());
-            assertEquals(risc.value(), cisc.value());
-            assertEquals(delta < 0, (cisc.flags() & Arithmetic.C) != 0);
-            assertEquals(delta >= 0, (risc.flags() & Arithmetic.C) != 0);
-            assertEquals(signedDelta != (byte) signedDelta, (risc.flags() & Arithmetic.V) != 0);
-            assertEquals(Arithmetic.C, risc.flags() ^ cisc.flags());
+            assertEquals(delta & 255, Arithmetic.value(risc));
+            assertEquals(Arithmetic.value(risc), Arithmetic.value(cisc));
+            assertEquals(delta < 0, (Arithmetic.flags(cisc) & Arithmetic.C) != 0);
+            assertEquals(delta >= 0, (Arithmetic.flags(risc) & Arithmetic.C) != 0);
+            assertEquals(signedDelta != (byte) signedDelta, (Arithmetic.flags(risc) & Arithmetic.V) != 0);
+            assertEquals(Arithmetic.C, Arithmetic.flags(risc) ^ Arithmetic.flags(cisc));
         }
-        assertEquals(0x80000000, Arithmetic.divide(0x80000000, -1, 32, true).value());
-        assertEquals(0x7fffffff, Arithmetic.divide(-1, 2, 32, false).value());
-        assertEquals(0x80, Arithmetic.shift(1, 3, 1, 8, false).value());
-        assertEquals(0xff, Arithmetic.shift(0x80, 2, 16, 8, false).value());
-        assertEquals(0, Arithmetic.shift(0x80, 1, 16, 8, false).value());
+        assertEquals(0x80000000, Arithmetic.value(Arithmetic.divide(0x80000000, -1, 32, true)));
+        assertEquals(0x7fffffff, Arithmetic.value(Arithmetic.divide(-1, 2, 32, false)));
+        assertEquals(0x80, Arithmetic.value(Arithmetic.shift(1, 3, 1, 8, false)));
+        assertEquals(0xff, Arithmetic.value(Arithmetic.shift(0x80, 2, 16, 8, false)));
+        assertEquals(0, Arithmetic.value(Arithmetic.shift(0x80, 1, 16, 8, false)));
     }
 }

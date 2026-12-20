@@ -35,21 +35,29 @@ public final class SoftFloat {
     private final WordAssembly w;
     private final EnumSet<Op> ops;
 
-    private SoftFloat(Target target, Set<Op> required) {
+    private SoftFloat(Target target, Set<Op> required, boolean paired, Set<String> entries) {
         ops = EnumSet.copyOf(required);
         if (ops.isEmpty()) throw new IllegalArgumentException("No software operations requested");
         var cpu = new Target(target.isa(), target.bits(), false);
-        w = cpu.isa() == Target.Isa.RISC ? new RiscWords(cpu) : new CiscWords(cpu);
+        w = cpu.isa() == Target.Isa.RISC ? new RiscWords(cpu) : new CiscWords(cpu, paired, entries);
     }
 
     public static ObjectFile object(Target target, Set<Op> required) {
-        var library = new SoftFloat(target, required);
+        return object(target, required, false);
+    }
+
+    static ObjectFile object(Target target, Set<Op> required, boolean paired) {
+        return object(target, required, paired, Set.of());
+    }
+
+    static ObjectFile object(Target target, Set<Op> required, boolean paired, Set<String> entries) {
+        var library = new SoftFloat(target, required, paired, entries);
         library.generate();
         return Assembler.assemble(library.w.target, "softfloat." + target.isa().sourceExtension, library.w.source());
     }
 
     private void generate() {
-        boolean binary = ops.stream().anyMatch(op -> op.binary);
+        boolean binary = ops.stream().anyMatch(op -> op.binary && op != FCMP);
         boolean unary = ops.stream().anyMatch(op -> !op.binary && op != I2F);
         boolean realResult = ops.stream().anyMatch(op -> op != F2I && op != FCMP);
         for (Op op : ops) {
@@ -57,6 +65,8 @@ public final class SoftFloat {
             w.enter(op.binary);
             if (op == I2F) {
                 fromInt();
+            } else if (op == FCMP) {
+                compare();
             } else {
                 w.set(P, op.ordinal());
                 w.jump(op.binary ? "sf_right" : "sf_left");
@@ -80,19 +90,17 @@ public final class SoftFloat {
             w.mark("sf_left");
             unpack(A, S, E, M);
             for (Op op : ops) {
-                if (op == I2F) continue;
+                if (op == I2F || op == FCMP) continue;
                 String next = w.label();
                 w.byteBranch(P, NE, op.ordinal(), next);
                 switch (op) {
                     case FADD -> w.jump("sf_sum");
                     case FSUB -> {
-                        w.set(B, 1);
-                        w.sub(B, T);
-                        w.copy(T, B);
+                        w.set(P, 1);
+                        w.byteDifference(T, P, T);
                         w.jump("sf_sum");
                     }
                     case FMUL, FDIV -> w.jump("sf_product");
-                    case FCMP -> compare();
                     case FMOD -> remainder();
                     case FSQRT -> sqrt();
                     case F2I -> toInt();
@@ -126,14 +134,13 @@ public final class SoftFloat {
         w.shift(exp, raw, 1);
         w.shift(exp, exp, -24);
         w.byteBranch(exp, EQ, 255, INVALID);
-        w.shift(mantissa, raw, 9);
-        w.shift(mantissa, mantissa, -9);
+        w.fraction(mantissa, raw);
         String normal = w.label(), done = w.label();
         w.byteBranch(exp, NE, 0, normal);
         w.set(exp, 1);
         w.jump(done);
         w.mark(normal);
-        w.add(mantissa, HIDDEN);
+        w.hidden(mantissa);
         w.mark(done);
     }
 
@@ -161,27 +168,37 @@ public final class SoftFloat {
         w.jump(PACK);
     }
 
+    /** Finite binary32 magnitudes sort in unsigned bit order, including subnormals.
+     * Validate the exponents before using that ordering. Both signed zeros compare equal. */
     private void compare() {
         String signs = w.label(), less = w.label(), greater = w.label(), equal = w.label();
+        String positive = w.label(), negative = w.label();
+        w.shift(M, A, 1);
+        w.shift(N, B, 1);
+        w.shift(E, M, -24);
+        w.shift(F, N, -24);
+        w.byteBranch(E, EQ, 255, INVALID);
+        w.byteBranch(F, EQ, 255, INVALID);
         w.branch(M, NE, 0, signs);
         w.branch(N, EQ, 0, equal);
         w.mark(signs);
+        w.shift(S, A, -31);
+        w.shift(T, B, -31);
         w.byteBranch(S, NE, T, greater);
-        w.byteBranch(E, LT, F, less);
-        w.byteBranch(F, LT, E, greater);
-        w.branch(M, LT, N, less);
-        w.branch(N, LT, M, greater);
+        w.order(M, N, less, greater);
         w.mark(equal);
         w.set(A, 0);
         w.jump(DONE);
         w.mark(less);
-        w.shift(A, S, 1);
-        w.add(A, -1);
-        w.jump(DONE);
+        w.byteBranch(S, EQ, 0, negative);
+        w.jump(positive);
         w.mark(greater);
+        w.byteBranch(S, NE, 0, negative);
+        w.mark(positive);
         w.set(A, 1);
-        w.shift(S, S, 1);
-        w.sub(A, S);
+        w.jump(DONE);
+        w.mark(negative);
+        w.set(A, -1);
         w.jump(DONE);
     }
 
@@ -193,10 +210,28 @@ public final class SoftFloat {
 
     private void sum() {
         w.mark("sf_sum");
+        // Both operands are already known finite. Preserve -0 only if both
+        // effective signs are negative. Subtraction has reversed T, not B.
+        String left = w.label();
+        w.branch(M, NE, 0, left);
+        w.branch(N, NE, 0, "sf_right_only");
+        w.byteBranch(S, EQ, T, ZERO);
+        w.set(S, 0);
+        w.jump(ZERO);
+        w.mark("sf_right_only");
+        w.copy(A, B);
+        if (ops.contains(FSUB)) {
+            w.shift(S, B, -31);
+            w.byteBranch(S, EQ, T, DONE);
+            w.add(A, Integer.MIN_VALUE);
+        }
+        w.jump(DONE);
+        w.mark(left);
+        w.branch(N, EQ, 0, DONE);
         String exchange = w.label(), aligned = w.label(), minus = w.label();
         w.byteBranch(E, LT, F, exchange);
         w.byteBranch(F, LT, E, aligned);
-        w.branch(M, GE, N, aligned);
+        w.branch(M, HS, N, aligned); // Both significands fit in 24 bits.
         w.mark(exchange);
         swap(E, F);
         swap(M, N);
@@ -204,8 +239,7 @@ public final class SoftFloat {
         w.mark(aligned);
         w.shift(M, M, 3);
         w.shift(N, N, 3);
-        w.copy(P, E);
-        w.sub(P, F);
+        w.byteDifference(P, E, F);
         shiftRightJam(N);
         w.byteBranch(S, NE, T, minus);
         w.add(M, N);
@@ -249,9 +283,27 @@ public final class SoftFloat {
     private void multiply() {
         w.add(E, F);
         w.add(E, -127);
+        // If either significand has 20 trailing zeros, the first 20
+        // shift/add steps leave the accumulator and sticky bit exactly zero.
+        // Put that operand on the multiplier side and skip those steps.
+        String swap = w.label(), shortPath = w.label(), high = w.label();
         w.set(P, 0);
         w.set(T, 0);
+        w.lowClear(N, 20, shortPath);
+        w.lowClear(M, 20, swap);
         for (int part = 0; part < 2; part++) {
+            if (part == 1) {
+                w.jump(high);
+                w.mark(swap);
+                swap(M, N);
+                w.set(P, 0);
+                w.mark(shortPath);
+                w.shift(N, N, -20);
+                w.byteBranch(N, NE, 8, high);
+                w.shift(M, M, 3);
+                w.jump(PACK);
+                w.mark(high);
+            }
             String loop = w.label(), skip = w.label(), even = w.label();
             w.set(A, part == 0 ? 20 : 4);
             w.mark(loop);
@@ -277,6 +329,14 @@ public final class SoftFloat {
         w.mark("sf_div");
         w.sub(E, F);
         w.add(E, 127);
+        String general = w.label(), exact = w.label();
+        w.branch(N, EQ, HIDDEN, exact);
+        w.branch(M, NE, N, general);
+        w.set(M, HIDDEN);
+        w.mark(exact);
+        w.shift(M, M, 3);
+        w.jump(PACK);
+        w.mark(general);
         String start = w.label(), loop = w.label(), next = w.label();
         w.branch(M, GE, N, start);
         w.shift(M, M, 1);
@@ -351,7 +411,7 @@ public final class SoftFloat {
         w.mark(right);
         w.byteBranch(E, GE, 150, left);
         w.set(P, 150);
-        w.sub(P, E);
+        w.byteDifference(P, P, E);
         shiftByCount(M, false, false);
         w.jump(signed);
         w.mark(left);
@@ -374,8 +434,9 @@ public final class SoftFloat {
         w.byteBranch(E, LT, 126, ZERO);
         w.shift(M, M, 3);
         w.set(P, 150);
-        w.sub(P, E);
-        shiftRightJam(M);
+        w.byteDifference(P, P, E);
+        // E is in 126..149, so the shift count is always in 1..24.
+        shiftByCount(M, false, true);
         nearestEven();
         w.set(E, 153);
         w.jump(PACK);
@@ -436,7 +497,7 @@ public final class SoftFloat {
     /** M 的隐含位目标位置为 bit26，E 为带偏置的有符号指数，S 为符号。 */
     private void pack() {
         String shrink = w.label(), grow = w.label(), tiny = w.label(), round = w.label();
-        String exponent = w.label(), sign = w.label();
+        String exponent = w.label();
         w.mark(PACK);
         w.branch(M, EQ, 0, ZERO);
         w.mark(shrink);
@@ -470,14 +531,7 @@ public final class SoftFloat {
         w.add(E, 1);
         w.mark(exponent);
         w.branch(E, GE, 255, INVALID);
-        w.copy(A, M);
-        w.branch(M, LO, HIDDEN, sign);
-        w.add(E, -1);
-        w.shift(E, E, 23);
-        w.add(A, E);
-        w.mark(sign);
-        w.shift(S, S, 31);
-        w.add(A, S);
+        w.packFloat();
         w.jump(DONE);
         w.mark(ZERO);
         w.shift(A, S, 31);

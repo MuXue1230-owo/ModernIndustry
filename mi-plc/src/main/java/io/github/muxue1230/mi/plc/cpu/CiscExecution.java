@@ -1,9 +1,12 @@
 package io.github.muxue1230.mi.plc.cpu;
 
+import io.github.muxue1230.mi.plc.bus.MemoryLayout;
 import io.github.muxue1230.mi.plc.bus.Region;
 import io.github.muxue1230.mi.plc.cisc.CiscCondition;
 import io.github.muxue1230.mi.plc.cisc.CiscForm;
 import io.github.muxue1230.mi.plc.cisc.CiscInstruction;
+
+import java.util.function.IntUnaryOperator;
 
 import static io.github.muxue1230.mi.plc.bus.MemoryBus.Access.*;
 import static io.github.muxue1230.mi.plc.cisc.CiscForm.*;
@@ -13,23 +16,40 @@ import static io.github.muxue1230.mi.plc.cpu.CpuFault.Code.*;
 /** MI-CISC Tier-0。读取和合并子寄存器均使用指令的实际操作数宽度。 */
 final class CiscExecution {
     private final Processor cpu;
-    private final CiscInstruction insn;
-    private final CiscForm form;
-    private final int bits, bytes, code;
-    private final long address;
+    private final IntUnaryOperator registers;
+    private record Decoded(int pc, CiscInstruction insn) {}
+    private final Decoded[] decoded = new Decoded[512];
+    private CiscInstruction insn;
+    private CiscForm form;
+    private int bits, bytes, code;
+    private long address;
 
-    private CiscExecution(Processor cpu, CiscInstruction insn) {
+    CiscExecution(Processor cpu) {
         this.cpu = cpu;
+        registers = i -> cpu.r[i];
+    }
+
+    CiscInstruction decode() {
+        int pc = cpu.pc;
+        int index = pc & (decoded.length - 1);
+        var hit = decoded[index];
+        // Only immutable executable ROM is cached. A narrower CR_LIMIT must still fault on
+        // the first inaccessible byte, so the miss path performs the normal incremental fetch.
+        if (hit != null && hit.pc == pc && hit.insn.bits() == cpu.bits()
+                && pc + hit.insn.length() - 1 <= cpu.bus.addressLimit()) return hit.insn;
+        var result = CiscInstruction.fetch(cpu.bus, pc);
+        if (MemoryLayout.inUserRom(pc, result.length())) decoded[index] = new Decoded(pc, result);
+        return result;
+    }
+
+    void execute(CiscInstruction insn) {
         this.insn = insn;
         form = insn.op().form();
         bits = insn.operandBits();
         bytes = bits / 8;
         code = insn.op().code();
-        address = insn.memory() ? insn.address(r -> cpu.r[r]) : -1;
-    }
-
-    static void execute(Processor cpu, CiscInstruction insn) {
-        new CiscExecution(cpu, insn).run();
+        address = insn.memory() ? insn.address(registers) : -1;
+        run();
     }
 
     private int container(int i) { return form.byteOperand() ? i & 3 : i; }
@@ -76,9 +96,9 @@ final class CiscExecution {
         if (code < 0x40 || code == 0x60) {
             alu();
         } else if (code <= 0x4f) {
-            Result result = code < 0x48 ? add(reg(insn.reg()), 1, 0, bits) : subtract(reg(insn.reg()), 1, 0, bits, false);
-            reg(insn.reg(), result.value());
-            cpu.flags(NZ | V | P, result.flags());
+            long result = code < 0x48 ? add(reg(insn.reg()), 1, 0, bits) : subtract(reg(insn.reg()), 1, 0, bits, false);
+            reg(insn.reg(), value(result));
+            cpu.flags(NZ | V | P, flags(result));
         } else if (code <= 0x57) {
             push(reg(insn.reg()));
         } else if (code <= 0x5f) {
@@ -178,7 +198,7 @@ final class CiscExecution {
             default -> rm();
         };
         int carry = cpu.carry() ? 1 : 0;
-        Result result = switch (group) {
+        long result = switch (group) {
             case 0 -> add(a, b, 0, bits);
             case 1 -> add(a, b, carry, bits);
             case 2, 7 -> subtract(a, b, 0, bits, false);
@@ -189,22 +209,22 @@ final class CiscExecution {
             default -> throw new AssertionError();
         };
         if (group != 7) {
-            if (destRm) rm(result.value());
-            else reg(dest, result.value());
+            if (destRm) rm(value(result));
+            else reg(dest, value(result));
         }
-        cpu.flags(SZPCO, result.flags());
+        cpu.flags(SZPCO, flags(result));
     }
 
     private void math() {
         int a = reg(insn.reg()), b = rm();
         if (code >= 0x69 && (b & 31) == 0) return;
-        Result result = switch (code) {
+        long result = switch (code) {
             case 0x66 -> logic(a * b, bits);
             case 0x67, 0x68 -> divide(a, b, bits, code == 0x67);
             default -> shift(a, code - 0x69, b, bits, cpu.carry());
         };
-        reg(insn.reg(), result.value());
-        cpu.flags(NZ | P | (code >= 0x69 ? C : 0), result.flags());
+        reg(insn.reg(), value(result));
+        cpu.flags(NZ | P | (code >= 0x69 ? C : 0), flags(result));
     }
 
     private void bit() {

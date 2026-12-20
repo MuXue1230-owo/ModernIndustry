@@ -15,6 +15,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.OptionalInt;
 import java.util.UUID;
 
 /**
@@ -97,6 +98,12 @@ public final class OrderBook {
             }
         }
 
+        /** Only show a change if it ends at the current balance. Old worlds may have no receipt. */
+        OptionalInt previousDelivered() {
+            return receipts.values().stream().filter(r -> r.after == delivered && r.after > r.before)
+                    .mapToInt(Delivery::before).findFirst();
+        }
+
         public int remaining() {
             return Math.max(0, quantity - delivered);
         }
@@ -120,6 +127,29 @@ public final class OrderBook {
         out.sort(Comparator.comparingInt((Order o) -> -o.priority)
                 .thenComparingLong(o -> o.deadline == 0 ? Long.MAX_VALUE : o.deadline).thenComparingInt(o -> o.id));
         return out;
+    }
+
+    /** Per-menu filter. An empty '?' returns to the queue. Query input must never mutate orders. */
+    public static final class Lookup {
+        private int id;
+
+        public int id() { return id; }
+
+        public boolean accept(String text) {
+            id = 0;
+            String entry = text.strip();
+            if (!entry.startsWith("?")) return false;
+            String suffix = entry.substring(1).strip();
+            if (!suffix.isEmpty()) {
+                try {
+                    int number = Integer.parseInt(suffix);
+                    id = number > 0 ? number : -1;
+                } catch (NumberFormatException ignored) {
+                    id = -1;
+                }
+            }
+            return true;
+        }
     }
 
     public Order byId(int id) {
@@ -147,6 +177,8 @@ public final class OrderBook {
             throw new IllegalArgumentException(io.github.muxue1230.mi.core.gui.MiText.key("mi.error.order_numbers"));
         }
         if (qty <= 0) throw new IllegalArgumentException(io.github.muxue1230.mi.core.gui.MiText.key("mi.error.order_quantity"));
+        if (nextId == Integer.MAX_VALUE)
+            throw new IllegalArgumentException(io.github.muxue1230.mi.core.gui.MiText.key("mi.error.order_id_exhausted"));
         Order o = new Order(nextId++, id, qty, prio, deadline, 0);
         orders.add(o);
         return o;
@@ -192,8 +224,10 @@ public final class OrderBook {
         for (Tag x : tag.getList("orders", Tag.TAG_COMPOUND)) {
             CompoundTag t = (CompoundTag) x;
             ResourceLocation id = ResourceLocation.tryParse(t.getString("item"));
+            int number = t.getInt("id");
+            if (number >= nextId) nextId = number == Integer.MAX_VALUE ? number : number + 1;
             if (id == null) continue;
-            var order = new Order(t.getInt("id"), id, t.getInt("qty"), t.getInt("prio"), t.getLong("deadline"), t.getInt("delivered"));
+            var order = new Order(number, id, t.getInt("qty"), t.getInt("prio"), t.getLong("deadline"), t.getInt("delivered"));
             order.readReceipts(t);
             orders.add(order);
         }

@@ -25,10 +25,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 
 /**
  * PLC / 工厂中控 / 基础控制器的全屏 32,000 字编辑器（设计规格 §3.4.2 / §3.4.4）：
@@ -44,23 +42,34 @@ public class PlcEditorScreen extends Screen {
     private final DeviceScreen parent;
     private final boolean bios;
     private Tab tab = Tab.CODE;
-    private CodeBox editor;
+    private static final int GUTTER = 34;
+    private CodeBox editor, headerView;
+    private CompoundTag pendingHeader;
 
     /** Keep logical line numbers aligned with vanilla wrapping and scrolling. */
     private static final class CodeBox extends MultiLineEditBox {
-        private final List<Integer> numbers = new ArrayList<>();
+        private record Row(int start, int end, int line) {}
+        private final List<Row> rows = new ArrayList<>();
+        private final List<Integer> lineStarts = new ArrayList<>();
+        private final net.minecraft.client.gui.Font face;
 
         CodeBox(net.minecraft.client.gui.Font font, int x, int y, int width, int height, Component hint) {
             super(font, x, y, width, height, hint, hint);
+            face = font;
             setValueListener(text -> {
-                numbers.clear();
-                int[] line = {0};
+                rows.clear();
+                lineStarts.clear();
                 if (!text.isEmpty()) {
                     font.getSplitter().splitLines(text, width - totalInnerPadding(), net.minecraft.network.chat.Style.EMPTY,
-                            false, (style, start, end) -> numbers.add(
-                                    start == 0 || text.charAt(start - 1) == '\n' ? ++line[0] : 0));
+                            false, (style, start, end) -> {
+                                if (start == 0 || text.charAt(start - 1) == '\n') lineStarts.add(start);
+                                rows.add(new Row(start, end, lineStarts.size()));
+                            });
                 }
-                if (text.isEmpty() || text.endsWith("\n")) numbers.add(++line[0]);
+                if (text.isEmpty() || text.endsWith("\n")) {
+                    lineStarts.add(text.length());
+                    rows.add(new Row(text.length(), text.length(), lineStarts.size()));
+                }
             });
         }
 
@@ -70,13 +79,62 @@ public class PlcEditorScreen extends Screen {
             if (!source.isEmpty()) keyPressed(org.lwjgl.glfw.GLFW.GLFW_KEY_PAGE_UP, 0, 0);
         }
 
-        int scroll() { return (int) scrollAmount(); }
+        private int offset(int line, int column) {
+            int limit = line < lineStarts.size() ? lineStarts.get(line) - 1 : getValue().length();
+            return Math.min(limit, lineStarts.get(line - 1) + Math.clamp(column - 1, 0, ProgramCardItem.MAX_LENGTH));
+        }
+
+        private int xAt(Row row, int position) {
+            return getX() + innerPadding() + face.width(getValue().substring(row.start(), Math.min(position, row.end())));
+        }
+
+        void reveal(CompoundTag diagnostic) {
+            int line = diagnostic.getInt("line");
+            if (line < 1 || line > lineStarts.size()) return;
+            int position = offset(line, diagnostic.getInt("column"));
+            int row = 0;
+            while (row + 1 < rows.size() && rows.get(row + 1).start() <= position) row++;
+            setScrollAmount(row * 9 - getHeight() / 2.0 + innerPadding());
+            // Move the vanilla caret using the same wrapped row as the marker.
+            if (active) mouseClicked(xAt(rows.get(row), position),
+                    getY() + innerPadding() + row * 9 + 4 - scrollAmount(), 0);
+        }
+
+        void drawMargin(GuiGraphics g, CompoundTag diagnostic) {
+            int x = getX() - GUTTER;
+            int top = getY(), bottom = top + getHeight();
+            g.fill(x, top, getX() - 2, bottom, 0xCC1E1E1E);
+            int error = diagnostic == null ? 0 : diagnostic.getInt("line");
+            int scroll = (int) scrollAmount();
+            int first = scroll / 9, last = Math.min(rows.size(), first + getHeight() / 9 + 2);
+            for (int i = first; i < last; i++) {
+                var row = rows.get(i);
+                int y = top + innerPadding() + i * 9 - scroll;
+                if (y < top || y + 8 > bottom) continue;
+                boolean marked = row.line() == error;
+                if (marked) {
+                    g.fill(x, y - 1, getX() - 2, y + 8, 0xCC842929);
+                    int start = offset(error, diagnostic.getInt("column"));
+                    int end = offset(error, diagnostic.getInt("end_column"));
+                    if (start <= row.end() && (end > row.start() || start == row.start())) {
+                        int left = xAt(row, Math.max(start, row.start()));
+                        int right = Math.max(left + 3, xAt(row, Math.max(end, row.start())));
+                        g.fill(left, y + 8, Math.min(getX() + getWidth() - 1, right), y + 9, 0xFFFF7777);
+                    }
+                }
+                if (i > 0 && rows.get(i - 1).line() == row.line()) continue;
+                String number = Integer.toString(row.line());
+                g.drawString(face, number, getX() - 4 - face.width(number), y, marked ? 0xFFFFA0A0 : 0xFFAAAAAA, false);
+            }
+        }
     }
     private String sourceText = "";
     private String generatedTemplate;
     private String beforeTemplate;
     private boolean sourceLoaded, requestedSource, saving, invalidParam;
     private String statusMsg = "";
+    private long statusUntil;
+    private boolean transientSuccess;
     private int statusColor = 0xFFAAAAAA;
 
     private final Map<String, String> draftBindings = new LinkedHashMap<>();
@@ -131,15 +189,24 @@ public class PlcEditorScreen extends Screen {
         return out;
     }
 
-    private Set<Integer> errorLines() {
-        if (bios) return Set.of();
-        Set<Integer> out = new LinkedHashSet<>();
-        ListTag list = meta().getList("errors", Tag.TAG_COMPOUND);
+    private ListTag diagnostics() {
+        return meta().getList(bios ? "bios_errors" : "errors", Tag.TAG_COMPOUND);
+    }
+
+    private CompoundTag diagnostic() {
+        if (!sourceLoaded || pendingImage != null) return null;
+        ListTag list = diagnostics();
         for (int i = 0; i < list.size(); i++) {
-            var diagnostic = list.getCompound(i);
-            if (diagnostic.getString("source").isEmpty()) out.add(diagnostic.getInt("line"));
+            var entry = list.getCompound(i);
+            if (entry.getInt("line") > 0 && (!entry.contains("project")
+                    || headers.matches(currentSource(), entry.getString("project")))) return entry;
         }
-        return out;
+        return null;
+    }
+
+    private static boolean sameHeader(CompoundTag error, PlcHeaderDraft.Entry entry) {
+        return error != null && entry != null && entry.name().equals(error.getString("source"))
+                && entry.digest().equals(error.getString("digest"));
     }
 
     private boolean binaryOnly() {
@@ -232,7 +299,7 @@ public class PlcEditorScreen extends Screen {
             draftBindings.putAll(ProgramPackage.autoMatch(pkg.binds(), networkDevices()));
             draftParams.clear();
             for (ProgramPackage.ParamSpec p : pkg.params()) draftParams.put(p.name(), p.defaultValue());
-            setStatus(Component.translatable("mi.plc.editor.pasted").getString(), 0xFF55FF55);
+            showSuccess(Component.translatable("mi.plc.editor.pasted"));
             if (!bios && (!pkg.binds().isEmpty() || !pkg.params().isEmpty())) {
                 page = 0;
                 tab = Tab.BINDINGS;
@@ -249,6 +316,13 @@ public class PlcEditorScreen extends Screen {
     private void setStatus(String msg, int color) {
         this.statusMsg = msg;
         this.statusColor = color;
+        this.statusUntil = net.minecraft.Util.getMillis() + 2200;
+        this.transientSuccess = false;
+    }
+
+    private void showSuccess(Component message) {
+        setStatus(message.getString(), 0xFF55FF55);
+        transientSuccess = true;
     }
 
     @Override
@@ -287,6 +361,7 @@ public class PlcEditorScreen extends Screen {
                     b -> {
                         saveCurrentEdit();
                         this.page = 0;
+                        pendingHeader = null;
                         headers.close();
                         tab = page;
                         if (page == Tab.HEADERS) requestHeaders();
@@ -310,13 +385,12 @@ public class PlcEditorScreen extends Screen {
         }
         if (tab == Tab.CODE && !basic()) addLanguages(x, row + 19, w);
         int bodyY = bodyTop();
-        int bodyH = height - bodyY - 30;
+        int bodyH = height - bodyY - footerHeight();
         paramBoxes.clear();
-        editor = null;
+        editor = headerView = null;
 
         if (tab == Tab.CODE) {
-            int gutterW = 28;
-            editor = new CodeBox(font, x + gutterW, bodyY, w - gutterW, bodyH,
+            editor = new CodeBox(font, x + GUTTER, bodyY, w - GUTTER, bodyH,
                     Component.translatable(binaryOnly() ? "mi.plc.no_source" : bios ? "mi.plc.bios.hint" : "mi.plc.hint"));
             editor.setCharacterLimit(ProgramCardItem.MAX_LENGTH);
             editor.open(sourceText);
@@ -391,9 +465,33 @@ public class PlcEditorScreen extends Screen {
         ProgramTransferPayloads.sendToServer(parent.getMenu().containerId, ProgramTransferPayloads.C2S_HEADERS, "");
     }
 
+    private void showHeader(PlcHeaderDraft.Entry entry) {
+        headers.view(entry);
+        if (headers.preview == null) ProgramTransferPayloads.sendToServer(parent.getMenu().containerId,
+                ProgramTransferPayloads.C2S_HEADER_BODY, entry.name());
+        rebuildWidgets();
+    }
+
+    private void locateHeader(CompoundTag error) {
+        if (error.equals(diagnostic())) {
+            for (var entry : headers.entries()) {
+                if (sameHeader(error, entry)) {
+                    showHeader(entry);
+                    return;
+                }
+            }
+        }
+        setStatus(Component.translatable("mi.plc.editor.source_changed").getString(), 0xFFFFAA55);
+        rebuildWidgets();
+    }
+
     public void receiveHeaders(String index) {
         headers.server(index);
-        if (tab == Tab.HEADERS) rebuildWidgets();
+        var requested = pendingHeader;
+        pendingHeader = null;
+        if (tab != Tab.HEADERS) return;
+        if (requested != null) locateHeader(requested);
+        else rebuildWidgets();
     }
 
     public void receiveHeader(String body) {
@@ -414,12 +512,15 @@ public class PlcEditorScreen extends Screen {
             if (headers.preview == null) return;
             addToolButton(x + w - 50, y, 50, Component.translatable("mi.plc.editor.header_copy"), () -> {
                 minecraft.keyboardHandler.setClipboard(headers.preview);
-                setStatus(Component.translatable("mi.plc.editor.header_copied").getString(), 0xFF55FF55);
+                showSuccess(Component.translatable("mi.plc.editor.header_copied"));
             });
-            var view = new CodeBox(font, x, y + 21, w, h - 21, Component.empty());
+            var view = new CodeBox(font, x + GUTTER, y + 21, w - GUTTER, h - 21, Component.empty());
+            headerView = view;
             view.setCharacterLimit(io.github.muxue1230.mi.plc.c.CHeaders.MAX_FILE);
             view.open(headers.preview);
             view.active = false;
+            var error = diagnostic();
+            if (sameHeader(error, headers.viewing)) view.reveal(error);
             addRenderableWidget(view);
             return;
         }
@@ -438,12 +539,7 @@ public class PlcEditorScreen extends Screen {
                 }
             }).bounds(x + w - 116, row, 48, 16).build());
             include.active = sourceLoaded && !saving;
-            addToolButton(x + w - 66, row, 43, Component.translatable("mi.plc.editor.header_view"), () -> {
-                headers.view(entry);
-                if (headers.preview == null) ProgramTransferPayloads.sendToServer(parent.getMenu().containerId,
-                        ProgramTransferPayloads.C2S_HEADER_BODY, entry.name());
-                rebuildWidgets();
-            });
+            addToolButton(x + w - 66, row, 43, Component.translatable("mi.plc.editor.header_view"), () -> showHeader(entry));
             if (entry.kind() == PlcHeaderDraft.Kind.LOCAL) {
                 addToolButton(x + w - 21, row, 21, Component.literal("×"), () -> {
                     headers.remove(entry);
@@ -519,7 +615,7 @@ public class PlcEditorScreen extends Screen {
                 if (!Files.isRegularFile(target, java.nio.file.LinkOption.NOFOLLOW_LINKS)
                         || Files.size(target) != image.length || !java.util.Arrays.equals(image, readImage(target))) throw exists;
             }
-            setStatus(Component.translatable("mi.plc.editor.exported", "mi-plc/" + name).getString(), 0xFF55FF55);
+            showSuccess(Component.translatable("mi.plc.editor.exported", "mi-plc/" + name));
         } catch (java.io.IOException | IllegalArgumentException invalid) {
             exporting = false;
             setStatus(Component.translatable("mi.plc.editor.export_failed").getString(), 0xFFFF7777);
@@ -587,6 +683,8 @@ public class PlcEditorScreen extends Screen {
         return tab == Tab.CODE && !basic() ? 65 : 46;
     }
 
+    private int footerHeight() { return basic() ? 30 : 41; }
+
     private void addLanguages(int x, int y, int width) {
         var languages = bios ? List.of(SourceLanguage.C, SourceLanguage.RISC_ASM, SourceLanguage.CISC_ASM)
                 : List.of(SourceLanguage.MIXED, SourceLanguage.LADDER, SourceLanguage.FBD, SourceLanguage.SFC,
@@ -648,8 +746,7 @@ public class PlcEditorScreen extends Screen {
             String text = ProgramPackage.exportWithBindings(sourceText, bios ? "bios" : meta().getString("target"), draftBindings, draftParams);
             text = headers.pack(text);
             minecraft.keyboardHandler.setClipboard(shareCode ? ProgramPackage.encodeShareCode(text) : text);
-            setStatus(Component.translatable(shareCode ? "mi.plc.editor.copied_code" : "mi.plc.editor.copied")
-                    .getString(), 0xFF55FF55);
+            showSuccess(Component.translatable(shareCode ? "mi.plc.editor.copied_code" : "mi.plc.editor.copied"));
         } catch (IllegalArgumentException invalid) {
             setStatus(invalid.getMessage(), 0xFFFF5555);
         }
@@ -661,8 +758,46 @@ public class PlcEditorScreen extends Screen {
         super.resize(client, width, height);
     }
 
+    private void locateDiagnostic() {
+        if (saving || exporting || pendingImage != null || !sourceLoaded) return;
+        var error = diagnostic();
+        if (error == null) {
+            if (!diagnostics().isEmpty())
+                setStatus(Component.translatable("mi.plc.editor.source_changed").getString(), 0xFFFFAA55);
+            return;
+        }
+        saveCurrentEdit();
+        if (invalidParam) {
+            setStatus(Component.translatable("mi.plc.editor.invalid_param").getString(), 0xFFFF5555);
+            return;
+        }
+        setStatus("", 0xFFFFAA55);
+        pendingHeader = null;
+        String file = error.getString("source");
+        if (file.isEmpty()) {
+            if (tab != Tab.CODE) {
+                headers.close();
+                tab = Tab.CODE;
+                rebuildWidgets();
+            }
+            setFocused(editor);
+            editor.reveal(error);
+        } else if (!error.getString("digest").isEmpty()) {
+            tab = Tab.HEADERS;
+            if (file.contains(":")) {
+                pendingHeader = error;
+                requestHeaders();
+                rebuildWidgets();
+            } else locateHeader(error);
+        }
+    }
+
     @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        if (keyCode == org.lwjgl.glfw.GLFW.GLFW_KEY_F8) {
+            locateDiagnostic();
+            return true;
+        }
         if (tab == Tab.HEADERS && headers.viewing != null && keyCode == org.lwjgl.glfw.GLFW.GLFW_KEY_ESCAPE) {
             headers.close();
             rebuildWidgets();
@@ -750,8 +885,8 @@ public class PlcEditorScreen extends Screen {
         installingImage = false;
         if (error.isEmpty()) {
             generatedTemplate = null;
-            setStatus(Component.translatable(bios ? "mi.plc.bios.saved" : tab == Tab.BINDINGS && binaryOnly()
-                    ? "mi.plc.editor.bound" : "mi.plc.editor.saved").getString(), 0xFF55FF55);
+            showSuccess(Component.translatable(bios ? "mi.plc.bios.saved" : tab == Tab.BINDINGS && binaryOnly()
+                    ? "mi.plc.editor.bound" : "mi.plc.editor.saved"));
         } else {
             if (error.startsWith("asm.target") || error.startsWith("POST_04_ARCH"))
                 error = Component.translatable("mi.plc.editor.mismatch", cpuLabel(meta().getString("cpu"))).getString();
@@ -767,23 +902,11 @@ public class PlcEditorScreen extends Screen {
         int w = Math.min(width - 20, 560);
         int x = (width - w) / 2;
         int bodyY = bodyTop();
-        int bodyH = height - bodyY - 30;
+        int bodyH = height - bodyY - footerHeight();
 
+        var position = diagnostic();
         if (tab == Tab.CODE) {
-            // 左侧行号栏（含编译错误行标红）
-            g.fill(x, bodyY, x + 26, bodyY + bodyH, 0xCC1E1E1E);
-            Set<Integer> errs = errorLines();
-            int scroll = editor.scroll();
-            int first = scroll / 9;
-            int last = Math.min(first + bodyH / 9, editor.numbers.size());
-            for (int i = first; i < last; i++) {
-                int ln = editor.numbers.get(i);
-                if (ln == 0) continue;
-                int ly = bodyY + 4 + i * 9 - scroll;
-                if (ly < bodyY || ly + 8 > bodyY + bodyH) continue;
-                if (errs.contains(ln)) g.fill(x, ly - 1, x + 26, ly + 8, 0x88AA2222);
-                g.drawString(font, Integer.toString(ln), x + 3, ly, errs.contains(ln) ? 0xFFFF7777 : 0xFF888888, false);
-            }
+            editor.drawMargin(g, position != null && position.getString("source").isEmpty() ? position : null);
         } else if (tab == Tab.BINDINGS) {
             ProgramPackage pkg = bindingPage();
             List<ProgramPackage.DeviceInfo> devs = networkDevices();
@@ -815,6 +938,7 @@ public class PlcEditorScreen extends Screen {
             }
         } else if (tab == Tab.HEADERS) {
             drawHeaders(g, x, bodyY, w);
+            if (headerView != null) headerView.drawMargin(g, sameHeader(position, headers.viewing) ? position : null);
         } else if (tab == Tab.LIBRARY) {
             int ry = bodyY + 8;
             int shown = 0;
@@ -830,21 +954,56 @@ public class PlcEditorScreen extends Screen {
         }
 
         CompoundTag data = meta();
-        String cpu = data.getString("cpu");
-        int line = height - 25;
-        String cost = data.getInt("scan_used") + "/" + data.getInt("scan_cap") + " cyc";
-        String stats = bios ? "BIOS [B]   " + cpuLabel(cpu) + "   " + data.getInt("bios_used") + "/"
-                + data.getInt("bios_cap") + " B   " + data.getLong("bios_cycles") + " cyc"
-                : basic() ? "BASIC   ROM " + data.getInt("rom_used") + "/16384 B   "
-                + data.getInt("cost") + "/" + data.getInt("limit") + " cyc"
-                : cpuLabel(cpu) + "   ROM " + data.getInt("rom_used") + "/"
-                + data.getInt("rom_cap") + " B   " + cost;
-        g.drawString(font, font.plainSubstrByWidth(stats, tab == Tab.CODE ? w - 78 : w), x, line, 0xFFCCCCCC, false);
-        String status = statusMsg;
+        int line = height - footerHeight() + 5;
+        int widthForStats = w - (tab == Tab.CODE || headerView != null ? 78 : 0);
+        String cpu = cpuLabel(data.getString("cpu"));
+        String stats;
+        String ram = "RAM " + data.getInt("ram_used") + "/" + data.getInt("ram_cap") + " B";
+        boolean compact = false;
+        if (basic()) {
+            stats = "BASIC   ROM " + data.getInt("rom_used") + "/16384 B   "
+                    + data.getInt("cost") + "/" + data.getInt("limit") + " cyc";
+        } else {
+            String bank = bios ? "bios_" : "rom_";
+            String textKey = bios ? "bios_text" : "program_text";
+            String text = data.contains(textKey) ? data.getInt(textKey) + " B" : "–";
+            String label = bios ? "ROM[B]" : "ROM";
+            stats = cpu + "   " + label + " " + data.getInt(bank + "used") + "/" + data.getInt(bank + "cap")
+                    + " B   " + Component.translatable("mi.plc.user_text").getString() + " " + text;
+            if (font.width(stats) > widthForStats) stats = stats.replace("   ", " ");
+            String peak = Component.translatable("mi.plc.stack_peak").getString() + " "
+                    + data.getInt(bios ? "bios_stack_peak" : "stack_peak") + " B";
+            String run = bios ? data.contains("bios_cycles") ? "BIOS   " + data.getLong("bios_cycles") + " cyc   " + peak : ""
+                    : data.getInt("scan_used") + "/" + data.getInt("scan_cap") + " cyc   " + peak
+                    + "   " + Math.round(data.getDouble("power")) + " W";
+            if (!bios) {
+                compact = font.width(run + "   " + ram) > w;
+                if (!compact) run += "   " + ram;
+            }
+            g.drawString(font, font.plainSubstrByWidth(run, w), x, line + 11, 0xFFBBBBBB, false);
+            if (compact) run += "   " + ram;
+            if (font.width(run) > w && mouseY >= line + 11 && mouseY < line + 21)
+                g.renderComponentTooltip(font, List.of(Component.literal(run)), mouseX, mouseY);
+        }
+        g.drawString(font, font.plainSubstrByWidth(stats, widthForStats), x, line, 0xFFCCCCCC, false);
+        if (font.width(stats) > widthForStats && mouseY >= line && mouseY < line + 10)
+            g.renderComponentTooltip(font, List.of(Component.literal(stats)), mouseX, mouseY);
+        if (!basic()) line += 11;
+        boolean expired = net.minecraft.Util.getMillis() >= statusUntil;
+        String status = transientSuccess && expired ? "" : statusMsg;
         int color = statusColor;
+        if (position != null && !saving && !exporting && (status.isEmpty() || expired)) {
+            String file = position.getString("source");
+            String hint = file.isEmpty() || !position.getString("digest").isEmpty()
+                    ? Component.translatable("mi.plc.editor.locate").getString() + "   " : "";
+            status = hint + (file.isEmpty() ? "" : file + ":") + position.getInt("line") + ":"
+                    + Math.max(1, position.getInt("column")) + "   " + position.getString("msg");
+            color = 0xFFFF9999;
+        }
         if (status.isEmpty()) {
             String fault = data.getString("fault");
-            if (fault.isEmpty()) fault = data.getString("bind_fault");
+            if (bios && !fault.startsWith("BIOS_")) fault = "";
+            if (!bios && fault.isEmpty()) fault = data.getString("bind_fault");
             status = fault;
             color = 0xFFFFAA55;
         }
@@ -852,15 +1011,13 @@ public class PlcEditorScreen extends Screen {
             status = Component.translatable(data.getInt("bios_cap") == 0 ? "mi.plc.bios.insert" : "mi.plc.bios.hint").getString();
             color = 0xFFFFD67B;
         }
-        if (status.isEmpty() && !basic()) {
-            status = "RAM " + data.getInt("ram_used") + "/" + data.getInt("ram_cap") + " B   "
-                    + Component.translatable("mi.plc.stack_peak").getString() + " " + data.getInt("stack_peak")
-                    + " B   " + Math.round(data.getDouble("power")) + " W";
+        if (status.isEmpty() && compact) {
+            status = ram;
             color = 0xFFBBBBBB;
         }
         int left = w;
         g.drawString(font, font.plainSubstrByWidth(status, left), x, line + 11, color, false);
-        if (font.width(status) > left && mouseY >= line + 9) {
+        if (font.width(status) > left && mouseY >= line + 11) {
             g.renderComponentTooltip(font, List.of(Component.literal(status)), mouseX, mouseY);
         }
     }

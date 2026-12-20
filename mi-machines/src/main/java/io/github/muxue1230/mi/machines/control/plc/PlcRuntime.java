@@ -11,6 +11,7 @@ import io.github.muxue1230.mi.plc.image.Metadata;
 import io.github.muxue1230.mi.plc.ir.IoCatalog;
 import io.github.muxue1230.mi.plc.profile.CpuProfiles;
 import io.github.muxue1230.mi.plc.runtime.PlcMachine;
+import io.github.muxue1230.mi.plc.runtime.ScanCancellation;
 
 import java.util.*;
 
@@ -139,7 +140,7 @@ public final class PlcRuntime {
                 cpu.forces(forces);
                 return cpu.scan(tick, inputs, profiles, budget, receipts);
             } finally {
-                cpu.bios().cpu().cancellation(() -> false);
+                cpu.bios().cpu().cancellation(ScanCancellation.NONE);
             }
         }
     }

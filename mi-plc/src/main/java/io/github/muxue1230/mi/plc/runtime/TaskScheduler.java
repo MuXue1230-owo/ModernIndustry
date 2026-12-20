@@ -193,7 +193,7 @@ final class TaskScheduler {
                 s.yielded = false;
                 segmentEnd = cpu.ticks() + segment.maximum();
             }
-            cpu.step(deadline - cpu.ticks());
+            cpu.runInstruction(deadline - cpu.ticks());
             assert cpu.ticks() <= segmentEnd : "Unaccounted task cycles at PC " + cpu.pc();
         }
     }

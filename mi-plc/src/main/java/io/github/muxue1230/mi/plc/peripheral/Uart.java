@@ -104,6 +104,7 @@ public final class Uart {
         }
 
         private static List<Integer> checked(List<Integer> values) {
+            if (values.isEmpty()) return List.of();
             if (values.size() > CAPACITY || values.stream().anyMatch(n -> (n & ~255) != 0)) {
                 throw new IllegalArgumentException("Invalid UART FIFO");
             }

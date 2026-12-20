@@ -31,7 +31,11 @@ class ScanBatchTest {
             Operation<Integer> identify = cancel -> Thread.currentThread() == caller ? 1 : 2;
             var direct = pool.pre(List.of(job(2, 2047, identify), job(1, 2048, identify)));
             assertTrue(direct.direct());
+            assertThrows(IllegalStateException.class, direct::timing);
             var results = direct.post();
+            assertEquals(direct.executionNanos(), direct.timing().executionNanos());
+            assertEquals(0, direct.timing().running());
+            assertEquals(0, direct.timing().notStarted());
             assertEquals(1, results.getFirst().event().id().getLeastSignificantBits());
             assertTrue(results.stream().allMatch(r -> r.value() == 1 && r.event().waited() == 0));
             assertThrows(IllegalStateException.class, direct::post);
@@ -40,6 +44,29 @@ class ScanBatchTest {
             assertTrue(workers.post().stream().allMatch(r -> r.success() && r.value() == 2));
             assertThrows(IllegalArgumentException.class, () -> pool.pre(List.of(job(3, 1, identify), job(3, 2, identify))));
             assertEquals(1, pool.replay(List.of(job(3, 9999, identify)), List.of()).getFirst().value());
+        }
+    }
+
+    @Test void aCancelledWorkerDoesNotPoisonTheNextScanOrStartup() {
+        var entered = new CountDownLatch(1);
+        var stopped = new CountDownLatch(1);
+        try (var pool = new ScanBatch<Integer>(1, TimeUnit.SECONDS.toNanos(2))) {
+            var job = pool.pre(List.of(job(1, DIRECT_LIMIT, cancel -> {
+                entered.countDown();
+                while (!cancel.getAsBoolean()) Thread.onSpinWait();
+                stopped.countDown();
+                return 0;
+            })));
+            await(entered);
+            job.cancel();
+            await(stopped);
+            assertFalse(ScanCancellation.NONE.getAsBoolean());
+            Operation<Integer> probe = flag -> flag.getAsBoolean() ? 0 : 1;
+            for (int estimate : List.of(1, DIRECT_LIMIT)) {
+                var result = pool.pre(List.of(job(1, estimate, probe))).post().getFirst();
+                assertTrue(result.success());
+                assertEquals(1, result.value());
+            }
         }
     }
 
@@ -64,6 +91,11 @@ class ScanBatchTest {
             var trailing = pool.pre(List.of(job(9, 5000, cancel -> { fence.countDown(); return 0; })));
             await(fence);
             var results = pending.post();
+            var timing = pending.timing();
+            assertEquals(1, timing.running());
+            assertEquals(0, timing.notStarted());
+            assertTrue(timing.maxExecutionNanos() > 0);
+            assertTrue(timing.executionNanos() >= timing.maxExecutionNanos());
             var late = results.getFirst();
             assertEquals(Status.TIMEOUT, late.event().status());
             assertNull(late.value());
@@ -75,6 +107,7 @@ class ScanBatchTest {
             long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(3);
             while (!late.exited().getAsBoolean() && System.nanoTime() < deadline) Thread.onSpinWait();
             assertTrue(late.exited().getAsBoolean());
+            assertEquals(timing, pending.timing(), "Do not count time spent in quarantine");
             assertNull(late.value());
             assertTrue(trailing.post().getFirst().success());
             var replay = pool.replay(jobs, List.of(late.event()));
@@ -82,6 +115,38 @@ class ScanBatchTest {
             assertEquals(7, replay.getLast().value());
         } finally {
             release.countDown();
+        }
+    }
+
+    @Test void cancellingALevelRetainsItsExitFenceWithoutRunningQueuedPackets() {
+        var entered = new CountDownLatch(1);
+        var cancelled = new CountDownLatch(1);
+        var release = new CountDownLatch(1);
+        var extras = new AtomicInteger();
+        try (var pool = new ScanBatch<Integer>(1, TimeUnit.SECONDS.toNanos(3))) {
+            var pending = pool.pre(List.of(job(1, 4096, cancel -> {
+                entered.countDown();
+                while (!cancel.getAsBoolean()) Thread.onSpinWait();
+                cancelled.countDown();
+                await(release);
+                return 10;
+            }), job(2, 256, cancel -> extras.incrementAndGet()), job(3, 256, cancel -> extras.incrementAndGet())));
+            await(entered);
+            var draining = pending.cancelAndTrack();
+            try {
+                await(cancelled);
+                assertEquals(java.util.Set.of(new UUID(1, 1)), draining.keySet());
+                assertFalse(draining.get(new UUID(1, 1)).getAsBoolean());
+                assertThrows(IllegalStateException.class, pending::post);
+                pending.cancel();
+                assertTrue(pool.pre(List.of(job(5, 3, cancel -> 3))).cancelAndTrack().isEmpty());
+            } finally {
+                release.countDown();
+            }
+            // A subsequent full-size job on this sole worker is an exit barrier.
+            assertTrue(pool.pre(List.of(job(4, 4096, cancel -> 5))).post().getFirst().success());
+            assertTrue(draining.get(new UUID(1, 1)).getAsBoolean());
+            assertEquals(0, extras.get());
         }
     }
 

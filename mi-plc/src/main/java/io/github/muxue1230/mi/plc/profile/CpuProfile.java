@@ -16,6 +16,25 @@ public record CpuProfile(CpuModel model, int plcBudget, int centralBudget, int i
                          Map<Integer, Fee.Price> prices) implements Processor.Schedule {
     public static final int SCHEMA = 2;
 
+    // CISC opcodes extend beyond Integer's small-value cache. Reuse one key per legal opcode
+    // while still consulting the current data pack's immutable price map on every instruction.
+    private static final Integer[][] CISC_KEYS = new Integer[256][];
+    static {
+        for (var op : CiscOp.all()) {
+            int prefix = op.code() >>> 8;
+            if (CISC_KEYS[prefix] == null) CISC_KEYS[prefix] = new Integer[256];
+            CISC_KEYS[prefix][op.code() & 255] = op.code();
+        }
+    }
+
+    private static Integer ciscKey(int code) {
+        if (code >= 0 && code <= 0xffff) {
+            var table = CISC_KEYS[code >>> 8];
+            if (table != null && table[code & 255] != null) return table[code & 255];
+        }
+        throw new IllegalArgumentException("Invalid CISC opcode " + code);
+    }
+
     public CpuProfile {
         Objects.requireNonNull(model);
         if (plcBudget <= 0) throw new IllegalArgumentException("plc_budget");
@@ -39,6 +58,8 @@ public record CpuProfile(CpuModel model, int plcBudget, int centralBudget, int i
         return prices;
     }
 
+    @Override public boolean immutable() { return true; }
+
     @Override public long execute(InstructionSpec op, int bits, boolean taken, boolean memory, long count) {
         Target target = model.hardware;
         boolean risc = target.isa() == Target.Isa.RISC;
@@ -46,7 +67,8 @@ public record CpuProfile(CpuModel model, int plcBudget, int centralBudget, int i
                 : !(op instanceof CiscOp) || bits > target.bits()) {
             throw new IllegalArgumentException("Wrong opcode or mode for " + model.id);
         }
-        return op.fee().cycles(prices.get(op.code()), bits, taken, memory, count);
+        Integer key = risc ? Integer.valueOf(op.code()) : ciscKey(op.code());
+        return op.fee().cycles(prices.get(key), bits, taken, memory, count);
     }
 
     public int budget(boolean central) { return central ? centralBudget : plcBudget; }

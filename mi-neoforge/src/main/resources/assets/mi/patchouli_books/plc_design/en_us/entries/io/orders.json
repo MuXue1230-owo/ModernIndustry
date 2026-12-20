@@ -21,6 +21,14 @@
     {
       "type": "patchouli:text",
       "text": "pass ID and QTY to $(#155A63)mi:order_deliver$(). Wait for its response before crediting the shipment.$(br2)For a full delivery, check both OK and FINISHED. Plates remain in the barrel. Subtract previously credited stock on the next order. Follow the Starter Guide's steel line exercise twice. The second order should wait for 18 plates in total."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(l)Unknown result$()$(br2)If power fails while reporting three plates, disable the delivery trigger. At the receiving controller, enter $(#155A63)?7$() for order 7. Use your own ID. Check the delivered count, balance and last credit. Enter $(#155A63)?$() for the queue. Six remaining out of nine means three were credited. All nine can still be in the barrel."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Check completed orders before clearing them. A missing order tells you nothing about delivery. Make sure the program starts with delivery disabled. Click “Reset after review” on the sending controller. This clears working variables and leaves it stopped. Step once and check the balance before you run. A CPU swap or a world reload cannot acknowledge a delivery."
     }
   ]
 }

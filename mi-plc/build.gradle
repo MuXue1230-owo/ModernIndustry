@@ -1,3 +1,5 @@
+import org.apache.tools.ant.filters.FixCrLfFilter
+
 // 装载离线工具时只需要 mi-api 的纯 Java 类型，禁止引入它的游戏依赖。
 dependencies {
     api(project(':mi-api')) { transitive = false }
@@ -17,12 +19,25 @@ tasks.register('checkPlcClasspath') {
         }
     }
 }
-tasks.named('test') { dependsOn 'checkPlcClasspath' }
-tasks.named('unitTest') { dependsOn 'checkPlcClasspath' }
+// A larger numeric sweep must not reuse a report from the short local run.
+def floatCases = providers.environmentVariable('MI_PLC_FLOAT_CASES').orElse('32')
+['test', 'unitTest'].each { name ->
+    tasks.named(name) {
+        dependsOn 'checkPlcClasspath'
+        inputs.property('floatCases', floatCases)
+    }
+}
 
 // One copy of the target headers feeds the in-game compiler, CLI and language tools.
 tasks.named('processResources') {
     from('include') { into 'mi-plc/include' }
+    // 内置头文件和 BIOS 在 Windows 与 Linux 上应提供相同的源字节，保留文件末尾是否有换行。
+    def textResources = ['**/*.h', '**/*.mrasm', '**/*.mcasm', '**/*.inc']
+    inputs.property('lfResources', textResources)
+    filteringCharset = 'UTF-8'
+    filesMatching(textResources) {
+        filter([eol: FixCrLfFilter.CrLf.newInstance('lf'), fixlast: false], FixCrLfFilter)
+    }
 }
 
 tasks.register('cliJar', Jar) {
@@ -35,6 +50,7 @@ tasks.register('cliJar', Jar) {
         include 'io/github/muxue1230/mi/api/plc/PlcDiagnostic*.class'
         include 'io/github/muxue1230/mi/api/plc/PlcExpansionCard*.class'
     }
+    includeEmptyDirs = false
     preserveFileTimestamps = false
     reproducibleFileOrder = true
     dependsOn 'checkPlcClasspath'
@@ -68,4 +84,5 @@ tasks.register('isaBenchmark', JavaExec) {
     mainClass = 'io.github.muxue1230.mi.plc.codegen.IsaBenchmark'
     args layout.buildDirectory.dir('reports/isa').get().asFile.absolutePath
     if (project.hasProperty('requireIsaTargets')) args '--require-targets'
+    if (project.hasProperty('requireIsaText')) args '--require-text'
 }

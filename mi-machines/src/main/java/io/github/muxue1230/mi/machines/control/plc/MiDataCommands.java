@@ -3,7 +3,6 @@ package io.github.muxue1230.mi.machines.control.plc;
 import io.github.muxue1230.mi.api.MiApi;
 import io.github.muxue1230.mi.api.MiConstants;
 import io.github.muxue1230.mi.api.control.DataLabeled;
-import io.github.muxue1230.mi.api.inventory.CommitResult;
 import io.github.muxue1230.mi.api.inventory.InventoryView;
 import io.github.muxue1230.mi.api.machine.MachineStatus;
 import io.github.muxue1230.mi.api.multiblock.StructureState;
@@ -33,10 +32,8 @@ import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.UUID;
 import java.util.function.BiFunction;
 
 import static io.github.muxue1230.mi.api.plc.PlcCall.Effect.*;
@@ -50,35 +47,11 @@ import static io.github.muxue1230.mi.api.plc.PlcCall.Type.*;
 public final class MiDataCommands {
     private MiDataCommands() {}
 
-    /** Handles are temporary capabilities of one boot. Never let another controller move the reservation. */
-    private record Held(UUID id, ServerLevel level, BlockPos owner, UUID chassis, long boot, BlockPos source, long until) {
-        boolean owns(PlcContext ctx) {
-            var request = ctx.requestId().orElse(null);
-            return ctx.level() == level && ctx.plcPos().equals(owner) && until > ctx.gameTime()
-                    && (request == null ? chassis == null : request.chassis().equals(chassis) && request.boot() == boot);
-        }
-    }
-
-    private static final Map<Integer, Held> RESERVATIONS = new HashMap<>();
-    private static int nextHandle = 1;
-
-    private static Held held(PlcContext ctx, int handle) {
-        Held reservation = RESERVATIONS.get(handle);
-        if (reservation == null || !reservation.owns(ctx)) {
-            throw new IllegalArgumentException(io.github.muxue1230.mi.core.gui.MiText.key("mi.error.bad_reservation"));
-        }
-        return reservation;
-    }
-
     public static void register() {
         PlcApi plc = MiApi.plc();
         var events = io.github.muxue1230.mi.platform.MiPlatform.get().events();
-        events.onLevelUnload(level -> RESERVATIONS.values().removeIf(r -> r.level == level));
-        events.onLevelTickEnd(level -> {
-            if (!RESERVATIONS.isEmpty() && level.getGameTime() % 20 == 0) {
-                RESERVATIONS.values().removeIf(r -> r.level == level && r.until <= level.getGameTime());
-            }
-        });
+        events.onLevelUnload(PlcInventory::unload);
+        events.onLevelTickEnd(PlcInventory::expire);
         reg(plc, "order_count", MiDataCommands::orderCount);
         reg(plc, "order_read", MiDataCommands::orderRead);
         reg(plc, "order_deliver", MiDataCommands::orderDeliver);
@@ -335,48 +308,26 @@ public final class MiDataCommands {
     private static CompoundTag inventoryReserve(PlcContext ctx, CompoundTag args) {
         Spot sp = spot(ctx, args);
         int ttl = (int) Math.round((args.contains("TTL") ? args.getDouble("TTL") : 60) * 20);
-        var r = MiApi.inventory().reserve(ctx.level(), sp.pos(), new ItemStack(item(args)), (int) args.getDouble("QTY"), Math.max(20, ttl));
-        if (r.isEmpty()) throw new IllegalArgumentException(io.github.muxue1230.mi.core.gui.MiText.key("mi.error.not_enough_stock"));
-        int h = nextHandle++;
-        var owner = ctx.requestId().orElse(null);
-        RESERVATIONS.put(h, new Held(r.get().id(), ctx.level(), ctx.plcPos().immutable(),
-                owner == null ? null : owner.chassis(), owner == null ? 0 : owner.boot(),
-                sp.pos().immutable(), ctx.gameTime() + Math.max(20, ttl)));
+        int handle = PlcInventory.of(ctx.level()).reserve(ctx, sp.pos(), new ItemStack(item(args)),
+                (int) args.getDouble("QTY"), Math.max(20, ttl));
         CompoundTag o = out();
-        o.putDouble("id", h);
+        o.putDouble("id", handle);
         return o;
     }
 
     /** DEVICE、ID → 按预留取出物品，掉在容器上方（交给漏斗或机械臂接走）（全有或全无）；→ STATUS（0 成功，1 短缺，2 预留无效）。 */
     private static CompoundTag inventoryCommit(PlcContext ctx, CompoundTag args) {
-        var reservation = held(ctx, (int) args.getDouble("ID"));
-        Spot sp = spot(ctx, args);
-        if (!reservation.source.equals(sp.pos())) throw new IllegalArgumentException("RESERVATION_TARGET_CHANGED");
-        CommitResult c = MiApi.inventory().commit(ctx.level(), reservation.id, null);
+        int status = PlcInventory.of(ctx.level()).commit(ctx, spot(ctx, args).pos(), (int) args.getDouble("ID"));
         CompoundTag o = out();
-        o.putDouble("status", switch (c.status()) {
-            case COMMITTED -> 0;
-            case SHORTAGE -> 1;
-            default -> 2;
-        });
-        if (c.status() != CommitResult.Status.SHORTAGE) RESERVATIONS.remove((int) args.getDouble("ID"));
-        if (c.status() == CommitResult.Status.COMMITTED) {
-            BlockPos p = sp.pos();
-            for (ItemStack s : c.items()) {
-                net.minecraft.world.Containers.dropItemStack(ctx.level(), p.getX() + 0.5, p.getY() + 1.1, p.getZ() + 0.5, s);
-            }
-        }
+        o.putDouble("status", status);
         return o;
     }
 
     /** ID → 释放预留。 */
     private static CompoundTag inventoryRelease(PlcContext ctx, CompoundTag args) {
         int handle = (int) args.getDouble("ID");
-        Held reservation = RESERVATIONS.get(handle);
-        boolean owned = reservation != null && reservation.owns(ctx);
-        if (owned) RESERVATIONS.remove(handle);
         CompoundTag o = out();
-        o.putDouble("released", owned && MiApi.inventory().release(ctx.level(), reservation.id) ? 1 : 0);
+        o.putDouble("released", PlcInventory.of(ctx.level()).release(ctx, handle) ? 1 : 0);
         return o;
     }
 

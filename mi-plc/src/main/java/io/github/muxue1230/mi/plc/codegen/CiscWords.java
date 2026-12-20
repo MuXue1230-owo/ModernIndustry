@@ -2,6 +2,9 @@ package io.github.muxue1230.mi.plc.codegen;
 
 import io.github.muxue1230.mi.plc.Target;
 
+import java.util.Set;
+
+import static io.github.muxue1230.mi.plc.codegen.CiscPairLoads.*;
 import static io.github.muxue1230.mi.plc.codegen.WordAssembly.Test.*;
 import static io.github.muxue1230.mi.plc.codegen.WordAssembly.Word.*;
 
@@ -11,9 +14,17 @@ final class CiscWords extends WordAssembly {
     private final int bits, width, arg;
     private final String sp, ax, cx, dx;
 
-    CiscWords(Target target) {
+    private final boolean paired;
+    private final Set<String> entries;
+
+    static String pairedName(String name) { return name + "_regs"; }
+
+    CiscWords(Target target, boolean paired, Set<String> entries) {
         super(target);
         bits = target.bits();
+        if (paired && bits != 16) throw new IllegalArgumentException("Register pairs require CISC II");
+        this.paired = paired;
+        this.entries = entries;
         width = target.busBytes();
         arg = FRAME + target.stackBytes();
         sp = bits == 32 ? "ESP" : "SP";
@@ -42,7 +53,46 @@ final class CiscWords extends WordAssembly {
         }
     }
 
+    private void readLeft() {
+        emit("MOV AX, [DX]");
+        emit("MOV DX, [DX+2]");
+    }
+
+    @Override void entry(String symbol) {
+        if (!paired) {
+            super.entry(symbol);
+            return;
+        }
+        String a = name(symbol, LEFT), b = name(symbol, RIGHT), both = name(symbol, BOTH);
+        boolean loadBoth = entries.contains(both), loadRight = entries.contains(b);
+        if (entries.contains(a)) {
+            super.entry(a);
+            readLeft();
+            if (loadBoth || loadRight) emit("JMP.S " + pairedName(symbol));
+        }
+        if (loadBoth) {
+            super.entry(both);
+            readLeft();
+        }
+        if (loadRight) super.entry(b);
+        if (loadBoth || loadRight) {
+            emit("MOV BX, [CX]");
+            emit("MOV CX, [CX+2]");
+        }
+        super.entry(pairedName(symbol));
+    }
+
     @Override void enter(boolean binary) {
+        if (paired) {
+            emit("SUB SP, " + FRAME);
+            emit("MOV " + cell(A, 0) + ", AX");
+            emit("MOV " + cell(A, 2) + ", DX");
+            if (binary) {
+                emit("MOV " + cell(B, 0) + ", BX");
+                emit("MOV " + cell(B, 2) + ", CX");
+            }
+            return;
+        }
         // Mode 0 的 PUSH/POP 步长为 2，SP 只能用作地址基址。
         if (bits == 8) for (int i = 0; i < FRAME; i += 2) emit("PUSH AL");
         else emit("SUB " + sp + ", " + FRAME);
@@ -51,6 +101,13 @@ final class CiscWords extends WordAssembly {
     }
 
     @Override void finish() {
+        if (paired) {
+            emit("MOV AX, " + cell(A, 0));
+            emit("MOV DX, " + cell(A, 2));
+            emit("ADD SP, " + FRAME);
+            emit("RET");
+            return;
+        }
         transfer(arg, A.ordinal() * 4);
         if (bits != 32) load(addr(arg));
         if (bits == 8) for (int i = 0; i < FRAME; i += 2) emit("POP CL");
@@ -114,6 +171,56 @@ final class CiscWords extends WordAssembly {
         for (int i = width; i < 4; i += width) store(cell(dst, i));
     }
 
+    @Override void fraction(Word dst, Word raw) {
+        // Little endian. Copy whole low lanes, mask the partial lane and zero any remainder.
+        int top = 23 / bits * width;
+        for (int i = 0; i <= top; i += width) {
+            load(cell(raw, i));
+            if (i == top) emit("AND " + ax + ", " + part(null, 0x7fffff, i));
+            store(cell(dst, i));
+        }
+        if (bits == 8) {
+            load("0");
+            store(cell(dst, 3));
+        }
+    }
+
+    @Override void hidden(Word fraction) {
+        int offset = 23 / bits * width;
+        load(cell(fraction, offset));
+        emit("OR " + ax + ", " + part(null, 1 << 23, offset));
+        store(cell(fraction, offset));
+    }
+
+    @Override void packFloat() {
+        if (bits == 8) {
+            super.packFloat();
+            return;
+        }
+        // Both exponent and sign fit the high lane. The low lane is unchanged.
+        int top = 4 - width;
+        if (top > 0) {
+            load(cell(M, 0));
+            store(cell(A, 0));
+        }
+        String sign = label();
+        load(cell(M, top));
+        emit("CMP " + ax + ", " + part(null, 1 << 23, top));
+        emit("JB " + sign); // Rounded subnormal has exponent zero.
+        emit("AND " + ax + ", " + part(null, 0x7fffff, top));
+        insertBits(E, bits - 9);
+        mark(sign);
+        insertBits(S, bits - 1);
+        store(cell(A, top));
+    }
+
+    private void insertBits(Word value, int shift) {
+        emit("MOV " + dx + ", " + cell(value, 0));
+        emit("MOV " + cx + ", " + shift);
+        emit("SHL " + dx + ", " + cx);
+        emit("OR " + ax + ", " + dx);
+    }
+
     @Override void odd(Word src, boolean expected, String label) {
         load(cell(src, 0));
         emit("AND " + ax + ", 1");
@@ -127,6 +234,25 @@ final class CiscWords extends WordAssembly {
         emit("JNE " + loop);
     }
 
+    @Override void byteDifference(Word dst, Word lhs, Word rhs) {
+        load(cell(lhs, 0));
+        emit("SUB " + ax + ", " + cell(rhs, 0));
+        store(cell(dst, 0));
+        if (dst != lhs && dst != rhs && bits < 32) {
+            load("0");
+            for (int i = width; i < 4; i += width) store(cell(dst, i));
+        }
+    }
+
+    @Override void divideLow(boolean remainder) {
+        load(cell(A, 0));
+        emit("UDIV " + ax + ", " + cell(B, 0));
+        if (remainder) {
+            emit("MUL " + ax + ", " + cell(B, 0));
+            emit("SUB " + cell(A, 0) + ", " + ax);
+        } else store(cell(A, 0));
+    }
+
     @Override void bitClear(Word src, int index, String label) {
         load(cell(src, 0));
         emit("AND " + ax + ", " + (1 << index));
@@ -134,9 +260,11 @@ final class CiscWords extends WordAssembly {
     }
 
     @Override void lowClear(Word src, int count, String label) {
-        load(cell(src, 0));
-        if (count > bits) emit("OR " + ax + ", " + cell(src, 1));
-        else emit("AND " + ax + ", " + ((1 << count) - 1));
+        int top = (count - 1) / bits * width;
+        load(cell(src, top));
+        int used = count - top * 8;
+        if (used < bits || top == 0) emit("AND " + ax + ", " + (-1 >>> (32 - used)));
+        for (int i = top - width; i >= 0; i -= width) emit("OR " + ax + ", " + cell(src, i));
         emit("JE " + label);
     }
 
@@ -160,7 +288,30 @@ final class CiscWords extends WordAssembly {
         } + label);
     }
 
+    @Override void order(Word lhs, Word rhs, String less, String greater) {
+        for (int i = 4 - width; i >= 0; i -= width) {
+            load(cell(lhs, i));
+            emit("CMP " + ax + ", " + cell(rhs, i));
+            emit("JB " + less);
+            emit("JA " + greater);
+        }
+    }
+
     @Override void branch(Word lhs, Test test, Word rhs, int constant, String label) {
+        if (rhs == null && bits < 32 && (constant << bits) == 0 && test != EQ && test != NE) {
+            // All lower words of the threshold are zero. A tie at the top
+            // can never make the unsigned lower part less than zero.
+            load(cell(lhs, 4 - width));
+            emit("CMP " + ax + ", " + part(null, constant, 4 - width));
+            emit(switch (test) {
+                case LT -> "JL ";
+                case GE -> "JGE ";
+                case LO -> "JB ";
+                case HS -> "JAE ";
+                default -> throw new AssertionError(test);
+            } + label);
+            return;
+        }
         String done = label();
         boolean less = test == LT || test == LO;
         for (int i = 4 - width; i >= 0; i -= width) {

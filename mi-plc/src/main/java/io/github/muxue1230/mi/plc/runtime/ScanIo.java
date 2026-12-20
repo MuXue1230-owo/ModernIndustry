@@ -25,10 +25,14 @@ final class ScanIo implements MemoryBus.Observer {
 
     void pin(int address, int bytes, int value) {
         bus.supply(address, bytes, value);
+        if (points.isEmpty() && pins.isEmpty()) bus.bindScanIo(this);
         for (int i = 0; i < bytes; i++) pins.put(address + i, value >>> (8 * i) & 255);
     }
 
-    void clearPins() { pins.clear(); }
+    void clearPins() {
+        if (points.isEmpty() && !pins.isEmpty()) bus.bindScanIo(null);
+        pins.clear();
+    }
 
     ScanIo(MemoryBus bus, Metadata metadata) {
         this.bus = bus;
@@ -39,7 +43,7 @@ final class ScanIo implements MemoryBus.Observer {
             if (point.output()) defaults.put(point.name(), number(point.type(), point.safe()));
         }
         safe = Collections.unmodifiableMap(defaults);
-        bus.observe(this);
+        if (!points.isEmpty()) bus.bindScanIo(this);
     }
 
     static double number(Scalar.Type type, int bits) {

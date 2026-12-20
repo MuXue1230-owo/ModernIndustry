@@ -7,7 +7,7 @@ import io.github.muxue1230.mi.plc.image.Mirm;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
+import java.util.HexFormat;
 import java.util.Map;
 
 /** 供模拟器、调试器和构建报告使用。地址均为最终目标的物理地址。 */
@@ -34,7 +34,13 @@ public record LinkedProgram(Target target, Firmware firmware, Map<String, Intege
         return pc < result.end() ? result : null;
     }
 
-    private static String hex(int address) { return String.format(Locale.ROOT, "%06X", address); }
+    private static final HexFormat HEX = HexFormat.of().withUpperCase();
+
+    private static String hex(int address) {
+        // End addresses may be the exclusive upper bound of the 24-bit address space.
+        return (address >>> 24) == 0 ? HEX.toHexDigits(address, 6)
+                : Integer.toHexString(address).toUpperCase(java.util.Locale.ROOT);
+    }
 
     public String map() {
         var out = new StringBuilder(target.isa().name()).append(' ').append(target.bits())

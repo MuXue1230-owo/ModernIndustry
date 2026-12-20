@@ -18,8 +18,8 @@ final class WideInteger {
 
     static String symbol(Op op) { return "mi_i32_" + op.name().toLowerCase(Locale.ROOT); }
 
-    static ObjectFile build(Target target, Set<Op> required) {
-        WordAssembly w = target.isa() == Target.Isa.RISC ? new RiscWords(target) : new CiscWords(target);
+    static ObjectFile build(Target target, Set<Op> required, boolean paired, Set<String> entries) {
+        WordAssembly w = target.isa() == Target.Isa.RISC ? new RiscWords(target) : new CiscWords(target, paired, entries);
         for (var op : EnumSet.copyOf(required)) {
             w.entry(symbol(op));
             w.enter(true);
@@ -37,14 +37,14 @@ final class WideInteger {
     private static void product(WordAssembly w) {
         String loop = w.label(), next = w.label();
         w.set(M, 0);
-        w.set(P, 32);
         w.mark(loop);
         w.odd(B, false, next);
         w.add(M, A);
         w.mark(next);
         w.shift(A, A, 1);
         w.shift(B, B, -1);
-        w.countDown(P, loop);
+        // A logical shift clears even a negative multiplier within 32 iterations.
+        w.branch(B, NE, 0, loop);
         w.copy(A, M);
     }
 
@@ -87,6 +87,16 @@ final class WideInteger {
             magnitude(w, A, S);
             magnitude(w, B, T);
         }
+        // Compare the full unsigned magnitudes before the native-width UDIV.
+        // A narrow zero in the low half of a nonzero divisor must not trap.
+        String wide = w.label(), smaller = w.label(), sign = w.label();
+        int limit = 1 << w.target.bits();
+        w.branch(A, HS, limit, wide);
+        w.branch(B, HS, limit, smaller);
+        w.divideLow(mod);
+        w.jump(sign);
+        w.mark(wide);
+        w.branch(A, LO, B, smaller);
         w.set(M, 0);
         w.set(P, 32);
         w.mark(loop);
@@ -100,14 +110,14 @@ final class WideInteger {
         w.add(A, 1);
         w.mark(skip);
         w.countDown(P, loop);
-        if (!signed) {
-            if (mod) w.copy(A, M);
-            return;
-        }
-        if (mod) {
-            w.copy(A, M);
-            w.branch(S, EQ, 0, finish);
-        } else w.branch(S, EQ, T, finish);
+        if (mod) w.copy(A, M);
+        w.jump(sign);
+        w.mark(smaller);
+        if (!mod) w.set(A, 0);
+        w.mark(sign);
+        if (!signed) return;
+        if (mod) w.branch(S, EQ, 0, finish);
+        else w.byteBranch(S, EQ, T, finish);
         w.set(N, 0);
         w.sub(N, A);
         w.copy(A, N);

@@ -14,6 +14,7 @@ import io.github.muxue1230.mi.plc.runtime.ProgramLayout;
 
 import java.util.ArrayDeque;
 import java.util.Arrays;
+import java.util.Collection;
 import java.util.List;
 import java.util.Objects;
 import java.util.function.Predicate;
@@ -159,12 +160,26 @@ public final class Bios {
         }
         devices.restore(state.devices);
         cpu.restore(state.processor);
+        restoreConsole(state.events, state.worldTick, state.video, state.selection);
+    }
+
+    /** Copy from a quiescent controller before dispatch. Persistent save states remain immutable. */
+    public void copyBoundaryFrom(Bios source) {
+        if (source == this || !cpu.compatible(source.cpu) || !Arrays.equals(rescue, source.rescue)) {
+            throw new IllegalArgumentException("Incompatible worker machine");
+        }
+        devices.restore(source.devices.save());
+        cpu.copyBoundaryFrom(source.cpu);
+        restoreConsole(source.events, source.worldTick, source.video, source.selection);
+    }
+
+    private void restoreConsole(Collection<Event> queued, int tick, BiosDisplay.Plane plane, CpuProfiles.Selection profile) {
         events.clear();
-        events.addAll(state.events);
-        worldTick = state.worldTick;
-        video = state.video;
-        if (selection != null || state.selection != null) {
-            selection = state.selection;
+        events.addAll(queued);
+        worldTick = tick;
+        video = plane;
+        if (selection != null || profile != null) {
+            selection = profile;
             cpu.schedule(selection == null ? Processor.STANDARD : selection.profile());
         }
     }

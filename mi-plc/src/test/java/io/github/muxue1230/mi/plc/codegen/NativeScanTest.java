@@ -62,16 +62,54 @@ class NativeScanTest {
             assertFalse(plc.preset("buf[2]", 17));
             assertFalse(plc.preset("missing", 0));
             assertTrue(plc.preset("count", 3));
+            var writes = new java.util.concurrent.atomic.AtomicInteger();
+            plc.bios().cpu().bus().observe((pc, access, address, width, value) -> {
+                if (access == io.github.muxue1230.mi.plc.bus.MemoryBus.Access.WRITE) writes.incrementAndGet();
+            });
             plc.forces(Map.of("count", (double) 0x10304, "buf[4]", (double) 0x20506));
             scan(plc, Map.of());
             assertEquals(0x10304, plc.inspect("count"));
             assertEquals(0x20506, plc.inspect("buf[4]"));
             assertEquals(0x10304 + 0x20506, plc.inspect("observed"));
+            assertTrue(writes.getAndSet(0) > 0);
             plc.forces(Map.of());
             scan(plc, Map.of());
+            assertTrue(writes.get() > 0);
             assertEquals(0x10305 + 17, plc.inspect("observed"));
         }));
         return tests;
+    }
+
+    @Test
+    void scaledCiscArrayAddressesRejectAHighHalfOrANegativeIndexBeforeAnyWrite() {
+        String source = """
+                VAR index, value, seen : INT; enabled : BOOL;
+                    words : ARRAY[3..6] OF INT; flags : ARRAY[3..6] OF BOOL; END_VAR
+                words[index] := value;
+                flags[index] := TRUE;
+                seen := words[index];
+                enabled := flags[index];
+                """;
+        for (var model : List.of(CISC_2, CISC_3)) {
+            var program = PlcToolchain.compile(model.hardware, ST, source);
+            assertTrue(program.assembly().contains("CX*4"), program::assembly);
+            for (int index : new int[]{3, 6, 2, 7, -1, 0x10003, -65533, Integer.MIN_VALUE}) {
+                var plc = machine(model, program.image());
+                assertTrue(plc.preset("index", index));
+                assertTrue(plc.preset("value", 0x77665544));
+                var scan = plc.scan(4, Map.of(), PROFILES);
+                boolean valid = index >= 3 && index <= 6;
+                if (valid) {
+                    assertTrue(scan.success(), scan::toString);
+                    assertEquals(0x77665544, plc.inspect("seen"));
+                    assertEquals(1, plc.inspect("enabled"));
+                } else assertEquals(CpuFault.Code.FAULT_INDEX, scan.fault().code());
+                for (int j = 3; j <= 6; j++) {
+                    assertEquals(index == j ? 0x77665544 : 0, plc.inspect("words[" + j + "]"));
+                    assertEquals(index == j ? 1 : 0, plc.inspect("flags[" + j + "]"));
+                }
+            }
+        }
     }
 
     @TestFactory
@@ -116,6 +154,86 @@ class NativeScanTest {
             assertTrue(scan(reloaded, Map.of("go", 1d)).outputs().isEmpty());
         }));
         return tests;
+    }
+
+    @Test
+    void repeatedTimerAndControllerScansFitTheRealTierTwoBudget() throws java.io.IOException {
+        for (String name : List.of("02_batch_dosing_timers", "03_ladder_safety_interlock", "06_fb_cascade_controllers")) {
+            String source = PlcToolchainTest.fixture("benchmarks/" + name + ".mipl");
+            var language = io.github.muxue1230.mi.plc.frontend.SourceLanguage.MIXED;
+            var risc = machine(RISC_2, PlcToolchain.compile(RISC_2.hardware, language, source).image());
+            var cisc = machine(CISC_2, PlcToolchain.compile(CISC_2.hardware, language, source).image());
+            for (int i = 0; i < 32; i++) {
+                scan(risc, Map.of());
+                scan(cisc, Map.of());
+                assertEquals(cisc.inspect("out"), risc.inspect("out"), name + " scan " + i);
+            }
+        }
+    }
+
+    @Test
+    void nestedCiscCountersCrossBothHalfWordAndSignBoundariesThroughLiveRestores() {
+        var nativeCode = PlcToolchain.compile(CISC_2.hardware, ST, """
+                SCAN 1
+                VAR total, runs : INT; END_VAR
+                TASK batch : BACKGROUND ON go TIMEOUT := 1024
+                    total := 0;
+                    runs := 0;
+                    FOR i := 65534 TO 65537 DO
+                        FOR j := 4 TO -4 BY -2 DO
+                            total := total + i + j;
+                            runs := runs + 1;
+                            YIELD;
+                        END_FOR;
+                    END_FOR;
+                END_TASK
+                """);
+        assertTrue(nativeCode.assembly().contains("SBB CX, 1"));
+        assertTrue(nativeCode.assembly().contains("SBB CX, 65535"));
+        var image = nativeCode.image();
+        var cpu = machine(CISC_2, image);
+        var uninterrupted = machine(CISC_2, image);
+        int jobs = 0;
+        do {
+            var start = Map.of("go", 1d);
+            assertEquals(scan(uninterrupted, start), scan(cpu, start));
+            var state = cpu.save();
+            cpu = machine(CISC_2, image);
+            cpu.restore(state);
+            assertArrayEquals(uninterrupted.save(), cpu.save());
+            assertTrue(++jobs < 100);
+        } while (cpu.activeTasks() > 0);
+        assertTrue(jobs > 20);
+        assertEquals(20, cpu.inspect("runs"));
+        assertEquals(1_310_710, cpu.inspect("total"));
+        assertEquals(1, cpu.inspect("batch.DONE"));
+    }
+
+    @Test
+    void compactStoresKeepTheLowThenHighWritesIncludingRepeatedConstants() {
+        var cpu = build(CISC_2, """
+                VAR a, b, c, d, e, f, g, h : INT; END_VAR
+                a := 1;
+                b := 127;
+                c := 65537;
+                d := 327682;
+                e := 1;
+                f := 65537;
+                g := 127;
+                h := 0;
+                """);
+        var observed = new ArrayList<Integer>();
+        cpu.bios().cpu().bus().observe((pc, access, address, width, value) -> {
+            if (access == io.github.muxue1230.mi.plc.bus.MemoryBus.Access.WRITE
+                    && address >= 32768 && address < 32800) {
+                assertEquals(2, width);
+                observed.add(address);
+            }
+        });
+        scan(cpu, Map.of());
+        assertEquals(java.util.stream.IntStream.range(0, 16).map(i -> 32768 + i * 2).boxed().toList(), observed);
+        int[] expected = {1, 127, 65537, 327682, 1, 65537, 127, 0};
+        for (int i = 0; i < expected.length; i++) assertEquals(expected[i], cpu.inspect(Character.toString('a' + i)));
     }
 
     @Test

@@ -9,6 +9,10 @@ import io.github.muxue1230.mi.plc.image.Section;
 import io.github.muxue1230.mi.plc.link.Assembler;
 import io.github.muxue1230.mi.plc.link.Linker;
 import io.github.muxue1230.mi.plc.link.LinkerTest;
+import io.github.muxue1230.mi.plc.isa.Fee;
+import io.github.muxue1230.mi.plc.profile.CpuModel;
+import io.github.muxue1230.mi.plc.profile.CpuProfile;
+import io.github.muxue1230.mi.plc.risc.RiscOp;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
@@ -277,5 +281,103 @@ public class ProcessorTest {
         fault.interrupts().latch(2);
         assertFalse(fault.runnable());
         assertEquals(FAULT_TRAP, fault.fault().code());
+    }
+
+    @Test
+    void sustainedExecutionAndSingleStepChargeTheSameInstructionEvenOnACacheHit() {
+        for (var cpu : List.of(load(R3, "ADD R0, R0, R1\nHLT"), load(C3, "ADD EAX, 1\nHLT"))) {
+            cpu.setRegister(1, 1);
+            var before = cpu.save();
+            var trace = new ArrayList<Processor.Step>();
+            cpu.observe(trace::add);
+            long ticks = cpu.run(64);
+            assertEquals(2, trace.size());
+            assertEquals(1, cpu.register(0));
+            cpu.restore(before);
+            cpu.observe(null);
+            assertEquals(trace.get(0), cpu.step(64));
+            cpu.runInstruction(64);
+            assertEquals(ticks, cpu.ticks());
+            assertEquals(1, cpu.register(0));
+            cpu.restore(before);
+            cpu.cancellation(() -> true);
+            cpu.run(64);
+            assertEquals(FAULT_CANCELLED, cpu.fault().code());
+            assertEquals(0, cpu.register(0));
+        }
+    }
+
+    @Test
+    void ciscCacheTracksModeAddressLimitAndTheCurrentAddressRegisters() {
+        var cpu = load(C3, "MOV EAX, 0x12345678\nHLT");
+        int entry = cpu.pc();
+        var start = cpu.save();
+        var wide = cpu.step(64);
+        assertEquals(0x12345678, cpu.register(0));
+        cpu.restore(start);
+        cpu.bus().setCiscBits(16);
+        assertEquals(wide.length() - 2, cpu.step(64).length());
+        assertEquals(0x5678, cpu.register(0));
+        cpu.restore(start);
+        assertEquals(wide, cpu.step(64));
+        cpu.restore(start);
+        cpu.bus().setAddressLimit(entry + 1);
+        cpu.run(64);
+        assertEquals(new CpuFault(FAULT_SEGFAULT, entry, entry, 3), cpu.fault());
+        assertEquals(0, cpu.register(0));
+
+        var address = load(C3, "MOV EAX, [EBX]\nHLT");
+        for (int i = 0; i < 3; i++) {
+            int addr = 0x8000 + 4 * i;
+            address.setRegister(3, addr);
+            address.bus().write(addr, 4, 11 + i);
+            address.startAt(address.boot().entry());
+            address.run(64);
+            assertEquals(11 + i, address.register(0));
+        }
+    }
+
+    @Test
+    void replacingSystemRomBetweenCallsNeverReusesAnOldInstruction() {
+        for (var target : List.of(C3, R3)) {
+            var cpu = load(target, "HLT");
+            for (int i : new int[]{17, 32}) {
+                var image = load(target, (target == R3 ? "MOV R0, #" : "MOV EAX, ") + i + "\nHLT");
+                var bytes = image.boot().firmware().text(target.isa()).bytes();
+                cpu.bus().initialize(0x800, bytes);
+                cpu.startAt(0x800);
+                cpu.run(64);
+                assertEquals(HALTED, cpu.status());
+                assertEquals(i, cpu.register(0));
+            }
+        }
+    }
+
+    @Test
+    void switchingPriceTablesAndAttachingObserversTakeEffectOnTheNextInstruction() {
+        var cpu = load(R3, "ADD R0, R0, R1\nHLT");
+        int entry = cpu.pc();
+        var initial = cpu.save();
+        var op = RiscOp.ADD;
+        var defaults = CpuModel.RISC_3.defaults();
+        var prices = new java.util.HashMap<>(defaults.prices());
+        prices.put(op.code(), new Fee.Price(19, 0));
+        var custom = new CpuProfile(defaults.model(), 4096, 16384, 10, 20, prices);
+        for (var table : List.of(defaults, custom, defaults)) {
+            cpu.restore(initial);
+            cpu.schedule(table);
+            var trace = new ArrayList<Processor.Step>();
+            cpu.observe(trace::add);
+            cpu.runInstruction(64);
+            assertEquals(table.prices().get(op.code()).base(), trace.getFirst().cycles().execute());
+            assertEquals(entry, trace.getFirst().pc());
+            assertEquals(1, trace.size());
+        }
+        int[] price = {7};
+        cpu.schedule((instruction, bits, taken, memory, count) -> price[0]++);
+        for (int n = 7; n <= 9; n++) {
+            cpu.startAt(entry);
+            assertEquals(n, cpu.step(64).cycles().execute());
+        }
     }
 }

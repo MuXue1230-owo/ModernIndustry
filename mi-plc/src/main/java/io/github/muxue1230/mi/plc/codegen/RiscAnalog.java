@@ -23,15 +23,24 @@ public final class RiscAnalog {
     }
 
     private final Target target;
+    private final int scanTicks;
     private final StringBuilder source = new StringBuilder();
     private final Set<SoftFloat.Op> required = EnumSet.noneOf(SoftFloat.Op.class);
     private int next;
 
-    private RiscAnalog(Target target) { this.target = target; }
+    private RiscAnalog(Target target, int scanTicks) {
+        this.target = target;
+        this.scanTicks = scanTicks;
+    }
 
     public static Library build(Target target, Set<Block> blocks) {
-        if (target.isa() != Target.Isa.RISC || blocks.isEmpty()) throw new IllegalArgumentException("RISC FB selection");
-        var library = new RiscAnalog(target);
+        return build(target, blocks, 0);
+    }
+
+    static Library build(Target target, Set<Block> blocks, int scanTicks) {
+        if (target.isa() != Target.Isa.RISC || blocks.isEmpty() || scanTicks < 0 || scanTicks > 20)
+            throw new IllegalArgumentException("RISC FB selection");
+        var library = new RiscAnalog(target, scanTicks);
         for (var block : EnumSet.copyOf(blocks)) library.emitBlock(block);
         return new Library(Assembler.assemble(target, "analog.mrasm", library.source.toString()), library.required);
     }
@@ -48,7 +57,11 @@ public final class RiscAnalog {
         emit(block.symbol() + ":");
         emit("PUSH {R4, R5, R6, R7, R8, R9, R10, R11, LR}");
         mov(4, 0);
-        if (block != Block.SCALE) {
+        if (block != Block.SCALE && scanTicks > 0) {
+            // Native scan periods are immutable. Match FunctionBlocks' binary32
+            // multiply exactly. The standalone ABI still reads DT_MS at runtime.
+            literal(5, scanTicks * 50 * 0.001f);
+        } else if (block != Block.SCALE) {
             emit("MOV R0, #0xf004");
             emit("LDR R0, [R0]");
             math(I2F);
@@ -137,6 +150,15 @@ public final class RiscAnalog {
         emit("BEQ pid_sum");
         mov(0, 6);
         load(1, 12);
+        if (!target.fpu()) {
+            // The error is already finite, and DT_MS is positive. Equal bit
+            // patterns give +0 for their difference and for the derivative.
+            emit("BL mi_cmp32");
+            emit("MOV.S R0, R0");
+            emit("BEQ pid_sum");
+            mov(0, 6);
+            load(1, 12);
+        }
         math(FSUB);
         mov(1, 5);
         math(FDIV);
@@ -149,12 +171,25 @@ public final class RiscAnalog {
         math(FADD);
         mov(9, 0);
         load(0, 8);
+        if (!target.fpu()) {
+            // A zero derivative cannot change a finite nonzero sum. Check KD
+            // even when skipping the multiply. Keep the normal path for ±0.
+            emit("MOV.S R1, R8, LSL #1");
+            emit("BNE pid_term");
+            emit("MOV.S R1, R9, LSL #1");
+            emit("BEQ pid_term");
+            mov(1, 0);
+            finite(1);
+            emit("B pid_bound");
+            emit("pid_term:");
+        }
         mov(1, 8);
         math(FMUL);
         mov(1, 0);
         mov(0, 9);
         math(FADD);
         mov(9, 0);
+        if (!target.fpu()) emit("pid_bound:");
         bound(9, 11, false);
         bound(9, 10, true);
         emit("B pid_publish");

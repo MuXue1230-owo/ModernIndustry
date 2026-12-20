@@ -36,6 +36,10 @@
     },
     {
       "type": "patchouli:text",
+      "text": "$(l)Find a boot loop$()$(br2)On a spare CISC III controller, flash the diagnostics example. Note the ROM[B] size. Replace the first MOV under main with $(#155A63)JMP main$() and flash again.$(br2)The watchdog stops the trial. Press F8 to locate the loop. B still holds the previous program. Load the example again to restore the MOV, then flash it."
+    },
+    {
+      "type": "patchouli:text",
       "text": "$(l)Backup and recovery$()$(br2)Copy Pkg preserves the source. Export Image reads the installed binary. Drag it into another BIOS editor, check the CPU and capacity and confirm. An image alone has no editable source."
     },
     {

@@ -85,7 +85,6 @@ run_gametest_combo() {
   shift 2
   local log="$LOG_DIR/gametest-${name}.log"
   echo "=== [GameTest] 组合: ${name} (args: $*) ==="
-  rm -rf "$ROOT/mi-neoforge/run/world"
   set +e
   ./gradlew :mi-neoforge:runGameTestServer --console=plain "$@" 2>&1 | tee "$log"
   local rc=${PIPESTATUS[0]}

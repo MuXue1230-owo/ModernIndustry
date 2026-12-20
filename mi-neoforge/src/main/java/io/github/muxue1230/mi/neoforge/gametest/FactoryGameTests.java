@@ -1,6 +1,10 @@
 package io.github.muxue1230.mi.neoforge.gametest;
 
+import io.github.muxue1230.mi.api.MiApi;
 import io.github.muxue1230.mi.api.MiConstants;
+import io.github.muxue1230.mi.api.inventory.InventoryHandle;
+import io.github.muxue1230.mi.api.inventory.InventoryProvider;
+import io.github.muxue1230.mi.api.inventory.InventoryView;
 import io.github.muxue1230.mi.logistics.MiLogistics;
 import io.github.muxue1230.mi.logistics.port.ItemPortBlockEntity;
 import io.github.muxue1230.mi.machines.MiControl;
@@ -15,11 +19,14 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.phys.AABB;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
@@ -95,8 +102,24 @@ public final class FactoryGameTests {
         var chest = (ChestBlockEntity) level.getBlockEntity(sensor.north());
         chest.setItem(0, new ItemStack(Items.IRON_INGOT, 20));
         var owner = PlcGameTests.plc(h, new BlockPos(2, 1, 2), """
-                r := CALL("mi:inventory_reserve", DEVICE := "warehouse", ITEM := "minecraft:iron_ingot", QTY := 3);
-                c := CALL("mi:inventory_commit", DEVICE := "warehouse", ID := r.ID);
+                VAR stage : INT; END_VAR
+                IF stage = 0 THEN
+                  r := CALL("mi:inventory_reserve", DEVICE := "warehouse", ITEM := "minecraft:iron_ingot", QTY := 3);
+                  IF r.OK THEN
+                    stage := 1;
+                  ELSIF r.ERR THEN
+                    stage := -1;
+                  END_IF;
+                END_IF;
+
+                IF stage = 1 THEN
+                  c := CALL("mi:inventory_commit", DEVICE := "warehouse", ID := r.ID);
+                  IF c.OK AND c.STATUS = 0 THEN
+                    stage := 2;
+                  ELSIF c.ERR OR c.STATUS <> 0 THEN
+                    stage := -2;
+                  END_IF;
+                END_IF;
                 """);
         owner.setRunning(false);
         check(h, owner.step(level) && chest.getItem(0).getCount() == 20, "预留不能提前扣料");
@@ -112,7 +135,110 @@ public final class FactoryGameTests {
         check(h, owner.step(level) && chest.getItem(0).getCount() == 17, "原机完成一次取料 " + owner.bootFault());
         owner.loadWithComponents(before, regs);
         check(h, owner.step(level) && chest.getItem(0).getCount() == 17, "重复回执不得再扣料");
+        var replay = owner.saveWithFullMetadata(regs).getList("plc_requests", 10);
+        check(h, replay.stream().map(net.minecraft.nbt.CompoundTag.class::cast).anyMatch(t ->
+                t.getString("operation").equals("mi:inventory_commit") && t.getBoolean("ok")
+                        && t.getCompound("result").getDouble("STATUS") == 0), "回滚后要返回原来的成功回执 " + replay);
+        for (int i = 0; i < 5; i++) check(h, owner.step(level), "手册程序应能继续扫描");
+        check(h, mem(owner, "stage") == 2 && chest.getItem(0).getCount() == 17
+                && MiApi.inventory().reservations(level, sensor.north()).isEmpty(), "练习只取一次 " + owner.variables());
         h.succeed();
+    }
+
+    @GameTest(template = TEMPLATE, timeoutTicks = 80)
+    public static void replayingAReservationDoesNotExtendItsLifetime(GameTestHelper h) {
+        var level = h.getLevel();
+        var sensor = h.absolutePos(new BlockPos(3, 1, 2));
+        put(h, sensor, MiControl.INVENTORY_SENSOR.get().defaultBlockState().setValue(BlockStateProperties.FACING, Direction.NORTH));
+        ((io.github.muxue1230.mi.machines.control.SensorBlock.SensorBlockEntity) level.getBlockEntity(sensor)).setLabel("short");
+        var pos = sensor.north();
+        put(h, pos, Blocks.CHEST.defaultBlockState());
+        var chest = (ChestBlockEntity) level.getBlockEntity(pos);
+        chest.setItem(0, new ItemStack(Items.IRON_INGOT, 20));
+        var owner = PlcGameTests.plc(h, new BlockPos(2, 1, 2), """
+                r := CALL("mi:inventory_reserve", DEVICE := "short", ITEM := "minecraft:iron_ingot", QTY := 3, TTL := 1);
+                c := CALL("mi:inventory_commit", DEVICE := "short", ID := r.ID);
+                """);
+        owner.setRunning(false);
+        var regs = level.registryAccess();
+        var initial = owner.saveWithFullMetadata(regs);
+        check(h, owner.step(level), "首次预留");
+        var first = owner.saveWithFullMetadata(regs).getList("plc_requests", 10);
+        int id = first.getCompound(0).getCompound("result").getInt("ID");
+        check(h, id > 0 && MiApi.inventory().reservations(level, pos).size() == 1, "应有且仅有一笔预留");
+        h.runAfterDelay(12, () -> {
+            owner.loadWithComponents(initial.copy(), regs);
+            check(h, owner.step(level) && MiApi.inventory().reservations(level, pos).size() == 1, "回滚不得重复预留");
+            var again = owner.saveWithFullMetadata(regs).getList("plc_requests", 10);
+            check(h, again.getCompound(0).getCompound("result").getInt("ID") == id, "应返回同一临时编号");
+        });
+        h.runAfterDelay(24, () -> {
+            check(h, MiApi.inventory().reservations(level, pos).isEmpty(), "重读回执不得延长一秒的期限");
+            check(h, owner.step(level) && chest.getItem(0).getCount() == 20, "过期预留不得取料");
+            var receipts = owner.saveWithFullMetadata(regs).getList("plc_requests", 10);
+            check(h, receipts.stream().map(net.minecraft.nbt.CompoundTag.class::cast).anyMatch(t ->
+                    t.getString("operation").equals("mi:inventory_commit") && !t.getBoolean("ok")), "取料返回失败回执");
+            h.succeed();
+        });
+    }
+
+    /** A drawer withdraws two items, then locks both slots before the transaction can finish. */
+    private static final class LockingDrawer implements InventoryProvider, InventoryView, InventoryHandle {
+        BlockPos at;
+        int count = 3;
+        int rollbacks;
+
+        @Override public InventoryView view(ServerLevel level, BlockPos pos, Direction side) {
+            return pos.equals(at) ? this : null;
+        }
+        @Override public InventoryHandle handle(ServerLevel level, BlockPos pos, Direction side) { return this; }
+        @Override public int slots() { return 1; }
+        @Override public ItemStack get(int slot) { return new ItemStack(Items.IRON_INGOT, count); }
+        @Override public ItemStack extract(java.util.function.Predicate<ItemStack> filter, int max, boolean simulate) {
+            if (count <= 1 || !filter.test(get(0))) return ItemStack.EMPTY;
+            int n = Math.min(count - 1, max);
+            if (!simulate) count -= n;
+            return new ItemStack(Items.IRON_INGOT, n);
+        }
+        @Override public ItemStack insert(ItemStack stack, boolean simulate) {
+            if (!simulate) rollbacks++;
+            return stack;
+        }
+    }
+
+    @GameTest(template = TEMPLATE)
+    public static void aRejectedRollbackNeverDeletesOrDuplicatesStock(GameTestHelper h) {
+        var level = h.getLevel();
+        var sensor = h.absolutePos(new BlockPos(3, 1, 2));
+        put(h, sensor, MiControl.INVENTORY_SENSOR.get().defaultBlockState().setValue(BlockStateProperties.FACING, Direction.NORTH));
+        ((io.github.muxue1230.mi.machines.control.SensorBlock.SensorBlockEntity) level.getBlockEntity(sensor)).setLabel("drawer");
+        var source = sensor.north();
+        var drawer = new LockingDrawer();
+        drawer.at = source;
+        MiApi.inventory().registerProvider(10000, drawer);
+        try {
+            var owner = PlcGameTests.plc(h, new BlockPos(2, 1, 2), """
+                    r := CALL("mi:inventory_reserve", DEVICE := "drawer", ITEM := "minecraft:iron_ingot", QTY := 3);
+                    c := CALL("mi:inventory_commit", DEVICE := "drawer", ID := r.ID);
+                    """);
+            owner.setRunning(false);
+            check(h, owner.step(level) && drawer.count == 3, "预留不取货");
+            var before = owner.saveWithFullMetadata(level.registryAccess());
+            for (int pass = 0; pass < 2; pass++) {
+                if (pass != 0) owner.loadWithComponents(before, level.registryAccess());
+                boolean committed = owner.step(level);
+                int dropped = level.getEntitiesOfClass(ItemEntity.class, new AABB(source).inflate(1.5)).stream()
+                        .map(ItemEntity::getItem).filter(s -> s.is(Items.IRON_INGOT)).mapToInt(ItemStack::getCount).sum();
+                check(h, drawer.count == 1 && dropped == 2 && drawer.rollbacks == 1,
+                        "退不回仓的物品必须保全 " + drawer.count + "+" + dropped + " 回滚次数 " + drawer.rollbacks);
+                check(h, !committed && "PLC_REQUEST_UNCONFIRMED".equals(owner.bootFault()) && !owner.step(level),
+                        "部分取出后暂停，回滚发送方也不能再取");
+                check(h, MiApi.inventory().reservations(level, source).isEmpty(), "不能复用残缺预留");
+            }
+            h.succeed();
+        } finally {
+            drawer.at = null;
+        }
     }
 
     /** 工厂中控：订单簿、配方查询、库存查询、设备状态、下发工艺与数量、登记交付，全走 PLC 指令。 */

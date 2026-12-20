@@ -7,6 +7,8 @@ import io.github.muxue1230.mi.machines.MiControl;
 import io.github.muxue1230.mi.machines.control.ProgramCardItem;
 import io.github.muxue1230.mi.machines.control.plc.PlcBlock;
 import io.github.muxue1230.mi.machines.control.plc.PlcLibrary;
+import io.github.muxue1230.mi.machines.control.plc.PlcRomItem;
+import io.github.muxue1230.mi.plc.profile.CpuModel;
 import io.github.muxue1230.mi.machines.logic.ProcessMachineLogic;
 import io.github.muxue1230.mi.multiblock.block.ControllerBlockEntity;
 import net.minecraft.core.BlockPos;
@@ -116,7 +118,6 @@ public final class ProgramSharingGameTests {
         put(h, valvePos, MiLogistics.VALVE.get().defaultBlockState());
         var valve = (ValveBlock.ValveBlockEntity) level.getBlockEntity(valvePos);
         valve.setLabel("west");
-        valve.setOpening(25);
         put(h, h.absolutePos(new BlockPos(4, 2, 2)), MiControl.DATA_CABLE.get().defaultBlockState());
         var plc = PlcGameTests.plc(h, new BlockPos(4, 2, 1),
                 "#!MI-PLC 2\n#@target plc\n#@bind pipe : valve\npipe.open := 90;");
@@ -220,18 +221,36 @@ public final class ProgramSharingGameTests {
         String packed = new io.github.muxue1230.mi.plc.c.CProject(source, Map.of("plant.h", "#define HIGH 20.f")).pack();
         var plc = PlcGameTests.plc(h, new BlockPos(4, 2, 1), packed);
         plc.setRunning(false);
-        check(h, plc.step(level) && valve.opening() == 84, "本地阈值与共享回差控制应联动实际阀门 "
-                + valve.opening() + " " + plc.missing() + " " + plc.fault());
-        byte[] image = plc.installedImage();
-        check(h, !plc.writeProgramToRom(source) && plc.buildError().contains("plant.h")
-                && !plc.writeProgramToRom(packed.replace(shared, "other:missing.h"))
-                && plc.buildError().contains("other:missing.h"), "缺少头文件应报告具体名称");
-        check(h, java.util.Arrays.equals(plc.installedImage(), image) && plc.programSource().equals(packed),
-                "编译失败应保留上次成功的 ROM 和附件");
-        check(h, plc.installImage(image).isEmpty(), "安装独立 MIRM");
-        plc.loadWithComponents(plc.saveWithFullMetadata(level.registryAccess()), level.registryAccess());
-        valve.setOpening(4);
-        check(h, plc.programSource().isEmpty() && plc.step(level) && valve.opening() == 0, "无源码、无本地附件仍可冷启动");
+        for (var model : CpuModel.values()) {
+            if (plc.model() != model) {
+                var cpu = net.minecraft.core.registries.BuiltInRegistries.ITEM.get(MiConstants.id(model.item));
+                plc.setItem(plc.cpuSlot(), new ItemStack(cpu));
+                check(h, plc.writeProgramToRom(packed), model.id + " " + plc.buildError());
+            }
+            var before = PlcRomItem.fingerprints(plc.getItem(plc.mainRomSlot()));
+            var image = plc.installedImage();
+            plc.loadWithComponents(plc.saveWithFullMetadata(level.registryAccess()), level.registryAccess());
+            var chip = plc.getItem(plc.mainRomSlot());
+            var after = PlcRomItem.fingerprints(chip);
+            check(h, plc.model() == model && before.equals(after) && !after.symbols().isEmpty()
+                    && after.image().equals(io.github.muxue1230.mi.plc.runtime.Binary.digest(image)),
+                    model.id + " 保存后镜像与符号表应相符");
+            System.out.println("[MI-VALVE-ROM] " + model.id + " " + image.length + " " + after.image() + " " + after.symbols());
+            valve.setOpening(25);
+            check(h, plc.step(level) && valve.opening() == 84, model.id + " 本地阈值与共享回差控制应联动实际阀门 "
+                    + valve.opening() + " " + plc.missing() + " " + plc.fault());
+            check(h, !plc.writeProgramToRom(source) && plc.buildError().contains("plant.h")
+                    && !plc.writeProgramToRom(packed.replace(shared, "other:missing.h"))
+                    && plc.buildError().contains("other:missing.h"), "缺少头文件应报告具体名称");
+            check(h, java.util.Arrays.equals(plc.installedImage(), image) && plc.programSource().equals(packed)
+                    && after.equals(PlcRomItem.fingerprints(chip)), "编译失败应保留上次成功的 ROM 和附件");
+            check(h, plc.installImage(image).isEmpty(), "安装独立 MIRM");
+            plc.loadWithComponents(plc.saveWithFullMetadata(level.registryAccess()), level.registryAccess());
+            valve.setOpening(4);
+            check(h, plc.programSource().isEmpty() && plc.step(level) && valve.opening() == 0
+                    && PlcRomItem.fingerprints(plc.getItem(plc.mainRomSlot())).symbols().isEmpty(),
+                    model.id + " 无源码、无本地附件仍可冷启动");
+        }
         h.succeed();
     }
 }

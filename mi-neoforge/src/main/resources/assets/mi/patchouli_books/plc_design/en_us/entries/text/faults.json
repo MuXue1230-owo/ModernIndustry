@@ -1,0 +1,36 @@
+{
+  "name": "Find a Fault",
+  "icon": "mi:rom_1",
+  "category": "mi:text",
+  "sortnum": 3,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Use a spare PLC with a RISC II and no production equipment attached. Back up the program, stop the PLC and choose ST. Flash these three lines and step once."
+    },
+    {
+      "type": "mi:plc_code",
+      "language": "st",
+      "source": "VAR seconds, rate : INT; END_VAR\nseconds := 0;\nrate := 12 / seconds;",
+      "trace": ""
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Division by zero stops the scan. Reopen the editor and press F8. The red line number and underline point to the expression. PC gives the address of the instruction that stopped the CPU.$(br2)$(l)Check before dividing$()$(br2)Keep the first two lines. Replace the third with this guard, flash and step. With zero seconds, rate should be 0."
+    },
+    {
+      "type": "mi:plc_code",
+      "language": "st",
+      "source": "IF seconds > 0 THEN\n  rate := 12 / seconds;\nELSE\n  rate := 0;\nEND_IF",
+      "trace": ""
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Change the 0 in line 2 to 3. Flash and step again. Look for rate = 4 in the variable list. If a sensor supplies the divisor, check that it is online too.$(br2)F8 also opens a matching C header. Check the original files if the source or header changed. With a binary-only ROM, look up the PC in the map from the original build."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(l)Match the map$()$(br2)Press F3 + H and hover over the ROM. Compare MIRM with the first 16 digits of the image SHA-256. If MAP appears, compare it with the .map file too.$(br2)A blank line can move the line numbers without changing the executable. Keep the original map when sharing a binary."
+    }
+  ]
+}

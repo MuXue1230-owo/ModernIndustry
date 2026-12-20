@@ -37,6 +37,41 @@ final class RiscWords extends WordAssembly {
         emit("AND " + reg(dst) + ", " + reg(src) + ", R0");
     }
 
+    @Override void hidden(Word fraction) {
+        if (target.bits() == 32) {
+            super.hidden(fraction);
+            return;
+        }
+        // A 23-bit fraction plus the implicit bit fits the 24-bit adder exactly.
+        emit("MOV R0, #8388608");
+        emit("ADDA " + reg(fraction) + ", " + reg(fraction) + ", R0");
+    }
+
+    @Override void packFloat() {
+        if (target.bits() == 32) {
+            super.packFloat();
+            return;
+        }
+        String mantissa = reg(Word.M), exponent = reg(Word.E), sign = reg(Word.S);
+        emit("MOV.S R0, " + mantissa + ", LSR #23");
+        emit("MOVW.EQ " + exponent + ", #0"); // rounded subnormal
+        emit("PUSH {" + mantissa + "}");
+        emit("MOV R0, " + mantissa + ", LSR #16");
+        emit("MOVW R1, #127");
+        emit("AND R0, R0, R1");
+        emit("ORR R0, R0, " + exponent + ", LSL #7");
+        if (target.bits() == 16) {
+            emit("ORR R0, R0, " + sign + ", LSL #15");
+            emit("STRH R0, [SP, #2]");
+        } else {
+            emit("STRB R0, [SP, #2]");
+            emit("MOV R0, " + exponent + ", LSR #1");
+            emit("ORR R0, R0, " + sign + ", LSL #7");
+            emit("STRB R0, [SP, #3]");
+        }
+        emit("POP {" + reg(Word.A) + "}");
+    }
+
     @Override void odd(Word src, boolean expected, String label) {
         emit("MOV.S R0, " + reg(src) + ", LSL #31");
         emit((expected ? "BNE " : "BEQ ") + label);
@@ -47,6 +82,18 @@ final class RiscWords extends WordAssembly {
         if (target.bits() == 32) emit("MOVT R0, #0");
         emit("SUB.S " + reg(counter) + ", " + reg(counter) + ", R0");
         emit("BNE " + loop);
+    }
+
+    @Override void byteDifference(Word dst, Word lhs, Word rhs) {
+        emit("SUB " + reg(dst) + ", " + reg(lhs) + ", " + reg(rhs));
+    }
+
+    @Override void divideLow(boolean remainder) {
+        if (remainder) {
+            emit("UDIV R0, R4, R5");
+            emit("MUL R0, R0, R5");
+            emit("SUB R4, R4, R0");
+        } else emit("UDIV R4, R4, R5");
     }
 
     @Override void bitClear(Word src, int index, String label) {
@@ -70,6 +117,12 @@ final class RiscWords extends WordAssembly {
         String left = reg(dst);
         if (target.bits() == 32) {
             emit((add ? "ADD " : "SUB ") + left + ", " + left + ", " + right);
+        } else if (target.bits() == 16 && (dst == Word.E || dst == Word.F)) {
+            // E and F only hold binary32 exponents during arithmetic. Even
+            // after normalization and combining operands they fit signed 16.
+            emit((add ? "ADD " : "SUB ") + left + ", " + left + ", " + right);
+            emit("MOV " + left + ", " + left + ", LSL #16");
+            emit("MOV " + left + ", " + left + ", ASR #16");
         } else {
             emit("MOV R0, " + left);
             if (src != null) emit("MOV R1, " + right);
@@ -92,7 +145,29 @@ final class RiscWords extends WordAssembly {
         } + label);
     }
 
+    // A conditional compare keeps the flags of the first differing lane.
+    private void unsignedPair(Word lhs, Word rhs) {
+        int bits = target.bits();
+        for (int shift = 32 - bits; shift > 0; shift -= bits) {
+            emit("MOV R0, " + reg(lhs) + ", LSR #" + shift);
+            emit("MOV R1, " + reg(rhs) + ", LSR #" + shift);
+            emit(shift == 32 - bits ? "CMP R0, R1" : "CMP.EQ R0, R1");
+        }
+        emit((bits == 32 ? "CMP " : "CMP.EQ ") + reg(lhs) + ", " + reg(rhs));
+    }
+
+    @Override void order(Word lhs, Word rhs, String less, String greater) {
+        unsignedPair(lhs, rhs);
+        emit("BCC " + less);
+        emit("BHI " + greater);
+    }
+
     @Override void branch(Word lhs, Test test, Word rhs, int constant, String label) {
+        if (target.bits() == 16 && rhs != null && (test == LO || test == HS || test == EQ || test == NE)) {
+            unsignedPair(lhs, rhs);
+            emit("B" + (test == LO ? "CC" : test == HS ? "CS" : test.name()) + " " + label);
+            return;
+        }
         if (rhs == null && constant == 0 && test != LO && test != HS) {
             emit("MOV.S R0, " + reg(lhs));
         } else if (rhs == null && (test == LO || test == HS) && Integer.bitCount(constant) == 1) {
@@ -101,7 +176,8 @@ final class RiscWords extends WordAssembly {
             return;
         } else {
             String right = operand(rhs, constant);
-            if (target.bits() == 32) {
+            if (target.bits() == 32 || target.bits() == 16 && (lhs == Word.E || lhs == Word.F)
+                    && (rhs == null && (short) constant == constant || rhs == Word.E || rhs == Word.F)) {
                 emit("CMP " + reg(lhs) + ", " + right);
                 String cond = switch (test) {
                     case LO -> "CC";

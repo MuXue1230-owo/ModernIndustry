@@ -1,12 +1,16 @@
 package io.github.muxue1230.mi.neoforge.gametest;
 
 import io.github.muxue1230.mi.api.MiConstants;
+import io.github.muxue1230.mi.core.gui.GuiWriter;
 import io.github.muxue1230.mi.machines.MiControl;
 import io.github.muxue1230.mi.machines.MiItems;
 import io.github.muxue1230.mi.machines.control.plc.PlcRomItem;
 import io.github.muxue1230.mi.machines.control.plc.DotMatrixBlock.Panel;
 import io.github.muxue1230.mi.machines.control.plc.PlcBlock.PlcBlockEntity;
 import io.github.muxue1230.mi.plc.bios.BoardBios;
+import io.github.muxue1230.mi.plc.c.CHeaders;
+import io.github.muxue1230.mi.plc.c.CProject;
+import io.github.muxue1230.mi.plc.codegen.ProgramSourceMap;
 import io.github.muxue1230.mi.plc.profile.CpuModel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -38,6 +42,130 @@ public final class BoardBiosGameTests {
         check(h, plc.writeProgramToRom("n := n + 1;"), plc.buildError());
         plc.setRunning(false);
         return plc;
+    }
+
+    private static CompoundTag meta(GameTestHelper h, PlcBlockEntity host) {
+        var out = new GuiWriter(h.getLevel().registryAccess());
+        host.writeGui(out);
+        return out.build().getCompound("plc_meta");
+    }
+
+    private static net.minecraft.nbt.ListTag bootErrors(GameTestHelper h, PlcBlockEntity host) {
+        return meta(h, host).getList("bios_errors", net.minecraft.nbt.Tag.TAG_COMPOUND);
+    }
+
+    @GameTest(template = TEMPLATE)
+    public static void rejectedBiosReportsOnlyItsOwnSourceWithoutReplacingEitherChip(GameTestHelper h) {
+        var host = board(h, h.absolutePos(new BlockPos(3, 1, 3)));
+        host.setItem(host.biosSlot(), new ItemStack(MiItems.ROM_1.get()));
+        var previous = BoardBios.diagnosticSource(CpuModel.RISC_3.hardware);
+        check(h, host.installBios(previous).isEmpty(), "Initial boot");
+        var prior = host.installedBios();
+        var app = host.installedImage();
+        var runtime = host.runtime();
+        String root = "#!MI-PLC 2\n#@target bios\n#@language c\n#include \"calc.h\"\nint divisor, result;\n"
+                + "void scan(void) { result = ratio(12, divisor); }";
+        String edited = new CProject(root, java.util.Map.of("calc.h", "// local\n#error bad setting")).pack();
+        check(h, !host.installBios(edited).isEmpty(), "Invalid header");
+        var site = bootErrors(h, host).getCompound(0);
+        check(h, !site.getBoolean("runtime") && site.getString("source").equals("calc.h")
+                && site.getInt("line") == 2 && site.getString("project").equals(ProgramSourceMap.project(edited)),
+                "B editor must show the failed draft " + site);
+        String header = "static int ratio(int n, int d) {\n    return n / d;\n}\n";
+        String bad = new CProject(root, java.util.Map.of("calc.h", header)).pack();
+        String error = host.installBios(bad);
+        var fault = bootErrors(h, host).getCompound(0);
+        check(h, error.startsWith("BIOS_FAULT_DIVIDE_BY_ZERO PC=0x") && fault.getBoolean("runtime")
+                && fault.getString("source").equals("calc.h") && fault.getString("msg").equals(error)
+                && fault.getString("digest").equals(CHeaders.digest(header)) && fault.getInt("line") == 2
+                && fault.getInt("column") == 14 && fault.getInt("end_column") == 15,
+                "Point to the failing C division in B " + fault);
+        check(h, meta(h, host).getList("errors", net.minecraft.nbt.Tag.TAG_COMPOUND).isEmpty()
+                && host.runtime() == runtime && host.bootFault().isEmpty() && host.biosSource().equals(previous)
+                && Arrays.equals(prior, host.installedBios()) && Arrays.equals(app, host.installedImage()),
+                "A rejected boot must leave the live system alone");
+        String fixed = new CProject(root.replace("12, divisor", "12, 3"), java.util.Map.of("calc.h", header)).pack();
+        check(h, host.installBios(fixed).isEmpty() && bootErrors(h, host).isEmpty(), "Clear after a good B build");
+        var data = meta(h, host);
+        check(h, data.getInt("bios_text") > 0 && data.getInt("bios_text") < data.getInt("bios_used")
+                && data.getInt("program_text") == host.runtime().machine().layout().programBytes()
+                && data.contains("bios_stack_peak"), "Report executable size independently of ROM capacity");
+        h.succeed();
+    }
+
+    @GameTest(template = TEMPLATE)
+    public static void aBootFaultAfterChangingMainMediaFollowsTheCorrectBChip(GameTestHelper h) {
+        var host = board(h, h.absolutePos(new BlockPos(3, 1, 3)));
+        host.setItem(host.biosSlot(), new ItemStack(MiItems.ROM_1.get()));
+        String conditional = """
+                #!MI-PLC 2
+                #@target bios
+                #@language c
+                #include <miplcstd.h>
+                int bytes, x;
+                void scan(void) {
+                    bytes = mi_bios_info(MI_HW_MAIN_BYTES);
+                    x = 100 / bytes;
+                }
+                """;
+        String rejected = host.installBios(conditional);
+        check(h, rejected.isEmpty(), rejected);
+        byte[] bytes = host.installedBios();
+        var copy = new ItemStack(MiItems.ROM_1.get());
+        check(h, PlcRomItem.copyInto(host.getItem(host.biosSlot()), copy), "Copy B to a blank chip");
+        var primary = host.removeItem(host.mainRomSlot(), 1);
+        var site = bootErrors(h, host).getCompound(0);
+        check(h, host.bootFault().contains("BIOS_FAULT_DIVIDE_BY_ZERO") && site.getInt("line") == 8
+                && site.getInt("column") == 13 && site.getBoolean("runtime")
+                && site.getString("project").equals(ProgramSourceMap.project(conditional)), "Locate a later POST " + site);
+        host.setItem(host.biosSlot(), copy);
+        check(h, site.equals(bootErrors(h, host).getCompound(0)), "Keep the line table on a B copy");
+        var regs = h.getLevel().registryAccess();
+        host.loadWithComponents(host.saveWithFullMetadata(regs), regs);
+        check(h, site.equals(bootErrors(h, host).getCompound(0)), "Reproduce the boot fault after reload");
+        host.setItem(host.mainRomSlot(), primary);
+        check(h, host.bootFault().isEmpty() && bootErrors(h, host).isEmpty(), "No stale boot error");
+        check(h, host.installBiosImage(bytes).isEmpty()
+                && PlcRomItem.fingerprints(host.getItem(host.biosSlot())).symbols().isEmpty(),
+                "Reinstall binary without source or stale map");
+        host.removeItem(host.mainRomSlot(), 1);
+        check(h, host.bootFault().contains("BIOS_FAULT_DIVIDE_BY_ZERO") && bootErrors(h, host).isEmpty(),
+                "No stale location for raw firmware");
+        h.succeed();
+    }
+
+    @GameTest(template = TEMPLATE)
+    public static void diagnosticBiosMatchesTheTargetAfterSavingEveryCpu(GameTestHelper h) {
+        var level = h.getLevel();
+        var pos = h.absolutePos(new BlockPos(2, 1, 2));
+        put(h, pos, MiControl.FACTORY_CONTROLLER.get().defaultBlockState());
+        var host = (PlcBlockEntity) level.getBlockEntity(pos);
+        PlcGameTests.equipStandard(host);
+        host.setItem(host.ramSlot1(), new ItemStack(MiItems.RAM_2.get()));
+        var images = new java.util.HashSet<String>();
+        for (var model : CpuModel.values()) {
+            host.setItem(host.biosSlot(), ItemStack.EMPTY);
+            host.setItem(host.mainRomSlot(), new ItemStack(MiItems.ROM_1.get()));
+            var cpu = net.minecraft.core.registries.BuiltInRegistries.ITEM.get(MiConstants.id(model.item));
+            host.setItem(host.cpuSlot(), new ItemStack(cpu));
+            host.setRunning(false);
+            check(h, host.writeProgramToRom("n := n + 1;"), model.id + " " + host.buildError());
+            host.setItem(host.biosSlot(), new ItemStack(MiItems.ROM_1.get()));
+            String listing = BoardBios.diagnosticSource(model.hardware);
+            String rejection = host.installBios(listing);
+            check(h, rejection.isEmpty(), model.id + " B bank " + rejection);
+            byte[] image = host.installedBios();
+            var saved = host.saveWithFullMetadata(level.registryAccess());
+            host.loadWithComponents(saved, level.registryAccess());
+            check(h, image.length > 0 && Arrays.equals(image, host.installedBios()) && listing.equals(host.biosSource())
+                    && host.step(level) && host.variables().getOrDefault("n", 0d) == 1, model.id + " " + host.bootFault());
+            String digest = io.github.muxue1230.mi.plc.runtime.Binary.digest(host.installedBios());
+            check(h, images.add(digest), "B bank images must distinguish CPU targets " + model.id);
+            var ids = PlcRomItem.fingerprints(host.getItem(host.biosSlot()));
+            check(h, ids.image().equals(digest) && !ids.symbols().isEmpty(), "Missing B map " + model.id);
+            System.out.println("[MI-BIOS-ROM] " + model.id + " " + image.length + " " + digest + " " + ids.symbols());
+        }
+        h.succeed();
     }
 
     @GameTest(template = TEMPLATE)

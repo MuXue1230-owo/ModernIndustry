@@ -5,6 +5,7 @@ import io.github.muxue1230.mi.api.plc.PlcExpansionItem;
 import io.github.muxue1230.mi.plc.runtime.RetainChip;
 import io.github.muxue1230.mi.plc.runtime.RetainedMemory;
 import io.github.muxue1230.mi.plc.codegen.PlcToolchain;
+import io.github.muxue1230.mi.plc.codegen.ProgramSourceMap;
 import io.github.muxue1230.mi.plc.frontend.SourceLanguage;
 import io.github.muxue1230.mi.plc.image.Hardware;
 import io.github.muxue1230.mi.plc.image.ImageException;
@@ -225,10 +226,17 @@ public class PlcBlock extends Block implements EntityBlock {
         private boolean debugOff;
         private long panelSeen = Long.MIN_VALUE, panelSample = Long.MIN_VALUE;
         private final PlcRequests requests = new PlcRequests();
+        // This latch belongs to the chassis, independent of its replaceable CPU, ROM and firmware.
+        private boolean reviewRequired;
         private int imageBytes;
         private String bootFault = "";
         private String buildError = "";
-        private int errorLine;
+        private @Nullable ProgramSourceMap.Site buildSite;
+        private record BiosIssue(ProgramSourceMap.Site site, String reason, boolean runtime) {}
+        // A failed trial burn and a fault from the installed B chip can refer to different sources.
+        private @Nullable BiosIssue biosDraftIssue, biosBootIssue;
+        private record ProgramStop(String reason, String image, int pc, ProgramSourceMap.Site site) {}
+        private @Nullable ProgramStop programStop;
         private boolean running = true;
         private boolean recoveryRom;
         private UUID chassisId = UUID.randomUUID();
@@ -278,7 +286,7 @@ public class PlcBlock extends Block implements EntityBlock {
             if (!PlcRomItem.hasProgram(chip)) return null;
             try {
                 return BiosChip.reset(hardware(), chip, PlcRomItem.readImage(chip), primary,
-                        hw.get(libRomSlot()), expansion(0), expansion(1));
+                        hw.get(libRomSlot()), expansion(0), expansion(1), PlcRomItem.hasLines(chip));
             } catch (RuntimeException failure) {
                 throw new IllegalArgumentException("BIOS_POST " + diagnostic(failure), failure);
             }
@@ -294,17 +302,25 @@ public class PlcBlock extends Block implements EntityBlock {
         }
 
         public String installBios(String listing) {
+            biosDraftIssue = null;
             if (!central()) return "TARGET_MISMATCH bios";
             try {
-                return burnBios(BiosChip.build(hardware(), listing), listing);
+                var program = BiosChip.build(hardware(), listing);
+                byte[] bytes = program.image();
+                return burnBios(bytes, listing, ProgramSourceMap.encode(program, bytes, listing));
             } catch (RuntimeException failure) {
+                var site = compileSite(failure, listing);
+                if (site != null) biosDraftIssue = new BiosIssue(site, diagnostic(failure), false);
                 return diagnostic(failure);
             }
         }
 
-        public String installBiosImage(byte[] bytes) { return burnBios(bytes, ""); }
+        public String installBiosImage(byte[] bytes) {
+            biosDraftIssue = null;
+            return burnBios(bytes, "", new byte[0]);
+        }
 
-        private String burnBios(byte[] bytes, String listing) {
+        private String burnBios(byte[] bytes, String listing, byte[] lines) {
             if (!central()) return "TARGET_MISMATCH bios";
             if (quarantined()) return "FAULT_WORKER_TIMEOUT";
             var socket = hw.get(biosSlot());
@@ -314,15 +330,19 @@ public class PlcBlock extends Block implements EntityBlock {
             try {
                 // Dry-run the candidate against copies. No publish, world mutation or partial burn on failure.
                 var candidate = BiosChip.reset(hardware(), socket, bytes, installedImage(),
-                        hw.get(libRomSlot()), expansion(0), expansion(1));
+                        hw.get(libRomSlot()), expansion(0), expansion(1), lines.length > 0);
                 BoardBios.checkConsole(hardware(), candidate);
                 var chip = socket.copy();
-                if (!PlcRomItem.writeBios(chip, bytes, listing)) return "BIOS_INVALID_IMAGE";
+                if (!PlcRomItem.writeBios(chip, bytes, listing, lines)) return "BIOS_INVALID_IMAGE";
                 hw.set(biosSlot(), chip);
                 running = false;
                 reloadRom();
                 setChanged();
                 return "";
+            } catch (BoardBios.BootFault stop) {
+                var site = ProgramSourceMap.locate(lines, Binary.digest(bytes), listing, stop.sourcePc());
+                if (site != null) biosDraftIssue = new BiosIssue(site, diagnostic(stop), true);
+                return diagnostic(stop);
             } catch (RuntimeException failure) {
                 return diagnostic(failure);
             }
@@ -491,6 +511,7 @@ public class PlcBlock extends Block implements EntityBlock {
 
         private int postCode() {
             if (!bindFault.isEmpty()) return ImageException.Code.BINDING_MISMATCH.ordinal() + 1;
+            if (reviewRequired) return 255;
             if (bootFault.isEmpty() || bootFault.startsWith("BIOS_HOLD ")) return 0;
             for (var code : ImageException.Code.values()) if (bootFault.startsWith(code.name())) return code.ordinal() + 1;
             return runtime != null && runtime.fault() != null ? 0 : 255;
@@ -634,6 +655,7 @@ public class PlcBlock extends Block implements EntityBlock {
         public void clearContent() {
             for (int i = 0; i < getContainerSize(); i++) hw.set(i, ItemStack.EMPTY);
             source = "";
+            biosDraftIssue = null;
             pkg = ProgramPackage.EMPTY;
             imageBytes = 0;
             invalidateRuntime();
@@ -651,7 +673,9 @@ public class PlcBlock extends Block implements EntityBlock {
                 currentWatts = 0;
             }
             buildError = "";
-            errorLine = romOverflowCost = 0;
+            buildSite = null;
+            biosDraftIssue = null;
+            romOverflowCost = 0;
             reloadRom();
             tryFlushPendingProgram();
             setChanged();
@@ -664,13 +688,17 @@ public class PlcBlock extends Block implements EntityBlock {
             display = null;
             captured = null;
             startup = null;
+            biosBootIssue = null;
             videoRecovery = false;
             videoRegisters = null;
             runtime = null;
             diagramProgram = null;
+            if (requests.hasTransactions()) reviewRequired = true;
+            if (reviewRequired) running = false;
             requests.clear();
             missing = List.of();
             bootFault = "";
+            programStop = null;
         }
 
         private String libraryDigest() {
@@ -753,11 +781,17 @@ public class PlcBlock extends Block implements EntityBlock {
                 if (image.length == 0) throw new IllegalArgumentException("INVALID_FORMAT");
                 if (hasAllHardware() && !powerFault) {
                     runtime = post(image);
+                    if (!source.isEmpty()) runtime.machine().traceFaults();
                     if (requiredRom != null && requiredRom.equals(PlcRequirements.describe(central(), image))) requiredRom = null;
                 }
                 validateBindings();
             } catch (RuntimeException failure) {
                 bootFault = diagnostic(failure);
+                if (central() && failure.getCause() instanceof BoardBios.BootFault stop) {
+                    var chip = hw.get(biosSlot());
+                    var site = PlcRomItem.locate(chip, Binary.digest(installedBios()), biosSource(), stop.sourcePc());
+                    if (site != null) biosBootIssue = new BiosIssue(site, bootFault, true);
+                }
                 running = false;
             }
         }
@@ -876,7 +910,8 @@ public class PlcBlock extends Block implements EntityBlock {
             if (runtime != null && runtime.machine().bios().cpu().scan() > 0) {
                 safeStop();
                 running = false;
-                if (requests.hasTickets()) bootFault = "PLC_REQUEST_UNCONFIRMED";
+                if (requests.hasTransactions()) reviewRequired = true;
+                else if (requests.hasTickets()) reloadRom();
             }
             bindings.clear();
             bindings.putAll(next);
@@ -971,7 +1006,8 @@ public class PlcBlock extends Block implements EntityBlock {
         }
 
         private boolean flash(String text, Map<String, String> requested, Map<String, Double> parameters) {
-            errorLine = romOverflowCost = 0;
+            buildSite = null;
+            romOverflowCost = 0;
             if (quarantined()) return reject("FAULT_WORKER_TIMEOUT");
             var cpu = model();
             if (text == null || text.length() > ProgramCardItem.MAX_LENGTH) return reject("SOURCE_LENGTH");
@@ -992,8 +1028,9 @@ public class PlcBlock extends Block implements EntityBlock {
                         return reject("BINDING_MISMATCH " + binding.alias());
                     }
                 }
-                byte[] image = text.isEmpty() ? new byte[0] : PlcToolchain.compile(cpu.hardware, language, text,
-                        IoCatalog.offline(), params, this::resolveLibrary, PlcHeaders.INSTANCE.files()).image();
+                var program = text.isEmpty() ? null : PlcToolchain.compile(cpu.hardware, language, text,
+                        IoCatalog.offline(), params, this::resolveLibrary, PlcHeaders.INSTANCE.files());
+                byte[] image = program == null ? new byte[0] : program.image();
                 if (image.length > romCapacity()) {
                     romOverflowCost = image.length;
                     return reject("ROM_INSUFFICIENT " + image.length + " / " + romCapacity() + " B");
@@ -1001,7 +1038,8 @@ public class PlcBlock extends Block implements EntityBlock {
                 // Stage all error-prone work first. A rejected build leaves the running CPU and chip intact.
                 PlcRuntime prepared = image.length == 0 ? null : post(image);
                 var boot = startBios(image);
-                if (!PlcRomItem.writeImage(hw.get(mainRomSlot()), image, text)) return reject("INVALID_FORMAT");
+                if (!PlcRomItem.writeProgram(hw.get(mainRomSlot()), program, image, text)) return reject("INVALID_FORMAT");
+                if (prepared != null) prepared.machine().traceFaults();
                 invalidateRuntime();
                 if (handoff(boot)) runtime = prepared;
                 source = text;
@@ -1020,12 +1058,15 @@ public class PlcBlock extends Block implements EntityBlock {
                 setChanged();
                 return true;
             } catch (RuntimeException failure) {
-                if (failure instanceof BuildException asm) errorLine = asm.diagnostic.line();
-                if (failure instanceof IrCompiler.Failure ir && !ir.diagnostics().isEmpty()) {
-                    errorLine = ir.diagnostics().getFirst().line();
-                }
+                buildSite = compileSite(failure, text);
                 return reject(diagnostic(failure));
             }
+        }
+
+        private static @Nullable ProgramSourceMap.Site compileSite(RuntimeException failure, String text) {
+            var position = failure instanceof BuildException asm ? asm.diagnostic
+                    : failure instanceof IrCompiler.Failure ir && !ir.diagnostics().isEmpty() ? ir.diagnostics().getFirst() : null;
+            return position == null ? null : ProgramSourceMap.buildSite(position, text, PlcHeaders.INSTANCE.files());
         }
 
         private static String diagnostic(RuntimeException failure) {
@@ -1072,7 +1113,8 @@ public class PlcBlock extends Block implements EntityBlock {
                 paramOverrides.clear();
                 validateBindings();
                 running = false;
-                errorLine = romOverflowCost = 0;
+                buildSite = null;
+                romOverflowCost = 0;
                 programRevision++;
                 setChanged();
                 return "";
@@ -1088,7 +1130,7 @@ public class PlcBlock extends Block implements EntityBlock {
         }
 
         public String buildError() { return buildError; }
-        public String bootFault() { return bootFault; }
+        public String bootFault() { return reviewRequired ? PlcRequests.UNCONFIRMED : bootFault; }
 
         /** Lazy, read-only source view for the circuit diagram. Never consulted by POST or scan. */
         public PlcProgram program() {
@@ -1109,11 +1151,10 @@ public class PlcBlock extends Block implements EntityBlock {
         public boolean running() { return running; }
 
         public void setRunning(boolean on) {
-            if (on && quarantined()) return;
+            if (on && (reviewRequired || quarantined() || temperature > PlcSupply.SHUTDOWN_C)) return;
             if (running != on) epoch++;
-            if (on && (temperature > PlcSupply.SHUTDOWN_C || "PLC_REQUEST_UNCONFIRMED".equals(bootFault))) return;
             if (on && !bootFault.isEmpty()) reloadRom();
-            running = on && bootFault.isEmpty();
+            running = on && bootFault().isEmpty();
             if (running && runtime != null) migrationStop = false;
             setChanged();
         }
@@ -1121,6 +1162,7 @@ public class PlcBlock extends Block implements EntityBlock {
         public int signal() { return signal; }
 
         public @Nullable String fault() {
+            if (reviewRequired) return "mi.plc.fault.receipt";
             if (!hasAllHardware()) return "mi.plc.fault.hardware";
             if (isPowerStarvedNow()) return "mi.plc.fault.power";
             if (!bindFault.isEmpty()) return bindingMissing ? "mi.plc.fault.bind_missing" : "mi.plc.fault.bind_type";
@@ -1128,7 +1170,6 @@ public class PlcBlock extends Block implements EntityBlock {
             if (bootFault.startsWith("BIOS_HOLD ")) return "mi.plc.fault.bios_hold";
             if (bootFault.startsWith("BIOS_")) return "mi.plc.fault.bios";
             if (bootFault.startsWith("FAULT_NVRAM_WORN")) return "mi.plc.fault.worn";
-            if (bootFault.startsWith("PLC_REQUEST_UNCONFIRMED")) return "mi.plc.fault.receipt";
             if (bootFault.startsWith("POST_08_")) return "mi.plc.fault.nvram";
             if (bootFault.startsWith("POST_06_")) return "mi.plc.fault.ram";
             if (bootFault.startsWith("FAULT_CALL_DEPTH") || bootFault.startsWith("FAULT_STACK")) return "mi.plc.fault.stack";
@@ -1136,12 +1177,15 @@ public class PlcBlock extends Block implements EntityBlock {
             if (bootFault.startsWith("FAULT_WORKER_OVERLOAD")) return "mi.plc.fault.overload";
             if (bootFault.startsWith("FAULT_WATCHDOG")) return "mi.plc.fault.watchdog";
             if (bootFault.startsWith("FAULT_INDEX")) return "mi.plc.fault.index";
+            if (bootFault.startsWith("FAULT_DIVIDE_BY_ZERO")) return "mi.plc.fault.divide";
+            if (bootFault.startsWith("FAULT_NON_FINITE") || bootFault.startsWith("FAULT_CONVERSION"))
+                return "mi.plc.fault.number";
             if (!bootFault.isEmpty()) return "mi.plc.fault.hardware";
             return null;
         }
 
         public @Nullable ReasonCode reasonCode() {
-            if (!hasAllHardware() || !bootFault.isEmpty()) return ReasonCode.HARDWARE;
+            if (!hasAllHardware() || !bootFault().isEmpty()) return ReasonCode.HARDWARE;
             if (isPowerStarvedNow()) return ReasonCode.POWER;
             return null;
         }
@@ -1266,13 +1310,14 @@ public class PlcBlock extends Block implements EntityBlock {
             if (!powered) {
                 if (!powerFault || runtime != null) {
                     String stopped = bootFault;
-                    if (requests.hasTickets()) stopped = "PLC_REQUEST_UNCONFIRMED";
+                    var position = programStop;
                     boolean hasCpu = runtime != null;
                     invalidateRuntime();
                     if (!hasCpu) setSignal(level, 0);
                     poweredTicks = 0;
                     powerFault = true;
                     bootFault = stopped;
+                    if (position != null && position.reason().equals(stopped)) programStop = position;
                     if (!stopped.isEmpty()) running = false;
                     setChanged();
                 }
@@ -1289,7 +1334,16 @@ public class PlcBlock extends Block implements EntityBlock {
             return cpu != null;
         }
 
+        private void locateStop(String image, int pc) {
+            if (source.isEmpty() || !bootFault.contains(" PC=0x") || image.isEmpty()) return;
+            if (runtime != null && !image.equals(runtime.identity())) return;
+            var site = PlcRomItem.locate(hw.get(mainRomSlot()), image, source, pc);
+            if (site != null) programStop = new ProgramStop(bootFault, image, pc, site);
+        }
+
         void trip(String reason) {
+            programStop = null;
+            if (PlcRequests.UNCONFIRMED.equals(reason) || requests.hasTransactions()) reviewRequired = true;
             bootFault = reason;
             running = false;
             safeStop();
@@ -1439,6 +1493,7 @@ public class PlcBlock extends Block implements EntityBlock {
                 missing = List.copyOf(frame.missing());
                 if (!frame.success()) {
                     trip(frame.fault().code().name() + " PC=0x" + Integer.toHexString(frame.fault().pc()));
+                    locateStop(active.identity(), active.machine().faultSourcePc());
                 } else {
                     var unavailable = new java.util.LinkedHashSet<>(frame.missing());
                     frame.outputs().forEach((key, value) -> {
@@ -1667,8 +1722,26 @@ public class PlcBlock extends Block implements EntityBlock {
 
         // ---------------- 界面 ----------------
 
+        private static void addPosition(net.minecraft.nbt.ListTag diagnostics, ProgramSourceMap.Site site,
+                                        String message, boolean runtime) {
+            var entry = new CompoundTag();
+            entry.putString("project", site.project());
+            entry.putString("source", site.source());
+            entry.putString("digest", site.fileDigest());
+            entry.putInt("line", site.line());
+            entry.putInt("column", site.column());
+            entry.putInt("end_column", site.endColumn());
+            entry.putString("msg", message);
+            entry.putBoolean("runtime", runtime);
+            diagnostics.add(entry);
+        }
+
         @Override
         public void writeGui(GuiWriter out) {
+            writeGui(out, 0);
+        }
+
+        public void writeGui(GuiWriter out, int orderLookup) {
             String preview = source.length() > INLINE_PREVIEW_MAX ? source.substring(0, INLINE_PREVIEW_MAX) : source;
             out.editor(0, preview, true, Component.translatable("mi.plc.hint"));
             if (level instanceof ServerLevel sl) refreshDevices(sl, sl.getGameTime());
@@ -1683,8 +1756,9 @@ public class PlcBlock extends Block implements EntityBlock {
             meta.putBoolean("binary_only", imageBytes > 0 && source.isEmpty());
             meta.putInt("rom_cap", romCapacity());
             meta.putString("cpu", model() == null ? "" : model().id);
-            meta.putString("fault", bootFault);
+            meta.putString("fault", bootFault());
             meta.putString("build_error", buildError);
+            if (runtime != null) meta.putInt("program_text", runtime.machine().layout().programBytes());
             meta.putInt("stack_peak", runtime == null ? 0 : runtime.machine().stackPeak());
             meta.putInt("ram_used", ramUsed());
             meta.putInt("ram_cap", ramCapacity());
@@ -1695,7 +1769,17 @@ public class PlcBlock extends Block implements EntityBlock {
                 var spec = PlcHardware.romOf(chip);
                 meta.putInt("bios_cap", spec == null ? 0 : spec.capacity());
                 meta.putInt("bios_used", PlcRomItem.storedCost(chip));
-                if (startup != null) meta.putLong("bios_cycles", startup.cycles());
+                if (startup != null) {
+                    meta.putLong("bios_cycles", startup.cycles());
+                    meta.putInt("bios_text", startup.programBytes());
+                    meta.putInt("bios_stack_peak", startup.stackPeak());
+                }
+                var biosErrors = new net.minecraft.nbt.ListTag();
+                if (biosDraftIssue != null)
+                    addPosition(biosErrors, biosDraftIssue.site(), biosDraftIssue.reason(), biosDraftIssue.runtime());
+                if (biosBootIssue != null && biosBootIssue.reason().equals(bootFault))
+                    addPosition(biosErrors, biosBootIssue.site(), bootFault, true);
+                if (!biosErrors.isEmpty()) meta.put("bios_errors", biosErrors);
             }
             meta.putBoolean("rescue", recoveryRom);
             meta.putInt("nvram_cap", nvramCapacity());
@@ -1726,12 +1810,9 @@ public class PlcBlock extends Block implements EntityBlock {
             paramOverrides.forEach(pTag::putDouble);
             meta.put("params", pTag);
             net.minecraft.nbt.ListTag errList = new net.minecraft.nbt.ListTag();
-            if (errorLine > 0) {
-                var error = new CompoundTag();
-                error.putInt("line", errorLine);
-                error.putString("msg", buildError);
-                errList.add(error);
-            }
+            if (buildSite != null) addPosition(errList, buildSite, buildError, false);
+            if (programStop != null && programStop.reason().equals(bootFault))
+                addPosition(errList, programStop.site(), bootFault, true);
             meta.put("errors", errList);
             out.meta("plc_meta", meta);
             String fault = fault();
@@ -1755,7 +1836,8 @@ public class PlcBlock extends Block implements EntityBlock {
             out.value(Component.translatable("mi.plc.scan"), scanTicks() + " tick");
             out.value(Component.translatable("mi.gui.signal"), Integer.toString(signal));
             out.button(1, Component.translatable(running ? "mi.plc.stop" : "mi.plc.run"));
-            out.button(2, Component.translatable("mi.plc.reset"));
+            if (reviewRequired) out.button(10, Component.translatable("mi.plc.review_reset"));
+            else out.button(2, Component.translatable("mi.plc.reset"));
             out.button(8, Component.translatable("mi.plc.rom_to_card"));
             out.button(9, Component.translatable("mi.plc.card_to_rom"));
             if (!running) {
@@ -1782,7 +1864,7 @@ public class PlcBlock extends Block implements EntityBlock {
                 out.line(Component.translatable("mi.plc.pending_migration").withStyle(ChatFormatting.GOLD));
             }
             if (!buildError.isEmpty()) out.line(Component.literal(buildError).withStyle(ChatFormatting.RED));
-            if (!bootFault.isEmpty()) out.line(Component.literal(bootFault).withStyle(ChatFormatting.RED));
+            if (!bootFault().isEmpty()) out.line(Component.literal(bootFault()).withStyle(ChatFormatting.RED));
             if (!missing.isEmpty()) out.line(Component.translatable("mi.basic_controller.missing", String.join(", ", missing)).withStyle(ChatFormatting.GOLD));
             for (Map.Entry<String, Double> e : forced().entrySet()) {
                 out.value(Component.literal(e.getKey()), Component.translatable("mi.plc.forced_value", number(e.getValue()))
@@ -1797,7 +1879,7 @@ public class PlcBlock extends Block implements EntityBlock {
             }
             out.editor(6, "", false, Component.translatable("mi.plc.force_hint"));
             if (!forced().isEmpty()) out.button(7, Component.translatable("mi.plc.release_all"));
-            if (central()) writeOrders(out);
+            if (central()) writeOrders(out, orderLookup);
             out.diagram(PlcDiagram.build(program(), variables()));
         }
 
@@ -1839,18 +1921,33 @@ public class PlcBlock extends Block implements EntityBlock {
             return f.equals("BUSY") || f.equals("OK") || f.equals("ERR") || f.equals("DONE") || f.equals("Q");
         }
 
-        private void writeOrders(GuiWriter out) {
+        private void writeOrders(GuiWriter out, int lookup) {
             List<OrderBook.Order> open = orders.open();
             out.value(Component.translatable("mi.factory.orders"), Integer.toString(open.size()));
             long now = level == null ? 0 : level.getGameTime();
-            int n = 0;
-            for (OrderBook.Order o : open) {
-                if (n++ >= 6) break;
-                String due = o.deadline == 0 ? "" : " · " + Math.max(0, (o.deadline - now) / 1200) + " min";
-                out.line(Component.literal("#" + o.id + " ").append(OrderBook.item(o).getDescription())
-                        .append(" " + o.delivered + "/" + o.quantity + " P" + o.priority + due));
+            if (lookup == 0) {
+                int n = 0;
+                for (OrderBook.Order o : open) {
+                    if (n++ >= 6) break;
+                    String due = o.deadline == 0 ? "" : " · " + Math.max(0, (o.deadline - now) / 1200) + " min";
+                    out.line(Component.literal("#" + o.id + " ").append(OrderBook.item(o).getDescription())
+                            .append(" " + o.delivered + "/" + o.quantity + " P" + o.priority + due));
+                }
+                if (!orderError.isEmpty()) out.line(io.github.muxue1230.mi.core.gui.MiText.of(orderError).withStyle(ChatFormatting.RED));
+            } else {
+                var order = orders.byId(lookup);
+                if (order == null) {
+                    out.line(Component.translatable(lookup < 0 ? "mi.factory.lookup_hint" : "mi.error.no_order")
+                            .withStyle(ChatFormatting.RED));
+                } else {
+                    out.line(Component.literal("#" + order.id + " ").append(OrderBook.item(order).getDescription()));
+                    out.value(Component.translatable("mi.factory.delivered"), order.delivered + "/" + order.quantity);
+                    out.value(Component.translatable("mi.factory.remaining"), Integer.toString(order.remaining()));
+                    order.previousDelivered().ifPresent(before -> out.value(Component.translatable("mi.factory.last_delivery"),
+                            before + " → " + order.delivered));
+                }
+                out.line(Component.translatable("mi.factory.queue_hint").withStyle(ChatFormatting.GRAY));
             }
-            if (!orderError.isEmpty()) out.line(io.github.muxue1230.mi.core.gui.MiText.of(orderError).withStyle(ChatFormatting.RED));
             out.editor(3, "", false, Component.translatable("mi.factory.order_hint"));
             out.button(4, Component.translatable("mi.factory.purge"));
         }
@@ -1895,7 +1992,17 @@ public class PlcBlock extends Block implements EntityBlock {
         public boolean guiButton(ServerPlayer player, int id) {
             switch (id) {
                 case 1 -> setRunning(!running);
-                case 2 -> reloadRom();
+                case 2, 10 -> {
+                    // A stale "clear variables" packet must never acknowledge an unknown delivery.
+                    if (reviewRequired != (id == 10) || quarantined()) return false;
+                    if (reviewRequired) {
+                        requests.clear();
+                        reviewRequired = false;
+                        running = false;
+                    }
+                    reloadRom();
+                    setChanged();
+                }
                 case 5 -> {
                     if (!(level instanceof ServerLevel sl)) return false;
                     step(sl);
@@ -1994,19 +2101,25 @@ public class PlcBlock extends Block implements EntityBlock {
             }
             if (migrationStop) tag.putBoolean("migration_stop", true);
             if (!bootFault.isEmpty()) tag.putString("plc_fault", bootFault);
-            if (!powerFault && runtime != null && runtime.fault() == null && bootFault.isEmpty()) {
+            if (programStop != null && programStop.reason().equals(bootFault)) {
+                tag.putInt("plc_fault_site", programStop.pc());
+                tag.putString("plc_fault_image", programStop.image());
+            }
+            if (reviewRequired) tag.putBoolean("plc_review", true);
+            else if (!powerFault && runtime != null && runtime.fault() == null && bootFault.isEmpty()) {
                 if (startup != null) tag.putString("bios_digest", startup.identity());
                 BinaryTags.put(tag, "plc_boundary", runtime.machine().save(), 1 << 20);
                 if (videoRegisters != null) tag.putByteArray("video_regs", videoRegisters);
                 else if (display != null && display.active()) tag.putByteArray("video_regs", display.registers());
                 requests.save(tag);
-            }
+            } else if (requests.hasTransactions()) tag.putBoolean("plc_review", true);
             if (!forced().isEmpty()) {
                 var f = new CompoundTag();
                 forced().forEach(f::putDouble);
                 tag.put("forced", f);
             }
-            if (!orders.all().isEmpty()) tag.put("orders", orders.save());
+            // An empty queue can still have delayed senders referencing its former IDs.
+            if (central()) tag.put("orders", orders.save());
         }
 
         private record Settings(Map<String, String> labels, Map<String, Double> parameters) {
@@ -2115,6 +2228,11 @@ public class PlcBlock extends Block implements EntityBlock {
             // Loading a saved boundary is not a live hardware change. In particular, never write
             // the previous program's outputs to the bindings just read from the new save.
             runtime = null;
+            requests.clear();
+            biosDraftIssue = null;
+            buildError = "";
+            buildSite = null;
+            reviewRequired = tag.getBoolean("plc_review") || PlcRequests.UNCONFIRMED.equals(tag.getString("plc_fault"));
             devices = List.of();
             cachedVersion = -1;
             currentWatts = 0;
@@ -2178,13 +2296,17 @@ public class PlcBlock extends Block implements EntityBlock {
             reloadRom();
             if (tag.contains("plc_fault", Tag.TAG_STRING) && bootFault.isEmpty()) {
                 bootFault = tag.getString("plc_fault");
+                if (tag.contains("plc_fault_site", Tag.TAG_INT))
+                    locateStop(tag.getString("plc_fault_image"), tag.getInt("plc_fault_site"));
                 if (!bootFault.isEmpty()) running = false;
             }
             if (migrationStop) {
                 running = false;
                 signal = 0;
             }
-            if (runtime != null && !migrationStop) {
+            if (tag.contains("plc_requests") && (runtime == null || migrationStop || !bootFault.isEmpty()))
+                reviewRequired = true;
+            if (runtime != null && !migrationStop && !reviewRequired) {
                 try {
                     if (tag.contains("plc_boundary")) {
                         if (!tag.getString("bios_digest").equals(startup == null ? "" : startup.identity())) {
@@ -2195,7 +2317,7 @@ public class PlcBlock extends Block implements EntityBlock {
                         requests.restore(tag, runtime.machine());
                         byte[] regs = tag.getByteArray("video_regs");
                         if (regs.length == 3 && !debugOff) videoRegisters = regs;
-                    } else if (tag.contains("plc_requests")) throw new IllegalStateException("PLC_REQUEST_UNCONFIRMED");
+                    } else if (tag.contains("plc_requests")) throw new IllegalStateException(PlcRequests.UNCONFIRMED);
                     CompoundTag forces = tag.getCompound("forced");
                     for (String key : forces.getAllKeys()) {
                         if (forces.get(key) instanceof NumericTag n) runtime.force(key, n.getAsDouble());
@@ -2204,8 +2326,13 @@ public class PlcBlock extends Block implements EntityBlock {
                     running = false;
                     signal = 0;
                     bootFault = diagnostic(failure);
+                    reviewRequired = tag.contains("plc_requests") || PlcRequests.UNCONFIRMED.equals(bootFault);
                     requests.clear();
                 }
+            }
+            if (reviewRequired) {
+                running = false;
+                signal = 0;
             }
             orders.load(tag.getCompound("orders"));
         }

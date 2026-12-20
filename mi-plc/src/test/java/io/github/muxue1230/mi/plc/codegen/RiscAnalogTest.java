@@ -29,7 +29,9 @@ class RiscAnalogTest {
         final Processor cpu;
         final Map<String, Integer> entries;
 
-        Runner(Target target) {
+        Runner(Target target) { this(target, 0); }
+
+        Runner(Target target, int ticks) {
             risc = target.isa() == Target.Isa.RISC;
             var source = new StringBuilder(".global main\nmain:\n");
             for (Block block : Block.values()) {
@@ -39,7 +41,8 @@ class RiscAnalogTest {
             var modules = new ArrayList<ObjectFile>();
             modules.add(Assembler.assemble(target, "call", source.toString()));
             if (risc) {
-                var fb = RiscAnalog.build(target, EnumSet.allOf(Block.class));
+                var fb = ticks == 0 ? RiscAnalog.build(target, EnumSet.allOf(Block.class))
+                        : RiscAnalog.build(target, EnumSet.allOf(Block.class), ticks);
                 modules.add(fb.object());
                 assertEquals(target.fpu(), fb.required().isEmpty());
                 if (!fb.required().isEmpty()) modules.add(SoftFloat.object(target, fb.required()));
@@ -116,6 +119,57 @@ class RiscAnalogTest {
                 for (var runner : targets) assertArrayEquals(result, runner.apply(block, state, dt, false),
                         block + " " + runner.cpu.boot().target() + " at " + i);
                 state = result;
+            }
+        }
+    }
+
+    @Test
+    void everyCompiledScanIntervalMatchesTheDynamicClockBitForBit() {
+        var reference = new Runner(C2);
+        for (int ticks = 1; ticks <= 20; ticks++) {
+            int dt = ticks * 50;
+            for (var target : List.of(R1, R2, R3)) {
+                var fixed = new Runner(target, ticks);
+                for (var block : List.of(Block.PID, Block.AVG, Block.RAMP)) {
+                    int[] state = new int[16];
+                    state[0] = 1;
+                    state[2] = f(7.125f);
+                    state[3] = f(3.375f);
+                    if (block == Block.PID) {
+                        state[4] = f(-100);
+                        state[5] = f(100);
+                        state[6] = f(.75f);
+                        state[7] = f(.125f);
+                        state[8] = f(.01f);
+                    }
+                    for (int i = 0; i < 2; i++) {
+                        var result = reference.apply(block, state, dt, false);
+                        assertArrayEquals(result, fixed.apply(block, state, dt, false),
+                                block + " " + target + " dt=" + dt + " round=" + i);
+                        state = result;
+                        state[2] = f(1.25f);
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    void stationaryPidStillChecksTheDerivativeGainAndPreservesSignedZero() {
+        var reference = new Runner(C2);
+        for (var target : List.of(R1, R2, R3)) {
+            var runner = new Runner(target, 4);
+            var start = runner.bios.save();
+            for (float error : new float[]{0f, -0f, 3.5f, -3.5f}) {
+                for (float gain : new float[]{0f, -0f, Float.MAX_VALUE, -1f, Float.NaN, Float.NEGATIVE_INFINITY}) {
+                    runner.bios.restore(start);
+                    int[] state = {1, 0, f(0), f(error), f(-10), f(10), f(1), f(-0f),
+                            f(gain), 0, 0, f(-0f), f(error), 1, 0};
+                    boolean bad = !Float.isFinite(gain);
+                    int[] expected = bad ? state : reference.apply(Block.PID, state, 200, false);
+                    assertArrayEquals(expected, runner.apply(Block.PID, state, 200, bad),
+                            target + " error=" + error + " gain=" + gain);
+                }
             }
         }
     }

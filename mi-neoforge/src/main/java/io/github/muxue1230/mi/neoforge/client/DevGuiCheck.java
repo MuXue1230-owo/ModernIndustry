@@ -68,7 +68,7 @@ public final class DevGuiCheck {
             dir.mkdirs();
             img.writeToFile(new File(dir, "mi_" + name + ".png"));
         } catch (Exception ex) {
-            MiConstants.class.getName();
+            throw new IllegalStateException("Failed to capture " + name, ex);
         }
     }
 
@@ -457,7 +457,13 @@ public final class DevGuiCheck {
                     var dir = java.nio.file.Files.createTempDirectory("mi-gui-");
                     var file = dir.resolve("plant.h");
                     try {
-                        java.nio.file.Files.writeString(file, "#define HIGH 20.f\n");
+                        java.nio.file.Files.writeString(file, """
+                                #define HIGH 20.f
+
+                                static int ratio(int volume, int seconds) {
+                                    return volume / seconds;
+                                }
+                                """);
                         mc.screen.onFilesDrop(java.util.List.of(file));
                     } finally {
                         java.nio.file.Files.deleteIfExists(file);
@@ -494,7 +500,80 @@ public final class DevGuiCheck {
                         + " shared=" + project.source().contains("mi:control/hysteresis.h")
                         + " program=" + project.source().contains("mi_hysteresis(") + " error=" + plc.buildError());
             });
-            case 416 -> mc.stop();
+            case 416, 496 -> {
+                String source = tick == 416 ? """
+                        #!MI-PLC 2
+                        #@language c
+                        #include "plant.h"
+
+                        int seconds, flow;
+                        void scan(void) {
+                            flow = ratio(120, seconds);
+                        }
+                        """ : """
+                        #!MI-PLC 2
+                        #@language c
+                        #@name Tank flow test
+
+                        int inlet;
+                        int outlet;
+                        int seconds;
+                        int flow;
+                        int peak;
+                        int samples;
+
+                        static int tank_delta(int before, int after) {
+                            if (after < before) {
+                                return 0;
+                            }
+                            return after - before;
+                        }
+
+                        void scan(void) {
+                            // Simulate a tank filling from 30 to 150 litres.
+                            inlet = 30;
+                            outlet = 150;
+                            int volume = tank_delta(inlet, outlet);
+                            if (volume == 0) {
+                                flow = 0;
+                                return;
+                            }
+
+                            // The timer still reads zero on the first scan. Check its value before calculating litres per second.
+                            flow = volume / seconds;
+                            if (flow > peak) {
+                                peak = flow;
+                            }
+                            samples = samples + 1;
+                        }
+                        """;
+                for (var child : mc.screen.children()) {
+                    if (child instanceof net.minecraft.client.gui.components.MultiLineEditBox edit) edit.setValue(source);
+                }
+            }
+            case 420, 500 -> press(mc, Component.translatable("mi.plc.editor.build").getString());
+            case 440, 520 -> server((level, sp) -> {
+                var plc = (io.github.muxue1230.mi.machines.control.plc.PlcBlock.PlcBlockEntity) level.getBlockEntity(base);
+                plc.setRunning(false);
+                plc.step(level);
+                var gui = new io.github.muxue1230.mi.core.gui.GuiWriter(level.registryAccess());
+                plc.writeGui(gui);
+                System.out.println("[mi-guicheck] position=" + gui.build().getCompound("plc_meta").get("errors")
+                        + " build=" + plc.buildError() + " fault=" + plc.bootFault());
+            });
+            case 471, 551 -> mc.screen.keyPressed(org.lwjgl.glfw.GLFW.GLFW_KEY_F8, 0, 0);
+            case 484 -> shot("editor_fault_header");
+            case 490 -> press(mc, Component.translatable("mi.plc.editor.tab_code").getString());
+            case 565 -> shot("editor_fault_main");
+            case 570 -> {
+                for (var child : mc.screen.children()) {
+                    if (child instanceof net.minecraft.client.gui.components.MultiLineEditBox edit)
+                        edit.setValue(edit.getValue().replace("volume / seconds", "volume / 10"));
+                }
+                mc.screen.keyPressed(org.lwjgl.glfw.GLFW.GLFW_KEY_F8, 0, 0);
+            }
+            case 578 -> shot("editor_fault_changed");
+            case 584 -> mc.stop();
             default -> {}
         }
     }
@@ -537,16 +616,52 @@ public final class DevGuiCheck {
                 });
             }
             case 158 -> press(mc, Component.translatable("mi.plc.editor.export").getString());
+            case 177 -> press(mc, "C");
             case 182 -> {
+                for (var child : mc.screen.children()) {
+                    if (child instanceof net.minecraft.client.gui.components.MultiLineEditBox edit) edit.setValue("""
+                            #!MI-PLC 2
+                            #@target bios
+                            #@language c
+                            #include <miplcstd.h>
+
+                            int modules;
+                            int bytes_per_module;
+
+                            void scan(void) {
+                                // Count the two physical expansion slots.
+                                int cards = mi_bios_info(MI_HW_EXPANSION_MASK);
+                                if (cards & 1) modules = modules + 1;
+                                if (cards & 2) modules = modules + 1;
+                                int bytes = mi_bios_info(MI_HW_INSTALLED_RAM);
+                                bytes_per_module = bytes / modules;
+                            }
+                            """);
+                }
+            }
+            case 186 -> press(mc, Component.translatable("mi.plc.bios.build").getString());
+            case 212 -> mc.screen.keyPressed(org.lwjgl.glfw.GLFW.GLFW_KEY_F8, 0, 0);
+            case 226 -> {
+                shot("bios_fault");
+                server((level, sp) -> {
+                    var host = (io.github.muxue1230.mi.machines.control.plc.PlcBlock.PlcBlockEntity) level.getBlockEntity(base);
+                    var writer = new io.github.muxue1230.mi.core.gui.GuiWriter(level.registryAccess());
+                    host.writeGui(writer);
+                    var data = writer.build().getCompound("plc_meta");
+                    System.out.println("[mi-guicheck] BIOS unchanged=" + java.util.Arrays.equals(editorImage, host.installedBios())
+                            + " position=" + data.get("bios_errors") + " text=" + data.getInt("bios_text"));
+                });
+            }
+            case 242 -> {
                 if (editorImage == null || mc.screen == null) break;
                 String id = io.github.muxue1230.mi.plc.runtime.Binary.digest(editorImage).substring(0, 16);
                 mc.screen.onFilesDrop(java.util.List.of(mc.gameDirectory.toPath().resolve("mi-plc/bios-" + id + ".mirm")));
             }
-            case 191 -> shot("bios_confirm");
-            case 196 -> press(mc, Component.translatable("mi.plc.editor.burn_image").getString());
-            case 215 -> shot("bios_binary");
-            case 223 -> press(mc, Component.translatable("gui.back").getString());
-            case 231 -> {
+            case 251 -> shot("bios_confirm");
+            case 256 -> press(mc, Component.translatable("mi.plc.editor.burn_image").getString());
+            case 275 -> shot("bios_binary");
+            case 283 -> press(mc, Component.translatable("gui.back").getString());
+            case 291 -> {
                 if (mc.screen != null) mc.screen.onClose();
                 mc.options.hideGui = true;
                 server((level, sp) -> {
@@ -556,15 +671,15 @@ public final class DevGuiCheck {
                     host.setRunning(true);
                 });
             }
-            case 245 -> shot("bios_scroll_start");
-            case 281 -> shot("bios_scroll_end");
-            case 286 -> server((level, sp) -> {
+            case 305 -> shot("bios_scroll_start");
+            case 341 -> shot("bios_scroll_end");
+            case 346 -> server((level, sp) -> {
                 var host = (io.github.muxue1230.mi.machines.control.plc.PlcBlock.PlcBlockEntity) level.getBlockEntity(base);
                 System.out.println("[mi-guicheck] diagnostic scans=" + host.scans() + " fault=" + host.bootFault());
                 host.removeItem(host.biosSlot(), 1);
             });
-            case 306 -> shot("bios_recovery");
-            case 310 -> {
+            case 366 -> shot("bios_recovery");
+            case 370 -> {
                 mc.options.hideGui = false;
                 mc.stop();
             }
@@ -1213,6 +1328,13 @@ public final class DevGuiCheck {
     /** 环境变量 MI_GUICHECK_CREATE=1 时：快速游戏找不到 mi_guicheck 存档，就用创建世界界面建一个超平坦创造模式世界。 */
     private static void autoCreateWorld(Minecraft mc) {
         if (System.getenv("MI_GUICHECK_CREATE") == null || mc.getOverlay() != null) return;
+        // In a fresh test directory this screen precedes Quick Play. Use its normal Continue action
+        // so the next launch can reopen the same test world without waiting for a click.
+        if ("plc_editor".equals(System.getenv("MI_GUICHECK_SCENE"))
+                && mc.screen instanceof net.minecraft.client.gui.screens.AccessibilityOnboardingScreen welcome) {
+            welcome.onClose();
+            return;
+        }
         if (mc.screen instanceof net.minecraft.client.gui.screens.worldselection.CreateWorldScreen cws) {
             if (++createWait < 20) return;
             createWait = -100000;
