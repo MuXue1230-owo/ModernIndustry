@@ -1,2 +1,2 @@
-Industry the real way: multiblock plants, metallurgy from ore to alloy, AC/DC power grids with synchronization, chemistry, electronics and PLC automation.
-真实工艺的基础工业模组：多方块设施、从矿石到合金的冶金、交直流电网与同期并网、化工、电子和 PLC 自动化。
+A Minecraft industry mod with multiblock factories, metallurgy and AC/DC power grids. Turn ore into steel, reuse furnace gas and program controllers to keep the line running.
+从手摇破碎台起步，搭建多方块钢厂与石化产线，回收高炉煤气，给发电机并网，再用可编程控制器协调生产。

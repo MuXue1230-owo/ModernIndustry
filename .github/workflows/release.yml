@@ -1,61 +1,214 @@
 name: Release
+run-name: Release v${{ inputs.version }} from main
 
-# 推送 v<版本> 标签时构建模组 jar，建 GitHub Release（说明取 CHANGELOG.md 里对应版本那一节），附上 jar。
-# Modrinth 上传另做，用这里 Release 的 jar 地址，保证两边是同一个文件。
+# The workflow and build source must come from the same tested main commit.
+# Create the lightweight tag only after verifying the build provenance.
 on:
-  push:
-    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version from gradle.properties, without the v prefix
+        required: true
+        type: string
 
-permissions:
-  contents: write
+permissions: {}
+
+concurrency:
+  group: modern-industry-release
+  cancel-in-progress: false
 
 env:
-  GRADLE_OPTS: -Dorg.gradle.daemon=false
+  VERSION: ${{ inputs.version }}
+  TAG: v${{ inputs.version }}
+  MOD: modern-industry-neoforge-${{ inputs.version }}.jar
 
 jobs:
-  release:
+  build:
+    if: github.repository == 'MuXue1230-owo/ModernIndustry' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      artifact: ${{ steps.upload.outputs.artifact-id }}
+      manifest: ${{ steps.pack.outputs.manifest }}
     steps:
-      # 本仓库是 SHA-256 对象格式，actions/checkout 只建 SHA-1 仓库、取不到提交，所以手动浅取。
-      - name: Checkout (SHA-256)
+      - name: Check the source, release version and successful main CI
         env:
-          TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
         run: |
+          set -euo pipefail
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          test "$GITHUB_WORKFLOW_SHA" = "$GITHUB_SHA"
+          # A public SHA-256 repository. No credential is left in the build checkout.
           git init -q --object-format=sha256 .
-          git config --local http.https://github.com/.extraheader "AUTHORIZATION: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)"
-          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
-          for i in 1 2 3; do git fetch -q --depth=1 origin "$GITHUB_SHA" && break; sleep $((i * 5)); done
-          git checkout -q --detach FETCH_HEAD
-          git log -1 --format='%H %s'
-      - name: Check tag matches mod_version
-        run: |
-          VERSION=$(grep '^mod_version=' gradle.properties | cut -d= -f2)
-          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
-          if [[ "${GITHUB_REF#refs/tags/v}" != "$VERSION" ]]; then
-            echo "::error::标签 ${GITHUB_REF#refs/tags/} 与 mod_version=$VERSION 不一致"; exit 1
-          fi
-      - uses: actions/setup-java@v5
+          git remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git"
+          git fetch -q --depth=1 origin refs/heads/main
+          test "$(git rev-parse FETCH_HEAD)" = "$GITHUB_SHA"
+          git checkout -q --detach "$GITHUB_SHA"
+          test "$(sed -n 's/^mod_version=//p' gradle.properties)" = "$VERSION"
+          gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?branch=main&event=push&per_page=20" |
+            jq -e --arg sha "$GITHUB_SHA" '[.workflow_runs[] | select(.head_sha == $sha)][0].conclusion == "success"'
+          gh release list --repo "$GITHUB_REPOSITORY" --limit 100 --json tagName |
+            jq -e --arg tag "$TAG" 'all(.[]; .tagName != $tag)'
+
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
         with:
           distribution: temurin
           java-version: '21'
-      - uses: gradle/actions/setup-gradle@v5
-      - run: chmod +x gradlew
-      - name: Build mod jar
-        run: ./gradlew :mi-neoforge:jar --no-daemon --console=plain
-      - name: Release notes from CHANGELOG.md
+      - uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c # v5
+        with:
+          cache-read-only: true
+      - name: Build the mod and the standalone PLC tool together
+        run: ./gradlew :mi-neoforge:jar :mi-plc:cliJar --no-daemon --console=plain
+
+      - name: Prepare the exact files to distribute
+        id: pack
+        shell: bash
         run: |
+          set -euo pipefail
+          mkdir dist
+          cp "mi-neoforge/build/libs/$MOD" mi-plc/build/libs/mi-plc-cli.jar dist/
           awk -v v="$VERSION" '
-            /^## / { if (on) exit; if (index($0, "## " v) == 1) { on = 1; next } }
+            /^## / { if (on) exit; if ($2 == v || index($2, v "（") == 1) { on = 1; next } }
             on { print }
-          ' CHANGELOG.md > notes.md
-          test -s notes.md || { echo "::error::CHANGELOG.md 里没有 $VERSION 这一节"; exit 1; }
-          wc -c notes.md
-      - name: Create GitHub Release
+          ' CHANGELOG.md > dist/notes.md
+          grep -q '[^[:space:]]' dist/notes.md
+          cd dist
+          for jar in "$MOD" mi-plc-cli.jar; do unzip -tq "$jar"; done
+          unzip -p "$MOD" META-INF/neoforge.mods.toml | grep -F "version=\"$VERSION\""
+          {
+            echo "# repository=$GITHUB_REPOSITORY"
+            echo "# commit=$GITHUB_SHA"
+            echo "# tag=$TAG"
+            echo "# workflow=$GITHUB_WORKFLOW_REF"
+            echo "# run=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT"
+            sha256sum "$MOD" mi-plc-cli.jar
+          } > SHA256SUMS
+          sha256sum --strict -c SHA256SUMS
+          echo "manifest=$(sha256sum SHA256SUMS | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+          printf '\n[Build provenance](%s/%s/actions/runs/%s) · [Source commit](%s/%s/commit/%s)\n' \
+            "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" \
+            "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_SHA" >> notes.md
+
+      - name: Transfer the build by immutable artifact ID
+        id: upload
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-${{ github.run_id }}-${{ github.run_attempt }}
+          path: dist/
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+
+  attest:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.build.outputs.artifact }}
+          merge-multiple: true
+          path: dist
+      - name: Check the transferred files
+        working-directory: dist
+        env:
+          MANIFEST: ${{ needs.build.outputs.manifest }}
+        run: |
+          echo "$MANIFEST  SHA256SUMS" | sha256sum --strict -c -
+          sha256sum --strict -c SHA256SUMS
+      - name: Attest both JARs and their tag-to-commit manifest
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4
+        with:
+          create-storage-record: false
+          subject-path: |
+            dist/${{ env.MOD }}
+            dist/mi-plc-cli.jar
+            dist/SHA256SUMS
+
+  publish:
+    needs: [build, attest]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      attestations: read
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.build.outputs.artifact }}
+          merge-multiple: true
+          path: dist
+      - name: Verify provenance before creating the release tag
+        working-directory: dist
         env:
           GH_TOKEN: ${{ github.token }}
+          MANIFEST: ${{ needs.build.outputs.manifest }}
+        shell: bash
         run: |
-          JAR="mi-neoforge/build/libs/modern-industry-neoforge-$VERSION.jar"
-          ls -l "$JAR"; sha256sum "$JAR"
-          gh release create "${GITHUB_REF#refs/tags/}" "$JAR" --repo "$GITHUB_REPOSITORY" \
-            --title "现代工业 $VERSION" --notes-file notes.md --verify-tag
+          set -euo pipefail
+          echo "$MANIFEST  SHA256SUMS" | sha256sum --strict -c -
+          sha256sum --strict -c SHA256SUMS
+          grep -Fx "# commit=$GITHUB_SHA" SHA256SUMS
+          grep -Fx "# tag=$TAG" SHA256SUMS
+          for file in "$MOD" mi-plc-cli.jar SHA256SUMS; do
+            # The public attestation index may take a moment to catch up.
+            for delay in 3 6 12 24 48 0; do
+              if gh attestation verify "$file" --repo "$GITHUB_REPOSITORY" \
+                --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/release.yml" \
+                --source-ref refs/heads/main --source-digest "$GITHUB_SHA" \
+                --signer-digest "$GITHUB_SHA" --deny-self-hosted-runners; then
+                break
+              fi
+              if (( delay == 0 )); then exit 1; fi
+              sleep "$delay"
+            done
+          done
+
+      - name: Check the tag and compare every draft download before publishing
+        working-directory: dist
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          repo="$GITHUB_REPOSITORY"
+          ensure_main() {
+            test "$(gh api "repos/$repo/commits/main" --jq .sha)" = "$GITHUB_SHA"
+          }
+          ensure_tag() {
+            test "$(gh api "repos/$repo/git/ref/tags/$TAG" --jq '.object.sha')" = "$GITHUB_SHA"
+          }
+          ensure_main
+          gh release list --repo "$repo" --limit 100 --json tagName |
+            jq -e --arg tag "$TAG" 'all(.[]; .tagName != $tag)'
+          refs=$(gh api "repos/$repo/git/matching-refs/tags/$TAG")
+          if ! jq -e --arg ref "refs/tags/$TAG" 'any(.[]; .ref == $ref)' <<< "$refs" >/dev/null; then
+            gh api --method POST "repos/$repo/git/refs" -f ref="refs/tags/$TAG" -f sha="$GITHUB_SHA"
+          fi
+          ensure_tag
+          files=("$MOD" mi-plc-cli.jar SHA256SUMS)
+          gh release create "$TAG" "${files[@]}" --repo "$repo" --verify-tag --draft \
+            --target "$GITHUB_SHA" --title "现代工业 $VERSION" --notes-file notes.md
+          # Work by draft ID. Neither an old release nor another tag can be edited here.
+          draft=$(gh api "repos/$repo/releases?per_page=100" |
+            jq -ce --arg tag "$TAG" '[.[] | select(.tag_name == $tag and .draft)] |
+              select(length == 1) | .[0] | select((.assets | length) == 3)')
+          id=$(jq -er '.id' <<< "$draft")
+          mkdir check
+          for file in "${files[@]}"; do
+            asset=$(jq -er --arg name "$file" '.assets[] | select(.name == $name and .state == "uploaded") | .id' <<< "$draft")
+            gh api "repos/$repo/releases/assets/$asset" -H 'Accept: application/octet-stream' > "check/$file"
+            cmp "$file" "check/$file"
+          done
+          ensure_main
+          ensure_tag
+          gh api --method PATCH "repos/$repo/releases/$id" -F draft=false -f make_latest=true \
+            --jq '.html_url' | tee -a "$GITHUB_STEP_SUMMARY"

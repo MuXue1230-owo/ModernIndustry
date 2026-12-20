@@ -111,6 +111,18 @@ java -jar build/libs/mi-plc-cli.jar world-check "../saves/Factory"
 java -jar build/libs/mi-plc-cli.jar migrate "../saves/Factory" -o "../saves/Factory-v2"
 ```
 
+在部分 Windows 环境里，Java 启动器可能把参数中的中文路径变成 `?`，并提示 `Illegal char`。不必改名或移动原存档。先确保有独立的完整备份，把工具放在全英文路径下。以下 PowerShell 示例进入**可供迁移的副本**，用 `.` 代表当前目录，输出到同级的新目录。请按实际位置修改前两行。
+
+```powershell
+$tool = (Resolve-Path -LiteralPath '.\build\libs\mi-plc-cli.jar').Path
+Set-Location -LiteralPath '..\saves\原厂 副本'
+java -jar $tool world-check .
+# 核对预检报告，再运行下一条
+java -jar $tool migrate . -o ../Factory-050
+```
+
+如果预检没有找到 `level.dat`，先确认进入的是世界根目录。为避免混淆，请保留原存档与未修改的备份，在迁移完成后只打开新副本。
+
 - 预检会列出机箱坐标、缺件、暂存程序和不能自动处理的 ROM。单独存放的旧程序片默认保留。确认它们都用同一型号时，才给两条命令加上例如 `--cpu risc_2`。机箱始终按实际 CPU 编译。数据包库可用 `--lib mi:math=math.mipl` 提供。
 - 在新世界的 `.mi-upgrade/run-1/report.tsv` 里查找 `REVIEW`。同目录的 `original-*.nbt` 保留对应原件。程序冲突、缺库或容量不足时先解决问题，再手动烧录。
 - 转换过的机箱停机等待检查。核对标签、单位、安全输出、库存预留和订单，再分区开机。旧任务从头开始。基础控制器需在规则编辑器重新编译。

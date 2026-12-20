@@ -1,36 +1,32 @@
-# Modrinth 发布材料 · 现代工业 0.4.0
+# Modern Industry 0.5.0 · Modrinth
 
-| 文件 | 用途 |
-|---|---|
-| `icon.png` | 项目图标（512×512） |
-| `banner.png` | 横幅（2048×512）：正文开头已引用；也可以设成画廊的 Featured 图 |
-| `summary.txt` | 简介（Summary，Modrinth 限 256 字符；英文版和中文版各一行，填一个） |
-| `description.en.md` | 正文（Description），英文；建议用这个 |
-| `description.zh.md` | 正文中文版；想中英双语就把它接在英文版后面 |
-| `version-changelog.md` | 版本页的 Changelog |
-| `gallery/` | 画廊截图，标题和说明见下表 |
-| jar | GitHub Release v0.4.0 的 `modern-industry-neoforge-0.4.0.jar` |
+[现有项目](https://modrinth.com/mod/modernindustry) 的 ID 为 `fB8IEdjj`。沿用原项目、版本历史和审核状态。
 
-## 项目设置
+- 版本为 `0.5.0`，频道为 Release。上传 [GitHub Release](https://github.com/MuXue1230-owo/ModernIndustry/releases/tag/v0.5.0) 中的 `modern-industry-neoforge-0.5.0.jar`。核对文件校验和，游戏端只装模组 JAR。
+- 游戏版本为 Minecraft Java 1.21.1，加载器为 NeoForge 21.1.268+，Java 21。客户端和服务端都需要安装。许可证沿用 LGPL-3.0-only。
+- [简介](summary.txt) 分中英两行，项目页按同一栏目并列展示[英文正文](description.en.md)和[中文正文](description.zh.md)，截图和链接各保留一份。升级、迁移、当版变化和已知限制放在[版本更新记录](version-changelog.md)及 GitHub 发行说明。
+- 项目链接包括[源码](https://github.com/MuXue1230-owo/ModernIndustry)、[问题反馈](https://github.com/MuXue1230-owo/ModernIndustry/issues)与[玩家手册](https://github.com/MuXue1230-owo/ModernIndustry/blob/main/docs/manual.en.md)。
+- 保留代码、资产和文本的 AI 内容披露。游戏内的控制器不依赖生成式 AI。图库使用游戏原始截图。
 
-- **名称**：Modern Industry（现代工业）
-- **URL slug**：`modern-industry`（被占用时用 `modernindustry`）
-- **项目类型**：Mod
-- **分类（Categories）**：Technology、Transportation、Storage、Management、World Generation（不勾 Library、Utility）
-- **Featured tags**：Technology、World Generation、Management
-- **环境**：Client 必需、Server 必需
-- **许可证**：LGPL-3.0-only（和 `gradle.properties` 的 `mod_license` 一致）
-- **链接**：Source `https://github.com/MuXue1230-owo/ModernIndustry`，Issues `https://github.com/MuXue1230-owo/ModernIndustry/issues`
+## 发布与校验
 
-## 版本设置
+在公开仓库的 `main` 提交通过 CI 后，从该分支运行 [Release 工作流](https://github.com/MuXue1230-owo/ModernIndustry/actions/workflows/release.yml)，版本填 `0.5.0`。工作流构建并验证模组、离线工具和清单，检查标签与提交一致，逐文件核对草稿下载后才公开。
 
-- **版本号**：`0.4.0`，名称 `0.4.0`，渠道 **Release**（想先小范围试玩可以选 Beta）
-- **加载器**：NeoForge
-- **游戏版本**：1.21.1
-- **依赖**（全部 Optional）：JEI、EMI、Jade、Patchouli、KubeJS、Create、Mekanism、Immersive Engineering、Applied Energistics 2、Refined Storage（注：Ponder 1.21.1 已随 Create 内置，Modrinth 上无 Create 团队官方独立 Ponder 项目，勿挂第三方 `the-ponderer`）
-- **文件**：`modern-industry-neoforge-0.4.0.jar`（主文件）
+依照[玩家验证步骤](../../README.md#下载与验证)检查发行版下载。Modrinth 只上传校验过的模组 JAR，使用版本更新记录作为该版的变更说明。上传后核对下载件与 GitHub 上的 JAR 一致。离线工具和清单留在 GitHub。
 
-## 画廊
+## 可选依赖
+
+MI 可独立运行。JEI、EMI、Jade、Patchouli、KubeJS、Create、Mekanism、Immersive Engineering、Applied Energistics 2 和 Refined Storage 均为可选。请按[兼容说明](../../docs/compat.md)核对版本，尤其是 Create 需要 6.0.11 及以上的 6.x 版本。Ponder 由本版本的 Create 内置，避免选择无关的同名项目。
+
+## 0.5.0 游戏截图
+
+| 文件 | 标题 | 图注 |
+|---|---|---|
+| [20_research_traces.png](gallery/20_research_traces.png) | Battery prototype | Compare probe traces before committing materials to a physical trial. |
+| [21_bios_display.png](gallery/21_bios_display.png) | BIOS on the factory floor | Boot output and scrolling text on a 640 × 360 display backed by shared SRAM. |
+| [22_plc_debugging.png](gallery/22_plc_debugging.png) | Debugging a C header | F8 locates the division that stopped the controller and preserves the faulting PC. |
+
+## 早期版本截图
 
 | 文件 | 标题 | 说明 |
 |---|---|---|

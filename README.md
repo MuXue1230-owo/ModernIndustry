@@ -2,9 +2,30 @@
 
 Minecraft 1.21.1 · NeoForge 21.1.268 · Java 21 · Mojmap + Parchment 2024.11.17 · ModDevGradle 2.0.149 · Gradle 9.2.1（Wrapper）
 
-当前版本 0.4.0（更新记录见 [CHANGELOG.md](CHANGELOG.md)）。从徒手开局（手摇破碎台、砖砌熔炉）到钢铁、发电、有色冶金、机加工与自动装配、石化塑料，外加基础控制、物流和矿床世界生成。
+当前版本 0.5.0（[更新记录](CHANGELOG.md)）。从手摇破碎台和砖砌熔炉起步，建造钢厂、发电站与石化产线，给矿场配上排水和自动检修，再用可编程控制器协调生产。
+
+**从 0.4.x 或更早版本升级**　先停服并完整备份。装有 PLC 或基础控制器的世界请先[离线预检并迁移到新目录](mi-plc/README.md#升级旧世界)。核对程序、接线和安全输出后再开机。回退时恢复旧模组和整个原存档。
 
 [玩家手册](docs/manual.md) · [English](docs/manual.en.md) · [设施与配方](docs/manual-reference.md) · [产线配比](docs/balance.md) · [PLC 编程与选型](docs/plc.md) · [VS Code 插件](https://marketplace.visualstudio.com/items?itemName=MuXue1230-owo.modernindustry-plc) · [模组兼容](docs/compat.md)
+
+## 下载与验证
+
+从 [GitHub Releases](https://github.com/MuXue1230-owo/ModernIndustry/releases) 下载。客户端和服务端的 `mods` 目录只放 `modern-industry-neoforge-0.5.0.jar`。`mi-plc-cli.jar` 是单独运行的[编译和存档迁移工具](mi-plc/README.md#升级旧世界)，请放在游戏目录外。
+
+从 0.5.0 起，GitHub Actions 为两个 JAR 和 `SHA256SUMS` 出具[构建来源证明](https://docs.github.com/en/actions/how-tos/secure-your-work/use-artifact-attestations/use-artifact-attestations)。清单记录版本标签、源码提交、构建链接和文件摘要。使用已登录的 [GitHub CLI](https://cli.github.com/manual/gh_attestation_verify)，在下载目录打开 PowerShell。以下命令同时核对仓库、发布工作流、主分支和标签指向的提交。
+
+```powershell
+$repo = 'MuXue1230-owo/ModernIndustry'
+$tag = 'v0.5.0'
+$sha = gh api "repos/$repo/git/ref/tags/$tag" --jq '.object.sha'
+if ($LASTEXITCODE -ne 0 -or $sha -notmatch '^[0-9a-f]{64}$') { throw 'Cannot resolve release tag' }
+$file = 'modern-industry-neoforge-0.5.0.jar'
+gh attestation verify $file --repo $repo --signer-workflow "$repo/.github/workflows/release.yml" `
+    --source-ref refs/heads/main --source-digest $sha --signer-digest $sha --deny-self-hosted-runners
+if ($LASTEXITCODE -ne 0) { throw 'Verification failed' }
+```
+
+校验离线工具或清单时，把 `$file` 换成对应文件名再验证。若验证失败，请先停止安装并核对下载来源、文件名和版本。标签用于定位源码，来源证明由 GitHub Actions 签发。
 
 ## 构建与运行
 
