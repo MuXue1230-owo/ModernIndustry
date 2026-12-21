@@ -703,7 +703,7 @@
   "mi.plc.room.auto_ready": "Program ready",
   "mi.plc.room.changed": "Reauthorize",
   "mi.plc.room.local_leave": "Unlinking keeps the program and revokes access.",
-  "mi.plc.room.permissions": "Choose manual control or allow the current program.",
+  "mi.plc.room.permissions": "Choose access level.",
   "mi.plc.room.workflow": "Stop, flash, check the bindings, then start.",
   "mi.plc.room.tip": "Hover for processor, power and temperature.",
   "mi.plc.room.result.review": "Check pending receipts",

@@ -354,7 +354,8 @@ public final class PlcRoomScreen extends Screen {
                 g.fill(x, y + top + ROW - 2, x + w * row.getInt("progress") / 100, y + top + ROW - 1, 0xFF80D4FF);
         }
         if (!rows.isEmpty()) details(g, rows.get(hover >= 0 ? hover : begin()));
-        if (!hub) text(g, tr(linked ? "local_leave" : "permissions").getString(), 0, h - 49, w, 0xFFD0D0D0);
+        if (!hub) text(g, tr(linked ? "local_leave" : "permissions").getString(), 0, h - 49,
+                linked ? w : w / 2 - 3, 0xFFD0D0D0);
         String footer = message.isEmpty() ? status(data.getString("reply")) : message;
         if (message.isEmpty() && data.getString("reply").equals("queued") && data.getInt("queue") == 0) {
             int written = 0, same = 0;
