@@ -16,7 +16,16 @@ public final class Spi {
     public static final int READY = 1, ERROR = 2;
     public static final int ADC_PWM = 0x1101, NETWORK = 0x2101, FAST_NETWORK = 0x2102;
 
+    /** Native word view for CPUs that cannot transfer a halfword with one instruction. */
+    public static final int WIDE = 0x100;
+
     private Spi() {}
+
+    public static boolean matches(PlcExpansionCard card) {
+        if (card.registers().isEmpty()) return false;
+        int id = card.registers().getFirst().resetValue();
+        return (id == ADC_PWM || id == NETWORK || id == FAST_NETWORK) && card.equals(card(card.id(), id));
+    }
 
     public static PlcExpansionCard card(String name, int id) {
         return new PlcExpansionCard(name, List.of(

@@ -266,7 +266,7 @@ public class PlcBlock extends Block implements EntityBlock {
         @Nullable PlcSpiRack onlineRack(ServerLevel level) {
             return spi != null && !isRemoved() && getLevel() == level && level.isLoaded(worldPosition)
                     && level.shouldTickBlocksAt(worldPosition) && level.getBlockEntity(worldPosition) == this
-                    && runtime != null && bootFault().isEmpty() && !isPowerStarvedNow() ? spi : null;
+                    && (runtime != null || booting()) && bootFault().isEmpty() && !isPowerStarvedNow() ? spi : null;
         }
 
         private int pin(Direction face) { return spi == null ? signal : spi.signal(face, signal); }
@@ -325,13 +325,52 @@ public class PlcBlock extends Block implements EntityBlock {
             }
         }
 
-        /** The B bank can hold the machine at POST without modifying the primary or recovery chip. */
+        public boolean booting() { return startup != null && startup.waiting(); }
+
+        /** The B bank can wait on a hardware clock or hold POST without changing either application chip. */
         private boolean handoff(@Nullable BoardBios.Result boot) {
             startup = boot;
-            if (boot == null || !boot.held()) return true;
+            if (boot == null) return true;
+            if (boot.waiting()) return false;
+            if (!boot.held()) return true;
             running = false;
+            if (spi != null) spi.reset();
             bootFault = "BIOS_HOLD " + boot.hold();
             return false;
+        }
+
+        private void activate(@Nullable PlcRuntime prepared) {
+            if (prepared != null && startup != null) startup.handoff(prepared.machine().bios());
+            runtime = prepared;
+        }
+
+        /** No worker or preview can clock a physical pin. All power rails sample before the first TX. */
+        void clockBios(ServerLevel level, long now) {
+            if (!booting() || !poweredLastTick || !bootFault().isEmpty() || quarantined()) return;
+            try {
+                if (spi == null) throw new IllegalStateException("BIOS_NO_CARD");
+                spi.capture(level);
+                spi.commit(startup.machine(), now);
+                var next = startup.resume(now);
+                if (next.waiting()) {
+                    startup = next;
+                    spi.tick(level, now, true);
+                    return;
+                }
+                display = null;
+                captured = null;
+                BoardBios.checkConsole(hardware(), next);
+                if (handoff(next)) loadPrimary(PlcRomItem.readImage(hw.get(mainRomSlot())));
+                spi.tick(level, now, running && runtime != null && bootFault.isEmpty());
+                setChanged();
+            } catch (RuntimeException failure) {
+                startup = null;
+                display = null;
+                captured = null;
+                safeStop();
+                failBoot(new IllegalArgumentException("BIOS_POST " + diagnostic(failure), failure));
+                setChanged();
+            }
         }
 
         public String installBios(String listing) {
@@ -553,7 +592,7 @@ public class PlcBlock extends Block implements EntityBlock {
         private void clockDisplay(boolean connected, List<Bios.Event> events) {
             captured = null;
             var active = runtime;
-            var bios = active == null ? null : active.machine().bios();
+            var bios = active != null ? active.machine().bios() : booting() ? startup.machine() : null;
             boolean message = false;
             if (display == null) {
                 if (!connected || model() == null || isPowerStarvedNow()) return;
@@ -569,8 +608,11 @@ public class PlcBlock extends Block implements EntityBlock {
                     lastUsed(), instructionLimit(), (int) Math.round(currentWatts), (int) Math.round(temperature * 10),
                     active == null ? 0 : active.ramUsed(), active == null ? 0 : active.machine().stackPeak());
             try {
-                if (message) display.present(bios, pins, startup.events());
-                if (!message || !events.isEmpty()) display.present(bios, pins, events);
+                if (booting()) display.present(bios, pins, bios.drainEvents());
+                else {
+                    if (message) display.present(bios, pins, startup.events());
+                    if (!message || !events.isEmpty()) display.present(bios, pins, events);
+                }
             } catch (RuntimeException failure) {
                 if (startup == null || startup.video() == null || videoRecovery) throw failure;
                 // A broken B-bank ISR must never take down the tick loop or be retried every tick.
@@ -722,7 +764,7 @@ public class PlcBlock extends Block implements EntityBlock {
         private void invalidateRuntime() {
             epoch++;
             bootGeneration++;
-            if (runtime != null) safeStop();
+            if (runtime != null || booting()) safeStop();
             display = null;
             captured = null;
             startup = null;
@@ -793,7 +835,9 @@ public class PlcBlock extends Block implements EntityBlock {
             return null;
         }
 
-        private void reloadRom() {
+        private void reloadRom() { reloadRom(null); }
+
+        private void reloadRom(@Nullable CompoundTag saved) {
             invalidateRuntime();
             if (central()) {
                 var rack = new PlcSpiRack(this);
@@ -813,29 +857,52 @@ public class PlcBlock extends Block implements EntityBlock {
             try {
                 var image = PlcRomItem.readImage(rom);
                 imageBytes = image.length;
-                if (!powerFault && !handoff(startBios(image))) return;
-                if (!PlcRomItem.hasProgram(rom)) return;
-                if (PlcRomItem.legacy(rom)) {
-                    bootFault = "LEGACY_ROM";
-                    running = false;
-                    return;
+                if (!powerFault) {
+                    var boot = startBios(image);
+                    if (boot != null && boot.waiting() && saved != null) {
+                        if (saved.getBoolean("bios_pending")) throw new IllegalArgumentException("BIOS_INTERRUPTED");
+                        if (saved.contains("bios_frames") || saved.contains("plc_boundary")) {
+                            boot = boot.completed(saved.getString("bios_digest"), saved.getInt("bios_frames"),
+                                    saved.getLong("bios_ticks"), saved.getInt("bios_peak"), saved.getInt("bios_video"));
+                        } else if (saved.contains("plc_fault") || saved.getBoolean("plc_review")) {
+                            // A halted machine must not restart a live transaction when its chunk loads.
+                            running = false;
+                            return;
+                        }
+                    }
+                    if (!handoff(boot)) return;
                 }
-                if (image.length == 0) throw new IllegalArgumentException("INVALID_FORMAT");
-                if (hasAllHardware() && !powerFault) {
-                    runtime = post(image);
-                    if (!source.isEmpty()) runtime.machine().traceFaults();
-                    if (requiredRom != null && requiredRom.equals(PlcRequirements.describe(central(), image))) requiredRom = null;
-                }
-                validateBindings();
+                loadPrimary(image);
             } catch (RuntimeException failure) {
-                bootFault = diagnostic(failure);
-                if (central() && failure.getCause() instanceof BoardBios.BootFault stop) {
-                    var chip = hw.get(biosSlot());
-                    var site = PlcRomItem.locate(chip, Binary.digest(installedBios()), biosSource(), stop.sourcePc());
-                    if (site != null) biosBootIssue = new BiosIssue(site, bootFault, true);
-                }
-                running = false;
+                failBoot(failure);
             }
+        }
+
+        private void loadPrimary(byte[] image) {
+            var rom = hw.get(mainRomSlot());
+            if (!PlcRomItem.hasProgram(rom)) return;
+            if (PlcRomItem.legacy(rom)) {
+                bootFault = "LEGACY_ROM";
+                running = false;
+                return;
+            }
+            if (image.length == 0) throw new IllegalArgumentException("INVALID_FORMAT");
+            if (hasAllHardware() && !powerFault) {
+                activate(post(image));
+                if (!source.isEmpty()) runtime.machine().traceFaults();
+                if (requiredRom != null && requiredRom.equals(PlcRequirements.describe(central(), image))) requiredRom = null;
+            }
+            validateBindings();
+        }
+
+        private void failBoot(RuntimeException failure) {
+            bootFault = diagnostic(failure);
+            if (central() && failure.getCause() instanceof BoardBios.BootFault stop) {
+                var chip = hw.get(biosSlot());
+                var site = PlcRomItem.locate(chip, Binary.digest(installedBios()), biosSource(), stop.sourcePc());
+                if (site != null) biosBootIssue = new BiosIssue(site, bootFault, true);
+            }
+            running = false;
         }
 
         /**
@@ -1083,7 +1150,7 @@ public class PlcBlock extends Block implements EntityBlock {
                 if (!PlcRomItem.writeProgram(hw.get(mainRomSlot()), program, image, text)) return reject("INVALID_FORMAT");
                 if (prepared != null) prepared.machine().traceFaults();
                 invalidateRuntime();
-                if (handoff(boot)) runtime = prepared;
+                if (handoff(boot)) activate(prepared);
                 source = text;
                 pkg = next;
                 imageBytes = image.length;
@@ -1147,7 +1214,7 @@ public class PlcBlock extends Block implements EntityBlock {
             if (!hasAllHardware()) return "hardware";
             if (isPowerStarvedNow()) return "power";
             if (!pendingProgram.isEmpty() || staged != null || migrationStop) return "migration";
-            if (central() && !bootFault().isEmpty()) return "fault";
+            if (central() && (booting() || !bootFault().isEmpty())) return "fault";
             return "";
         }
 
@@ -1202,7 +1269,7 @@ public class PlcBlock extends Block implements EntityBlock {
                 // writeImage validates into a detached component, then updates the physical stack in place.
                 if (!PlcRomItem.writeImage(hw.get(mainRomSlot()), image, "")) return "INVALID_FORMAT";
                 invalidateRuntime();
-                if (handoff(boot)) runtime = prepared;
+                if (handoff(boot)) activate(prepared);
                 imageBytes = image.length;
                 source = pendingProgram = buildError = bindFault = "";
                 staged = null;
@@ -1252,7 +1319,7 @@ public class PlcBlock extends Block implements EntityBlock {
         public void setRunning(boolean on) {
             if (on && (reviewRequired || quarantined() || temperature > PlcSupply.SHUTDOWN_C)) return;
             if (running != on) epoch++;
-            if (!on && spi != null) spi.reset();
+            if (!on && spi != null && !booting()) spi.reset();
             if (on && !bootFault.isEmpty()) reloadRom();
             running = on && bootFault().isEmpty();
             if (running && runtime != null) migrationStop = false;
@@ -1333,7 +1400,7 @@ public class PlcBlock extends Block implements EntityBlock {
             }
             checkpointDue = false;
             if (!supply(level, now)) return;
-            if (spi != null) spi.tick(level, now, running && runtime != null && bootFault.isEmpty());
+            if (spi != null && !booting()) spi.tick(level, now, running && runtime != null && bootFault.isEmpty());
             tryFlushPendingProgram();
             if (panelSeen != Long.MIN_VALUE) {
                 if (now - panelSeen > DotMatrixBlock.PERIOD) {
@@ -1875,6 +1942,8 @@ public class PlcBlock extends Block implements EntityBlock {
                 meta.putInt("bios_cap", spec == null ? 0 : spec.capacity());
                 meta.putInt("bios_used", PlcRomItem.storedCost(chip));
                 if (startup != null) {
+                    meta.putBoolean("bios_waiting", startup.waiting());
+                    meta.putInt("bios_frames", startup.frames());
                     meta.putLong("bios_cycles", startup.cycles());
                     meta.putInt("bios_text", startup.programBytes());
                     meta.putInt("bios_stack_peak", startup.stackPeak());
@@ -2173,6 +2242,14 @@ public class PlcBlock extends Block implements EntityBlock {
             tag.putDouble("cpu_temp", temperature);
             tag.putInt("powered_ticks", poweredTicks);
             if (powerFault) tag.putBoolean("power_loss", true);
+            if (booting()) tag.putBoolean("bios_pending", true);
+            else if (startup != null && startup.frames() > 0 && !startup.held()) {
+                tag.putString("bios_digest", startup.identity());
+                tag.putInt("bios_frames", startup.frames());
+                tag.putLong("bios_ticks", startup.cycles());
+                tag.putInt("bios_peak", startup.stackPeak());
+                tag.putInt("bios_video", startup.videoEntry());
+            }
             if (debugOff) tag.putBoolean("debug_off", true);
             ContainerHelper.saveAllItems(tag, hw, registries);
             electric.save(tag);
@@ -2335,6 +2412,8 @@ public class PlcBlock extends Block implements EntityBlock {
             // Loading a saved boundary is not a live hardware change. In particular, never write
             // the previous program's outputs to the bindings just read from the new save.
             runtime = null;
+            startup = null;
+            spi = null;
             requests.clear();
             biosDraftIssue = null;
             buildError = "";
@@ -2401,7 +2480,7 @@ public class PlcBlock extends Block implements EntityBlock {
             recoveryRom = central() && PlcRomItem.rescue(hw.get(libRomSlot()));
             migrationStop = tag.getBoolean("migration_stop") || tag.getInt("hw_v") < HW_SCHEMA_VERSION;
             pendingTried = false;
-            reloadRom();
+            reloadRom(tag);
             if (tag.contains("plc_fault", Tag.TAG_STRING) && bootFault.isEmpty()) {
                 bootFault = tag.getString("plc_fault");
                 if (tag.contains("plc_fault_site", Tag.TAG_INT))

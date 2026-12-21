@@ -2019,6 +2019,8 @@
   "mi.plc.bios.target": "Add #@target bios to the header. Use the main editor for the control program.",
   "mi.plc.bios.confirm": "%s B. Burn replaces the B chip and its source and stops the controller. Esc cancels.",
   "mi.plc.bios.saved": "BIOS written. Controller stopped. Check boot status.",
+  "mi.plc.bios.clock": "Booting · %s SPI replies",
+  "mi.plc.bios.frames": "%s SPI frames",
   "mi.plc.bios.insert": "Insert a blank ROM or BIOS chip in slot B.",
   "mi.plc.fault.bios_hold": "Startup held by custom BIOS. Check the display or the B chip.",
   "mi.plc.fault.bios": "Custom BIOS fault. Remove the B chip to use the built-in BIOS.",

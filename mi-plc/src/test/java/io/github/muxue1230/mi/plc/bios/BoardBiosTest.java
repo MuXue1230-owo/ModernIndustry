@@ -5,6 +5,7 @@ import io.github.muxue1230.mi.plc.codegen.PlcToolchain;
 import io.github.muxue1230.mi.plc.frontend.ProgramText;
 import io.github.muxue1230.mi.plc.frontend.SourceLanguage;
 import io.github.muxue1230.mi.plc.image.Hardware;
+import io.github.muxue1230.mi.plc.peripheral.Spi;
 import io.github.muxue1230.mi.plc.profile.CpuModel;
 import io.github.muxue1230.mi.plc.profile.CpuProfiles;
 import io.github.muxue1230.mi.plc.runtime.PlcMachine;
@@ -139,6 +140,129 @@ class BoardBiosTest {
             assertTrue(scan.success(), () -> String.valueOf(scan.fault()));
             assertEquals(List.of(new Bios.Event(16, 65)), plc.bios().drainEvents());
         }));
+    }
+
+    @TestFactory
+    Stream<DynamicTest> aRealBChipCanClockBothSocketsAndPassSramToMain() {
+        return Arrays.stream(values()).map(model -> DynamicTest.dynamicTest(model.id, () -> {
+            var firmware = PlcToolchain.compile(model.hardware, SourceLanguage.C, """
+                    #!MI-PLC 2
+                    #@target bios
+                    #@language c
+                    #include <miplcstd.h>
+                    void scan(void) {
+                        int card = mi_bios_spi(0, MI_SPI_ID);
+                        int sample = mi_bios_spi(1, MI_ADC_READ);
+                        if (card != 0x2101 || sample != 4095 || mi_bios_spi(1, 0xffff) != -1 ||
+                            mi_bios_info(MI_HW_LIB_BYTES) != 2 || mi_bios_lib(1) != 66 ||
+                            mi_bios_lib(2) != -1 || mi_bios_main(0) != 77) {
+                            mi_bios_hold(9);
+                            return;
+                        }
+                        volatile uint16_t *buffer = (volatile uint16_t *)0x9000;
+                        buffer[0] = (uint16_t)sample;
+                        buffer[1] = 42;
+                        mi_bios_keep(0x9000, 2);
+                        mi_putc(mi_bios_lib(1));
+                    }
+                    """);
+            var options = new Bios.Options(f -> true, f -> true, null, Spi.card("mi:nic", Spi.NETWORK),
+                    Spi.card("mi:adc", Spi.ADC_PWM));
+            var profiles = CpuProfiles.defaults();
+            byte[] main = {77}, lib = {1, 66};
+            var boot = BoardBios.reset(hardware(model), 32768, firmware.image(), main, lib, options, profiles, true);
+            main[0] = lib[1] = 0;
+            assertTrue(boot.waiting());
+            assertEquals(0, boot.frames());
+            var first = boot;
+            assertThrows(IllegalStateException.class, () -> first.resume(1));
+            var pins = new Spi.Pins(15, 1024, 0, 0, 0);
+            var nic = new Spi.Slave();
+            var adc = new Spi.Slave();
+            int[] expect = {Spi.NETWORK, 4095, -1};
+            for (int i = 0; i < expect.length; i++) {
+                var bios = boot.machine();
+                var window = bios.devices().slot(i == 0 ? 0 : 1);
+                assertTrue(window.pending(Spi.TX));
+                int rx = (i == 0 ? nic : adc).commit(window, i == 0 ? Spi.NETWORK : Spi.ADC_PWM, pins, i + 1);
+                assertEquals(expect[i], rx);
+                boot = boot.resume(i + 1);
+                assertThrows(IllegalStateException.class, () -> first.resume(9));
+            }
+            assertFalse(boot.waiting());
+            assertEquals(3, boot.frames());
+            assertEquals(0, boot.hold());
+            assertEquals(List.of(new Bios.Event(16, 66)), boot.events());
+            var loader = PlcToolchain.compile(model.hardware, SourceLanguage.C, """
+                    #include <miplcstd.h>
+                    void scan(void) {
+                        volatile uint16_t *data = (volatile uint16_t *)0x9000;
+                        if (data[0] == 4095 && data[1] == 0 && mi_bios_info(MI_HW_LIB_BYTES) == -1) mi_putc(76);
+                    }
+                    """);
+            var cpu = Bios.post(hardware(model), loader.image(), null, new byte[2048], options).machine();
+            boot.handoff(cpu);
+            var plc = new PlcMachine(cpu, profiles, true);
+            assertTrue(plc.scan(4, Map.of(), profiles).success());
+            assertEquals(List.of(new Bios.Event(16, 76)), plc.bios().drainEvents());
+        }));
+    }
+
+    @Test void handoffCannotTurnARamCopyIntoRomMmioOrAnOutOfRangeAccess() {
+        for (String range : List.of("0x7fff,2", "0xbfff,2", "0xc000,1", "0xf400,2", "0x1c000,1",
+                "0x8000,-1", "0x8000,2147483647")) {
+            var code = "#!MI-PLC 2\n#@target bios\n#@language c\n#include <miplcstd.h>\n"
+                    + "void scan(void) { mi_bios_keep(" + range + "); }";
+            byte[] image = PlcToolchain.compile(RISC_2.hardware, SourceLanguage.C, code).image();
+            var error = assertThrows(BoardBios.BootFault.class, () -> start(RISC_2, image), range);
+            assertTrue(error.getMessage().contains("CAPABILITY"), error.getMessage());
+        }
+    }
+
+    @TestFactory
+    Stream<DynamicTest> ordinaryCStillCannotWriteTheDeviceWindowByPointer() {
+        return Arrays.stream(values()).map(model -> DynamicTest.dynamicTest(model.id, () -> {
+            var code = PlcToolchain.compile(model.hardware, SourceLanguage.C, """
+                    #include <miplcstd.h>
+                    void scan(void) {
+                        volatile uint16_t *port = (volatile uint16_t *)0xf400;
+                        port[1] = 0x9000;
+                    }
+                    """);
+            var options = new Bios.Options(f -> true, f -> true, null, Spi.card("mi:nic", Spi.NETWORK), null);
+            var bios = Bios.post(hardware(model), code.image(), null, new byte[2048], options).machine();
+            var profiles = CpuProfiles.defaults();
+            var app = new PlcMachine(bios, profiles, true);
+            var scan = app.scan(4, Map.of(), profiles);
+            assertFalse(scan.success());
+            assertEquals("FAULT_INDEX", scan.fault().code().name());
+            assertFalse(bios.devices().slot(0).pending(Spi.TX));
+        }));
+    }
+
+    @Test void aBusyFirmwareLoopCannotRefillTheBootBudgetByClockingACard() {
+        var fw = PlcToolchain.compile(RISC_2.hardware, SourceLanguage.C, """
+                #!MI-PLC 2
+                #@target bios
+                #@language c
+                #include <miplcstd.h>
+                void scan(void) {
+                    while (1) mi_bios_spi(0, MI_NIC_COUNT);
+                }
+                """);
+        var options = new Bios.Options(f -> true, f -> true, null, Spi.card("mi:nic", Spi.NETWORK), null);
+        var first = BoardBios.reset(hardware(RISC_2), 32768, fw.image(), new byte[0], options, CpuProfiles.defaults());
+        var pins = new Spi.Pins(0, 1024, 0, 0, 0);
+        var card = new Spi.Slave();
+        var error = assertThrows(IllegalArgumentException.class, () -> {
+            var boot = first;
+            for (int tick = 1; tick <= BoardBios.MAX_FRAMES; tick++) {
+                assertTrue(boot.waiting());
+                card.commit(boot.machine().devices().slot(0), Spi.NETWORK, pins, tick);
+                boot = boot.resume(tick);
+            }
+        });
+        assertTrue(error.getMessage().contains("WATCHDOG"), error.getMessage());
     }
 
     @Test void bootCodeDecidesWhetherToHandOff() {

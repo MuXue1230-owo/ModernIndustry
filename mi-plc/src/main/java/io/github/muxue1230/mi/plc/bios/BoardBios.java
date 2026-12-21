@@ -1,6 +1,7 @@
 package io.github.muxue1230.mi.plc.bios;
 
 import io.github.muxue1230.mi.plc.Target;
+import io.github.muxue1230.mi.plc.bus.MemoryLayout;
 import io.github.muxue1230.mi.plc.bus.Region;
 import io.github.muxue1230.mi.plc.cisc.CiscInstruction;
 import io.github.muxue1230.mi.plc.cpu.CpuFault;
@@ -9,6 +10,8 @@ import io.github.muxue1230.mi.plc.image.Firmware;
 import io.github.muxue1230.mi.plc.image.Hardware;
 import io.github.muxue1230.mi.plc.image.Mirm;
 import io.github.muxue1230.mi.plc.image.Section;
+import io.github.muxue1230.mi.plc.peripheral.ExpansionWindow;
+import io.github.muxue1230.mi.plc.peripheral.Spi;
 import io.github.muxue1230.mi.plc.profile.CpuProfiles;
 import io.github.muxue1230.mi.plc.runtime.Binary;
 import io.github.muxue1230.mi.plc.runtime.FaultTrace;
@@ -18,13 +21,14 @@ import java.util.List;
 
 /**
  * Removable B bank. The fixed reset stub at 0040 enters the selected MIRM at its linked
- * address. Only the boot decision, optional video vector and output FIFO cross the handoff.
- * The main image then gets its own POST and initialised SRAM. No second program runs in
- * parallel, and an untrusted boot image has no world, device output or mailbox authority.
+ * address. A SPI write suspends this CPU until a powered board clocks the card.
+ * The guest controls the installed hardware and may pass SRAM to the MAIN loader.
+ * It never receives a host callback or the application's command mailbox.
  */
 public final class BoardBios {
     public static final int READ_MAIN = 0x14, INFO = 0x15, DECISION = 0x17, VIDEO_VECTOR = 0x18;
-    public static final int MAX_BOOT_CYCLES = 196608;
+    public static final int READ_LIB = 0x1d, KEEP_ADDRESS = 0x1e, KEEP_BYTES = 0x1f;
+    public static final int MAX_BOOT_CYCLES = 196608, MAX_FRAMES = 1024;
 
     /** Source lookup is optional. The original hardware fault remains authoritative. */
     public static final class BootFault extends IllegalArgumentException {
@@ -41,10 +45,89 @@ public final class BoardBios {
         public int sourcePc() { return sourcePc; }
     }
 
-    public record Result(String identity, long cycles, int programBytes, int stackPeak,
-                         int hold, List<Bios.Event> events, Video video) {
-        public Result { events = List.copyOf(events); }
+    /** A suspended reset owns the guest CPU until the board clocks its pending TX once. */
+    public static final class Result {
+        private final String identity;
+        private final long cycles;
+        private final int programBytes, stackPeak, hold, frames;
+        private final List<Bios.Event> events;
+        private final Video video;
+        private final Session pending;
+        private final int address;
+        private byte[] carry;
+
+        private Result(Session run, boolean waiting) {
+            var ctl = run.control;
+            var bios = ctl.bios;
+            var cpu = bios.cpu();
+            identity = run.identity;
+            cycles = cpu.ticks();
+            programBytes = bios.layout().programBytes();
+            stackPeak = cpu.stackUsed();
+            hold = waiting ? 0 : ctl.hold;
+            frames = run.frames;
+            events = waiting ? bios.events() : bios.drainEvents();
+            video = waiting || ctl.vector == 0 ? null : new Video(cpu, ctl.vector);
+            pending = waiting ? run : null;
+            address = ctl.address;
+            if (!waiting && hold == 0 && ctl.length != 0) carry = cpu.bus().snapshot(address, ctl.length);
+        }
+
+        public String identity() { return identity; }
+        public long cycles() { return cycles; }
+        public int programBytes() { return programBytes; }
+        public int stackPeak() { return stackPeak; }
+        public int hold() { return hold; }
         public boolean held() { return hold != 0; }
+        public int frames() { return frames; }
+        public List<Bios.Event> events() { return events; }
+        public Video video() { return video; }
+        public int videoEntry() { return video == null ? 0 : video.entry; }
+        public boolean waiting() { return pending != null; }
+
+        public Bios machine() {
+            if (!waiting() || frames != pending.frames) throw new IllegalStateException("BIOS_NOT_WAITING");
+            return pending.control.bios;
+        }
+
+        /** Resume only after the physical card accepted the latched write. Stale handles cannot replay it. */
+        public Result resume(long tick) {
+            var bios = machine();
+            if (pending.tx()) throw new IllegalStateException("BIOS_TX_PENDING");
+            bios.beginScan(++pending.frames, tick, 50);
+            return pending.run();
+        }
+
+        /** The selected SRAM range survives POST at the same physical address. */
+        public void handoff(Bios primary) {
+            if (waiting() || held()) throw new IllegalStateException("BIOS_HANDOFF");
+            if (carry == null) return;
+            var bus = primary.cpu().bus();
+            if (!bus.layout().inRam(address, carry.length)) throw new IllegalArgumentException("BIOS_SRAM_RANGE");
+            bus.initialize(address, carry);
+            carry = null;
+        }
+
+        /** A restored MAIN boundary has already consumed its boot effects. Never replay TX or copy SRAM over it. */
+        public Result completed(String digest, int count, long ticks, int peak, int entry) {
+            var cpu = machine().cpu();
+            if (!identity.equals(digest) || count < 1 || count > MAX_FRAMES || ticks < cycles
+                    || ticks > MAX_BOOT_CYCLES || peak < stackPeak || peak > Region.LOW_RAM.size())
+                throw new IllegalArgumentException("BIOS_BOUNDARY");
+            return new Result(this, count, ticks, peak, entry == 0 ? null : new Video(cpu, entry));
+        }
+
+        private Result(Result first, int count, long ticks, int peak, Video restored) {
+            identity = first.identity;
+            programBytes = first.programBytes;
+            frames = count;
+            cycles = ticks;
+            stackPeak = peak;
+            video = restored;
+            hold = address = 0;
+            events = List.of();
+            pending = null;
+        }
     }
 
     /** A banked ROM interrupt routine. No writable sections persist past boot. */
@@ -102,10 +185,15 @@ public final class BoardBios {
 
     public static Result reset(Hardware board, int capacity, byte[] image, byte[] main, Bios.Options options,
                                CpuProfiles profiles, boolean traceFaults) {
+        return reset(board, capacity, image, main, new byte[0], options, profiles, traceFaults);
+    }
+
+    public static Result reset(Hardware board, int capacity, byte[] image, byte[] main, byte[] library,
+                               Bios.Options options, CpuProfiles profiles, boolean traceFaults) {
         var hw = new Hardware(board.cpu(), capacity, board.ram(), board.nvram());
         var result = Bios.post(hw, image, null, new byte[Region.IO_OUT.size()], options);
         if (!result.ready()) throw result.failure();
-        return start(result.machine(), board.romBytes(), main, profiles, traceFaults);
+        return start(result.machine(), board.romBytes(), main, library, profiles, traceFaults);
     }
 
     /** Consume the fresh B-bank POST once. The CLI uses this path after inspecting the target type. */
@@ -114,6 +202,11 @@ public final class BoardBios {
     }
 
     public static Result start(Bios bios, int mainCapacity, byte[] main, CpuProfiles profiles, boolean traceFaults) {
+        return start(bios, mainCapacity, main, new byte[0], profiles, traceFaults);
+    }
+
+    private static Result start(Bios bios, int mainCapacity, byte[] main, byte[] library, CpuProfiles profiles,
+                                boolean traceFaults) {
         var program = bios.layout();
         var cpu = bios.cpu();
         var metadata = cpu.boot().metadata();
@@ -122,42 +215,99 @@ public final class BoardBios {
                 || !program.commands().isEmpty() || !metadata.io().isEmpty() || !metadata.mailboxes().isEmpty()
                 || cpu.boot().firmware().retainBytes() != 0) throw new IllegalArgumentException("BIOS_BOOT_LAYOUT");
 
-        var control = new Control(bios, mainCapacity, main);
+        var control = new Control(bios, mainCapacity, main, library);
         cpu.services(control::invoke);
         var profile = profiles.select(cpu.boot().hardware().cpu()).profile();
         cpu.schedule(profile);
-        var trace = traceFaults ? new FaultTrace(bios) : null;
-        long cycles = cpu.run(Math.min(profile.budget(true), MAX_BOOT_CYCLES));
-        if (cpu.status() != Processor.Status.HALTED || cpu.inHandler()) {
-            if (cpu.fault() != null) throw new BootFault(cpu.fault(), trace);
-            throw new IllegalArgumentException("BIOS_HANDOFF");
+        return new Session(control, profile.budget(true), traceFaults).run();
+    }
+
+    private static final class Session {
+        final Control control;
+        final int budget;
+        final String identity;
+        final FaultTrace trace;
+        final ExpansionWindow first, second;
+        int frames;
+
+        Session(Control control, int budget, boolean traceFaults) {
+            this.control = control;
+            this.budget = budget;
+            var bios = control.bios;
+            identity = Binary.digest(Mirm.write(bios.cpu().boot().firmware()));
+            trace = traceFaults ? new FaultTrace(bios) : null;
+            first = spi(bios.devices().slot(0));
+            second = spi(bios.devices().slot(1));
         }
-        Video video = control.vector == 0 ? null : new Video(cpu, control.vector);
-        return new Result(Binary.digest(Mirm.write(cpu.boot().firmware())), cycles, program.programBytes(),
-                cpu.stackUsed(), control.hold, bios.drainEvents(), video);
+
+        private static ExpansionWindow spi(ExpansionWindow slot) {
+            return slot != null && Spi.matches(slot.card()) ? slot : null;
+        }
+
+        boolean tx() {
+            return first != null && first.pending(Spi.TX) || second != null && second.pending(Spi.TX);
+        }
+
+        Result run() {
+            var cpu = control.bios.cpu();
+            long end = Math.min(cpu.ticks() + budget, MAX_BOOT_CYCLES);
+            if (first == null && second == null) cpu.run(end - cpu.ticks());
+            else while (cpu.runnable()) {
+                cpu.runInstruction(end - cpu.ticks());
+                if (cpu.fault() == null && tx()) {
+                    if (frames >= MAX_FRAMES || cpu.ticks() >= MAX_BOOT_CYCLES)
+                        throw new IllegalArgumentException("BIOS_WATCHDOG");
+                    return new Result(this, true);
+                }
+            }
+            if (cpu.status() != Processor.Status.HALTED || cpu.inHandler()) {
+                if (cpu.fault() != null) throw new BootFault(cpu.fault(), trace);
+                throw new IllegalArgumentException("BIOS_HANDOFF");
+            }
+            return new Result(this, false);
+        }
     }
 
     private static final class Control {
         private final Bios bios;
         private final int mainCapacity;
-        private final byte[] main;
-        private int hold, vector;
+        private final byte[] main, library;
+        private int hold, vector, address, length;
 
-        Control(Bios bios, int mainCapacity, byte[] main) {
+        Control(Bios bios, int mainCapacity, byte[] main, byte[] library) {
             this.bios = bios;
             this.mainCapacity = mainCapacity;
-            this.main = main;
+            if (library.length > 262144) throw new IllegalArgumentException("BIOS_LIB_SIZE");
+            this.main = main.clone();
+            this.library = library.clone();
         }
 
         private void invoke(Processor cpu, int number) {
-            int arg = Bios.argument(cpu, number == READ_MAIN || number == DECISION);
+            int arg = Bios.argument(cpu, number == READ_MAIN || number == READ_LIB || number == DECISION
+                    || number == KEEP_ADDRESS || number == KEEP_BYTES);
             switch (number) {
                 case INFO -> {
                     if (arg == 10) Bios.result(cpu, mainCapacity);
                     else if (arg == 11) Bios.result(cpu, main.length);
+                    else if (arg == 12) Bios.result(cpu, library.length);
+                    else if (arg == 13) Bios.result(cpu, cpu.boot().target().bits());
                     else bios.service(cpu, number);
                 }
                 case READ_MAIN -> Bios.result(cpu, arg < 0 || arg >= main.length ? -1 : main[arg] & 255);
+                case READ_LIB -> Bios.result(cpu, arg < 0 || arg >= library.length ? -1 : library[arg] & 255);
+                case KEEP_ADDRESS -> {
+                    address = arg;
+                    length = 0;
+                    Bios.result(cpu, 0);
+                }
+                case KEEP_BYTES -> {
+                    if (arg != 0 && (!cpu.bus().layout().inRam(address, arg)
+                            || !MemoryLayout.reachable(cpu.boot().target(), address, arg))) {
+                        cpu.trap(CpuFault.Code.FAULT_CAPABILITY, number);
+                    }
+                    length = arg;
+                    Bios.result(cpu, length);
+                }
                 case DECISION -> {
                     hold = arg;
                     cpu.setRegister(0, 0);

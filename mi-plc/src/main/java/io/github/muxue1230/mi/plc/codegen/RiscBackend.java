@@ -216,11 +216,15 @@ final class RiscBackend extends AssemblyBackend {
     }
 
     @Override void indirect(Indirect m) {
-        // C pointers may address RAM and retained data, never MMIO or code.
+        // Only B-bank firmware has direct C access to the simulated device windows.
         load("R4", m.pointer());
         String ok = fresh(), bad = fresh();
         below(Region.LOW_RAM.base, bad);
         below(Region.NVRAM.end - m.width() + 1, ok);
+        if (biosTarget) {
+            below(Region.SYS.base, bad);
+            below(Region.EXT_1.end - m.width() + 1, ok);
+        }
         below(Region.EXT_RAM.base, bad);
         below(Region.EXT_RAM.end - m.width() + 1, ok);
         mark(bad);

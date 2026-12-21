@@ -34,7 +34,9 @@ final class BiosChip {
         if (spec == null) throw new IllegalArgumentException("BIOS_SLOT_EMPTY");
         if (firmware.length == 0) throw new IllegalArgumentException("BIOS_INVALID_IMAGE");
         var recovery = PlcRomItem.rescue(secondary) ? PlcRomItem.readImage(secondary) : null;
-        return BoardBios.reset(board, spec.capacity(), firmware, primary,
+        var library = recovery == null && PlcRomItem.hasProgram(secondary) && !PlcRomItem.legacy(secondary)
+                ? PlcRomItem.readImage(secondary) : new byte[0];
+        return BoardBios.reset(board, spec.capacity(), firmware, primary, library,
                 new Bios.Options(f -> true, f -> true, recovery, first, second), PlcCpuProfiles.INSTANCE.machine(), traceFaults);
     }
 }

@@ -306,6 +306,12 @@ final class CiscBackend extends AssemblyBackend {
         line("JB " + bad);
         line("CMP " + ax + ", " + (Region.NVRAM.end - m.width() + 1));
         line("JB " + ok);
+        if (biosTarget) {
+            line("CMP " + ax + ", " + Region.SYS.base);
+            line("JB " + bad);
+            line("CMP " + ax + ", " + (Region.EXT_1.end - m.width() + 1));
+            line("JB " + ok);
+        }
         if (!narrow) {
             line("CMP EAX, " + Region.EXT_RAM.base);
             line("JB " + bad);

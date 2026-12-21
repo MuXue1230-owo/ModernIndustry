@@ -29,7 +29,12 @@ public final class ManualGameTests {
 
     /** Test what the copy button actually provides, including the target, bindings and I/O layout. */
     static String program(String entry, String language) throws java.io.IOException {
-        var path = "/assets/mi/patchouli_books/plc_design/en_us/entries/" + entry + ".json";
+        return program("en_us", entry, language, -1);
+    }
+
+    /** A nonnegative ordinal selects the exact copyable page in a multi-program tutorial. */
+    static String program(String locale, String entry, String language, int ordinal) throws java.io.IOException {
+        var path = "/assets/mi/patchouli_books/plc_design/" + locale + "/entries/" + entry + ".json";
         try (var stream = ManualGameTests.class.getResourceAsStream(path)) {
             if (stream == null) throw new IllegalStateException("Missing guide entry " + path);
             var reader = new java.io.InputStreamReader(stream, java.nio.charset.StandardCharsets.UTF_8);
@@ -37,8 +42,9 @@ public final class ManualGameTests {
             for (var value : pages) {
                 var page = value.getAsJsonObject();
                 if ("mi:plc_code".equals(page.get("type").getAsString())
-                        && language.equals(page.get("language").getAsString()) && !page.get("trace").getAsString().isEmpty()) {
-                    return page.get("source").getAsString();
+                        && language.equals(page.get("language").getAsString())) {
+                    if (ordinal < 0 ? !page.get("trace").getAsString().isEmpty() : ordinal-- == 0)
+                        return page.get("source").getAsString();
                 }
             }
             throw new IllegalStateException("Missing example " + path + " " + language);

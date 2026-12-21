@@ -2019,6 +2019,8 @@
   "mi.plc.bios.target": "请在文件头写 #@target bios，主程序请用普通编辑器。",
   "mi.plc.bios.confirm": "%s B。确认后将覆盖 B 槽镜像与源码并停机，Esc 取消。",
   "mi.plc.bios.saved": "已写入 B 槽并停机。请检查启动状态。",
+  "mi.plc.bios.clock": "启动中 · SPI 已收 %s 帧",
+  "mi.plc.bios.frames": "SPI 共 %s 帧",
   "mi.plc.bios.insert": "请先在中控的 B 槽放入空白 ROM 或 BIOS 片。",
   "mi.plc.fault.bios_hold": "自制 BIOS 暂停了启动。检查屏幕或 B 槽程序。",
   "mi.plc.fault.bios": "自制 BIOS 故障。取出 B 槽芯片可恢复内置 BIOS。",

@@ -66,7 +66,7 @@ mi_spi_reply mi_spi(int slot, int frame);
 #define MI_NIC_MTU 256
 #define MI_NIC_DEPTH 4
 
-/* Basic board information. Selectors 10 and 11, Main ROM access and the boot
+/* Basic board information. Selectors 10 through 13, Main and LIB access and the boot
  * decision are only available to a factory controller's B-bank firmware. */
 #define MI_HW_ISA 0
 #define MI_HW_BITS 1
@@ -80,11 +80,40 @@ mi_spi_reply mi_spi(int slot, int frame);
 #define MI_HW_VRAM_BYTES 9
 #define MI_HW_MAIN_CAPACITY 10
 #define MI_HW_MAIN_BYTES 11
+#define MI_HW_LIB_BYTES 12
+#define MI_HW_CODE_BITS 13
 int mi_bios_info(int selector);
 int mi_bios_main(int offset);
+int mi_bios_lib(int offset);
 int mi_bios_rescue(int offset);
 /* Nonzero holds the board at POST. Zero hands off to the main ROM on return. */
 void mi_bios_hold(int reason);
+
+/* B bank only. Keep one contiguous installed SRAM range through the next MAIN POST. */
+int mi_bios_keep_address(int address);
+int mi_bios_keep_bytes(int length);
+static inline int mi_bios_keep(int address, int length) {
+    mi_bios_keep_address(address);
+    return mi_bios_keep_bytes(length);
+}
+
+/* A B-bank TX waits for one powered board tick. The application uses mi_spi instead. */
+static inline int mi_bios_spi(int slot, int frame) {
+    if (slot < 0 || slot > 1 || frame < 0 || frame > 65535 || mi_bios_info(MI_HW_MAIN_BYTES) < 0) return -1;
+    if ((mi_bios_info(MI_HW_EXPANSION_MASK) & (1 << slot)) == 0) return -1;
+    if (mi_bios_info(MI_HW_CODE_BITS) == 32) {
+        volatile uint32_t *wide = (volatile uint32_t *)(slot == 0 ? 0xf500 : 0xf900);
+        wide[3] = 3;
+        wide[1] = (uint32_t)frame;
+        if ((wide[3] & 3) != 1) return -1;
+        return (int)wide[2];
+    }
+    volatile uint16_t *port = (volatile uint16_t *)(slot == 0 ? 0xf400 : 0xf800);
+    port[3] = 3;
+    port[1] = (uint16_t)frame;
+    if ((port[3] & 3) != 1) return -1;
+    return port[2];
+}
 
 /* BIOS display. Output commits with the scan. mi_print expects a UTF-8 literal.
  * Up to 256 event bytes per scan. A text byte costs one byte, a video command eight. */

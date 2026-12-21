@@ -976,6 +976,10 @@ public class PlcEditorScreen extends Screen {
             String run = bios ? data.contains("bios_cycles") ? "BIOS   " + data.getLong("bios_cycles") + " cyc   " + peak : ""
                     : data.getInt("scan_used") + "/" + data.getInt("scan_cap") + " cyc   " + peak
                     + "   " + Math.round(data.getDouble("power")) + " W";
+            if (bios && (data.getBoolean("bios_waiting") || data.getInt("bios_frames") != 0)) {
+                String key = data.getBoolean("bios_waiting") ? "mi.plc.bios.clock" : "mi.plc.bios.frames";
+                run = Component.translatable(key, data.getInt("bios_frames")).getString() + "   " + run;
+            }
             if (!bios) {
                 compact = font.width(run + "   " + ram) > w;
                 if (!compact) run += "   " + ram;

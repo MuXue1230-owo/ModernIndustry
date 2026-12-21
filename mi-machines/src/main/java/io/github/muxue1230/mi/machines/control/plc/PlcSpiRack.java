@@ -2,6 +2,7 @@ package io.github.muxue1230.mi.machines.control.plc;
 
 import io.github.muxue1230.mi.machines.control.DataNetwork;
 import io.github.muxue1230.mi.machines.control.plc.PlcBlock.PlcBlockEntity;
+import io.github.muxue1230.mi.plc.bios.Bios;
 import io.github.muxue1230.mi.plc.peripheral.Spi;
 import io.github.muxue1230.mi.plc.peripheral.SpiNic;
 import net.minecraft.core.Direction;
@@ -70,9 +71,13 @@ final class PlcSpiRack {
     }
 
     void commit(PlcRuntime active, long now) {
+        commit(active.machine().bios(), now);
+    }
+
+    void commit(Bios bios, long now) {
         for (int i = 0; i < cards.length; i++) {
             if (type[i] == 0 || pins[i] == null) continue;
-            var window = active.machine().bios().devices().slot(i);
+            var window = bios.devices().slot(i);
             if (window != null) sent[i] = cards[i].commit(window, type[i], pins[i], now) != null;
         }
     }

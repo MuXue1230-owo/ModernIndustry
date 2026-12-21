@@ -345,6 +345,9 @@ abstract class CExpressions extends CEmitter {
             int service = switch (at.text()) {
                 case "mi_bios_info" -> BoardBios.INFO;
                 case "mi_bios_main" -> BoardBios.READ_MAIN;
+                case "mi_bios_lib" -> BoardBios.READ_LIB;
+                case "mi_bios_keep_address" -> BoardBios.KEEP_ADDRESS;
+                case "mi_bios_keep_bytes" -> BoardBios.KEEP_BYTES;
                 case "mi_bios_rescue" -> 0x13;
                 case "mi_bios_hold" -> BoardBios.DECISION;
                 default -> 0;

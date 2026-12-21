@@ -48,20 +48,24 @@ public final class ExpansionWindow {
         vector = 10 + slot;
         int base = slot == 0 ? Region.EXT_0.base : Region.EXT_1.base;
         values = new int[card.registers().size()];
+        boolean spi = Spi.matches(card);
         for (int i = 0; i < values.length; i++) {
             int index = i;
             var reg = card.registers().get(i);
             values[i] = reg.resetValue();
             indices.put(reg.offset(), i);
-            bus.register(base + reg.offset(), reg.width(), reg.waitCycles(),
-                    reg.access() == WRITE ? null : () -> values[index],
-                    reg.access() == READ ? null : value -> {
-                        if (reg.access() == W1C) values[index] &= ~value;
-                        else {
-                            values[index] = value;
-                            dirty.set(index);
-                        }
-                    });
+            java.util.function.IntSupplier read = reg.access() == WRITE ? null : () -> values[index];
+            java.util.function.IntConsumer write = reg.access() == READ ? null : value -> {
+                if (reg.access() == W1C) values[index] &= ~value;
+                else {
+                    values[index] = value;
+                    dirty.set(index);
+                }
+            };
+            bus.register(base + reg.offset(), reg.width(), reg.waitCycles(), read, write);
+            // Alias the same latch. No two-byte split, duplicate IRQ or second TX.
+            if (spi) bus.register(base + Spi.WIDE + reg.offset() * 2, 4, reg.waitCycles(),
+                    read, write == null ? null : value -> write.accept(value & 0xffff));
         }
     }
 
@@ -80,6 +84,13 @@ public final class ExpansionWindow {
             else values[i] = value;
         });
         if (edge) irq.latch(vector);
+    }
+
+    public PlcExpansionCard card() { return card; }
+
+    public boolean pending(int offset) {
+        Integer index = indices.get(offset);
+        return index != null && dirty.get(index);
     }
 
     /** 按声明顺序返回本轮写过的输出，同一寄存器保留最后一次写入。 */

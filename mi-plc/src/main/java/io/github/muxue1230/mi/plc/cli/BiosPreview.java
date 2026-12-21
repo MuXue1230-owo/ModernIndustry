@@ -30,6 +30,10 @@ final class BiosPreview {
         var boot = loaded.cpu().boot();
         var board = new Hardware(model.hardware, capacity, boot.hardware().ram(), boot.hardware().nvram());
         var result = BoardBios.start(loaded, capacity, main, profiles, traceFaults);
+        if (result.waiting()) {
+            out.println("POST=WAIT_HARDWARE");
+            return action.equals("build") || action.equals("check") || action.equals("verify");
+        }
         BoardBios.checkConsole(board, result);
         out.printf(Locale.ROOT, "%s MIRM=%d B TEXT=%d B user=%d B BIOS cycles=%d/%d hold=%d video=%s main=%d/%d B peakStack=%d B%n",
                 model.id, image.length, boot.firmware().text(model.hardware.isa()).size(), loaded.layout().programBytes(),

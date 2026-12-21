@@ -669,6 +669,32 @@ p sets a period of four ticks. d sets the duty value to 2047. Run continuously. 
 
 A frame is 16 bits. Send 4096 to read the ADC. Add 2 through 4095 to 8192 for a period. Add 0 through 4095 to 12288 for duty. Send 12288 for off or 16383 for steady on. Each socket commits one frame per scan. Keep direct TX writes and calls to the same card in separate scans.
 
+### preboot mi:network_card Talk Before MAIN Starts
+
+Use two factory controllers. Fit RISC II in A and CISC III in B. Give each 64 KiB SRAM, a 32 KiB main ROM, a basic NIC in X0 and an analog card in X1. Join them with data cable and a basic switch. Put a display north of A and a redstone block south of A. Leave the south of B clear.
+
+**Prepare MAIN**
+
+Stop both controllers. Burn this loader to each main ROM. Copy each controller's own image to a blank chip for its LIB slot. Leave the rescue flag off. The firmware checks both image headers. Compile for each CPU separately.
+
+@example boot-loader.c
+
+**Prepare the BIOS chips**
+
+Fit a blank 32 KiB ROM in each B socket. Disconnect both supplies, remove backup power and let both buffers empty. In the BIOS editor, burn the next listing with LOCAL 1 on the first controller and LOCAL 2 on the second. Power them together. Leave MAIN stopped.
+
+@example boot-link.c
+
+**Check the handoff**
+
+A sends 4D 49 00 FF. B checks the packet and adds one to each of the first two bytes before replying. Each side polls up to 32 times. Look for a short line near the middle of the display. Step each loader once. A should show reply 20042 and sample 4095. B should show reply 19785 and sample 0.
+
+These programs share four bytes at 0x10000. If you move them, change both listings and avoid program data, stack and display memory. CISC II addresses only low memory directly. Use the listed CPUs here.
+
+**Break the link**
+
+Disconnect the cable and cold boot both boards. Expect BIOS_HOLD 2 on A and BIOS_HOLD 3 on B. Both loaders stay stopped. Repair the link and power them up together. Remove the B chip for factory recovery. Packets grant no flash or run permission.
+
 ### sequence mi:network_card Sequence a Start in C
 
 Use a basic link. Put a basic card in X0 and a compatible station image in LIB. Name the station line, give it a different program and stop it. Disconnect actuators and back up both programs.

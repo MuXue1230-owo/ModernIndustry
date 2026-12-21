@@ -4,6 +4,7 @@ import io.github.muxue1230.mi.api.MiConstants;
 import io.github.muxue1230.mi.machines.MiControl;
 import io.github.muxue1230.mi.machines.MiItems;
 import io.github.muxue1230.mi.machines.control.DataNetwork;
+import io.github.muxue1230.mi.machines.control.plc.DotMatrixBlock;
 import io.github.muxue1230.mi.machines.control.plc.PlcBlock.PlcBlockEntity;
 import io.github.muxue1230.mi.machines.control.plc.PlcRomItem;
 import io.github.muxue1230.mi.machines.control.plc.PlcSocket;
@@ -325,6 +326,155 @@ public final class PlcNetworkGameTests {
             check(h, rx.getOrDefault("f2.RX", -1d) == 2 && rx.getOrDefault("f3.RX", -1d) == 0
                     && rx.getOrDefault("f4.RX", -1d) == 255 && rx.getOrDefault("f5.RX", -1d) == 0
                     && !b.running() && Arrays.equals(untouched, b.installedImage()), "Raw packet changed state " + rx);
+            h.succeed();
+        });
+    }
+
+    private static PlcBlockEntity coldBoard(GameTestHelper h, int x, boolean sender, String loader) {
+        var host = machine(h, x, 4, true);
+        host.setItem(host.cpuSlot(), new ItemStack((sender ? MiItems.RISC_CPU_2 : MiItems.CISC_CPU_3).get()));
+        host.setItem(PlcSocket.X0.ordinal(), new ItemStack(MiItems.NETWORK_CARD.get()));
+        host.setItem(PlcSocket.X1.ordinal(), new ItemStack(MiItems.SPI_ANALOG_CARD.get()));
+        host.setItem(host.biosSlot(), new ItemStack(MiItems.ROM_2.get()));
+        check(h, host.writeProgramToRom(loader), host.buildError());
+        var secondary = new ItemStack(MiItems.ROM_2.get());
+        check(h, PlcRomItem.writeImage(secondary, host.installedImage(), ""), "LIB medium");
+        host.setItem(host.libRomSlot(), secondary);
+        var regs = h.getLevel().registryAccess();
+        var off = host.saveWithFullMetadata(regs);
+        off.putLong("energy", 0);
+        host.loadWithComponents(off, regs);
+        return host;
+    }
+
+    @GameTest(template = TEMPLATE, timeoutTicks = 140)
+    public static void twoCustomBiosChipsTalkOnColdPowerBeforeEitherMainRuns(GameTestHelper h) throws java.io.IOException {
+        var loader = ManualGameTests.program("zh_cn", "io/preboot", "c", 0);
+        var firmware = ManualGameTests.program("zh_cn", "io/preboot", "c", 1);
+        check(h, loader.equals(ManualGameTests.program("en_us", "io/preboot", "c", 0))
+                && firmware.equals(ManualGameTests.program("en_us", "io/preboot", "c", 1)), "Tutorials disagree");
+        var a = coldBoard(h, 1, true, loader);
+        var b = coldBoard(h, 7, false, loader);
+        var at = a.getBlockPos();
+        var level = h.getLevel();
+        var regs = level.registryAccess();
+        for (int i = 1; i <= 5; i++)
+            put(h, at.east(i), (i == 3 ? MiControl.NETWORK_SWITCH.get() : MiControl.DATA_CABLE.get()).defaultBlockState());
+        put(h, at.south(), Blocks.REDSTONE_BLOCK.defaultBlockState());
+        put(h, at.north(), MiControl.DOT_MATRIX.get().defaultBlockState()
+                .setValue(BlockStateProperties.HORIZONTAL_FACING, Direction.NORTH));
+        var panel = (DotMatrixBlock.Panel) level.getBlockEntity(at.north());
+        var imageA = a.installedImage();
+        var imageB = b.installedImage();
+        h.runAfterDelay(4, () -> {
+            for (var host : new PlcBlockEntity[]{a, b}) {
+                check(h, host.runtime() == null && host.saveWithFullMetadata(regs).getBoolean("power_loss"), "Cold board");
+                String result = host.installBios(host == a ? firmware : firmware.replace("LOCAL 1", "LOCAL 2"));
+                check(h, result.isEmpty() && !host.booting() && host.runtime() == null, "Offline B burn " + result);
+            }
+        });
+        h.runAfterDelay(7, () -> {
+            check(h, !a.booting() && !b.booting() && a.scans() == 0 && b.scans() == 0, "Unpowered TX");
+            a.accept(20000, 0);
+            b.accept(20000, 0);
+        });
+        h.runAfterDelay(12, () -> {
+            check(h, a.booting() && b.booting() && a.runtime() == null && b.runtime() == null
+                    && !a.step(level) && !b.step(level), "MAIN ran while B owned the board " + a.bootFault() + " " + b.bootFault());
+        });
+        h.runAfterDelay(49, () -> {
+            int[] frames = new int[2];
+            int index = 0;
+            for (var host : new PlcBlockEntity[]{a, b}) {
+                var before = host.saveWithFullMetadata(regs);
+                frames[index++] = before.getInt("bios_frames");
+                check(h, !host.booting() && host.runtime() != null && host.bootFault().isEmpty() && host.scans() == 0
+                        && !host.running() && before.getInt("bios_frames") >= 10 && before.contains("plc_boundary"),
+                        "B handoff " + host.bootFault() + " frames=" + before.getInt("bios_frames"));
+                var cpu = host.runtime().machine().bios();
+                int token = cpu.cpu().bus().inspect(0x10000, 2);
+                int adc = cpu.cpu().bus().inspect(0x10002, 2);
+                System.out.println("[MI-HANDOFF] sender=" + (host == a) + " sram=" + token + "," + adc
+                        + " video=" + cpu.video() + " main_scans=" + host.scans());
+                check(h, token == (host == a ? 0x4e4a : 0x4d49) && adc == (host == a ? 4095 : 0),
+                        "SRAM before loader " + token + "/" + adc + " " + cpu.video());
+                check(h, host.step(level), "Local loader " + host.fault());
+                var v = host.variables();
+                check(h, v.getOrDefault("reply", -1d) == (host == a ? 0x4e4a : 0x4d49)
+                        && v.getOrDefault("sample", -1d) == (host == a ? 4095 : 0) && v.getOrDefault("boots", -1d) == 1,
+                        "Firmware-selected SRAM " + v);
+            }
+            check(h, panel.frame().connected() && panel.frame().lit(116, 194), "B firmware display");
+            check(h, Arrays.equals(a.installedImage(), imageA) && Arrays.equals(b.installedImage(), imageB), "ROM changed");
+            var saved = a.saveWithFullMetadata(regs);
+            a.loadWithComponents(saved, regs);
+            check(h, !a.booting() && a.runtime() != null && a.step(level) && a.variables().getOrDefault("boots", 0d) == 2
+                    && a.variables().getOrDefault("reply", 0d) == 0x4e4a, "Warm load replayed or discarded handoff " + a.bootFault());
+            System.out.println("[MI-BOOT] cold=true main_scans_before_handoff=0 wire=4d4900ff reply=4e4a adc=4095,0"
+                    + " frames=" + frames[0] + "," + frames[1] + " sram=0x10000+4 pixel=116,194 warm_replay=false");
+            put(h, at.east(3), Blocks.AIR.defaultBlockState());
+            for (var host : new PlcBlockEntity[]{a, b}) {
+                var off = host.saveWithFullMetadata(regs);
+                off.putLong("energy", 0);
+                host.loadWithComponents(off, regs);
+            }
+        });
+        h.runAfterDelay(54, () -> {
+            check(h, a.runtime() == null && b.runtime() == null, "Both boards must lose power");
+            a.accept(20000, 0);
+            b.accept(20000, 0);
+        });
+        h.runAfterDelay(104, () -> {
+            check(h, a.bootFault().equals("BIOS_HOLD 2") && b.bootFault().equals("BIOS_HOLD 3")
+                            && a.runtime() == null && b.runtime() == null && !a.step(level) && !b.step(level),
+                    "Disconnected boot " + a.bootFault() + " / " + b.bootFault());
+            check(h, Arrays.equals(a.installedImage(), imageA) && Arrays.equals(b.installedImage(), imageB), "Lost ROM");
+            System.out.println("[MI-BOOT] cold=true link=down hold=2,3 main=false media_unchanged=true");
+            h.succeed();
+        });
+    }
+
+    @GameTest(template = TEMPLATE)
+    public static void failedOrInterruptedBiosCannotDeliverLaterOrLaunchMain(GameTestHelper h) {
+        var h1 = machine(h, 1, 1, true);
+        var h2 = machine(h, 7, 1, true);
+        var regs = h.getLevel().registryAccess();
+        String test = """
+                #!MI-PLC 2
+                #@target bios
+                #@language c
+                #include <miplcstd.h>
+                void scan(void) {
+                    mi_bios_spi(0, MI_NIC_ADDRESS | 7);
+                    mi_bios_spi(0, MI_NIC_PEER | 8);
+                    mi_bios_spi(0, MI_NIC_PUSH | 12);
+                    if (mi_bios_spi(0, MI_NIC_SEND) == 0) mi_bios_hold(42);
+                }
+                """;
+        for (var host : new PlcBlockEntity[]{h1, h2}) {
+            host.setItem(PlcSocket.X0.ordinal(), new ItemStack(MiItems.NETWORK_CARD.get()));
+            host.setItem(host.biosSlot(), new ItemStack(MiItems.ROM_2.get()));
+            String result = host.installBios(test);
+            check(h, result.isEmpty() && host.booting() && host.runtime() == null, "B transaction " + result);
+        }
+        var firstImage = h1.installedImage();
+        var secondImage = h2.installedImage();
+        h.runAfterDelay(2, () -> {
+            var partial = h2.saveWithFullMetadata(regs);
+            check(h, partial.getBoolean("bios_pending"), "Expected partial TX");
+            h2.loadWithComponents(partial, regs);
+            check(h, !h2.booting() && h2.bootFault().equals("BIOS_INTERRUPTED"), "Warm resume of uncertain packet");
+        });
+        h.runAfterDelay(10, () -> {
+            check(h, h1.bootFault().equals("BIOS_HOLD 42") && h2.bootFault().equals("BIOS_INTERRUPTED"),
+                    "Network failures " + h1.bootFault() + "/" + h2.bootFault());
+            for (var host : new PlcBlockEntity[]{h1, h2}) {
+                check(h, host.runtime() == null && !host.running() && host.scans() == 0, "Unexpected handoff");
+                host.removeItem(host.biosSlot(), 1);
+                check(h, host.bootFault().isEmpty() && host.step(h.getLevel()), "Factory recovery " + host.bootFault());
+            }
+            check(h, Arrays.equals(firstImage, h1.installedImage()) && Arrays.equals(secondImage, h2.installedImage()),
+                    "Offline attempt changed a boot medium");
             h.succeed();
         });
     }

@@ -169,6 +169,7 @@ public final class PlcScans {
                 plc.powerTick(level, now);
                 staging |= plc.room().busy();
             }
+            for (var plc : active) if (plc.booting() && ticking(level, plc)) plc.clockBios(level, now);
             // Complete staging only after both power rails have sampled this tick, before any scan takes a snapshot.
             if (staging) for (var plc : active) if (plc.room().busy()) plc.room().tick(level, now);
             var jobs = new ArrayList<ScanBatch.Job<PlcMachine.Scan>>();
