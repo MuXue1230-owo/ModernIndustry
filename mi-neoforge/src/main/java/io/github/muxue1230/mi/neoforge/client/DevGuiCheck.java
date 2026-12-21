@@ -12,7 +12,9 @@ import io.github.muxue1230.mi.machines.MiControl;
 import io.github.muxue1230.mi.machines.MiFluids;
 import io.github.muxue1230.mi.machines.MiItems;
 import io.github.muxue1230.mi.machines.MiPower;
+import io.github.muxue1230.mi.machines.control.DataNetwork;
 import io.github.muxue1230.mi.machines.control.plc.PlcBlock.PlcBlockEntity;
+import io.github.muxue1230.mi.machines.control.plc.PlcRomItem;
 import io.github.muxue1230.mi.multiblock.StructureRegistry;
 import io.github.muxue1230.mi.multiblock.Transform;
 import io.github.muxue1230.mi.multiblock.block.ControllerBlockEntity;
@@ -39,6 +41,7 @@ import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.common.NeoForge;
 
 import java.io.File;
+import java.util.Arrays;
 
 /**
  * 开发用：带 {@code -Dmi.guiCheck=true} 启动客户端（gradle 任务 runGuiCheck）时，进世界后自动搭一座电解车间、
@@ -331,6 +334,8 @@ public final class DevGuiCheck {
     }
 
     /** Exercise a real menu, both confirmations and the three cable changes on the client. */
+    private static volatile boolean labOutputOk;
+
     private static void labScene(Minecraft mc) {
         mc.getToasts().clear();
         var screen = mc.screen;
@@ -416,14 +421,60 @@ public final class DevGuiCheck {
                 screen.onClose();
                 server((level, sp) -> {
                     var fs = io.github.muxue1230.mi.machines.logic.FacilityStorage.of(level, base);
+                    var dossier = fs.itemOut().getItem(0);
+                    var topic = dossier.get(io.github.muxue1230.mi.core.registry.MiDataComponents.RESEARCH_TOPIC.get());
+                    labOutputOk = fs.itemIn().isEmpty() && dossier.getCount() == 1
+                            && MiConstants.id("high_density_cell").equals(topic);
                     System.out.println("[mi-guicheck] Lab " + w + "x" + h + " spent=" + fs.itemIn().isEmpty()
-                            + " dossier=" + fs.itemOut().getItem(0).get(io.github.muxue1230.mi.core.registry.MiDataComponents.RESEARCH_TOPIC.get()));
+                            + " dossier=" + topic + " count=" + dossier.getCount());
                 });
             }
-            case 380 -> shot("lab_output");
+            case 380 -> {
+                if (!labOutputOk) throw new IllegalStateException("Lab material or dossier mismatch");
+                shot("lab_output");
+            }
             case 388 -> mc.stop();
             default -> {}
         }
+    }
+
+    // The integrated server owns the chips. Only the final verdict crosses to the render thread.
+    private static final byte[][] beforeRoom = new byte[4][];
+    private static byte[] roomImage;
+    private static volatile boolean roomVerified;
+
+    private static void verifyRoom(ServerLevel level, ServerPlayer sp) {
+        var hub = (PlcBlockEntity) level.getBlockEntity(base);
+        var menu = hub.room().view(sp);
+        var rows = menu.getList("rows", net.minecraft.nbt.Tag.TAG_COMPOUND);
+        if (menu.getInt("queue") != 0 || rows.size() != 3 || !Arrays.equals(beforeRoom[0], hub.installedImage())
+                || !Arrays.equals(roomImage, PlcRomItem.readImage(hub.getItem(hub.libRomSlot())))) return;
+        int seen = 0;
+        for (int row = 0; row < rows.size(); row++) {
+            var info = rows.getCompound(row);
+            int slot = switch (info.getString("label")) {
+                case "Pump A" -> 1;
+                case "Pump B" -> 2;
+                case "Feeder" -> 3;
+                default -> 0;
+            };
+            if (slot == 0 || (seen & (1 << slot)) != 0) return;
+            seen |= 1 << slot;
+            var pos = base.east(slot).north(2);
+            var station = (PlcBlockEntity) level.getBlockEntity(pos);
+            boolean write = slot != 3;
+            boolean ok = info.getLong("pos") == pos.asLong() && info.getBoolean("live") && info.getBoolean("access")
+                    && info.getBoolean("control") == (slot == 2) && info.getInt("rate") == DataNetwork.FAST
+                    && info.getString("result").equals(write ? "written" : "isa")
+                    && !station.running() && station.scans() == 0
+                    && !Arrays.equals(beforeRoom[slot], roomImage)
+                    && Arrays.equals(station.installedImage(), write ? roomImage : beforeRoom[slot]);
+            System.out.println("[mi-guicheck] room " + info.getString("label") + " result=" + info.getString("result")
+                    + " control=" + info.getBoolean("control") + " rate=" + info.getInt("rate")
+                    + " scans=" + station.scans() + " verified=" + ok);
+            if (!ok) return;
+        }
+        roomVerified = true;
     }
 
     /** Real menu packets from the local station, then a single flash over the shared trunk. */
@@ -448,14 +499,16 @@ public final class DevGuiCheck {
                     plc.setItem(plc.cpuSlot(), new ItemStack(i == 3 ? MiItems.HIGH_SPEED_PROCESSOR.get() : MiItems.RISC_CPU_2.get()));
                     plc.accept(20_000, 0);
                     plc.setRunning(false);
-                    plc.writeProgramToRom("counter := counter + 1;");
+                    if (!plc.writeProgramToRom("counter := counter + 1;")) throw new IllegalStateException(plc.buildError());
+                    beforeRoom[i] = plc.installedImage();
                     if (i == 0) {
                         plc.setItem(io.github.muxue1230.mi.machines.control.plc.PlcSocket.X0.ordinal(),
                                 new ItemStack(MiItems.FAST_NETWORK_CARD.get()));
                         var source = new ItemStack(MiItems.ROM_2.get());
                         var image = io.github.muxue1230.mi.plc.codegen.PlcToolchain.compile(
                                 plc.model().hardware, "#!MI-PLC 2\n#@target plc\ncounter := counter + 2;").image();
-                        io.github.muxue1230.mi.machines.control.plc.PlcRomItem.writeImage(source, image, "");
+                        if (!PlcRomItem.writeImage(source, image, "")) throw new IllegalStateException("Missing LIB image");
+                        roomImage = image;
                         plc.setItem(plc.libRomSlot(), source);
                     } else if (i != 2) {
                         var candidates = plc.room().view(sp).getList("rows", net.minecraft.nbt.Tag.TAG_COMPOUND);
@@ -482,13 +535,19 @@ public final class DevGuiCheck {
             case 177 -> shot("room");
             case 184 -> press(mc, Component.translatable("mi.plc.room.flash").getString());
             case 195 -> shot("room_confirm");
-            case 234 -> shot("room_results");
+            case 234 -> {
+                shot("room_results");
+                server(DevGuiCheck::verifyRoom);
+            }
             case 240 -> {
                 mc.screen.onClose();
                 mc.options.hideGui = true;
                 server(DevGuiCheck::showNetwork);
             }
-            case 286 -> shot("room_links");
+            case 286 -> {
+                if (!roomVerified) throw new IllegalStateException("PLC room receipt, authorization or ROM mismatch");
+                shot("room_links");
+            }
             case 290 -> {
                 mc.options.hideGui = false;
                 server((level, sp) -> {
