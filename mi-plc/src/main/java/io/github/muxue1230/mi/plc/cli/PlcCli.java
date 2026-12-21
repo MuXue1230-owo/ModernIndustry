@@ -52,7 +52,9 @@ public final class PlcCli {
             C       -I INCLUDE_DIR  --header NAME=PATH  --pack DIR_OR_ZIP  --module FILE.mrasm|FILE.mcasm
             Machine --central  --rom BYTES  --ram BYTES  --nvram BYTES  --rescue-rom FILE
             B chip  #@target bios runs one POST. --main-rom FILE  --main-capacity BYTES
-                    --expect @HOLD=0 --expect @VIDEO=1 --expect @TTY_BYTES=0
+                    --lib-rom FILE or --rescue-rom FILE
+                    --x0 nic|fast-nic|adc=0..15  --x1 nic|fast-nic|adc=0..15
+                    --expect @HOLD=0 --expect @VIDEO=1 --expect @TTY_BYTES=0 --expect @FRAMES=3
             """;
     private final Options options = new Options();
     private final CpuProfiles profiles = CpuProfiles.defaults();
@@ -239,7 +241,9 @@ public final class PlcCli {
         var hw = new Hardware(model.hardware, options.rom, List.of(options.ram),
                 options.nvram == 0 ? List.of() : List.of(options.nvram));
         var rescue = options.rescueRom == null ? null : Options.bytes(options.rescueRom, 262144);
-        var post = Bios.post(hw, image, null, new byte[2048], new Bios.Options(f -> true, f -> true, rescue, null, null));
+        var post = Bios.post(hw, image, null, new byte[2048], new Bios.Options(f -> true, f -> true, rescue,
+                options.sockets[0] == null ? null : options.sockets[0].card(),
+                options.sockets[1] == null ? null : options.sockets[1].card()));
         if (!post.ready()) throw post.failure();
         if (action.equals("disasm")) {
             disassemble(post.machine().cpu().boot().firmware().text(model.hardware.isa()));
@@ -249,8 +253,9 @@ public final class PlcCli {
             return BiosPreview.run(action, model, image, post.machine(), options, profiles, out, err,
                     active != null && active.ir() != null);
         }
-        if (options.mainRom != null || options.mainCapacity != 0) {
-            throw new IllegalArgumentException("Use --main-rom and --main-capacity with #@target bios");
+        if (options.mainRom != null || options.mainCapacity != 0 || options.libRom != null
+                || options.sockets[0] != null || options.sockets[1] != null) {
+            throw new IllegalArgumentException("Use B-chip media and socket options with #@target bios");
         }
         for (var lib : post.machine().layout().libraries().entrySet()) {
             var actual = options.libraries.get(lib.getKey());

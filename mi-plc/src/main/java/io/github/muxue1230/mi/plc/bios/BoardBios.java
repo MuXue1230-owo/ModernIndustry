@@ -205,8 +205,8 @@ public final class BoardBios {
         return start(bios, mainCapacity, main, new byte[0], profiles, traceFaults);
     }
 
-    private static Result start(Bios bios, int mainCapacity, byte[] main, byte[] library, CpuProfiles profiles,
-                                boolean traceFaults) {
+    public static Result start(Bios bios, int mainCapacity, byte[] main, byte[] library, CpuProfiles profiles,
+                               boolean traceFaults) {
         var program = bios.layout();
         var cpu = bios.cpu();
         var metadata = cpu.boot().metadata();

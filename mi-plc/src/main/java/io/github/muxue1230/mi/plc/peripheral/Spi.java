@@ -13,6 +13,7 @@ import static io.github.muxue1230.mi.api.plc.PlcExpansionCard.Access.*;
 public final class Spi {
     public static final int ID = 0, TX = 2, RX = 4, STATUS = 6, IRQ_ENABLE = 8;
     public static final int CLOCKS = 16 * 4;
+    public static final int BASE_RATE = 1024, FAST_RATE = 8192;
     public static final int READY = 1, ERROR = 2;
     public static final int ADC_PWM = 0x1101, NETWORK = 0x2101, FAST_NETWORK = 0x2102;
 

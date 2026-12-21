@@ -102,6 +102,22 @@ java -jar build/libs/mi-plc-cli.jar test console.mirm --expect "@VIDEO=1" --expe
 
 要找启动超时的位置，运行 `simulate console.mrasm --cpu risc_3 --central --ram 65536`。保留源文件和引用的头文件时，诊断会带上文件、行、列和处理器停机时的 PC。直接运行无源码的 `.mirm` 时，用 PC 和原构建的符号表排查。
 
+### 离线检查开机时的网卡和模拟量卡
+
+按[双机启动练习](../docs/plc.md#在主程序启动前交换数据)准备的程序可以先离线测试。每次执行都会创建一块独立主板。下例用同一份双架构镜像检查 RISC II 和 CISC III 的断线处理。请在 `mi-plc` 目录执行。
+
+```sh
+java -jar build/libs/mi-plc-cli.jar build examples/boot-loader.c --cpu "risc_2,cisc_3" -o loader.mirm
+java -jar build/libs/mi-plc-cli.jar build examples/boot-link.c --cpu "risc_2,cisc_3" --main-rom loader.mirm --lib-rom loader.mirm --x0 nic --x1 adc=15 -o link.mirm
+java -jar build/libs/mi-plc-cli.jar test link.mirm --cpu "risc_2,cisc_3" --main-rom loader.mirm --lib-rom loader.mirm --x0 nic --x1 adc=15 --expect "@FRAMES=8" --expect "@HOLD=2"
+```
+
+构建检查遇到第一条实际发送时显示 `POST=WAIT_HARDWARE`。执行 `test` 或 `simulate` 才会给模拟卡时钟。这里没有另一台中控，甲的第 8 帧发送未交付，程序选择停在 2。把源码中的 `LOCAL 1` 改成 `LOCAL 2`，重新构建，改查 `@FRAMES=35` 和 `@HOLD=3`，就能验证乙轮询 32 次后的处理。真实互发请在游戏内接线。
+
+- `--x0` 和 `--x1` 可填 `nic`、`fast-nic` 或 `adc=0` 至 `adc=15`。省略表示空槽。模拟量卡按每级 273 采样，15 对应 4095。
+- `@X0_PERIOD`、`@X0_DUTY` 检查 X0 模拟量卡的周期和占空值。检查另一槽时将 X0 换成 X1。
+- `--lib-rom` 指定普通 LIB 镜像，`--rescue-rom` 指定恢复片。两者占同一个插槽，每次只能用其一。所有输入镜像都只读。
+
 ## 升级旧世界
 
 先退出游戏或停服，保留一份完整备份。下面用 `Factory` 做只读预检，再把结果写到新目录 `Factory-v2`。第二条命令需要足够容纳整个世界的磁盘空间。
@@ -110,18 +126,6 @@ java -jar build/libs/mi-plc-cli.jar test console.mirm --expect "@VIDEO=1" --expe
 java -jar build/libs/mi-plc-cli.jar world-check "../saves/Factory"
 java -jar build/libs/mi-plc-cli.jar migrate "../saves/Factory" -o "../saves/Factory-v2"
 ```
-
-在部分 Windows 环境里，Java 启动器可能把参数中的中文路径变成 `?`，并提示 `Illegal char`。不必改名或移动原存档。先确保有独立的完整备份，把工具放在全英文路径下。以下 PowerShell 示例进入**可供迁移的副本**，用 `.` 代表当前目录，输出到同级的新目录。请按实际位置修改前两行。
-
-```powershell
-$tool = (Resolve-Path -LiteralPath '.\build\libs\mi-plc-cli.jar').Path
-Set-Location -LiteralPath '..\saves\原厂 副本'
-java -jar $tool world-check .
-# 核对预检报告，再运行下一条
-java -jar $tool migrate . -o ../Factory-050
-```
-
-如果预检没有找到 `level.dat`，先确认进入的是世界根目录。为避免混淆，请保留原存档与未修改的备份，在迁移完成后只打开新副本。
 
 - 预检会列出机箱坐标、缺件、暂存程序和不能自动处理的 ROM。单独存放的旧程序片默认保留。确认它们都用同一型号时，才给两条命令加上例如 `--cpu risc_2`。机箱始终按实际 CPU 编译。数据包库可用 `--lib mi:math=math.mipl` 提供。
 - 在新世界的 `.mi-upgrade/run-1/report.tsv` 里查找 `REVIEW`。同目录的 `original-*.nbt` 保留对应原件。程序冲突、缺库或容量不足时先解决问题，再手动烧录。

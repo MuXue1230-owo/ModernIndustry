@@ -16,7 +16,8 @@ final class Options {
     final List<CpuModel> models = new ArrayList<>();
     final Map<String, ParsedProgram.LibrarySource> libraries = new LinkedHashMap<>();
     final Map<String, Double> parameters = new LinkedHashMap<>(), readings = new LinkedHashMap<>(), expected = new LinkedHashMap<>();
-    Path output, map, listing, mainRom, rescueRom;
+    Path output, map, listing, mainRom, rescueRom, libRom;
+    final BiosPreview.Socket[] sockets = new BiosPreview.Socket[2];
     int mainCapacity;
     SourceLanguage language;
     boolean central;
@@ -59,9 +60,15 @@ final class Options {
                 case "--scans" -> scans = Integer.parseInt(value);
                 case "--rom" -> rom = Integer.parseInt(value);
                 case "--main-capacity" -> mainCapacity = Integer.parseInt(value);
-                case "--main-rom", "--rescue-rom" -> {
+                case "--x0", "--x1" -> {
+                    int slot = option.equals("--x0") ? 0 : 1;
+                    if (sockets[slot] != null) throw new IllegalArgumentException("Duplicate " + option);
+                    sockets[slot] = BiosPreview.Socket.parse(value);
+                }
+                case "--main-rom", "--rescue-rom", "--lib-rom" -> {
                     if (editor != null) throw new IllegalArgumentException("No external chips in the editor preview");
                     if (option.equals("--main-rom")) mainRom = Path.of(value);
+                    else if (option.equals("--lib-rom")) libRom = Path.of(value);
                     else rescueRom = Path.of(value);
                 }
                 case "--ram" -> ram = Integer.parseInt(value);
@@ -86,6 +93,10 @@ final class Options {
             }
         }
         if (scans < 1 || scans > 1_000_000) throw new IllegalArgumentException("Scans must be in 1..1000000");
+        if (libRom != null && rescueRom != null) throw new IllegalArgumentException("Choose one LIB or rescue image");
+        if ((libRom != null || sockets[0] != null || sockets[1] != null)
+                && !Set.of("build", "check", "simulate", "test", "analyze", "verify").contains(args[0]))
+            throw new IllegalArgumentException("Unsupported B-chip option for " + args[0]);
         if (inputs.isEmpty()) throw new IllegalArgumentException("Missing input file");
         if (inputs.size() > 1 && !args[0].equals("link")) throw new IllegalArgumentException("Expected one input");
         if (models.size() > 1 && !Set.of("build", "check", "simulate", "test", "analyze", "verify").contains(args[0])) {
@@ -135,6 +146,7 @@ final class Options {
         sources.addAll(modules);
         if (mainRom != null) sources.add(mainRom);
         if (rescueRom != null) sources.add(rescueRom);
+        if (libRom != null) sources.add(libRom);
         for (var input : sources) if (Files.exists(dest) && Files.isSameFile(input, dest)) {
             throw new IllegalArgumentException("Output would overwrite input " + input);
         }

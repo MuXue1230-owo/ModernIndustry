@@ -2,6 +2,7 @@ package io.github.muxue1230.mi.machines.control;
 
 import io.github.muxue1230.mi.api.control.DataLabeled;
 import io.github.muxue1230.mi.machines.control.plc.PlcBlock.PlcBlockEntity;
+import io.github.muxue1230.mi.plc.peripheral.Spi;
 import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
@@ -16,7 +17,7 @@ import java.util.concurrent.atomic.AtomicLong;
 /** Loaded blocks only. Slow telemetry and firmware uploads use the same physical connectivity. */
 public final class DataNetwork {
     public static final int MAX_CABLES = 4096;
-    public static final int BASE = 1024, RADIO = 4096, FAST = 8192;
+    public static final int BASE = Spi.BASE_RATE, RADIO = 4096, FAST = Spi.FAST_RATE;
     private static final AtomicLong VERSION = new AtomicLong();
     private static final Direction[] SIDES = Direction.values();
 

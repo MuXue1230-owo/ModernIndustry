@@ -270,4 +270,47 @@ class PlcCliTest {
         assertTrue(run(1, "check", main.toString(), "--pack", pack.toString(), "-I", includes.toString())
                 .contains(header + ":1:"));
     }
+
+    @Test
+    void isolatedBiosBoardsUseRealRegistersWithoutTouchingAnotherMachine() throws IOException {
+        var firmware = dir.resolve("ports.c");
+        var image = dir.resolve("ports.mirm");
+        var lib = dir.resolve("lib.mirm");
+        Files.write(lib, new byte[]{77, 73, 82, 77});
+        Files.writeString(firmware, """
+                #!MI-PLC 2
+                #@language c
+                #@target bios
+                #include <miplcstd.h>
+                void scan(void) {
+                    if (mi_bios_lib(1) != 73 || mi_bios_rescue(1) != -1) { mi_bios_hold(11); return; }
+                    mi_bios_spi(1, MI_PWM_PERIOD | 8);
+                    mi_bios_spi(1, MI_PWM_DUTY | 2047);
+                    if (mi_bios_spi(1, MI_ADC_READ) != 2730) { mi_bios_hold(12); return; }
+                    if (mi_bios_spi(0, MI_NIC_RATE) != 8192) { mi_bios_hold(13); return; }
+                    mi_bios_spi(0, MI_NIC_ADDRESS | 1);
+                    mi_bios_spi(0, MI_NIC_PEER | 2);
+                    mi_bios_spi(0, MI_NIC_PUSH | 65);
+                    if (mi_bios_spi(0, MI_NIC_SEND) == 0) mi_bios_hold(14);
+                }
+                """);
+        String chips = "risc_2,cisc_3";
+        var build = run(0, "build", firmware.toString(), "--cpu", chips, "--lib-rom", lib.toString(),
+                "--x0", "fast-nic", "--x1", "adc=10", "-o", image.toString());
+        assertEquals(2, build.lines().filter(l -> l.equals("POST=WAIT_HARDWARE")).count());
+        var text = run(0, "test", image.toString(), "--cpu", chips, "--lib-rom", lib.toString(),
+                "--x0", "fast-nic", "--x1", "adc=10", "--expect", "@FRAMES=8", "--expect", "@HOLD=14",
+                "--expect", "@X1_DUTY=2047", "--expect", "@X1_PERIOD=8");
+        assertEquals(2, text.lines().filter(l -> l.contains("SPI frames=8 (isolated)")).count());
+        run(0, "test", image.toString(), "--lib-rom", lib.toString(), "--x0", "nic", "--x1", "adc=10",
+                "--expect", "@FRAMES=4", "--expect", "@HOLD=13");
+        run(0, "test", image.toString(), "--lib-rom", lib.toString(), "--x1", "adc=0",
+                "--expect", "@FRAMES=3", "--expect", "@HOLD=12");
+        run(1, "test", firmware.toString(), "--x1", "nic", "--expect", "@X1_DUTY=0");
+        run(1, "check", firmware.toString(), "--x1", "adc=16");
+        run(1, "check", firmware.toString(), "--x1", "nic", "--x1", "adc=14");
+        run(1, "check", firmware.toString(), "--lib-rom", lib.toString(), "--rescue-rom", lib.toString());
+        run(1, "build", firmware.toString(), "--lib-rom", lib.toString(), "-o", lib.toString());
+        assertArrayEquals(new byte[]{77, 73, 82, 77}, Files.readAllBytes(lib));
+    }
 }
