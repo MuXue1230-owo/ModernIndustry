@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "WWW",
+    "DDD",
+    "WWW"
+  ],
+  "key": {
+    "W": {
+      "tag": "c:wires/copper"
+    },
+    "D": {
+      "item": "mi:data_cable"
+    }
+  },
+  "result": {
+    "id": "mi:network_trunk",
+    "count": 8
+  }
+}

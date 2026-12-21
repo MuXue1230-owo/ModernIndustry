@@ -1,0 +1,19 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "mi:block/machine_casing",
+    "shell": "mi:block/microwave_relay",
+    "band": "minecraft:block/diamond_block",
+    "trim": "minecraft:block/iron_block",
+    "hole": "minecraft:block/polished_blackstone",
+    "mark": "minecraft:block/lime_concrete",
+    "dish": "mi:block/microwave_relay_front"
+  },
+  "elements": [
+    {"from": [0, 0, 0], "to": [16, 3, 16], "faces": {"north": {"texture": "#shell"}, "south": {"texture": "#shell"}, "west": {"texture": "#shell"}, "east": {"texture": "#shell"}, "up": {"texture": "#shell"}, "down": {"texture": "#shell"}}},
+    {"from": [0, 3, 0], "to": [16, 4, 16], "faces": {"north": {"texture": "#band"}, "south": {"texture": "#band"}, "west": {"texture": "#band"}, "east": {"texture": "#band"}, "up": {"texture": "#band"}, "down": {"texture": "#band"}}},
+    {"from": [0, 4, 0], "to": [16, 13, 16], "faces": {"north": {"texture": "#shell"}, "south": {"texture": "#shell"}, "west": {"texture": "#shell"}, "east": {"texture": "#shell"}, "up": {"texture": "#shell"}, "down": {"texture": "#shell"}}},
+    {"from": [0, 13, 0], "to": [16, 15, 16], "faces": {"north": {"texture": "#band"}, "south": {"texture": "#band"}, "west": {"texture": "#band"}, "east": {"texture": "#band"}, "up": {"texture": "#band"}, "down": {"texture": "#band"}}},
+    {"from": [0, 15, 0], "to": [16, 16, 16], "faces": {"north": {"texture": "#dish"}, "south": {"texture": "#dish"}, "west": {"texture": "#dish"}, "east": {"texture": "#dish"}, "up": {"texture": "#dish"}, "down": {"texture": "#dish"}}}
+  ]
+}

@@ -10,7 +10,8 @@ public record Prototype(Subject subject, int code) {
         CELL("high_density_cell", "battery_module", 7, 186624),
         IGBT("igbt_module", "power_valve", 4, 84),
         SPINDLE("five_axis_spindle", "milling_machine", 3, 324),
-        CPU("high_speed_processor", "integrated_circuit", 4, 168);
+        CPU("high_speed_processor", "integrated_circuit", 4, 168),
+        NETWORK("network_link", "network_card", 4, 216);
 
         public final String id, sample;
         public final int probes, combinations;
@@ -23,6 +24,7 @@ public record Prototype(Subject subject, int code) {
         }
 
         public List<Mode> modes() {
+            if (this == NETWORK) return List.of(Mode.STANDARD, Mode.FAST);
             return this == CPU ? List.of(Mode.STANDARD, Mode.STRESS, Mode.ECO, Mode.STRESS_ECO)
                     : List.of(Mode.STANDARD, Mode.ECO, Mode.FAST);
         }
@@ -32,6 +34,7 @@ public record Prototype(Subject subject, int code) {
                 case CELL, IGBT -> new Prototype(this, 0);
                 case SPINDLE -> of(this, 1, 1, 0, 0, 1, 1);
                 case CPU -> of(this, 0, 2, 0, 0, 0);
+                case NETWORK -> of(this, 2, 1, 0, 0, 0);
             };
         }
 
@@ -40,6 +43,7 @@ public record Prototype(Subject subject, int code) {
                 case CELL -> 14; // Six cell types, six taps, two busbars.
                 case IGBT -> 4; // Two gaps, common driver, compensation.
                 case SPINDLE -> 6; // Clamps, route, lift, feed for both zones.
+                case NETWORK -> 5; // Ingress, FIFO, egress, flow control, radio diversity.
                 case CPU -> 5; // Pipeline, interval, queue, backpressure, forwarding.
             };
         }
@@ -50,6 +54,7 @@ public record Prototype(Subject subject, int code) {
                 case CELL -> index < 6 ? 3 : 2;
                 case IGBT -> index < 2 ? 6 : 2;
                 case SPINDLE -> index == 2 || index == 3 ? 2 : 3;
+                case NETWORK -> index == 1 ? 6 : index < 3 ? 3 : 2;
                 case CPU -> index == 1 ? 3 : index == 2 ? 7 : 2;
             };
         }

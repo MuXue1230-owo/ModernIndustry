@@ -7,6 +7,9 @@ import io.github.muxue1230.mi.machines.blueprint.FactoryBuilderBlock;
 import io.github.muxue1230.mi.machines.control.BasicControllerBlock;
 import io.github.muxue1230.mi.machines.control.DataCableBlock;
 import io.github.muxue1230.mi.machines.control.SensorBlock;
+import io.github.muxue1230.mi.machines.control.DataNetwork;
+import io.github.muxue1230.mi.machines.control.NetworkLinkBlock;
+import io.github.muxue1230.mi.machines.control.MicrowaveRelayBlock;
 import io.github.muxue1230.mi.machines.control.plc.DotMatrixBlock;
 import io.github.muxue1230.mi.machines.power.BreakerBlock;
 import io.github.muxue1230.mi.platform.MiPlatform;
@@ -44,6 +47,19 @@ public final class MiControl {
     /** 微波中继：数据网络的无线一段，视距 256 格。 */
     public static final RegistryRef<io.github.muxue1230.mi.machines.control.MicrowaveRelayBlock> MICROWAVE_RELAY = register("microwave_relay",
             () -> new io.github.muxue1230.mi.machines.control.MicrowaveRelayBlock(props().noOcclusion()));
+    public static final RegistryRef<MicrowaveRelayBlock> FAST_WIRELESS_BRIDGE = register("fast_wireless_bridge",
+            () -> new MicrowaveRelayBlock(props().noOcclusion(), DataNetwork.RADIO));
+    public static final RegistryRef<NetworkLinkBlock> NETWORK_PORT = link("network_port", NetworkLinkBlock.Part.PORT, DataNetwork.BASE);
+    public static final RegistryRef<NetworkLinkBlock> NETWORK_SWITCH = link("network_switch", NetworkLinkBlock.Part.SWITCH, DataNetwork.BASE);
+    public static final RegistryRef<NetworkLinkBlock> NETWORK_TRUNK = link("network_trunk", NetworkLinkBlock.Part.TRUNK, DataNetwork.BASE);
+    public static final RegistryRef<NetworkLinkBlock> FAST_NETWORK_PORT = link("fast_network_port", NetworkLinkBlock.Part.PORT, DataNetwork.FAST);
+    public static final RegistryRef<NetworkLinkBlock> FAST_NETWORK_SWITCH = link("fast_network_switch", NetworkLinkBlock.Part.SWITCH, DataNetwork.FAST);
+    public static final RegistryRef<NetworkLinkBlock> OPTICAL_TRUNK = link("optical_trunk", NetworkLinkBlock.Part.TRUNK, DataNetwork.FAST);
+
+    private static RegistryRef<NetworkLinkBlock> link(String name, NetworkLinkBlock.Part part, int rate) {
+        return register(name, () -> new NetworkLinkBlock(props().noOcclusion(), part, rate));
+    }
+
     public static final RegistryRef<BreakerBlock> LV_BREAKER = register("lv_breaker",
             () -> new BreakerBlock(BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_ORANGE).strength(1f, 3f)
                     .sound(SoundType.METAL).noOcclusion(), VoltageTier.LV));

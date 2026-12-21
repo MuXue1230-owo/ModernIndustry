@@ -1,0 +1,19 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "mi:block/machine_casing",
+    "shell": "mi:block/machine_casing",
+    "band": "minecraft:block/copper_block",
+    "trim": "minecraft:block/iron_block",
+    "hole": "minecraft:block/polished_blackstone",
+    "mark": "minecraft:block/lime_concrete"
+  },
+  "elements": [
+    {"from": [6, 0, 6], "to": [10, 16, 10], "faces": {"north": {"texture": "#hole"}, "south": {"texture": "#hole"}, "west": {"texture": "#hole"}, "east": {"texture": "#hole"}, "up": {"texture": "#hole"}, "down": {"texture": "#hole"}}},
+    {"from": [5, 0, 5], "to": [11, 2, 11], "faces": {"north": {"texture": "#trim"}, "south": {"texture": "#trim"}, "west": {"texture": "#trim"}, "east": {"texture": "#trim"}, "up": {"texture": "#trim"}, "down": {"texture": "#trim"}}},
+    {"from": [5, 14, 5], "to": [11, 16, 11], "faces": {"north": {"texture": "#trim"}, "south": {"texture": "#trim"}, "west": {"texture": "#trim"}, "east": {"texture": "#trim"}, "up": {"texture": "#trim"}, "down": {"texture": "#trim"}}},
+    {"from": [5, 2, 5], "to": [11, 3, 11], "faces": {"north": {"texture": "#band"}, "south": {"texture": "#band"}, "west": {"texture": "#band"}, "east": {"texture": "#band"}, "up": {"texture": "#band"}, "down": {"texture": "#band"}}},
+    {"from": [5, 13, 5], "to": [11, 14, 11], "faces": {"north": {"texture": "#band"}, "south": {"texture": "#band"}, "west": {"texture": "#band"}, "east": {"texture": "#band"}, "up": {"texture": "#band"}, "down": {"texture": "#band"}}},
+    {"from": [5, 7, 5], "to": [11, 9, 11], "faces": {"north": {"texture": "#band"}, "south": {"texture": "#band"}, "west": {"texture": "#band"}, "east": {"texture": "#band"}, "up": {"texture": "#band"}, "down": {"texture": "#band"}}}
+  ]
+}

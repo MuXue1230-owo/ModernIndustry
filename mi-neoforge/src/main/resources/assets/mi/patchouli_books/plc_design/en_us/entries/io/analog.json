@@ -1,0 +1,30 @@
+{
+  "name": "Wire an ADC and PWM",
+  "icon": "mi:spi_analog_card",
+  "category": "mi:io",
+  "sortnum": 8,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Stop the central controller. Fit the analog card in X0 and a high-speed network card in X1. Put a redstone block on the north side and dust on the west. Use world directions. Burn this ST program to the main ROM."
+    },
+    {
+      "type": "mi:plc_code",
+      "language": "st",
+      "source": "SCAN 1\nv := CALL(\"mi:spi\", SLOT := 0, FRAME := 4096);\nn := CALL(\"mi:spi\", SLOT := 1, FRAME := 4096);\np := CALL(\"mi:spi\", SLOT := 0, FRAME := 8196);\nd := CALL(\"mi:spi\", SLOT := 0, FRAME := 14335);",
+      "trace": ""
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(l)Step through the replies$()$(br2)Each CALL waits for a later scan. Step five times. Check all four OK flags. Expect v.RX to read 4095 and n.RX to read 8192. Remove the redstone block and step again until v.RX returns to zero. Each signal level adds 273.$(br2)p sets a period of four ticks. d sets the duty value to 2047. Run continuously. "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "The dust lights for two ticks and goes dark for two. Stop to turn it off. An analog card in X1 takes input from the south and drives the east. Select SLOT 1 for that card.$(br2)$(l)Change one frame$()$(br2)A frame is 16 bits. Send 4096 to read the ADC. Add 2 through 4095 to 8192 for a period. Add 0 through 4095 to 12288 for duty. "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Send 12288 for off or 16383 for steady on. Each socket commits one frame per scan. Keep direct TX writes and calls to the same card in separate scans."
+    }
+  ]
+}

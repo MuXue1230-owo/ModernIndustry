@@ -20,11 +20,11 @@
     },
     {
       "type": "patchouli:text",
-      "text": "$(l)Select a case$()$(li)Cells use 1, 2 and 3 for standard, material saving and high throughput.$(li)IGBT uses 4, 5 and 6. Spindles use 7, 8 and 9 in the same order.$(li)CPUs use 10 for tier II and 11 for tier III. Their material-saving cases are 12 and 13."
+      "text": "$(l)Select a case$()$(li)Cells use 1, 2 and 3 for standard, material saving and high throughput.$(li)IGBT uses 4, 5 and 6. Spindles use 7, 8 and 9 in the same order.$(li)CPUs use 10 for tier II and 11 for tier III. Their material-saving cases are 12 and 13.$(li)Use 14 for wired networks and 15 for radio.$(br2)Virtual runs cost no materials. "
     },
     {
       "type": "patchouli:text",
-      "text": "Virtual runs cost no materials. Confirm a physical run at the bench to obtain a dossier. The PLC cannot authorize that expenditure."
+      "text": "Confirm a physical run at the bench to obtain a dossier. The PLC cannot authorize that expenditure."
     }
   ]
 }

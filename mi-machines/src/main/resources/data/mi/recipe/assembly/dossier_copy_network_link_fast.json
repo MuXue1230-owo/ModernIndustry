@@ -1,0 +1,78 @@
+{
+  "type": "mi:process",
+  "process": "mi:assembly",
+  "item_inputs": [
+    {
+      "ingredient": {
+        "item": "minecraft:paper"
+      },
+      "count": 8
+    },
+    {
+      "ingredient": {
+        "item": "minecraft:ink_sac"
+      },
+      "count": 1
+    },
+    {
+      "ingredient": {
+        "item": "mi:advanced_control_board"
+      },
+      "count": 1
+    },
+    {
+      "ingredient": {
+        "type": "neoforge:components",
+        "items": "mi:technical_dossier",
+        "components": {
+          "mi:research_topic": "mi:network_link_fast"
+        }
+      },
+      "count": 1,
+      "consumed": false
+    }
+  ],
+  "item_outputs": [
+    {
+      "result": {
+        "id": "mi:technical_dossier",
+        "components": {
+          "mi:research_topic": "mi:network_link_fast"
+        },
+        "count": 1
+      },
+      "byproduct": false
+    }
+  ],
+  "duration": 80,
+  "energy": {
+    "medium": "mi:electric",
+    "power": 4000
+  },
+  "operations": [
+    {
+      "operation": "mi:fastening",
+      "duration": 80,
+      "part": {
+        "ingredient": {
+          "item": "minecraft:ink_sac"
+        },
+        "count": 1
+      }
+    },
+    {
+      "operation": "mi:soldering",
+      "duration": 80,
+      "part": {
+        "ingredient": {
+          "item": "mi:advanced_control_board"
+        },
+        "count": 1
+      }
+    },
+    {
+      "operation": "mi:testing",
+      "duration": 80
+    }
+  ]
+}

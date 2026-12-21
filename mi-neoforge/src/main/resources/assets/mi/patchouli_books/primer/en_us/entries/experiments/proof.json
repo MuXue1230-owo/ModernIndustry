@@ -2,7 +2,7 @@
   "name": "Spend a Trial Batch",
   "icon": "mi:technical_dossier",
   "category": "mi:experiments",
-  "sortnum": 5,
+  "sortnum": 6,
   "pages": [
     {
       "type": "patchouli:text",

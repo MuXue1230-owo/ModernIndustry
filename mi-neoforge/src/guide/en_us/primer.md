@@ -151,6 +151,28 @@ After physical tier II validation, clone the passing design and select tier III 
 
 A dossier covers both CISC and RISC at its tier. Moving to III costs no second sample or star. II Eco limits time to 24 beats and cost to 6. III Eco keeps the stalls and limits parts to 10.
 
+### link mi:network_card Trace a Lost Packet
+
+Craft a basic network card. You can already flash a station, read status and get receipts on a basic link. To improve its speed, open Network at the lab and sacrifice one intact card and one nether star.
+
+**Find the first loss**
+
+Select Wired. Deliver all 64 KiB in at most 12 steps with at most 14 parts. Select Lost to jump to the first breach. The left number is the amount admitted this step. The right number is the amount sent. The boxes hold the remainder.
+
+Clone the original. It offers 8 KiB but can only hold 4 KiB, so it loses data on the first step. Enable flow control alone. Compare the loss curves. Extra data now waits upstream. Check the finish time.
+
+**Separate the bottlenecks**
+
+Speed up the output. At steps 5 and 10 even the fastest output stops. Enlarge the FIFO one step at a time. Watch Pending to find the first configuration that finishes on time without losing data.
+
+Spend one advanced control board, two integrated circuits and two gold bonding wires on the wired trial. Bring the dossier, basic card and wires to the first soldering station. Supply the board at the second soldering station. Finish at a test bench.
+
+**Switch to Radio**
+
+Reuse the same project. You have 10 parts and 18 steps. A radio can send at most 4 KiB per step. Replay steps 3 through 6 and 11 through 14 with and without diversity. Find three parts to save elsewhere.
+
+Pass the physical wired trial first. Add one frequency reference to each wired kit and spend three kits on a radio trial. Take the new dossier to the assembly line to upgrade both microwave relays.
+
 ### proof mi:technical_dossier Spend a Trial Batch
 
 After a virtual pass check the selected case. Fill the internal input slots and leave an internal output slot free. Open the physical trial preview. Check the predicted outcome, materials and power before committing.

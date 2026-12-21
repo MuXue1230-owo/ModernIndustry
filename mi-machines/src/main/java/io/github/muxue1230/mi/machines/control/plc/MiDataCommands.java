@@ -63,8 +63,11 @@ public final class MiDataCommands {
         reg(plc, "inventory_commit", MiDataCommands::inventoryCommit);
         reg(plc, "inventory_release", MiDataCommands::inventoryRelease);
         reg(plc, "device_status", MiDataCommands::deviceStatus);
-        reg(plc, "plc_status", (ctx, args) -> room(ctx, args, false));
-        reg(plc, "plc_flash", (ctx, args) -> room(ctx, args, true));
+        reg(plc, "plc_status", (ctx, args) -> room(ctx, args, "status"));
+        reg(plc, "plc_flash", (ctx, args) -> room(ctx, args, "flash"));
+        reg(plc, "plc_start", (ctx, args) -> room(ctx, args, "start"));
+        reg(plc, "plc_stop", (ctx, args) -> room(ctx, args, "stop"));
+        reg(plc, "spi", MiDataCommands::spi);
         reg(plc, "dispatch", MiDataCommands::dispatch);
         reg(plc, "energy_status", MiDataCommands::energyStatus);
         reg(plc, "maintain", MiDataCommands::maintain);
@@ -84,7 +87,9 @@ public final class MiDataCommands {
             case "inventory_commit" -> PlcCall.of(8, TRANSACTION, Map.of("DEVICE", TEXT, "ID", NUMBER), Map.of());
             case "inventory_release" -> PlcCall.of(8, SET, Map.of("ID", NUMBER), Map.of());
             case "device_status", "plc_status" -> PlcCall.of(8, READ, Map.of("DEVICE", TEXT), Map.of());
-            case "plc_flash" -> PlcCall.of(8, SET, Map.of("DEVICE", TEXT), Map.of());
+            case "spi" -> PlcCall.of(io.github.muxue1230.mi.plc.peripheral.Spi.CLOCKS, SET,
+                    Map.of("SLOT", NUMBER, "FRAME", NUMBER), Map.of());
+            case "plc_flash", "plc_start", "plc_stop" -> PlcCall.of(8, SET, Map.of("DEVICE", TEXT), Map.of());
             case "dispatch" -> PlcCall.of(8, SET, Map.of("DEVICE", TEXT, "RECIPE", NUMBER), Map.of("QTY", NUMBER));
             case "maintain" -> PlcCall.of(8, TRANSACTION, Map.of("DEVICE", TEXT, "PART", TEXT), Map.of("ITEM", ITEM));
             default -> throw new IllegalArgumentException("Unknown built-in PLC call " + name);
@@ -143,12 +148,22 @@ public final class MiDataCommands {
         throw new IllegalArgumentException(io.github.muxue1230.mi.core.gui.MiText.key("mi.error.no_device", name));
     }
 
-    private static CompoundTag room(PlcContext ctx, CompoundTag args, boolean flash) {
+    private static CompoundTag spi(PlcContext ctx, CompoundTag args) {
+        if (!(ctx.level().getBlockEntity(ctx.plcPos()) instanceof PlcBlock.PlcBlockEntity host) || !host.central()
+                || ctx.requestId().filter(id -> id.chassis().equals(host.chassisId())).isEmpty())
+            throw new IllegalArgumentException("SPI_NO_CARD");
+        double slot = args.getDouble("SLOT"), frame = args.getDouble("FRAME");
+        if ((slot != 0 && slot != 1) || frame != Math.floor(frame) || frame < 0 || frame > 65535)
+            throw new IllegalArgumentException("SPI_FRAME");
+        return host.exchangeSpi((int) slot, (int) frame, ctx.gameTime());
+    }
+
+    private static CompoundTag room(PlcContext ctx, CompoundTag args, String command) {
         if (!(ctx.level().getBlockEntity(ctx.plcPos()) instanceof PlcBlock.PlcBlockEntity host) || !host.central()
                 || ctx.requestId().filter(id -> id.chassis().equals(host.chassisId())).isEmpty()
                 || !(device(ctx, args) instanceof PlcBlock.PlcBlockEntity target) || target.central())
             throw new IllegalArgumentException("PLC_NOT_PAIRED");
-        return host.room().programRequest(ctx.level(), target, flash);
+        return host.room().programRequest(ctx.level(), target, command);
     }
 
     private static PlcBlock.PlcBlockEntity factory(PlcContext ctx) {

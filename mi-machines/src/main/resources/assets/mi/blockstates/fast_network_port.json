@@ -1,0 +1,16 @@
+{
+  "variants": {
+    "axis=y": {
+      "model": "mi:block/fast_network_port"
+    },
+    "axis=z": {
+      "model": "mi:block/fast_network_port",
+      "x": 90
+    },
+    "axis=x": {
+      "model": "mi:block/fast_network_port",
+      "x": 90,
+      "y": 90
+    }
+  }
+}

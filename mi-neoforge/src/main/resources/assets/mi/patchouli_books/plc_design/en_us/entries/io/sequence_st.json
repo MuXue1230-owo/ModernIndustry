@@ -1,0 +1,22 @@
+{
+  "name": "Run a Start and Stop Test in ST",
+  "icon": "mi:rom_1",
+  "category": "mi:io",
+  "sortnum": 10,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Use the same bench with different images in the station and LIB. This program flashes, starts, checks for a running station and sends a stop. Reauthorize the changed firmware. Keep actuators disconnected throughout the test."
+    },
+    {
+      "type": "mi:plc_code",
+      "language": "st",
+      "source": "SCAN 2\nVAR stage : INT; END_VAR\ns := CALL(\"mi:plc_status\", DEVICE := \"line\");\nIF s.OK AND s.CONTROL AND NOT s.TRANSFERRING AND NOT s.FAILED THEN\n  IF stage = 0 AND NOT s.CURRENT AND NOT s.RUNNING THEN\n    w := CALL(\"mi:plc_flash\", DEVICE := \"line\");\n    IF w.OK AND w.ACCEPTED THEN stage := 1; END_IF;\n  ELSIF stage = 1 AND s.CURRENT AND NOT s.RUNNING THEN\n    a := CALL(\"mi:plc_start\", DEVICE := \"line\");\n    IF a.OK AND a.RUNNING THEN stage := 2; END_IF;\n  ELSIF stage = 2 AND s.RUNNING THEN\n    b := CALL(\"mi:plc_stop\", DEVICE := \"line\");\n    IF b.OK AND NOT b.RUNNING THEN stage := 3; END_IF;\n  END_IF;\nEND_IF;",
+      "trace": ""
+    },
+    {
+      "type": "patchouli:text",
+      "text": "At stage 3, the station should be stopped. w.ACCEPTED confirms queue entry. s.CURRENT confirms the match. s.CONTROL permits start and stop. With a write-only grant the example stays at 0."
+    }
+  ]
+}

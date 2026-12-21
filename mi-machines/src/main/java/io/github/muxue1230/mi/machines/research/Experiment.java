@@ -13,7 +13,7 @@ public final class Experiment {
         CAPACITY(true), VOLTAGE(true), MATERIAL(false),
         OVERLAP(false), DELIVERY(true), IMBALANCE(false), DRIVER(false),
         COLLISION(false), DEVIATION(false), TIME(false),
-        WRITEBACK(true), FINISH(false), PARTS(false);
+        WRITEBACK(true), FINISH(false), PARTS(false), DROPS(false), TRANSFER(false);
 
         public final boolean minimum;
         Metric(boolean minimum) { this.minimum = minimum; }
@@ -52,6 +52,7 @@ public final class Experiment {
             case IGBT -> new Experiment(design, mode, 80).inverter();
             case SPINDLE -> new Experiment(design, mode, 19).spindle();
             case CPU -> new Experiment(design, mode, 201).processor();
+            case NETWORK -> new Experiment(design, mode, 48).network();
         };
     }
 
@@ -212,6 +213,49 @@ public final class Experiment {
         int late = 0;
         while (late < size - 1 && sample(late, 1) <= limit) late++;
         check(TIME, elapsed, limit, late, 1, sample(late, 1));
+        return this;
+    }
+
+    /** Send 64 KiB through a finite FIFO. Lost KiB never count towards a successful delivery. */
+    private Experiment network() {
+        int ingress = 2 << design.get(0), capacity = 2 * (1 + design.get(1)), speed = 2 << design.get(2);
+        boolean flow = design.get(3) != 0, diversity = design.get(4) != 0, radio = mode == Mode.FAST;
+        int parts = 2 * design.get(0) + design.get(1) + 2 * design.get(2) + design.get(3) + 3 * design.get(4);
+        int pending = 64, buffered = 0, received = 0, dropped = 0, firstLoss = -1;
+        int limit = radio ? 18 : 12;
+        for (int tick = 1; tick <= 48; tick++) {
+            boolean fade = tick >= 3 && tick <= 6 || tick >= 11 && tick <= 14;
+            boolean blocked = radio ? fade && !diversity : tick == 5 || tick == 10;
+            int offer = Math.min(ingress, pending), accepted = Math.min(offer, capacity - buffered);
+            pending -= flow ? accepted : offer;
+            buffered += accepted;
+            peak = Math.max(peak, buffered);
+            int flags = 0;
+            if (accepted != offer) {
+                if (flow) {
+                    stalls++;
+                    flags = STALL;
+                } else {
+                    if (firstLoss < 0) firstLoss = size;
+                    dropped += offer - accepted;
+                    flags = LOST;
+                }
+            }
+            int sent = blocked ? 0 : Math.min(buffered, radio ? Math.min(4, speed) : speed);
+            received += sent;
+            buffered -= sent;
+            frames[size * stride] = received;
+            frames[size * stride + 1] = buffered;
+            frames[size * stride + 2] = pending;
+            frames[size * stride + 3] = dropped;
+            point(accepted, sent, flags);
+            if (pending == 0 && buffered == 0) break;
+        }
+        int step = firstLoss < 0 ? size - 1 : firstLoss;
+        check(DROPS, dropped, 0, step, 3, sample(step, 3));
+        int late = Math.min(limit, size - 1);
+        check(TRANSFER, received == 64 ? size : Integer.MAX_VALUE, limit, late, 0, late + 1);
+        check(PARTS, parts, radio ? 10 : 14, 0, 1, parts);
         return this;
     }
 

@@ -38,6 +38,9 @@ neoForge {
             if (System.getenv('MI_GUICHECK_SCENE') == 'plc_room') {
                 gameDirectory = layout.buildDirectory.dir('room-client')
             }
+            if (System.getenv('MI_GUICHECK_SCENE') == 'lab') {
+                gameDirectory = layout.buildDirectory.dir('lab-client')
+            }
             if (System.getenv('MI_GUICHECK_SCENE') == 'matrix') {
                 gameDirectory = layout.buildDirectory.dir('matrix-client')
             }
@@ -422,3 +425,25 @@ if (project.hasProperty('mi_factory_ticks') || project.hasProperty('mi_plc_ticks
     }
 }
 neoForge.ideSyncTask generateModMetadata
+
+// An early client exit is not a completed GUI test. Only the dedicated test
+// worlds opt in so these checks cannot touch a player's game directory.
+def guiScene = System.getenv('MI_GUICHECK_SCENE')
+if (guiScene in ['lab', 'plc_room']) {
+    def lab = guiScene == 'lab'
+    def shots = layout.buildDirectory.dir((lab ? 'lab' : 'room') + '-client/screenshots')
+    def expected = lab ? ['lab_network', 'lab_radio', 'lab_radio_adjusted', 'lab_output'] :
+            ['room_pair', 'room_grant', 'room_results', 'room_links']
+    tasks.named('runGuiCheck') {
+        timeout = java.time.Duration.ofMinutes(5)
+        long started = 0
+        doFirst { started = System.currentTimeMillis() }
+        doLast {
+            for (def name : expected) {
+                def file = shots.get().file("mi_${name}.png").asFile
+                if (file.lastModified() < started || file.length() == 0)
+                    throw new GradleException("Missing new in-game capture: ${file.name}")
+            }
+        }
+    }
+}

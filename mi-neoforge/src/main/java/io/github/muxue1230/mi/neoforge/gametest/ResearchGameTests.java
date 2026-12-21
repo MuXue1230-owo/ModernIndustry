@@ -39,7 +39,7 @@ import static io.github.muxue1230.mi.neoforge.gametest.ProcessGameTests.at;
 import static io.github.muxue1230.mi.neoforge.gametest.ProcessGameTests.place;
 import static io.github.muxue1230.mi.neoforge.gametest.ProcessGameTests.put;
 
-/** 难度曲线规格 4.5（阶段 5）：逆向工程实验室、技术资料（不消耗输入）和四个研究主题的效果。 */
+/** 难度曲线规格 4.5（阶段 5）：逆向工程实验室、技术资料（不消耗输入）和各个研究主题的效果。 */
 @GameTestHolder(MiConstants.MOD_ID)
 @PrefixGameTestTemplate(false)
 public final class ResearchGameTests {
@@ -65,7 +65,8 @@ public final class ResearchGameTests {
     /** 研究主题从数据加载；进度触发器 mi:structure_formed 已注册。 */
     @GameTest(template = TEMPLATE)
     public static void researchTopicsAndTriggerLoaded(GameTestHelper h) {
-        for (String t : new String[]{"high_density_cell", "igbt_module", "five_axis_spindle", "high_speed_processor"}) {
+        for (String t : new String[]{"high_density_cell", "igbt_module", "five_axis_spindle", "high_speed_processor",
+                "network_link", "network_link_fast"}) {
             check(h, ResearchTopics.INSTANCE.get(MiConstants.id(t)).isPresent(), "应加载研究主题 " + t);
         }
         check(h, BuiltInRegistries.TRIGGER_TYPES.containsKey(ResourceLocation.fromNamespaceAndPath("mi", "structure_formed")),
@@ -213,5 +214,62 @@ public final class ResearchGameTests {
                     "不得保留旧计时配方");
             h.succeed();
         });
+    }
+
+    @GameTest(template = TEMPLATE)
+    public static void networkHardwareNeedsTheCorrectReusableDossier(GameTestHelper h) {
+        var rm = h.getLevel().getRecipeManager();
+        for (String topic : new String[]{"network_link", "network_link_fast"}) {
+            var spec = ResearchTopics.INSTANCE.get(MiConstants.id(topic)).orElseThrow();
+            var key = dossier(topic);
+            var wrong = dossier(topic.equals("network_link") ? "network_link_fast" : "network_link");
+            check(h, spec.unlocks().size() == (topic.equals("network_link") ? 4 : 1), "设备清单 " + topic);
+            for (var id : spec.unlocks()) {
+                var product = BuiltInRegistries.ITEM.get(id);
+                var recipes = AssemblyRecipes.line(rm).stream().filter(r -> AssemblyRecipes.result(r.value()).is(product)).toList();
+                check(h, recipes.size() == 1, "量产配方 " + id);
+                var kept = recipes.getFirst().value().itemInputs().stream().filter(i -> !i.consumed()).toList();
+                check(h, kept.size() == 1 && kept.getFirst().count() == 1
+                                && kept.getFirst().ingredient().test(key) && !kept.getFirst().ingredient().test(wrong),
+                        "资料主题错误 " + id);
+                check(h, rm.getAllRecipesFor(net.minecraft.world.item.crafting.RecipeType.CRAFTING).stream()
+                        .noneMatch(r -> r.value().getResultItem(h.getLevel().registryAccess()).is(product)), "不能绕过装配线");
+            }
+            var copy = AssemblyRecipes.line(rm).stream()
+                    .filter(r -> ItemStack.isSameItemSameComponents(AssemblyRecipes.result(r.value()), key)).toList();
+            check(h, copy.size() == 1 && copy.getFirst().value().itemInputs().stream()
+                    .anyMatch(i -> !i.consumed() && i.ingredient().test(key)), "保留原件复印 " + topic);
+        }
+        h.succeed();
+    }
+
+    @GameTest(template = TEMPLATE, timeoutTicks = 840)
+    public static void assembleFastNetworkCardKeepsTheDossier(GameTestHelper h) {
+        var a = new BlockPos(7, 2, 1);
+        var b = new BlockPos(4, 2, 1);
+        var c = new BlockPos(1, 2, 1);
+        var first = MvpGameTests.station(h, a, MiBlocks.SOLDERING_UNIT.get(), false, true);
+        var second = MvpGameTests.station(h, b, MiBlocks.SOLDERING_UNIT.get(), true, true);
+        var third = MvpGameTests.station(h, c, MiBlocks.TEST_BENCH.get(), true, false);
+        var in = itemIn(h, a, 0, 0, 2);
+        var board = itemIn(h, b, 0, 0, 2);
+        var out = itemOut(h, c, 0, 0, 2);
+        form(h, first, "键合金线");
+        form(h, second, "网卡控制板");
+        form(h, third, "网卡检测");
+        in.setItem(0, new ItemStack(MiItems.NETWORK_CARD.get()));
+        in.setItem(1, new ItemStack(MiItems.GOLD_BONDING_WIRE.get(), 4));
+        board.setItem(0, new ItemStack(MiItems.ADVANCED_CONTROL_BOARD.get()));
+        h.runAfterDelay(40, () -> {
+            check(h, in.getItem(0).is(MiItems.NETWORK_CARD.get()), "缺少有线资料");
+            in.setItem(2, dossier("network_link_fast"));
+        });
+        h.runAfterDelay(80, () -> {
+            check(h, in.getItem(0).is(MiItems.NETWORK_CARD.get()), "无线资料不能代替有线");
+            in.setItem(2, dossier("network_link"));
+        });
+        h.succeedWhen(() -> check(h, out.count(s -> s.is(MiItems.FAST_NETWORK_CARD.get())) == 1
+                && ItemStack.matches(in.getItem(2), dossier("network_link")) && in.getItem(0).isEmpty()
+                && in.getItem(1).isEmpty() && board.isEmpty(), "升级网卡 " + reason(first) + reason(second) + reason(third)));
     }
 }

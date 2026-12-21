@@ -131,7 +131,7 @@ public class PlcBlock extends Block implements EntityBlock {
 
     @Override
     protected int getSignal(BlockState state, BlockGetter level, BlockPos pos, Direction direction) {
-        return level.getBlockEntity(pos) instanceof PlcBlockEntity p ? p.signal : 0;
+        return level.getBlockEntity(pos) instanceof PlcBlockEntity p ? p.pin(direction.getOpposite()) : 0;
     }
 
     @Override
@@ -258,6 +258,17 @@ public class PlcBlock extends Block implements EntityBlock {
         private String orderError = "";
 
         public PlcRoom room() { return room; }
+
+        private @Nullable PlcSpiRack spi;
+
+        public int networkRate() { return spi == null ? DataNetwork.BASE : spi.networkRate(); }
+
+        private int pin(Direction face) { return spi == null ? signal : spi.signal(face, signal); }
+
+        CompoundTag exchangeSpi(int slot, int frame, long now) {
+            if (spi == null) throw new IllegalArgumentException("SPI_NO_CARD");
+            return spi.exchange(slot, frame, now);
+        }
 
         private int digestRevision = -1;
         private String digest = "";
@@ -676,6 +687,7 @@ public class PlcBlock extends Block implements EntityBlock {
             pkg = ProgramPackage.EMPTY;
             imageBytes = 0;
             invalidateRuntime();
+            spi = null;
             running = false;
             setChanged();
         }
@@ -777,6 +789,10 @@ public class PlcBlock extends Block implements EntityBlock {
 
         private void reloadRom() {
             invalidateRuntime();
+            if (central()) {
+                var rack = new PlcSpiRack(this);
+                spi = rack.populated() ? rack : null;
+            }
             if (quarantined()) {
                 running = false;
                 bootFault = "FAULT_WORKER_TIMEOUT";
@@ -1230,6 +1246,7 @@ public class PlcBlock extends Block implements EntityBlock {
         public void setRunning(boolean on) {
             if (on && (reviewRequired || quarantined() || temperature > PlcSupply.SHUTDOWN_C)) return;
             if (running != on) epoch++;
+            if (!on && spi != null) spi.reset();
             if (on && !bootFault.isEmpty()) reloadRom();
             running = on && bootFault().isEmpty();
             if (running && runtime != null) migrationStop = false;
@@ -1310,6 +1327,7 @@ public class PlcBlock extends Block implements EntityBlock {
             }
             checkpointDue = false;
             if (!supply(level, now)) return;
+            if (spi != null) spi.tick(level, now, running && runtime != null && bootFault.isEmpty());
             tryFlushPendingProgram();
             if (panelSeen != Long.MIN_VALUE) {
                 if (now - panelSeen > DotMatrixBlock.PERIOD) {
@@ -1467,6 +1485,7 @@ public class PlcBlock extends Block implements EntityBlock {
         private void safeStop() { safeStop(null); }
 
         private void safeStop(@Nullable Map<String, DataLabeled> targets) {
+            if (spi != null) spi.reset();
             if (runtime == null || !(level instanceof ServerLevel server)) return;
             var io = new WorldIo(server, server.getGameTime());
             var required = bindingTypes();
@@ -1512,6 +1531,7 @@ public class PlcBlock extends Block implements EntityBlock {
                 }
                 for (String alias : bindingTypes().keySet()) targets.putIfAbsent(alias, find(alias));
                 int limit = instructionLimit();
+                if (spi != null) spi.capture(level);
                 var work = active.prepare(now, inputs, PlcCpuProfiles.INSTANCE.machine(), limit, requests.replies());
                 return new Prepared(this, active, io, new ScanBatch.Job<>(chassisId, epoch, active.estimate(limit), work), targets);
             } catch (RuntimeException ex) {
@@ -1579,6 +1599,7 @@ public class PlcBlock extends Block implements EntityBlock {
                     });
                     missing = List.copyOf(unavailable);
                     commitChips(true, false);
+                    if (spi != null) spi.commit(active, io.now);
                     requests.commit(active.machine(), frame.requests(), io::execute);
                 }
                 var events = active.takeEvents();

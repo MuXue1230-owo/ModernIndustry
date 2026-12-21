@@ -1,0 +1,75 @@
+{
+  "type": "mi:process",
+  "process": "mi:assembly",
+  "item_inputs": [
+    {
+      "ingredient": {
+        "item": "mi:network_trunk"
+      },
+      "count": 8
+    },
+    {
+      "ingredient": {
+        "item": "minecraft:glass"
+      },
+      "count": 4
+    },
+    {
+      "ingredient": {
+        "item": "minecraft:quartz"
+      },
+      "count": 2
+    },
+    {
+      "ingredient": {
+        "type": "neoforge:components",
+        "items": "mi:technical_dossier",
+        "components": {
+          "mi:research_topic": "mi:network_link"
+        }
+      },
+      "count": 1,
+      "consumed": false
+    }
+  ],
+  "item_outputs": [
+    {
+      "result": {
+        "id": "mi:optical_trunk",
+        "count": 8
+      },
+      "byproduct": false
+    }
+  ],
+  "duration": 100,
+  "energy": {
+    "medium": "mi:electric",
+    "power": 4800
+  },
+  "operations": [
+    {
+      "operation": "mi:fastening",
+      "duration": 100,
+      "part": {
+        "ingredient": {
+          "item": "minecraft:glass"
+        },
+        "count": 4
+      }
+    },
+    {
+      "operation": "mi:fastening",
+      "duration": 100,
+      "part": {
+        "ingredient": {
+          "item": "minecraft:quartz"
+        },
+        "count": 2
+      }
+    },
+    {
+      "operation": "mi:testing",
+      "duration": 100
+    }
+  ]
+}

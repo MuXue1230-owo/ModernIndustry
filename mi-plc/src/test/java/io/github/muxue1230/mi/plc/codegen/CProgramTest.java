@@ -437,4 +437,62 @@ class CProgramTest {
         assertEquals(List.of("tank.LEVEL"), scan.reads());
         assertEquals(1, machine.inspect("valve_4"));
     }
+
+    @TestFactory
+    List<DynamicTest> cStationAndSpiCallsUseTheNativeMailboxOnEveryCpu() {
+        return machines(model -> {
+            var source = """
+                    #include <miplcstd.h>
+                    int adc, rate, wrote, running, refused, again;
+                    void scan(void) {
+                        mi_spi_reply v = mi_spi(0, MI_ADC_READ);
+                        if (v.ok && v.clocks == 64) adc = v.rx;
+                        mi_plc_reply s = mi_plc_status("line");
+                        if (s.ok && s.control) rate = s.rate;
+                        wrote = mi_plc_flash("line").accepted;
+                        running = mi_plc_start("line").running;
+                        refused = mi_plc_stop("line").err;
+                        again = mi_plc_status("spare").rate;
+                    }
+                    """;
+            var program = PlcToolchain.compile(model.hardware, C, source);
+            var plc = cold(model, program);
+            var names = List.of("mi:spi", "mi:plc_status", "mi:plc_flash", "mi:plc_start", "mi:plc_stop", "mi:plc_status");
+            var receipts = List.<PlcMachine.Receipt>of();
+            for (int i = 0; i < names.size(); i++) {
+                var scan = plc.scan(i + 1, Map.of(), PROFILES, 100000, receipts);
+                assertTrue(scan.success(), () -> "" + scan.fault());
+                assertEquals(1, scan.requests().size());
+                var call = scan.requests().getFirst();
+                assertEquals(names.get(i), call.command());
+                if (i == 0) assertEquals(Map.of("SLOT", 0d, "FRAME", 4096d), call.numbers());
+                else assertEquals(Map.of("DEVICE", i == 5 ? "spare" : "line"), call.strings());
+                var data = switch (i) {
+                    case 0 -> Map.of("CLOCKS", 64d, "RX", 3003d);
+                    case 1 -> Map.of("CONTROL", 1d, "RATE", 1024d);
+                    case 2 -> Map.of("ACCEPTED", 1d);
+                    case 3 -> Map.of("RUNNING", 1d);
+                    case 5 -> Map.of("RATE", 8192d);
+                    default -> Map.<String, Double>of();
+                };
+                receipts = List.of(new PlcMachine.Receipt(call.request(), i != 4, 0, data));
+            }
+            var end = plc.scan(7, Map.of(), PROFILES, 100000, receipts);
+            assertTrue(end.success() && end.requests().isEmpty());
+            assertEquals(3003, plc.inspect("adc"));
+            assertEquals(1024, plc.inspect("rate"));
+            assertEquals(1, plc.inspect("wrote"));
+            assertEquals(1, plc.inspect("running"));
+            assertEquals(1, plc.inspect("refused"));
+            assertEquals(8192, plc.inspect("again"));
+        });
+    }
+
+    @Test
+    void cNetworkTargetMustBeAnExplicitNonemptyLabel() {
+        for (String expression : List.of("name", "\"\"")) {
+            assertThrows(BuildException.class, () -> PlcToolchain.compile(RISC_2.hardware, C,
+                    "#include <miplcstd.h>\nvoid scan(void){char name[4]; mi_plc_start(" + expression + ");}"));
+        }
+    }
 }

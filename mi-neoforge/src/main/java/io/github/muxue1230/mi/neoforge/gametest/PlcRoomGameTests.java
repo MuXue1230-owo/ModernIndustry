@@ -43,14 +43,14 @@ public final class PlcRoomGameTests {
     private static final String OLD = "answer := 7;\n";
     private static final String DEPLOY = "r := CALL(\"mi:plc_flash\", DEVICE := \"line\");\n";
 
-    private static ServerPlayer operator(GameTestHelper h, BlockPos at) {
+    static ServerPlayer operator(GameTestHelper h, BlockPos at) {
         var player = FakePlayerFactory.get(h.getLevel(), new GameProfile(UUID.randomUUID(), "[MI Room]"));
         player.setGameMode(GameType.SURVIVAL);
         player.setPos(Vec3.atCenterOf(at));
         return player;
     }
 
-    private static PlcBlockEntity machine(GameTestHelper h, int x, int z, boolean central) {
+    static PlcBlockEntity machine(GameTestHelper h, int x, int z, boolean central) {
         var pos = h.absolutePos(new BlockPos(x, 2, z));
         put(h, pos, (central ? MiControl.FACTORY_CONTROLLER : MiControl.PLC).get().defaultBlockState());
         var plc = (PlcBlockEntity) h.getLevel().getBlockEntity(pos);
@@ -421,5 +421,67 @@ public final class PlcRoomGameTests {
             }
             h.succeed();
         });
+    }
+
+    @GameTest(template = TEMPLATE, timeoutTicks = 160)
+    public static void onlyPlayerFirmwareSequencesStatusWriteStartAndStop(GameTestHelper h) {
+        var r = new Room(h);
+        String code = """
+                SCAN 2
+                VAR stage : INT; END_VAR
+                s := CALL("mi:plc_status", DEVICE := "line");
+                IF s.OK AND s.CONTROL AND NOT s.TRANSFERRING AND NOT s.FAILED THEN
+                  IF stage = 0 AND NOT s.CURRENT AND NOT s.RUNNING THEN
+                    w := CALL("mi:plc_flash", DEVICE := "line");
+                    IF w.OK AND w.ACCEPTED THEN stage := 1; END_IF;
+                  ELSIF stage = 1 AND s.CURRENT AND NOT s.RUNNING THEN
+                    a := CALL("mi:plc_start", DEVICE := "line");
+                    IF a.OK AND a.RUNNING THEN stage := 2; END_IF;
+                  ELSIF stage = 2 AND s.RUNNING THEN
+                    b := CALL("mi:plc_stop", DEVICE := "line");
+                    IF b.OK AND NOT b.RUNNING THEN stage := 3; END_IF;
+                  END_IF;
+                END_IF;
+                """;
+        check(h, r.hub.writeProgramToRom(code), r.hub.buildError());
+        var ref = r.a.room().view(r.player).getList("rows", Tag.TAG_COMPOUND).getCompound(0).getString("ref");
+        check(h, r.a.room().action(r.player, "control " + ref).equals("paired") && r.row(0).getBoolean("control"),
+                "Explicit grant for this exact firmware");
+        var regs = h.getLevel().registryAccess();
+        r.a.loadWithComponents(r.a.saveWithFullMetadata(regs), regs);
+        r.hub.loadWithComponents(r.hub.saveWithFullMetadata(regs), regs);
+        check(h, r.row(0).getBoolean("control"), "Two-sided grant should survive a save");
+        r.hub.setRunning(true);
+        h.succeedWhen(() -> {
+            var state = r.hub.variables();
+            check(h, r.hub.running() && r.hub.fault() == null && state.getOrDefault("stage", -1d) == 3
+                    && state.getOrDefault("s.RATE", 0d) == 1024 && state.getOrDefault("s.CURRENT", 0d) == 1
+                    && state.getOrDefault("s.SENT", 0d) == r.next.length && state.getOrDefault("s.TOTAL", 0d) == r.next.length
+                    && state.getOrDefault("s.TICKS", 0d) > 1 && state.getOrDefault("w.ACCEPTED", 0d) == 1
+                    && state.getOrDefault("a.RUNNING", 0d) == 1 && state.getOrDefault("b.RUNNING", -1d) == 0
+                    && Arrays.equals(r.a.installedImage(), r.next) && !r.a.running(),
+                    "Sequencer " + r.hub.fault() + " " + state + " " + r.row(0));
+        });
+    }
+
+    @GameTest(template = TEMPLATE)
+    public static void flashOnlyAndStaleFirmwareCannotStartStations(GameTestHelper h) {
+        var r = new Room(h);
+        String start = "a := CALL(\"mi:plc_start\", DEVICE := \"line\");";
+        check(h, r.hub.writeProgramToRom(start), r.hub.buildError());
+        r.image(r.old);
+        r.pair(r.a, true);
+        check(h, r.hub.step(h.getLevel()) && r.hub.step(h.getLevel()) && !r.a.running()
+                && r.hub.variables().getOrDefault("a.ERR", 0d) == 1, "Flash-only authorization does not grant start");
+        r.a.room().action(r.player, "leave " + r.a.room().view(r.player).getString("ticket"));
+        r.image(r.next);
+        var ref = r.a.room().view(r.player).getList("rows", Tag.TAG_COMPOUND).getCompound(0).getString("ref");
+        check(h, r.a.room().action(r.player, "control " + ref).equals("paired"), "Grant");
+        check(h, r.hub.step(h.getLevel()) && !r.a.running(), "Wrong image must not start");
+        r.image(r.old);
+        check(h, r.hub.writeProgramToRom("modified := 1;\n" + start) && r.hub.step(h.getLevel()) && !r.a.running()
+                && !r.row(0).getBoolean("control"), "Replacement firmware must not inherit the grant");
+        r.unchanged("START must never flash");
+        h.succeed();
     }
 }

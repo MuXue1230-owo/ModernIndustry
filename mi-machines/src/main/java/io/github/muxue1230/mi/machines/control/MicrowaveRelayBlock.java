@@ -23,11 +23,19 @@ import org.jetbrains.annotations.Nullable;
  */
 public class MicrowaveRelayBlock extends Block {
     public static final int RANGE = 256;
+    private final int rate;
 
     public MicrowaveRelayBlock(Properties properties) {
+        this(properties, DataNetwork.BASE);
+    }
+
+    public MicrowaveRelayBlock(Properties properties, int rate) {
         super(properties);
+        this.rate = rate;
         registerDefaultState(stateDefinition.any().setValue(BlockStateProperties.FACING, Direction.NORTH));
     }
+
+    public int rate() { return rate; }
 
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
@@ -56,7 +64,9 @@ public class MicrowaveRelayBlock extends Block {
         if (!level.isClientSide && level instanceof ServerLevel sl) {
             BlockPos peer = peer(sl, pos, state);
             player.displayClientMessage(peer == null ? Component.translatable("mi.microwave.no_link", RANGE)
-                    : Component.translatable("mi.microwave.linked", peer.getX(), peer.getY(), peer.getZ(), (int) Math.round(Math.sqrt(peer.distSqr(pos)))), true);
+                    : Component.translatable("mi.microwave.linked", peer.getX(), peer.getY(), peer.getZ(), (int) Math.round(Math.sqrt(peer.distSqr(pos))))
+                    .append(Component.translatable("mi.network.rate", Math.min(rate,
+                            ((MicrowaveRelayBlock) sl.getBlockState(peer).getBlock()).rate()))), true);
         }
         return InteractionResult.sidedSuccess(level.isClientSide);
     }

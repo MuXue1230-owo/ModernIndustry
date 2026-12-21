@@ -32,6 +32,8 @@ final class CStorage {
     private final Map<String, Metadata.Io> inputs = new LinkedHashMap<>(), outputs = new LinkedHashMap<>();
     private final List<Metadata.Field> fields = new ArrayList<>();
     private final List<Initial> initial = new ArrayList<>();
+    private final List<MiIr.Command> commands = new ArrayList<>();
+    private final Map<String, Integer> mailboxes = new LinkedHashMap<>();
     private final Map<String, ObjectRef> strings = new HashMap<>();
     private final Map<RecordType, String> recordLayouts = new IdentityHashMap<>();
     private int ram, nvram, debugObjects;
@@ -46,8 +48,26 @@ final class CStorage {
     MiIr program(int ticks, List<Routine> routines) {
         var points = new ArrayList<>(inputs.values());
         points.addAll(outputs.values());
-        return new MiIr(ticks, routines, List.of(), List.of(), symbols, arrays, initial,
-                align(ram, 4), align(nvram, 4), new Metadata(points, List.of(), fields, List.of()), List.of());
+        var boxes = new ArrayList<Metadata.Mailbox>();
+        mailboxes.forEach((name, id) -> boxes.add(new Metadata.Mailbox(name, id)));
+        return new MiIr(ticks, routines, List.of(), commands, symbols, arrays, initial,
+                align(ram, 4), align(nvram, 4), new Metadata(points, boxes, fields, List.of()), List.of());
+    }
+
+    // Like an ST CALL instance, the descriptor and its reply must outlive a yield.
+    // Each call site owns its storage, even when two calls share a command id.
+    MiIr.Command mailbox(CToken at, String name, Map<String, String> literals, List<String> parameters,
+                         ObjectRef result) {
+        var descriptor = allocate(at, null, I32.array(7), false);
+        int id = mailboxes.computeIfAbsent(name, key -> mailboxes.size() + 1);
+        var in = new LinkedHashMap<String, Slot>();
+        for (String key : parameters) in.put(key, allocate(at, null, I32, false).base());
+        var out = new LinkedHashMap<String, Slot>();
+        result.type().record().members.forEach((key, field) ->
+                out.put(key.toUpperCase(Locale.ROOT), result.at(field.type(), field.offset()).base()));
+        var call = new MiIr.Command("__mi_call_" + commands.size(), name, id, descriptor.base().offset(), literals, in, out);
+        commands.add(call);
+        return call;
     }
 
     ObjectRef allocate(CToken at, String name, CType type, boolean retained) {

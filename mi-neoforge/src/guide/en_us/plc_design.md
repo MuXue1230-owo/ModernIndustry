@@ -510,6 +510,7 @@ Change one wire and rerun the same case. If the first breach moved, compare the 
 - Cells use 1, 2 and 3 for standard, material saving and high throughput.
 - IGBT uses 4, 5 and 6. Spindles use 7, 8 and 9 in the same order.
 - CPUs use 10 for tier II and 11 for tier III. Their material-saving cases are 12 and 13.
+- Use 14 for wired networks and 15 for radio.
 
 Virtual runs cost no materials. Confirm a physical run at the bench to obtain a dossier. The PLC cannot authorize that expenditure.
 
@@ -629,3 +630,104 @@ s := CALL("mi:plc_status", DEVICE := "line");
 With s.OK at 1, s.CURRENT at 1 means the station image matches LIB. s.RUNNING and s.FAULT show its state. s.GROUP is the group number. s.ENABLED shows write permission for the current program. s.TRANSFERRING means the controller queue is still active.
 
 Duplicate labels prevent program addressing. Check labels, facing relay pairs, line of sight and loaded chunks. You can unlink at the station even when its controller is offline.
+
+### wiring mi:network_switch Find the Slow Hop
+
+Supply power to both machines. Put a port against each PLC. Line up the sockets with the cable. Run the copper trunk straight. A switch connects on all six sides. Place one at every corner or fork. Existing data cables and microwave relays work at base speed.
+
+**Replace a span with radio**
+
+Remove three consecutive trunk blocks. Put a microwave relay at either end of the gap with their antennas facing one another. Leave the middle clear. Use an empty hand to check the peer and speed. Maximum range is 256 blocks. Check facing, loaded chunks and opaque blocks along the path.
+
+**Compare the same image**
+
+Flash a station with a different program. Hover over its row and note the rate and ticks. Restore the old chip at the station. Keep LIB unchanged. Try a faster switch on its own. The slowest segment still sets the rate.
+
+Basic links carry 1 KiB/t. Upgrade both ports, all switches and all trunks for 8 KiB/t wired. A fast X-slot card can replace the external port at the central controller. Regular PLCs use external ports.
+
+Upgrade both radio bridges to reach 4 KiB/t over the air. Uploads share any common segments. With no contention, divide the image size by bytes per tick, round up and add one tick for final validation.
+
+### analog mi:spi_analog_card Wire an ADC and PWM
+
+Stop the central controller. Fit the analog card in X0 and a high-speed network card in X1. Put a redstone block on the north side and dust on the west. Use world directions. Burn this ST program to the main ROM.
+
+```st
+SCAN 1
+v := CALL("mi:spi", SLOT := 0, FRAME := 4096);
+n := CALL("mi:spi", SLOT := 1, FRAME := 4096);
+p := CALL("mi:spi", SLOT := 0, FRAME := 8196);
+d := CALL("mi:spi", SLOT := 0, FRAME := 14335);
+```
+
+**Step through the replies**
+
+Each CALL waits for a later scan. Step five times. Check all four OK flags. Expect v.RX to read 4095 and n.RX to read 8192. Remove the redstone block and step again until v.RX returns to zero. Each signal level adds 273.
+
+p sets a period of four ticks. d sets the duty value to 2047. Run continuously. The dust lights for two ticks and goes dark for two. Stop to turn it off. An analog card in X1 takes input from the south and drives the east. Select SLOT 1 for that card.
+
+**Change one frame**
+
+A frame is 16 bits. Send 4096 to read the ADC. Add 2 through 4095 to 8192 for a period. Add 0 through 4095 to 12288 for duty. Send 12288 for off or 16383 for steady on. Each socket commits one frame per scan. Keep direct TX writes and calls to the same card in separate scans.
+
+### sequence mi:network_card Sequence a Start in C
+
+Use a basic link. Put a basic card in X0 and a compatible station image in LIB. Name the station line, give it a different program and stop it. Disconnect actuators and back up both programs.
+
+Burn this C program. At the station, select the central controller, check the program fingerprint and choose Allow flash & run control. Confirm, then run the central controller.
+
+```c
+#!MI-PLC 2
+#@language c
+#include <miplcstd.h>
+MI_SCAN(2);
+int stage, ticks, bytes, rate, radio, members;
+void scan(void) {
+    mi_spi_reply card = mi_spi(0, MI_NIC_MEMBERS);
+    if (!card.ok) return;
+    members = card.rx;
+    mi_plc_reply s = mi_plc_status("line");
+    if (!s.ok || !s.control || s.fault || s.failed) return;
+    ticks = s.ticks;
+    bytes = s.sent;
+    rate = s.rate;
+    radio = s.wireless;
+    if (s.transferring || s.running) return;
+    if (stage == 0 && !s.current) {
+        mi_plc_reply w = mi_plc_flash("line");
+        if (w.ok && w.accepted) stage = 1;
+    } else if (stage == 1 && s.current) {
+        mi_plc_reply a = mi_plc_start("line");
+        if (a.ok && a.running) stage = 2;
+    }
+}
+```
+
+**Watch stage**
+
+0 waits to submit, 1 means queued and 2 means started. members counts enrolled stations. rate is bytes per tick. radio is 1 on a wireless path. Wait for current even after bytes reaches the full size. ticks records the duration of the last job.
+
+If both chips already match, this example stays at 0. It only starts a station after accepting a write. After a disconnect, check the old chip and the receipt before retrying. A separate mi_plc_stop call can stop the station.
+
+### sequence_st mi:rom_1 Run a Start and Stop Test in ST
+
+Use the same bench with different images in the station and LIB. This program flashes, starts, checks for a running station and sends a stop. Reauthorize the changed firmware. Keep actuators disconnected throughout the test.
+
+```st
+SCAN 2
+VAR stage : INT; END_VAR
+s := CALL("mi:plc_status", DEVICE := "line");
+IF s.OK AND s.CONTROL AND NOT s.TRANSFERRING AND NOT s.FAILED THEN
+  IF stage = 0 AND NOT s.CURRENT AND NOT s.RUNNING THEN
+    w := CALL("mi:plc_flash", DEVICE := "line");
+    IF w.OK AND w.ACCEPTED THEN stage := 1; END_IF;
+  ELSIF stage = 1 AND s.CURRENT AND NOT s.RUNNING THEN
+    a := CALL("mi:plc_start", DEVICE := "line");
+    IF a.OK AND a.RUNNING THEN stage := 2; END_IF;
+  ELSIF stage = 2 AND s.RUNNING THEN
+    b := CALL("mi:plc_stop", DEVICE := "line");
+    IF b.OK AND NOT b.RUNNING THEN stage := 3; END_IF;
+  END_IF;
+END_IF;
+```
+
+At stage 3, the station should be stopped. w.ACCEPTED confirms queue entry. s.CURRENT confirms the match. s.CONTROL permits start and stop. With a write-only grant the example stays at 0.

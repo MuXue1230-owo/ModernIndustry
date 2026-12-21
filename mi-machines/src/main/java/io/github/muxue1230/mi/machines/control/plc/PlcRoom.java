@@ -20,24 +20,29 @@ import java.util.*;
 public final class PlcRoom {
     public static final int MENU = 11;
     public static final int BATCH = 16, GROUPS = 8;
-    private static final int LIMIT = 64, BYTES_PER_TICK = 1024;
+    private static final int LIMIT = 64;
     private final PlcBlockEntity self;
     private final Map<UUID, Link> members = new LinkedHashMap<>();
     private final Map<UUID, String> results = new HashMap<>();
+    private final Map<UUID, Integer> durations = new HashMap<>();
     private @Nullable Link master;
     private final Deque<Job> queue = new ArrayDeque<>();
     private @Nullable Transfer transfer;
-    private int sent;
+    private int sent, elapsed;
+
+    int memberCount() { return members.size(); }
+    int pendingCount() { return queue.size(); }
+    int sentBytes() { return sent; }
     private long lastTick, topology;
 
     PlcRoom(PlcBlockEntity self) { this.self = self; }
 
-    private record Link(UUID id, BlockPos pos, UUID operator, UUID ticket, String label, int group, String program) {
+    private record Link(UUID id, BlockPos pos, UUID operator, UUID ticket, String label, int group, String program, boolean controls) {
         boolean matches(PlcBlockEntity plc) {
             return plc != null && pos.equals(plc.getBlockPos()) && id.equals(plc.chassisId());
         }
 
-        Link inGroup(int number) { return new Link(id, pos, operator, ticket, label, number, program); }
+        Link inGroup(int number) { return new Link(id, pos, operator, ticket, label, number, program, controls); }
 
         CompoundTag save() {
             var t = new CompoundTag();
@@ -48,6 +53,7 @@ public final class PlcRoom {
             t.putString("label", label);
             t.putInt("group", group);
             if (!program.isEmpty()) t.putString("program", program);
+            if (controls) t.putBoolean("controls", true);
             return t;
         }
 
@@ -57,12 +63,12 @@ public final class PlcRoom {
             String program = t.getString("program");
             return new Link(t.getUUID("id"), BlockPos.of(t.getLong("pos")), t.getUUID("operator"),
                     t.getUUID("ticket"), clip(t.getString("label")), t.getInt("group"),
-                    program.matches("[0-9a-f]{64}") ? program : "");
+                    program.matches("[0-9a-f]{64}") ? program : "", t.getBoolean("controls"));
         }
     }
 
     // A transfer is deliberately volatile. A saved queue is only an interruption report, never a replay log.
-    private record Job(Link link, long epoch) {}
+    private record Job(Link link, long epoch, DataNetwork.Route route) {}
     private record Transfer(UUID id, long epoch, byte[] image, @Nullable ServerPlayer actor) {}
 
     void save(CompoundTag out) {
@@ -86,9 +92,10 @@ public final class PlcRoom {
         master = null;
         members.clear();
         results.clear();
+        durations.clear();
         queue.clear();
         transfer = null;
-        sent = 0;
+        sent = elapsed = 0;
         var room = in.getCompound("plc_room");
         if (!room.contains("anchor", Tag.TAG_LONG) || room.getLong("anchor") != self.getBlockPos().asLong()) return;
         if (!self.central()) {
@@ -145,7 +152,7 @@ public final class PlcRoom {
         if (!link.matches(p) || p.central() == self.central()) return false;
         var back = self.central() ? p.room().master : p.room().members.get(self.chassisId());
         return back != null && back.matches(self) && back.ticket.equals(link.ticket)
-                && back.operator.equals(link.operator) && back.program.equals(link.program);
+                && back.operator.equals(link.operator) && back.program.equals(link.program) && back.controls == link.controls;
     }
 
     private static String ref(PlcBlockEntity plc) {
@@ -156,7 +163,7 @@ public final class PlcRoom {
         return link.ticket + "/" + (plc == null ? "offline" : ref(plc));
     }
 
-    private String pair(ServerPlayer player, String target, boolean automatic, Map<UUID, PlcBlockEntity> found) {
+    private String pair(ServerPlayer player, String target, boolean automatic, boolean controls, Map<UUID, PlcBlockEntity> found) {
         if (self.central() || master != null) return "linked";
         for (var p : found.values()) {
             if (!p.central() || !ref(p).equals(target)) continue;
@@ -167,10 +174,11 @@ public final class PlcRoom {
             String program = automatic ? p.programDigest() : "";
             if (automatic && (program.isEmpty() || !p.bootFault().isEmpty())) return "need_program";
             UUID ticket = UUID.randomUUID();
-            master = new Link(p.chassisId(), p.getBlockPos(), player.getUUID(), ticket, clip(p.label()), 1, program);
+            master = new Link(p.chassisId(), p.getBlockPos(), player.getUUID(), ticket, clip(p.label()), 1, program, controls);
             hub.members.put(self.chassisId(), new Link(self.chassisId(), self.getBlockPos(),
-                    player.getUUID(), ticket, clip(self.label()), 1, program));
+                    player.getUUID(), ticket, clip(self.label()), 1, program, controls));
             hub.results.remove(self.chassisId());
+            hub.durations.remove(self.chassisId());
             self.setChanged();
             p.setChanged();
             return "paired";
@@ -191,6 +199,7 @@ public final class PlcRoom {
     private void forget(UUID id) {
         members.remove(id);
         results.remove(id);
+        durations.remove(id);
         self.setChanged();
     }
 
@@ -203,6 +212,7 @@ public final class PlcRoom {
         cachedImage = new byte[0];
         cachedInfo = null;
         results.clear();
+        durations.clear();
         interrupt();
     }
 
@@ -249,6 +259,7 @@ public final class PlcRoom {
             } else if (cachedImage.length != 0) data.putString("media", "corrupt");
             data.putInt("queue", queue.size());
             if (canCancel(player)) data.putString("cancel", transfer.id.toString());
+            var paths = DataNetwork.routes(player.serverLevel(), self, members.keySet().stream().map(found::get).toList());
             for (var link : members.values()) {
                 var p = found.get(link.id);
                 if (!paired(link, p)) p = null;
@@ -261,6 +272,16 @@ public final class PlcRoom {
                         && (p == null || cachedInfo == null || !cachedInfo.digest().equals(p.programDigest()))) result = "";
                 row.putString("result", result);
                 row.putBoolean("auto", automatic(link));
+                row.putBoolean("control", automatic(link) && link.controls);
+                if (durations.containsKey(link.id)) row.putInt("ticks", durations.get(link.id));
+                if (p != null) {
+                    var path = paths.get(p);
+                    if (path != null) {
+                        row.putInt("rate", path.rate());
+                        row.putInt("hops", path.hops());
+                        row.putBoolean("radio", path.wireless());
+                    }
+                }
                 if (p != null && cachedInfo != null) row.putString("preflight", checkImage(p));
                 if (busy() && queue.getFirst().link.equals(link))
                     row.putInt("progress", 100 * sent / transfer.image.length);
@@ -273,6 +294,7 @@ public final class PlcRoom {
             var online = paired(master, p);
             var row = station(online ? p : null, master);
             row.putBoolean("auto", online && p.room().automatic(master));
+            row.putBoolean("control", master.controls && row.getBoolean("auto"));
             rows.add(row);
         } else {
             for (var p : found.values()) {
@@ -326,7 +348,8 @@ public final class PlcRoom {
         if (!self.central()) {
             if (args.length != 2) return "stale";
             return switch (args[0]) {
-                case "pair", "auto" -> pair(player, args[1], args[0].equals("auto"), found);
+                case "pair", "auto", "control" -> pair(player, args[1], !args[0].equals("pair"),
+                        args[0].equals("control"), found);
                 case "leave" -> leave(player, args[1], found);
                 default -> "denied";
             };
@@ -354,7 +377,11 @@ public final class PlcRoom {
         if (flash) {
             byte[] image = source();
             if (cachedInfo == null || !cachedInfo.digest().equals(args[1])) return "source";
-            for (var link : chosen) enqueue(link, found.get(link.id));
+            var paths = DataNetwork.routes(level, self, chosen.stream().map(link -> found.get(link.id)).toList());
+            for (var link : chosen) {
+                var target = found.get(link.id);
+                enqueue(link, target, paths.get(target));
+            }
             if (!queue.isEmpty()) begin(level, image, player);
             return queue.isEmpty() ? "skipped" : "queued";
         }
@@ -397,9 +424,15 @@ public final class PlcRoom {
         return "";
     }
 
-    private boolean enqueue(Link link, PlcBlockEntity target) {
+    private boolean enqueue(Link link, PlcBlockEntity target, @Nullable DataNetwork.Route route) {
         String fault = checkImage(target);
-        if (fault.isEmpty()) queue.addLast(new Job(link, target.epoch()));
+        if (fault.isEmpty()) {
+            if (route == null) fault = "offline";
+            else {
+                queue.addLast(new Job(link, target.epoch(), route));
+                durations.remove(link.id);
+            }
+        }
         String status = fault.isEmpty() ? "queued" : fault;
         if (!status.equals(results.put(link.id, status))) self.setChanged();
         return fault.isEmpty();
@@ -409,7 +442,7 @@ public final class PlcRoom {
         transfer = new Transfer(UUID.randomUUID(), self.epoch(), image, actor);
         topology = DataNetwork.version();
         lastTick = level.getGameTime();
-        sent = 0;
+        sent = elapsed = 0;
     }
 
     boolean busy() { return transfer != null; }
@@ -421,9 +454,12 @@ public final class PlcRoom {
 
     private void finish(String result) {
         var link = queue.removeFirst().link;
-        if (link.equals(members.get(link.id))) results.put(link.id, clip(result));
+        if (link.equals(members.get(link.id))) {
+            results.put(link.id, clip(result));
+            durations.put(link.id, elapsed);
+        }
         if (queue.isEmpty()) transfer = null;
-        sent = 0;
+        sent = elapsed = 0;
         self.setChanged();
     }
 
@@ -438,6 +474,7 @@ public final class PlcRoom {
         }
         lastTick = now;
         var job = queue.getFirst();
+        elapsed++;
         var link = job.link;
         if (!link.equals(members.get(link.id)) || !level.isLoaded(link.pos)
                 || !(level.getBlockEntity(link.pos) instanceof PlcBlockEntity target)
@@ -468,8 +505,12 @@ public final class PlcRoom {
             }
         }
         // A separate commit tick leaves time to pull the cable even for the smallest chip.
+        if (!job.route.connected(level)) {
+            finish("offline");
+            return;
+        }
         if (sent < t.image.length) {
-            sent = Math.min(t.image.length, sent + BYTES_PER_TICK);
+            sent += job.route.send(level, t.image.length - sent);
             return;
         }
         if (!Arrays.equals(t.image, source())) {
@@ -481,28 +522,54 @@ public final class PlcRoom {
     }
 
     /** Executed on the level thread by a yielded CALL. Accepting a request is distinct from completing a write. */
-    CompoundTag programRequest(ServerLevel level, PlcBlockEntity target, boolean flash) {
+    CompoundTag programRequest(ServerLevel level, PlcBlockEntity target, String command) {
         var link = members.get(target.chassisId());
         if (!self.central() || link == null || !paired(link, target) || !live(level, target))
             throw new IllegalArgumentException("PLC_NOT_PAIRED");
         var result = new CompoundTag();
+        var route = DataNetwork.route(level, self, target);
+        if (route == null || discover(level).get(link.id) != target) throw new IllegalArgumentException("PLC_OFFLINE");
         boolean enabled = automatic(link);
         boolean match = !target.programDigest().isEmpty()
                 && target.programDigest().equals(sourceDigest());
         result.putDouble("group", link.group);
-        result.putDouble("running", target.running() ? 1 : 0);
+        result.putDouble("rate", route.rate());
+        result.putDouble("wireless", route.wireless() ? 1 : 0);
+        result.putDouble("control", enabled && link.controls ? 1 : 0);
         result.putDouble("fault", target.fault() == null ? 0 : 1);
         result.putDouble("enabled", enabled ? 1 : 0);
         result.putDouble("current", match ? 1 : 0);
-        if (flash) {
+        if (command.equals("start") || command.equals("stop")) {
+            // An older flash-only grant never authorizes a change of run state. A firmware START
+            // is conditional on the *current* LIB digest, including after interrupted transfers.
+            if (!enabled || !link.controls || !self.serviceFault().isEmpty() || busy())
+                throw new IllegalArgumentException("PLC_NOT_AUTHORIZED");
+            boolean start = command.equals("start");
+            if (start && (!match || target.fault() != null)) throw new IllegalArgumentException("PLC_NOT_READY");
+            if (target.running() != start) {
+                String outcome = target.remoteRun(level, start);
+                if (target.running() != start) throw new IllegalArgumentException("PLC_" + outcome);
+                results.put(link.id, outcome);
+                self.setChanged();
+            }
+        } else if (command.equals("flash")) {
             if (!enabled || !self.serviceFault().isEmpty()) throw new IllegalArgumentException("PLC_NOT_AUTHORIZED");
             if (!match && !busy()) {
                 var image = source();
                 if (cachedInfo == null) throw new IllegalArgumentException("PLC_NO_IMAGE");
-                if (enqueue(link, target)) begin(level, image, null);
+                if (enqueue(link, target, route)) begin(level, image, null);
                 else throw new IllegalArgumentException("PLC_NOT_READY");
             }
         }
+        result.putDouble("running", target.running() ? 1 : 0);
+        result.putDouble("sent", busy() && queue.getFirst().link.equals(link) ? sent : match ? cachedImage.length : 0);
+        result.putDouble("total", cachedImage.length);
+        result.putDouble("ticks", durations.getOrDefault(link.id, 0));
+        String state = results.getOrDefault(link.id, "");
+        result.putDouble("failed", switch (state) {
+            case "", "queued", "same", "written", "started", "stopped" -> 0;
+            default -> 1;
+        });
         result.putDouble("transferring", busy() ? 1 : 0);
         result.putDouble("accepted", queue.stream().anyMatch(j -> j.link.equals(link)) ? 1 : 0);
         return result;

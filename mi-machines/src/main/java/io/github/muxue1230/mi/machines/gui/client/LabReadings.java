@@ -77,6 +77,11 @@ record LabReadings(LabCanvas c, LabDraft d, int x, int y, int w, int h) {
                 case 1 -> tr(key, e.sample(t, 2), e.sample(t, 0));
                 default -> tr(key, e.sample(t, 1), e.readings().get(2).bound());
             };
+            case NETWORK -> switch (d.tool) {
+                case 0 -> tr(key, e.a(t), e.b(t), e.sample(t, 1));
+                case 1 -> tr(key, e.sample(t, 3), e.stalls(), e.sample(t, 0));
+                default -> tr(key, e.peakBuffer(), e.readings().get(2).value(), e.readings().get(2).bound());
+            };
             case CPU -> switch (d.tool) {
                 case 0 -> tr(key, e.a(t), e.sample(t, 2), e.sample(t, 1));
                 case 1 -> {

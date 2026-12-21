@@ -1,0 +1,90 @@
+package io.github.muxue1230.mi.machines.control.plc;
+
+import io.github.muxue1230.mi.machines.control.DataNetwork;
+import io.github.muxue1230.mi.machines.control.plc.PlcBlock.PlcBlockEntity;
+import io.github.muxue1230.mi.plc.peripheral.Spi;
+import net.minecraft.core.Direction;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.server.level.ServerLevel;
+
+/** Host-side pins. Pre samples redstone, Post latches a frame only after epoch/CPU validation. */
+final class PlcSpiRack {
+    private final PlcBlockEntity host;
+    private final Spi.Slave[] cards = { new Spi.Slave(), new Spi.Slave() };
+    private final Spi.Pins[] pins = new Spi.Pins[2];
+    private final boolean[] sent = new boolean[2], high = new boolean[2];
+    private final int[] type = new int[2];
+
+    PlcSpiRack(PlcBlockEntity host) {
+        this.host = host;
+        for (int slot = 0; slot < 2; slot++) {
+            if (host.getItem((slot == 0 ? PlcSocket.X0 : PlcSocket.X1).ordinal()).getItem() instanceof PlcSpiItem item)
+                type[slot] = item.type();
+        }
+    }
+
+    boolean populated() { return type[0] != 0 || type[1] != 0; }
+
+    int networkRate() {
+        return type[0] == Spi.FAST_NETWORK || type[1] == Spi.FAST_NETWORK ? DataNetwork.FAST : DataNetwork.BASE;
+    }
+
+    void capture(ServerLevel level) {
+        for (int i = 0; i < cards.length; i++) {
+            if (type[i] == 0) continue;
+            var face = i == 0 ? Direction.NORTH : Direction.SOUTH;
+            var at = host.getBlockPos().relative(face);
+            int signal = level.isLoaded(at) ? level.getSignal(at, face) : 0;
+            pins[i] = new Spi.Pins(signal, type[i] == Spi.FAST_NETWORK ? DataNetwork.FAST : DataNetwork.BASE,
+                    host.room().memberCount(), host.room().pendingCount(), host.room().sentBytes());
+            sent[i] = false;
+        }
+    }
+
+    void commit(PlcRuntime active, long now) {
+        for (int i = 0; i < cards.length; i++) {
+            if (type[i] == 0 || pins[i] == null) continue;
+            var window = active.machine().bios().devices().slot(i);
+            if (window != null) sent[i] = cards[i].commit(window, type[i], pins[i], now) != null;
+        }
+    }
+
+    CompoundTag exchange(int slot, int frame, long now) {
+        if (slot < 0 || slot > 1 || type[slot] == 0 || pins[slot] == null || host.runtime() == null)
+            throw new IllegalArgumentException("SPI_NO_CARD");
+        if (sent[slot]) throw new IllegalArgumentException("SPI_BUSY");
+        var window = host.runtime().machine().bios().devices().slot(slot);
+        if (window == null) throw new IllegalArgumentException("SPI_NO_CARD");
+        sent[slot] = true;
+        int rx = cards[slot].transfer(type[slot], frame, pins[slot], now);
+        cards[slot].reply(window, rx);
+        if (rx < 0) throw new IllegalArgumentException("SPI_FRAME");
+        var reply = new CompoundTag();
+        reply.putDouble("rx", rx);
+        reply.putDouble("clocks", Spi.CLOCKS);
+        reply.putDouble("card", type[slot]);
+        return reply;
+    }
+
+    void reset() {
+        for (var card : cards) card.reset();
+        if (host.getLevel() instanceof ServerLevel level) tick(level, 0, false);
+    }
+
+    void tick(ServerLevel level, long now, boolean running) {
+        boolean changed = false;
+        for (int i = 0; i < high.length; i++) {
+            boolean on = running && type[i] == Spi.ADC_PWM && cards[i].output(now);
+            if (high[i] != on) {
+                high[i] = on;
+                changed = true;
+            }
+        }
+        if (changed) level.updateNeighborsAt(host.getBlockPos(), host.getBlockState().getBlock());
+    }
+
+    int signal(Direction face, int fallback) {
+        int slot = face == Direction.WEST ? 0 : face == Direction.EAST ? 1 : -1;
+        return slot < 0 || type[slot] != Spi.ADC_PWM ? fallback : high[slot] ? 15 : 0;
+    }
+}

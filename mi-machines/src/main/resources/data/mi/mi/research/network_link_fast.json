@@ -1,0 +1,15 @@
+{
+  "field": "automation",
+  "icon": "mi:fast_wireless_bridge",
+  "unlocks": [
+    "mi:fast_wireless_bridge"
+  ],
+  "sample": "mi:network_card",
+  "trial": {
+    "mi:integrated_circuit": 2,
+    "mi:gold_bonding_wire": 2,
+    "mi:advanced_control_board": 1,
+    "mi:frequency_reference": 1
+  },
+  "requires": "mi:network_link"
+}

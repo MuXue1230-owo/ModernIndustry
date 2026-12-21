@@ -16,6 +16,7 @@ record LabDiagram(LabCanvas c, LabDraft d, int x, int y, int w, int h) {
             case IGBT -> inverter();
             case SPINDLE -> spindle();
             case CPU -> cpu();
+            case NETWORK -> network();
         }
     }
 
@@ -32,6 +33,33 @@ record LabDiagram(LabCanvas c, LabDraft d, int x, int y, int w, int h) {
             c.right(text, left + width - 4, top + (height - 8) / 2, YELLOW);
         }
         c.zone(left, top, width, height, hint + "\n" + tr("edit"), b -> d.edit(d.work.cycle(index, b == 1 ? -1 : 1)));
+    }
+
+    private void network() {
+        int slot = (w - 9) / 3, bar = Math.clamp(h / 5, 13, 19), bottom = y + h - bar - 3;
+        int mid = y + h / 2, left = x + 7;
+        int capacity = 2 * (get(1) + 1), queued = d.trace.sample(d.step, 1);
+        for (int i = 0; i < 3; i++) {
+            int n = i == 1 ? capacity : 2 << get(i);
+            part(x + 3 + i * (slot + 1), y + 3, slot, bar, i, tr("network.part" + i), Integer.toString(n),
+                    0xFF365569, tr("network.tip" + i));
+        }
+        int width = (w - 9) / 2;
+        for (int i = 3; i <= 4; i++)
+            part(x + 3 + (i - 3) * (width + 3), bottom, width, bar, i, tr("network.part" + i),
+                    tr(on(i) ? "on" : "off"), on(i) ? 0xFF426653 : 0xFF475863, tr("network.tip" + i));
+        c.box(left, mid - 1, w - 14, 2, GRID);
+        c.text("+" + d.trace.a(d.step), left, mid - 5, CYAN);
+        c.right("-" + d.trace.b(d.step), x + w - 7, mid - 5, YELLOW);
+        int space = (w - 62) / capacity;
+        for (int i = 0; i < capacity; i++)
+            c.box(x + 31 + i * space, mid - 5, space - 1, 10, i < queued ? CYAN : BOARD);
+        if (h - bar * 2 >= 42) {
+            c.center(queued + " / " + capacity + " KiB", x + w / 2, mid - 17, WHITE);
+            c.center(tr("network.received", d.trace.sample(d.step, 0), d.trace.sample(d.step, 3)),
+                    x + w / 2, mid + 8, d.trace.sample(d.step, 3) > 0 ? RED : GREEN);
+        }
+        c.zone(x + 3, mid - 6, w - 6, 12, tr("network.tip1"), b -> d.probe = 1);
     }
 
     private void cells() {

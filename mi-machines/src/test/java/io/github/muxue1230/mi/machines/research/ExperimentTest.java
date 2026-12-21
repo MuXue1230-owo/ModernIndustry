@@ -8,8 +8,8 @@ import static io.github.muxue1230.mi.machines.research.Prototype.Subject.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 class ExperimentTest {
-    @Test void allFiniteControlsAndThirteenAcceptanceEnvelopesMatchTheBench() {
-        int[][] expected = {{44828, 122, 5804}, {14, 2, 4}, {113, 25, 4}, {48, 5, 5, 3}};
+    @Test void allFiniteControlsAndAcceptanceEnvelopesMatchTheBench() {
+        int[][] expected = {{44828, 122, 5804}, {14, 2, 4}, {113, 25, 4}, {48, 5, 5, 3}, {3, 6}};
         for (var subject : Prototype.Subject.values()) {
             var modes = subject.modes();
             int[] pass = new int[modes.size()];
@@ -65,6 +65,24 @@ class ExperimentTest {
         var high = run(Prototype.of(SPINDLE, 1, 2, 1, 0, 2, 1), FAST);
         assertTrue(high.pass());
         assertEquals(24, high.sample(18, 1));
+    }
+
+    @Test void networkConservesDataThroughBackpressureAndRadioFades() {
+        var wired = Prototype.of(NETWORK, 2, 3, 2, 1, 0);
+        var radio = Prototype.of(NETWORK, 1, 1, 1, 1, 1);
+        assertTrue(run(wired, STANDARD).pass());
+        assertEquals(9, run(wired, STANDARD).length());
+        assertFalse(run(wired.with(3, 0), STANDARD).pass());
+        assertTrue(run(radio, FAST).pass());
+        assertFalse(run(radio.with(4, 0), FAST).pass());
+        for (int k = 0; k < NETWORK.combinations; k++) for (var mode : NETWORK.modes()) {
+            var trace = run(new Prototype(NETWORK, k), mode);
+            for (int t = 0; t < trace.length(); t++) {
+                int count = 0;
+                for (int i = 0; i < 4; i++) count += trace.sample(t, i);
+                assertEquals(64, count);
+            }
+        }
     }
 
     @Test void pipelineUsesExactIdsPressureWindowsAndDependentWrites() {

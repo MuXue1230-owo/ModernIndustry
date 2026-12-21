@@ -14,6 +14,7 @@ import io.github.muxue1230.mi.machines.power.EnergyPortBlockEntity;
 import io.github.muxue1230.mi.api.fluid.TemperedFluid;
 import net.minecraft.world.level.material.Fluids;
 import io.github.muxue1230.mi.machines.logic.ProcessMachineLogic;
+import io.github.muxue1230.mi.process.MiProcess;
 import io.github.muxue1230.mi.material.MiMaterials;
 import io.github.muxue1230.mi.multiblock.Transform;
 import io.github.muxue1230.mi.multiblock.block.ControllerBlockEntity;
@@ -878,17 +879,24 @@ public final class ProcessGameTests {
         for (var holder : level.getRecipeManager().getAllRecipesFor(net.minecraft.world.item.crafting.RecipeType.CRAFTING)) {
             craftable.add(holder.value().getResultItem(level.registryAccess()).getItem());
         }
+        // Research products must have a real production recipe with a reusable dossier.
+        for (var holder : level.getRecipeManager().getAllRecipesFor(MiProcess.TYPE.get())) {
+            var recipe = holder.value();
+            if (recipe.itemInputs().stream().anyMatch(in -> !in.consumed()
+                    && java.util.Arrays.stream(in.ingredient().getItems()).anyMatch(s -> s.is(MiItems.TECHNICAL_DOSSIER.get())))) {
+                for (var output : recipe.itemOutputs()) if (!output.byproduct()) craftable.add(output.stack().getItem());
+            }
+        }
         java.util.List<String> missing = new java.util.ArrayList<>();
         java.util.Set<String> parts = java.util.Set.of("wrench", "carbon_electrode", "jaw_plate", "iron_turbine_rotor", "copper_coil",
-                "flat_roll", "groove_roll", "piercing_roll", "steel_plate", "copper_plate");
+                "flat_roll", "groove_roll", "piercing_roll", "steel_plate", "copper_plate",
+                "network_card", "fast_network_card", "spi_analog_card");
         for (var e : net.minecraft.core.registries.BuiltInRegistries.ITEM.entrySet()) {
             var id = e.getKey().location();
             if (!id.getNamespace().equals(MiConstants.MOD_ID)) continue;
             String path = id.getPath();
             if (path.startsWith("creative_") || path.startsWith("prototype_") || path.startsWith("legacy_") || path.endsWith("_ore")) continue; // 矿石靠世界生成
             if (path.equals("turbine_rotor")) continue; // 锻钢转子只在锻压机里锻造（工作台做的是铁转子）
-            // 研究主题解锁的方块要技术资料，只在装配线或晶圆线里做
-            if (java.util.Set.of("high_density_battery_module", "igbt_valve", "five_axis_spindle").contains(path)) continue;
             boolean needed = e.getValue() instanceof net.minecraft.world.item.BlockItem || parts.contains(path);
             if (needed && !craftable.contains(e.getValue())) missing.add(path);
         }

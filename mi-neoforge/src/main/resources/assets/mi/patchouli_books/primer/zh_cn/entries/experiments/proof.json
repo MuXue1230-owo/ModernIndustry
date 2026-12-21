@@ -2,7 +2,7 @@
   "name": "打样与量产",
   "icon": "mi:technical_dossier",
   "category": "mi:experiments",
-  "sortnum": 5,
+  "sortnum": 6,
   "pages": [
     {
       "type": "patchouli:text",

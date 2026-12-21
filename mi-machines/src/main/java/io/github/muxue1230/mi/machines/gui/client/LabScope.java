@@ -28,6 +28,7 @@ record LabScope(LabCanvas c, LabDraft d, int x, int y, int w, int h) {
             case CELL -> 160;
             case IGBT -> d.probe == 0 ? 1 : d.probe == 3 ? (d.mode == io.github.muxue1230.mi.machines.research.Prototype.Mode.FAST ? 16 : 14) : -1;
             case SPINDLE -> d.probe == 2 ? 0 : d.trace.readings().get(d.probe + 1).bound();
+            case NETWORK -> d.probe == 0 ? 64 : d.probe == 1 ? 2 * (1 + d.work.get(1)) : d.probe == 3 ? 0 : -1;
             case CPU -> d.probe == 0 ? d.trace.readings().getFirst().bound() : d.probe == 1 ? d.work.get(2) : -1;
         };
     }

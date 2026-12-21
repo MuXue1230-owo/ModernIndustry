@@ -1,0 +1,26 @@
+{
+  "name": "让 C 程序决定何时启动",
+  "icon": "mi:network_card",
+  "category": "mi:io",
+  "sortnum": 9,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "先在试验区用普通网卡和基础链路。把网卡装到中控 X0，LIB 放一份副机能运行的镜像。给副机取名 line，装好另一份程序，停机。先断开执行器，备份两台机器。$(br2)烧录以下 C 程序。在副机选择中控，核对主程序指纹，点「允许程序刷写及启停」。确认后启动中控。"
+    },
+    {
+      "type": "mi:plc_code",
+      "language": "c",
+      "source": "#!MI-PLC 2\n#@language c\n#include <miplcstd.h>\nMI_SCAN(2);\nint stage, ticks, bytes, rate, radio, members;\nvoid scan(void) {\n    mi_spi_reply card = mi_spi(0, MI_NIC_MEMBERS);\n    if (!card.ok) return;\n    members = card.rx;\n    mi_plc_reply s = mi_plc_status(\"line\");\n    if (!s.ok || !s.control || s.fault || s.failed) return;\n    ticks = s.ticks;\n    bytes = s.sent;\n    rate = s.rate;\n    radio = s.wireless;\n    if (s.transferring || s.running) return;\n    if (stage == 0 && !s.current) {\n        mi_plc_reply w = mi_plc_flash(\"line\");\n        if (w.ok && w.accepted) stage = 1;\n    } else if (stage == 1 && s.current) {\n        mi_plc_reply a = mi_plc_start(\"line\");\n        if (a.ok && a.running) stage = 2;\n    }\n}",
+      "trace": ""
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(l)看 stage 的变化$()$(br2)0 等待提交，1 已入队，2 已启动。members 是中控登记的副机数。rate 是每刻字节数，radio 为 1 表示经过无线。bytes 等于镜像大小时，还要等 current 确认。ticks 记录最后一次任务的刻数。"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "若开始时镜像已经相同，这个示例会留在 0。它只为自己写过的设备发启动命令。断线后检查原片和回执，再决定是否重试。调用 mi_plc_stop 可以另行停机。"
+    }
+  ]
+}

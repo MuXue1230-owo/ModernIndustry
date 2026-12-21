@@ -93,12 +93,12 @@ public final class ResearchLabLogic implements StructureLogic, ControlWritable {
         context = null;
     }
 
-    /** LAB_TEST 1..13 selects a saved draft and condition. There is no inventory operation here. */
+    /** LAB_TEST 1..15 selects a saved draft and condition. There is no inventory operation here. */
     @Override
     public boolean writeControl(String field, double value) {
         if (!"LAB_TEST".equals(field)) return false;
         if (value == 0) return true; // Safe state / idle command. Keep the previous reading.
-        if (value < 1 || value > 13 || value != Math.rint(value)
+        if (value < 1 || value > 15 || value != Math.rint(value)
                 || context == null || !running(context) || lastTick == context.gameTime()) return false;
         int i = 0;
         for (Subject s : Subject.values()) {

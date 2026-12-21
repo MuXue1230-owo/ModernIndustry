@@ -183,7 +183,7 @@ public final class ResearchScreen extends Screen {
         c.button(left + slot * 5, top, slot - 1, 15, tr("paste"), tr("paste.tip"), BUTTON, ready ? this::paste : null);
         c.button(left + slot * 6, top, slot, 15, tr("back"), tr("back.tip"), BUTTON, this::goBack);
 
-        int step = (w - 12) / 4;
+        int step = (w - 12) / Subject.values().length;
         for (Subject s : Subject.values()) {
             int at = x + 6 + step * s.ordinal(), ty = y + 23;
             String label = tr("subject." + id(s));
@@ -191,7 +191,8 @@ public final class ResearchScreen extends Screen {
             int color = c.over(at, ty, step - 1, 21) ? 0xFF616E96 : selected ? ACTIVE : BUTTON;
             c.bevel(at, ty, step - 1, 21, color, !selected);
             c.g.renderItem(item(s.sample), at + 3, ty + 2);
-            c.g.drawString(font, c.fit(label, step - 32), at + 22, ty + 7, selected ? WHITE : 0xFFFFFFFF, true);
+            String caption = font.width(label) > step - 32 ? tr("tab." + id(s)) : label;
+            c.g.drawString(font, c.fit(caption, step - 32), at + 22, ty + 7, WHITE, true);
             var state = data().getCompound(s.id);
             GuiDraw.lamp(c.g, at + step - 10, ty + 7, state.getInt("passed") != 0 ? GREEN : state.getBoolean("started") ? YELLOW : GRID);
             c.zone(at, ty, step - 1, 21, label + " " + Integer.bitCount(state.getInt("passed")) + "/" + s.modes().size(), b -> select(s));
@@ -199,6 +200,7 @@ public final class ResearchScreen extends Screen {
     }
 
     private String mode(Mode m) {
+        if (d.subject == Subject.NETWORK) return tr(m == Mode.STANDARD ? "network.wired" : "network.radio");
         return tr("mode." + (d.subject == Subject.CPU && !m.pressure() ? "ii_" : "") + id(m));
     }
 
@@ -373,7 +375,7 @@ public final class ResearchScreen extends Screen {
     @Override public boolean keyPressed(int key, int scan, int modifiers) {
         if (key == GLFW.GLFW_KEY_ESCAPE) { onClose(); return true; }
         if (pending || bill != null) return false;
-        if (key >= GLFW.GLFW_KEY_1 && key <= GLFW.GLFW_KEY_4) {
+        if (key >= GLFW.GLFW_KEY_1 && key < GLFW.GLFW_KEY_1 + Subject.values().length) {
             select(Subject.values()[key - GLFW.GLFW_KEY_1]);
             return true;
         }

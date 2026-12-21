@@ -234,6 +234,13 @@
     "mi:sperrylite_ore",
     "mi:maintenance_port",
     "mi:mining_rig_controller",
-    "mi:mining_drill_module"
+    "mi:mining_drill_module",
+    "mi:network_port",
+    "mi:fast_network_port",
+    "mi:network_switch",
+    "mi:fast_network_switch",
+    "mi:network_trunk",
+    "mi:optical_trunk",
+    "mi:fast_wireless_bridge"
   ]
 }

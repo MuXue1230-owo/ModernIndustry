@@ -510,6 +510,7 @@ observed := bench.LAB_VALUE;
 - 电芯依次用 1、2、3，分别测标准、省料、高吞吐。
 - IGBT 用 4、5、6，主轴用 7、8、9，顺序相同。
 - 处理器 II 标准 10，III 标准 11。两级省料分别用 12、13。
+- 网络有线工况用 14，无线用 15。
 
 虚拟反复测试不扣材料。要取得资料，仍须去工作台确认实体验证。PLC 不能替你花掉那一批材料。
 
@@ -629,3 +630,104 @@ s := CALL("mi:plc_status", DEVICE := "line");
 s.OK 为 1 时，s.CURRENT 为 1 表示副机镜像与母片相同。s.RUNNING 表示运行，s.FAULT 表示故障，s.GROUP 是组号。s.ENABLED 表示当前主程序有刷写权限，s.TRANSFERRING 表示中控队列还没清空。
 
 同名设备会使程序寻址失败。先检查标签，再检查中继是否相对、视线是否被挡、沿途区块是否加载。可在副机本地解除配对，中控离线时也有效。
+
+### wiring mi:network_switch 找到最慢的一段
+
+两台机器都要通电。让网口的两个插头沿连线方向，紧贴 PLC 放置。在网口间沿同一轴铺铜缆骨干。转角、分叉处放交换机，交换机六面都能接线。原有数据线和微波中继可继续使用。
+
+**把一段线换成无线**
+
+从直线上拿掉连续三个骨干块。两端各放一台微波中继，天线相对，中间留空。空手右键看坐标与链路速率。最远 256 格。途中有不透光方块、区块未加载或天线对错方向，先修好再刷。
+
+**做一次对照**
+
+在不同程序的副机上刷一次 LIB。鼠标指向机房里的副机行，记下速率和耗时。把副机换回备份的旧片，中控保留同一母片。只换高速交换机再试一次，仍会卡在最慢的一段。
+
+基础设备每刻 1 KiB。两端换高速网口，沿途全部换高速交换机与光纤骨干，有线可到每刻 8 KiB。中控 X 槽的高速网卡可替代中控外置高速网口。普通 PLC 用外置网口。
+
+两端都换高速无线网桥时，跨无线段最多每刻 4 KiB。多个传输会分享经过的同一段链路。无争用时，用镜像字节数除以每刻字节数，向上取整后加一刻做最终校验。
+
+### analog mi:spi_analog_card 接入 ADC 和 PWM
+
+工厂中控停机，在 X0 装 SPI 模拟量卡，X1 装高速网卡。把红石块放在中控北侧，西侧接红石粉。方向按世界坐标。把下面的 ST 程序烧到中控主槽。
+
+```st
+SCAN 1
+v := CALL("mi:spi", SLOT := 0, FRAME := 4096);
+n := CALL("mi:spi", SLOT := 1, FRAME := 4096);
+p := CALL("mi:spi", SLOT := 0, FRAME := 8196);
+d := CALL("mi:spi", SLOT := 0, FRAME := 14335);
+```
+
+**试一次单步**
+
+每个 CALL 会等待下一次扫描的回执。连续单步五次，检查四个 OK。v.RX 应为 4095，n.RX 为 8192。移走红石块，多走几步，v.RX 应回到 0。中间强度每级相差 273。
+
+p 写入 4 刻周期，d 写入占空值 2047。连续运行后，西侧红石粉亮两刻、灭两刻。停机会熄灭。把模拟量卡换到 X1 时，改用 SLOT 1，南侧输入、东侧输出。
+
+**改动帧值**
+
+每帧 16 位。读 ADC 用 4096。周期用 8192 加 2 至 4095，占空用 12288 加 0 至 4095。写 12288 全灭，写 16383 常亮。每个槽每次扫描只提交一帧。不要在同一扫描里同时写寄存器和调用同一张卡。
+
+### sequence mi:network_card 让 C 程序决定何时启动
+
+先在试验区用普通网卡和基础链路。把网卡装到中控 X0，LIB 放一份副机能运行的镜像。给副机取名 line，装好另一份程序，停机。先断开执行器，备份两台机器。
+
+烧录以下 C 程序。在副机选择中控，核对主程序指纹，点「允许程序刷写及启停」。确认后启动中控。
+
+```c
+#!MI-PLC 2
+#@language c
+#include <miplcstd.h>
+MI_SCAN(2);
+int stage, ticks, bytes, rate, radio, members;
+void scan(void) {
+    mi_spi_reply card = mi_spi(0, MI_NIC_MEMBERS);
+    if (!card.ok) return;
+    members = card.rx;
+    mi_plc_reply s = mi_plc_status("line");
+    if (!s.ok || !s.control || s.fault || s.failed) return;
+    ticks = s.ticks;
+    bytes = s.sent;
+    rate = s.rate;
+    radio = s.wireless;
+    if (s.transferring || s.running) return;
+    if (stage == 0 && !s.current) {
+        mi_plc_reply w = mi_plc_flash("line");
+        if (w.ok && w.accepted) stage = 1;
+    } else if (stage == 1 && s.current) {
+        mi_plc_reply a = mi_plc_start("line");
+        if (a.ok && a.running) stage = 2;
+    }
+}
+```
+
+**看 stage 的变化**
+
+0 等待提交，1 已入队，2 已启动。members 是中控登记的副机数。rate 是每刻字节数，radio 为 1 表示经过无线。bytes 等于镜像大小时，还要等 current 确认。ticks 记录最后一次任务的刻数。
+
+若开始时镜像已经相同，这个示例会留在 0。它只为自己写过的设备发启动命令。断线后检查原片和回执，再决定是否重试。调用 mi_plc_stop 可以另行停机。
+
+### sequence_st mi:rom_1 用 ST 做一次启停试车
+
+沿用上一节的试验区，令副机和母片的镜像不同。以下程序刷写后发一次启动，再读到运行状态时发一次停机。换主程序后重新授权，整个练习保持执行器断开。
+
+```st
+SCAN 2
+VAR stage : INT; END_VAR
+s := CALL("mi:plc_status", DEVICE := "line");
+IF s.OK AND s.CONTROL AND NOT s.TRANSFERRING AND NOT s.FAILED THEN
+  IF stage = 0 AND NOT s.CURRENT AND NOT s.RUNNING THEN
+    w := CALL("mi:plc_flash", DEVICE := "line");
+    IF w.OK AND w.ACCEPTED THEN stage := 1; END_IF;
+  ELSIF stage = 1 AND s.CURRENT AND NOT s.RUNNING THEN
+    a := CALL("mi:plc_start", DEVICE := "line");
+    IF a.OK AND a.RUNNING THEN stage := 2; END_IF;
+  ELSIF stage = 2 AND s.RUNNING THEN
+    b := CALL("mi:plc_stop", DEVICE := "line");
+    IF b.OK AND NOT b.RUNNING THEN stage := 3; END_IF;
+  END_IF;
+END_IF;
+```
+
+stage 到 3 时，副机应已停机。w.ACCEPTED 只表示排队成功。s.CURRENT 表示程序一致。s.CONTROL 才表示主程序可以启停。只给刷写权限时，示例会停在 0。

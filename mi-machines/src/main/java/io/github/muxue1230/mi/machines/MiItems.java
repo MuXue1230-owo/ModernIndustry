@@ -2,6 +2,8 @@ package io.github.muxue1230.mi.machines;
 
 import io.github.muxue1230.mi.core.registry.MiRegistries;
 import io.github.muxue1230.mi.machines.control.plc.PlcHardware;
+import io.github.muxue1230.mi.machines.control.plc.PlcSpiItem;
+import io.github.muxue1230.mi.plc.peripheral.Spi;
 import io.github.muxue1230.mi.machines.control.plc.PlcNvramItem;
 import io.github.muxue1230.mi.machines.control.plc.PlcRomItem;
 import io.github.muxue1230.mi.machines.control.plc.PlcUpsItem;
@@ -253,6 +255,9 @@ public final class MiItems {
     public static final RegistryRef<Item> ROM_5 = register("rom_5", () -> new PlcRomItem(PlcHardware.ROM_5, new Item.Properties()));
     public static final RegistryRef<Item> RAM_32 = ram("ram_32", PlcHardware.RAM_32);
     public static final RegistryRef<Item> RAM_128 = ram("ram_128", PlcHardware.RAM_128);
+    public static final RegistryRef<Item> SPI_ANALOG_CARD = register("spi_analog_card", () -> new PlcSpiItem("spi_analog_card", Spi.ADC_PWM));
+    public static final RegistryRef<Item> NETWORK_CARD = register("network_card", () -> new PlcSpiItem("network_card", Spi.NETWORK));
+    public static final RegistryRef<Item> FAST_NETWORK_CARD = register("fast_network_card", () -> new PlcSpiItem("fast_network_card", Spi.FAST_NETWORK));
     public static final RegistryRef<Item> PLC_BACKPLANE = simple("plc_backplane");
     public static final RegistryRef<Item> PLC_UPS = register("plc_ups", PlcUpsItem::new);
     public static final RegistryRef<Item> EEPROM_1 = register("eeprom_1", () -> new PlcNvramItem(RetainChip.Kind.EEPROM, 1));

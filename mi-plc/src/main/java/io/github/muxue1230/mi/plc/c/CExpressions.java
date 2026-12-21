@@ -8,6 +8,8 @@ import io.github.muxue1230.mi.plc.c.CSyntax.Call;
 
 import java.util.ArrayList;
 import java.util.Set;
+import java.util.List;
+import java.util.Map;
 
 import static io.github.muxue1230.mi.plc.c.CStorage.ObjectRef;
 import static io.github.muxue1230.mi.plc.c.CSyntax.*;
@@ -18,6 +20,8 @@ import static io.github.muxue1230.mi.plc.ir.MiIr.Op.*;
 abstract class CExpressions extends CEmitter {
     private static final Set<String> POINTS = Set.of("mi_valid", "mi_read", "mi_read_i32",
             "mi_read_bool", "mi_write", "mi_write_i32", "mi_write_bool");
+    private static final Set<String> MAILBOX = Set.of("mi_plc_status", "mi_plc_flash", "mi_plc_start",
+            "mi_plc_stop", "mi_spi");
     private static final Set<String> MATH = Set.of("sqrtf", "fabsf", "roundf");
 
     CExpressions(CCompiler unit) { super(unit); }
@@ -336,6 +340,7 @@ abstract class CExpressions extends CEmitter {
         Function fn = function(call);
         if (fn.body() == null && fn.name().at().source().equals("miplcstd.h")) {
             if (POINTS.contains(at.text())) return point(call, fn);
+            if (MAILBOX.contains(at.text())) return mailbox(call, fn);
             if (at.is("mi_scan_ticks")) return integer(at, unit.unit.ticks());
             int service = switch (at.text()) {
                 case "mi_bios_info" -> BoardBios.INFO;
@@ -415,6 +420,33 @@ abstract class CExpressions extends CEmitter {
         emit(at, new Invoke(at.text(), args, result));
         emit(at, new Boundary(Reason.RETURN));
         return new RValue(fn.result(), fn.result().object() ? args.getFirst() : result);
+    }
+
+    private RValue mailbox(Call call, Function fn) {
+        CToken at = call.at();
+        var result = unit.memory.allocate(at, null, fn.result(), false);
+        Map<String, String> strings = Map.of();
+        List<String> params = List.of();
+        if (at.is("mi_spi")) params = List.of("SLOT", "FRAME");
+        else {
+            if (!(call.args().getFirst() instanceof Text device) || device.content().isBlank())
+                throw at.error("type", "Expected a station label string literal");
+            strings = Map.of("DEVICE", device.content());
+        }
+        var box = unit.memory.mailbox(at, "mi:" + at.text().substring(3), strings, params, result);
+        for (int i = 0; i < params.size(); i++) {
+            var arg = call.args().get(i);
+            move(at, box.inputs().get(params.get(i)), convert(arg.at(), eval(arg), I32).value());
+        }
+        var base = CStorage.slot(I32, Space.RAM, box.address());
+        move(at, base, integer(at, 1).value());
+        move(at, base.plus(8), integer(at, box.id()).value());
+        move(at, base.plus(12), integer(at, box.address()).value());
+        move(at, base.plus(16), integer(at, params.size()).value());
+        emit(at, new Boundary(Reason.CALL));
+        emit(at, new Industrial("MBOX", box.address()));
+        emit(at, new Boundary(Reason.RETURN));
+        return new RValue(fn.result(), address(at, result).value());
     }
 
     private RValue point(Call call, Function fn) {

@@ -1,0 +1,16 @@
+{
+  "field": "automation",
+  "icon": "mi:fast_network_card",
+  "unlocks": [
+    "mi:fast_network_card",
+    "mi:fast_network_port",
+    "mi:fast_network_switch",
+    "mi:optical_trunk"
+  ],
+  "sample": "mi:network_card",
+  "trial": {
+    "mi:integrated_circuit": 2,
+    "mi:gold_bonding_wire": 2,
+    "mi:advanced_control_board": 1
+  }
+}

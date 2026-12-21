@@ -1,0 +1,30 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    " W ",
+    "IBR",
+    " D "
+  ],
+  "key": {
+    "W": {
+      "tag": "c:wires/copper"
+    },
+    "I": {
+      "item": "mi:integrated_circuit"
+    },
+    "B": {
+      "item": "mi:circuit_board"
+    },
+    "R": {
+      "item": "minecraft:redstone"
+    },
+    "D": {
+      "item": "mi:data_cable"
+    }
+  },
+  "result": {
+    "id": "mi:network_card",
+    "count": 1
+  }
+}

@@ -112,7 +112,7 @@ public final class LabGameTests {
     }
 
     @GameTest(template = TEMPLATE)
-    public static void thirteenTrialsShareFourSamplesAndConsumeTwentyNineKits(GameTestHelper h) {
+    public static void fifteenTrialsShareFiveSamplesAndConsumeThirtyThreeKits(GameTestHelper h) {
         Bench b = bench(h, 2);
         long before = b.power.buffer().stored();
         int kits = 0;
@@ -133,7 +133,7 @@ public final class LabGameTests {
                 check(h, b.out.isEmpty(), "不得附带试件或回收料");
             }
         }
-        check(h, kits == 29 && before - b.power.buffer().stored() == 3_300_000, "四个课题总投料与电量");
+        check(h, kits == 33 && before - b.power.buffer().stored() == 3_800_000, "五个课题总投料与电量");
         h.succeed();
     }
 
@@ -348,6 +348,32 @@ public final class LabGameTests {
                     "真实 PLC 应能读到上次响应 " + plc.variables() + "/" + plc.fault());
             check(h, energy == b.power.buffer().stored() && !b.in.isEmpty() && b.out.isEmpty() && b.lab.project(CELL).passed() == 0,
                     "网络命令无权扣料或通过验证");
+        });
+    }
+
+    @GameTest(template = TEMPLATE, timeoutTicks = 160)
+    public static void plcSelectsBothNetworkTrialsAndNeverConsumesKits(GameTestHelper h) {
+        Bench b = bench(h, 2);
+        b.be.setLabel("bench");
+        b.start(NETWORK);
+        b.kit(NETWORK, FAST);
+        long energy = b.power.buffer().stored();
+        var plc = PlcGameTests.plc(h, CTRL.offset(0, 0, -1), """
+                SCAN 2
+                VAR n : INT; END_VAR
+                n := bench.LAB_RUN;
+                IF n = 0 THEN
+                  bench.LAB_TEST := 14;
+                ELSE
+                  bench.LAB_TEST := 15;
+                END_IF;
+                """);
+        h.succeedWhen(() -> {
+            check(h, plc.variables().getOrDefault("n", 0d) >= 2 && plc.fault() == null
+                    && PlcBlock.PlcBlockEntity.dataPoint(b.be, "lab_test") == 15,
+                    "LAB_TEST 14 / 15 " + plc.variables() + " " + plc.fault());
+            check(h, energy == b.power.buffer().stored() && b.in.getItem(0).getCount() == 6
+                    && b.out.isEmpty() && b.lab.project(NETWORK).passed() == 0, "Virtual test charged the radio trial");
         });
     }
 }

@@ -27,7 +27,7 @@ public final class PlcRoomScreen extends Screen {
     private int x, y, w, h, capacity, page, filter, group = 1;
     private boolean hub, linked;
     private Button prev, next, all, show, assign, choose, forget, stop, start, flash, cancel;
-    private Button pair, auto, leave;
+    private Button pair, auto, control, leave;
     private String message = "";
 
     public PlcRoomScreen(DeviceScreen parent) {
@@ -82,6 +82,8 @@ public final class PlcRoomScreen extends Screen {
         pair = button(tr("pair"), 0, h - 32, w / 2 - 2, () -> confirm("pair"));
         auto = button(tr("auto"), w / 2 + 2, h - 32, w / 2 - 2, () -> confirm("auto"));
         auto.setTooltip(Tooltip.create(tr("auto_tip")));
+        control = button(tr("control"), w / 2 + 2, h - 53, w / 2 - 2, () -> confirm("control"));
+        control.setTooltip(Tooltip.create(tr("control_tip")));
         leave = button(tr("leave"), (w - 144) / 2, h - 32, 144, () -> confirm("leave"));
     }
 
@@ -251,9 +253,9 @@ public final class PlcRoomScreen extends Screen {
         cancel.active = data.contains("cancel");
         stop.active = start.active = online && idle && data.getString("error").isEmpty();
         flash.active = stop.active && data.contains("source") && chosen.stream().anyMatch(r -> r.getString("preflight").isEmpty());
-        pair.visible = auto.visible = !hub && !linked;
+        pair.visible = auto.visible = control.visible = !hub && !linked;
         pair.active = ready;
-        auto.active = ready && chosen.getFirst().getBoolean("auto");
+        auto.active = control.active = ready && chosen.getFirst().getBoolean("auto");
         leave.visible = linked;
         leave.active = data.getBoolean("leave");
     }
@@ -337,6 +339,7 @@ public final class PlcRoomScreen extends Screen {
                 result = status(row.getString("preflight"));
                 if (result.isEmpty()) result = tr("ready").getString();
             }
+            if (result.isEmpty() && row.getBoolean("control")) result = tr("controlled").getString();
             if (result.isEmpty() && row.getBoolean("auto")) result = tr(linked || hub ? "granted" : "auto_ready").getString();
             if (result.isEmpty() && row.getBoolean("authorized")) result = tr("changed").getString();
             if (result.isEmpty() && linked) result = tr("pair").getString();
@@ -380,7 +383,13 @@ public final class PlcRoomScreen extends Screen {
         String reason = row.getString("reason");
         if (reason.isEmpty()) reason = row.getString("result").matches("[a-z_]+")
                 ? status(row.getString("result")) : row.getString("result");
-        if (row.getBoolean("authorized")) reason = tr(row.getBoolean("auto") ? "granted" : "changed").getString() + "   " + reason;
+        if (row.getBoolean("authorized")) reason = tr(row.getBoolean("control") ? "controlled"
+                : row.getBoolean("auto") ? "granted" : "changed").getString() + "   " + reason;
+        if (row.getInt("rate") > 0) {
+            String path = tr(row.getBoolean("radio") ? "wireless" : "wired", row.getInt("rate") / 1024).getString();
+            if (row.contains("ticks")) path += "  " + row.getInt("ticks") + "t";
+            reason = path + "   " + reason;
+        }
         if (!linked && !row.getBoolean("access")) reason = status("denied");
         text(g, name(row) + "   " + reason, 0, h - 68, w, 0xFFCECECE);
     }

@@ -290,4 +290,77 @@ class PeripheralsTest {
         assertThrows(IllegalArgumentException.class, () ->
                 new Uart.State(true, 1, 0, 0, -1, 0, 0, List.of(), List.of(23), List.of()));
     }
+
+    @Test
+    void spiLatchesOneFrameAndBothFamiliesObserveTheSamePinsAndWaitStates() {
+        for (var target : List.of(R2, C2)) {
+            var cpu = load(target, target == R2 ? "STRH R0, [R1]\nLDRH R2, [R3]\nHLT"
+                    : "MOV [0xf402], AX\nMOV CX, [0xf404]\nHLT");
+            var devices = new Peripherals(cpu, Spi.card("test:analog", Spi.ADC_PWM), Spi.card("test:net", Spi.FAST_NETWORK));
+            var bus = cpu.bus();
+            var pins = new Spi.Pins(11, 8192, 5, 2, 100000);
+            var chip = new Spi.Slave();
+            assertEquals(Spi.ADC_PWM, bus.read(0xf400, 2));
+            assertEquals(Spi.FAST_NETWORK, bus.read(0xf800, 2));
+            bus.write(0xf408, 2, 1);
+            assertThrows(MemoryBus.Fault.class, () -> bus.read(0xf402, 2));
+            assertThrows(MemoryBus.Fault.class, () -> bus.write(0xf404, 2, 4));
+            assertThrows(MemoryBus.Fault.class, () -> bus.write(0xf402, 4, 7));
+            cpu.setRegister(0, 0x1000);
+            if (target == R2) {
+                cpu.setRegister(1, 0xf402);
+                cpu.setRegister(3, 0xf404);
+            }
+            var tx = cpu.step(200);
+            assertNull(tx.fault());
+            assertTrue(tx.cycles().total() >= Spi.CLOCKS);
+            assertEquals(0, bus.read(0xf404, 2), "CPU writes cannot sample the world");
+            assertEquals(3003, chip.commit(devices.slot(0), Spi.ADC_PWM, pins, 8));
+            assertEquals(Spi.READY, bus.read(0xf406, 2));
+            assertEquals(1 << 10, bus.read(PENDING, 4));
+            assertNull(cpu.step(200).fault());
+            assertEquals(3003, cpu.register(target == R2 ? 2 : 1));
+            assertNull(chip.commit(devices.slot(0), Spi.ADC_PWM, pins, 9));
+            bus.write(0xf402, 2, 0x2008);
+            bus.write(0xf402, 2, 0x2001);
+            assertEquals(-1, chip.commit(devices.slot(0), Spi.ADC_PWM, pins, 10));
+            assertEquals(20, chip.period(), "Only the last frame may leave the latch");
+            assertEquals(0xffff, bus.read(0xf404, 2));
+            assertEquals(Spi.READY | Spi.ERROR, bus.read(0xf406, 2));
+            bus.write(0xf406, 2, Spi.ERROR);
+            assertEquals(Spi.READY, bus.read(0xf406, 2));
+            bus.write(0xf808, 2, 1);
+            bus.write(0xf802, 2, 0x1000);
+            var nic = new Spi.Slave();
+            assertEquals(8192, nic.commit(devices.slot(1), Spi.FAST_NETWORK, pins, 11));
+            assertEquals(3 << 10, bus.read(PENDING, 4));
+            assertEquals(5, nic.transfer(Spi.FAST_NETWORK, 0x2000, pins, 12));
+            assertEquals(2, nic.transfer(Spi.FAST_NETWORK, 0x3000, pins, 12));
+            assertEquals(100000, nic.transfer(Spi.FAST_NETWORK, 0x4000, pins, 12)
+                    | nic.transfer(Spi.FAST_NETWORK, 0x5000, pins, 12) << 16);
+        }
+    }
+
+    @Test
+    void spiAdcScalesTheWholeRedstoneRangeAndPwmKeepsPhaseAcrossRepeatedFrames() {
+        var slave = new Spi.Slave();
+        for (int i = 0; i <= 15; i++) {
+            assertEquals(i * 273, slave.transfer(Spi.ADC_PWM, 0x1000, new Spi.Pins(i, 0, 0, 0, 0), i));
+        }
+        var pins = new Spi.Pins(0, 0, 0, 0, 0);
+        assertEquals(-1, slave.transfer(Spi.ADC_PWM, 0x2000, pins, 0));
+        assertEquals(-1, slave.transfer(Spi.ADC_PWM, 0x1001, pins, 0));
+        assertEquals(-1, slave.transfer(Spi.ADC_PWM, 0x10000, pins, 0));
+        assertEquals(6, slave.transfer(Spi.ADC_PWM, 0x2006, pins, 13));
+        assertEquals(1365, slave.transfer(Spi.ADC_PWM, 0x3555, pins, 13));
+        for (int n = 0; n < 60; n++) {
+            slave.transfer(Spi.ADC_PWM, 0x2006, pins, 13 + n);
+            assertEquals(n % 6 < 2, slave.output(13 + n));
+        }
+        assertEquals(4095, slave.transfer(Spi.ADC_PWM, 0x3fff, pins, 100));
+        assertTrue(slave.output(101));
+        slave.reset();
+        assertEquals(0, slave.duty());
+        assertFalse(slave.output(102));
+    }
 }

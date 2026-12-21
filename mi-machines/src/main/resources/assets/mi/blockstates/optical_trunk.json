@@ -1,0 +1,16 @@
+{
+  "variants": {
+    "axis=y": {
+      "model": "mi:block/optical_trunk"
+    },
+    "axis=z": {
+      "model": "mi:block/optical_trunk",
+      "x": 90
+    },
+    "axis=x": {
+      "model": "mi:block/optical_trunk",
+      "x": 90,
+      "y": 90
+    }
+  }
+}

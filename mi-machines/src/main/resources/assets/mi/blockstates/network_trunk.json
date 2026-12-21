@@ -1,0 +1,16 @@
+{
+  "variants": {
+    "axis=y": {
+      "model": "mi:block/network_trunk"
+    },
+    "axis=z": {
+      "model": "mi:block/network_trunk",
+      "x": 90
+    },
+    "axis=x": {
+      "model": "mi:block/network_trunk",
+      "x": 90,
+      "y": 90
+    }
+  }
+}

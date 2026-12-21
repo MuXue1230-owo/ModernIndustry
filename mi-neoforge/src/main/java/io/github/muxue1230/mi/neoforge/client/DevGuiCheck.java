@@ -388,7 +388,25 @@ public final class DevGuiCheck {
             case 235 -> screen.keyPressed(52, 0, 0);
             case 239 -> screen.keyPressed(77, 0, 0);
             case 254 -> shot("lab_cpu");
-            case 260 -> {
+            case 260 -> screen.keyPressed(53, 0, 0);
+            case 275 -> shot("lab_network");
+            case 280 -> screen.keyPressed(77, 0, 0);
+            case 295 -> shot("lab_radio");
+            case 298, 301, 304, 307 -> {
+                // Reduce ingress, raise egress and enable flow control and antenna diversity.
+                int lw = w - Math.clamp(w / 3, 98, 153) - 20;
+                int dh = Math.clamp((h - 91) * 54 / 100, 70, h - 156);
+                int px = switch (tick) {
+                    case 298 -> lw / 6;
+                    case 301 -> lw * 5 / 6;
+                    case 304 -> lw / 4;
+                    default -> lw * 3 / 4;
+                };
+                screen.mouseClicked(x + 7 + px, y + 65 + (tick < 304 ? 9 : dh - 9), tick == 298 ? 1 : 0);
+            }
+            case 315 -> screen.keyPressed(32, 0, 0);
+            case 354 -> shot("lab_radio_adjusted");
+            case 362 -> {
                 screen.onClose();
                 server((level, sp) -> {
                     var fs = io.github.muxue1230.mi.machines.logic.FacilityStorage.of(level, base);
@@ -396,8 +414,8 @@ public final class DevGuiCheck {
                             + " dossier=" + fs.itemOut().getItem(0).get(io.github.muxue1230.mi.core.registry.MiDataComponents.RESEARCH_TOPIC.get()));
                 });
             }
-            case 278 -> shot("lab_output");
-            case 286 -> mc.stop();
+            case 380 -> shot("lab_output");
+            case 388 -> mc.stop();
             default -> {}
         }
     }
@@ -409,8 +427,12 @@ public final class DevGuiCheck {
                 sp.setGameMode(GameType.CREATIVE);
                 base = sp.blockPosition().offset(-2, 1, -2);
                 for (int i = 0; i <= 3; i++) {
-                    var pos = i == 0 ? base : base.east(i).north();
-                    if (i > 0) level.setBlock(base.east(i), MiControl.DATA_CABLE.get().defaultBlockState(), 3);
+                    var pos = i == 0 ? base : base.east(i).north(2);
+                    if (i > 0) {
+                        level.setBlock(base.east(i), MiControl.FAST_NETWORK_SWITCH.get().defaultBlockState(), 3);
+                        level.setBlock(base.east(i).north(), MiControl.FAST_NETWORK_PORT.get().defaultBlockState()
+                                .setValue(net.minecraft.world.level.block.RotatedPillarBlock.AXIS, Direction.Axis.Z), 3);
+                    }
                     level.setBlock(pos, Blocks.AIR.defaultBlockState(), 3);
                     level.setBlock(pos, (i == 0 ? MiControl.FACTORY_CONTROLLER : MiControl.PLC).get().defaultBlockState(), 3);
                     var plc = (PlcBlockEntity) level.getBlockEntity(pos);
@@ -422,6 +444,8 @@ public final class DevGuiCheck {
                     plc.setRunning(false);
                     plc.writeProgramToRom("counter := counter + 1;");
                     if (i == 0) {
+                        plc.setItem(io.github.muxue1230.mi.machines.control.plc.PlcSocket.X0.ordinal(),
+                                new ItemStack(MiItems.FAST_NETWORK_CARD.get()));
                         var source = new ItemStack(MiItems.ROM_2.get());
                         var image = io.github.muxue1230.mi.plc.codegen.PlcToolchain.compile(
                                 plc.model().hardware, "#!MI-PLC 2\n#@target plc\ncounter := counter + 2;").image();
@@ -432,7 +456,7 @@ public final class DevGuiCheck {
                         plc.room().action(sp, "pair " + candidates.getCompound(0).getString("ref"));
                     }
                 }
-                GuiDevices.open(sp, level.getBlockEntity(base.east(2).north()));
+                GuiDevices.open(sp, level.getBlockEntity(base.east(2).north(2)));
             });
             case 72 -> mc.getToasts().clear();
             case 78 -> press(mc, Component.translatable("mi.plc.room.link").getString());
@@ -442,7 +466,8 @@ public final class DevGuiCheck {
                 mc.screen.mouseClicked(x + 12, y + 62, 0);
             }
             case 101 -> shot("room_pair");
-            case 105 -> press(mc, Component.translatable("mi.plc.room.pair").getString());
+            case 105 -> press(mc, Component.translatable("mi.plc.room.control").getString());
+            case 111 -> shot("room_grant");
             case 114, 201 -> press(mc, Component.translatable("gui.yes").getString());
             case 129 -> shot("room_linked");
             case 134 -> server((level, sp) -> GuiDevices.open(sp, level.getBlockEntity(base)));
@@ -452,9 +477,53 @@ public final class DevGuiCheck {
             case 184 -> press(mc, Component.translatable("mi.plc.room.flash").getString());
             case 195 -> shot("room_confirm");
             case 234 -> shot("room_results");
-            case 240 -> mc.stop();
+            case 240 -> {
+                mc.screen.onClose();
+                mc.options.hideGui = true;
+                server(DevGuiCheck::showNetwork);
+            }
+            case 286 -> shot("room_links");
+            case 290 -> {
+                mc.options.hideGui = false;
+                server((level, sp) -> {
+                    sp.setGameMode(GameType.CREATIVE);
+                    sp.teleportTo(level, base.getX() + 2, base.getY() - 1, base.getZ() + 2, 180, 0);
+                });
+            }
+            case 302 -> mc.stop();
             default -> {}
         }
+    }
+
+    private static void showNetwork(ServerLevel level, ServerPlayer sp) {
+        var start = base.above(12).west(2);
+        sp.setGameMode(GameType.SPECTATOR);
+        level.setDayTime(1000);
+        level.setWeatherParameters(5000, 0, false, false);
+        for (int x = -6; x <= 14; x++) for (int z = -6; z <= 10; z++) {
+            var pos = start.offset(x, -1, z);
+            level.setBlock(pos, ((x + z) % 2 == 0 ? Blocks.POLISHED_ANDESITE : Blocks.SMOOTH_STONE).defaultBlockState(), 3);
+            for (int y = 1; y <= 5; y++) level.setBlock(pos.above(y), Blocks.AIR.defaultBlockState(), 3);
+        }
+        for (int i = 0; i <= 1; i++) {
+            var first = start.south(2 * i);
+            boolean fast = i == 1;
+            level.setBlock(first, MiControl.FACTORY_CONTROLLER.get().defaultBlockState(), 3);
+            var axis = net.minecraft.world.level.block.RotatedPillarBlock.AXIS;
+            var port = (fast ? MiControl.FAST_NETWORK_PORT : MiControl.NETWORK_PORT).get().defaultBlockState();
+            var trunk = (fast ? MiControl.OPTICAL_TRUNK : MiControl.NETWORK_TRUNK).get().defaultBlockState();
+            var router = (fast ? MiControl.FAST_NETWORK_SWITCH : MiControl.NETWORK_SWITCH).get().defaultBlockState();
+            var radio = (fast ? MiControl.FAST_WIRELESS_BRIDGE : MiControl.MICROWAVE_RELAY).get().defaultBlockState();
+            var front = net.minecraft.world.level.block.state.properties.BlockStateProperties.FACING;
+            level.setBlock(first.east(), port.setValue(axis, Direction.Axis.X), 3);
+            level.setBlock(first.east(2), trunk.setValue(axis, Direction.Axis.X), 3);
+            level.setBlock(first.east(3), router, 3);
+            level.setBlock(first.east(4), radio.setValue(front, Direction.EAST), 3);
+            level.setBlock(first.east(6), radio.setValue(front, Direction.WEST), 3);
+            level.setBlock(first.east(7), port.setValue(axis, Direction.Axis.X), 3);
+            level.setBlock(first.east(8), MiControl.PLC.get().defaultBlockState(), 3);
+        }
+        sp.teleportTo(level, start.getX() + 6.1, start.getY() + 2.4, start.getZ() + 7.6, 165, 29);
     }
 
     private static volatile byte[] editorImage;
@@ -1391,7 +1460,8 @@ public final class DevGuiCheck {
         if (System.getenv("MI_GUICHECK_CREATE") == null || mc.getOverlay() != null) return;
         // In a fresh test directory this screen precedes Quick Play. Use its normal Continue action
         // so the next launch can reopen the same test world without waiting for a click.
-        if (("plc_editor".equals(System.getenv("MI_GUICHECK_SCENE")) || "plc_room".equals(System.getenv("MI_GUICHECK_SCENE")))
+        if (("plc_editor".equals(System.getenv("MI_GUICHECK_SCENE")) || "plc_room".equals(System.getenv("MI_GUICHECK_SCENE"))
+                || "lab".equals(System.getenv("MI_GUICHECK_SCENE")))
                 && mc.screen instanceof net.minecraft.client.gui.screens.AccessibilityOnboardingScreen welcome) {
             welcome.onClose();
             return;

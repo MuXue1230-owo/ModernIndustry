@@ -1,0 +1,22 @@
+{
+  "name": "用 ST 做一次启停试车",
+  "icon": "mi:rom_1",
+  "category": "mi:io",
+  "sortnum": 10,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "沿用上一节的试验区，令副机和母片的镜像不同。以下程序刷写后发一次启动，再读到运行状态时发一次停机。换主程序后重新授权，整个练习保持执行器断开。"
+    },
+    {
+      "type": "mi:plc_code",
+      "language": "st",
+      "source": "SCAN 2\nVAR stage : INT; END_VAR\ns := CALL(\"mi:plc_status\", DEVICE := \"line\");\nIF s.OK AND s.CONTROL AND NOT s.TRANSFERRING AND NOT s.FAILED THEN\n  IF stage = 0 AND NOT s.CURRENT AND NOT s.RUNNING THEN\n    w := CALL(\"mi:plc_flash\", DEVICE := \"line\");\n    IF w.OK AND w.ACCEPTED THEN stage := 1; END_IF;\n  ELSIF stage = 1 AND s.CURRENT AND NOT s.RUNNING THEN\n    a := CALL(\"mi:plc_start\", DEVICE := \"line\");\n    IF a.OK AND a.RUNNING THEN stage := 2; END_IF;\n  ELSIF stage = 2 AND s.RUNNING THEN\n    b := CALL(\"mi:plc_stop\", DEVICE := \"line\");\n    IF b.OK AND NOT b.RUNNING THEN stage := 3; END_IF;\n  END_IF;\nEND_IF;",
+      "trace": ""
+    },
+    {
+      "type": "patchouli:text",
+      "text": "stage 到 3 时，副机应已停机。w.ACCEPTED 只表示排队成功。s.CURRENT 表示程序一致。s.CONTROL 才表示主程序可以启停。只给刷写权限时，示例会停在 0。"
+    }
+  ]
+}

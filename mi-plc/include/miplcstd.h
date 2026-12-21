@@ -20,6 +20,39 @@ void  mi_write_i32(const char *point, int value);
 void  mi_write_bool(const char *point, bool value);
 int   mi_scan_ticks(void);
 
+/* These calls yield to the world and return on a subsequent scan. A device
+ * is a unique station label (string literal). Check ok before using a reply.
+ * accepted means queued, current means the main image now matches LIB. */
+typedef struct {
+    int ok, err, group, running, fault, enabled, current, transferring;
+    int accepted, control, rate, wireless, sent, total, ticks, failed;
+} mi_plc_reply;
+
+mi_plc_reply mi_plc_status(const char *device);
+mi_plc_reply mi_plc_flash(const char *device);
+mi_plc_reply mi_plc_start(const char *device);
+mi_plc_reply mi_plc_stop(const char *device);
+
+/* Select X0 or X1. The high nibble is the command, the low 12 bits its
+ * argument. A register write and a call share one frame per slot per scan. */
+typedef struct {
+    int ok, err, rx, clocks, card;
+} mi_spi_reply;
+
+mi_spi_reply mi_spi(int slot, int frame);
+
+#define MI_SPI_ID 0x0000
+#define MI_ADC_READ 0x1000
+#define MI_PWM_PERIOD 0x2000
+#define MI_PWM_DUTY 0x3000
+#define MI_PWM_READ_PERIOD 0x4000
+#define MI_PWM_READ_DUTY 0x5000
+#define MI_NIC_RATE 0x1000
+#define MI_NIC_MEMBERS 0x2000
+#define MI_NIC_PENDING 0x3000
+#define MI_NIC_SENT_LO 0x4000
+#define MI_NIC_SENT_HI 0x5000
+
 /* Basic board information. Selectors 10 and 11, Main ROM access and the boot
  * decision are only available to a factory controller's B-bank firmware. */
 #define MI_HW_ISA 0

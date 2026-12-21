@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    " A ",
+    "DND",
+    " A "
+  ],
+  "key": {
+    "N": {
+      "item": "mi:network_card"
+    },
+    "A": {
+      "tag": "c:plates/aluminum"
+    },
+    "D": {
+      "item": "mi:data_cable"
+    }
+  },
+  "result": {
+    "id": "mi:network_port",
+    "count": 1
+  }
+}

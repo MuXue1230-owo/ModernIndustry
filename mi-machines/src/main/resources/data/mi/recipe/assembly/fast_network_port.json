@@ -1,0 +1,59 @@
+{
+  "type": "mi:process",
+  "process": "mi:assembly",
+  "item_inputs": [
+    {
+      "ingredient": {
+        "item": "mi:network_port"
+      },
+      "count": 1
+    },
+    {
+      "ingredient": {
+        "item": "mi:fast_network_card"
+      },
+      "count": 1
+    },
+    {
+      "ingredient": {
+        "type": "neoforge:components",
+        "items": "mi:technical_dossier",
+        "components": {
+          "mi:research_topic": "mi:network_link"
+        }
+      },
+      "count": 1,
+      "consumed": false
+    }
+  ],
+  "item_outputs": [
+    {
+      "result": {
+        "id": "mi:fast_network_port",
+        "count": 1
+      },
+      "byproduct": false
+    }
+  ],
+  "duration": 100,
+  "energy": {
+    "medium": "mi:electric",
+    "power": 4800
+  },
+  "operations": [
+    {
+      "operation": "mi:fastening",
+      "duration": 100,
+      "part": {
+        "ingredient": {
+          "item": "mi:fast_network_card"
+        },
+        "count": 1
+      }
+    },
+    {
+      "operation": "mi:testing",
+      "duration": 100
+    }
+  ]
+}

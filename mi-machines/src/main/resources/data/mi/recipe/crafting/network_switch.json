@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    " D ",
+    "DMD",
+    " B "
+  ],
+  "key": {
+    "D": {
+      "item": "mi:data_cable"
+    },
+    "M": {
+      "item": "mi:machine_casing"
+    },
+    "B": {
+      "item": "mi:control_board"
+    }
+  },
+  "result": {
+    "id": "mi:network_switch",
+    "count": 1
+  }
+}
