@@ -3,6 +3,7 @@ package io.github.muxue1230.mi.machines.control.plc;
 import io.github.muxue1230.mi.machines.control.DataNetwork;
 import io.github.muxue1230.mi.machines.control.plc.PlcBlock.PlcBlockEntity;
 import io.github.muxue1230.mi.plc.peripheral.Spi;
+import io.github.muxue1230.mi.plc.peripheral.SpiNic;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
@@ -10,7 +11,7 @@ import net.minecraft.server.level.ServerLevel;
 /** Host-side pins. Pre samples redstone, Post latches a frame only after epoch/CPU validation. */
 final class PlcSpiRack {
     private final PlcBlockEntity host;
-    private final Spi.Slave[] cards = { new Spi.Slave(), new Spi.Slave() };
+    private final Spi.Slave[] cards = { new Spi.Slave(this::transmit), new Spi.Slave(this::transmit) };
     private final Spi.Pins[] pins = new Spi.Pins[2];
     private final boolean[] sent = new boolean[2], high = new boolean[2];
     private final int[] type = new int[2];
@@ -27,6 +28,33 @@ final class PlcSpiRack {
 
     int networkRate() {
         return type[0] == Spi.FAST_NETWORK || type[1] == Spi.FAST_NETWORK ? DataNetwork.FAST : DataNetwork.BASE;
+    }
+
+    /** One opaque packet, in the level thread. A packet is never a service-port command. */
+    private boolean transmit(SpiNic source, byte[] payload) {
+        if (!(host.getLevel() instanceof ServerLevel level) || host.onlineRack(level) != this) return false;
+        for (var card : cards) {
+            var nic = card.nic();
+            if (nic != source && (nic.local() == source.local() || nic.local() == source.peer())) return false;
+        }
+        SpiNic receiver = null;
+        PlcBlockEntity target = null;
+        for (var peer : DataNetwork.controllers(level, host.getBlockPos())) {
+            var other = peer.onlineRack(level);
+            if (other == null) continue;
+            for (var card : other.cards) {
+                var nic = card.nic();
+                if (nic.local() == source.local()) return false;
+                if (nic.local() != source.peer()) continue;
+                if (receiver != null || !nic.accepts(source)) return false;
+                receiver = nic;
+                target = peer;
+            }
+        }
+        if (receiver == null) return false;
+        var route = DataNetwork.route(level, host, target);
+        return route != null && route.connected(level) && route.sendFrame(level, payload.length)
+                && receiver.receive(source, payload);
     }
 
     void capture(ServerLevel level) {

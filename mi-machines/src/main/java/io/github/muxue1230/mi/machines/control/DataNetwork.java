@@ -74,6 +74,15 @@ public final class DataNetwork {
 
         /** Called on the level thread in stable controller order, once per tick and active transfer. */
         public int send(ServerLevel level, int bytes) {
+            return reserve(level, bytes, false);
+        }
+
+        /** Datagram delivery is all-or-nothing. Busy links never spend a partial credit. */
+        public boolean sendFrame(ServerLevel level, int bytes) {
+            return bytes > 0 && reserve(level, bytes, true) == bytes;
+        }
+
+        private int reserve(ServerLevel level, int bytes, boolean atomic) {
             var traffic = TRAFFIC.computeIfAbsent(level, ignored -> new Traffic());
             if (traffic.tick != level.getGameTime()) {
                 traffic.used.clear();
@@ -81,7 +90,7 @@ public final class DataNetwork {
             }
             int grant = Math.min(bytes, rate);
             for (var n : links) grant = Math.min(grant, n.rate() - traffic.used.get(n.pos.asLong()));
-            if (grant <= 0) return 0;
+            if (grant <= 0 || atomic && grant != bytes) return 0;
             for (var n : links) traffic.used.addTo(n.pos.asLong(), grant);
             return grant;
         }
@@ -132,7 +141,17 @@ public final class DataNetwork {
         return new ArrayList<>(out);
     }
 
-    private static void traverse(ServerLevel level, BlockPos origin, int sourceRate, int minimum, Endpoint endpoint) {
+    /** An incomplete walk cannot establish that both NIC addresses are unique. */
+    public static Set<PlcBlockEntity> controllers(ServerLevel level, BlockPos origin) {
+        var found = new LinkedHashSet<PlcBlockEntity>();
+        boolean complete = traverse(level, origin, BASE, BASE, (at, pos) -> {
+            if (level.getBlockEntity(pos) instanceof PlcBlockEntity p && p.central()) found.add(p);
+            return false;
+        });
+        return complete ? found : Set.of();
+    }
+
+    private static boolean traverse(ServerLevel level, BlockPos origin, int sourceRate, int minimum, Endpoint endpoint) {
         var seen = new LongOpenHashSet();
         var queue = new ArrayDeque<Node>();
         var start = new Node(origin.immutable(), level.getBlockState(origin), null, false);
@@ -159,13 +178,13 @@ public final class DataNetwork {
                 int rate = speed(state);
                 if (rate == 0) {
                     if (state.hasBlockEntity() && (at != start || sourceRate >= minimum)
-                            && endpoint.visit(at, pos)) return;
+                            && endpoint.visit(at, pos)) return true;
                     continue;
                 }
                 if (terminal || rate < minimum) continue;
                 boolean port = state.getBlock() instanceof NetworkLinkBlock link && link.port();
                 if (at == start && !port && sourceRate < minimum) continue;
-                if (++count > MAX_CABLES) return;
+                if (++count > MAX_CABLES) return false;
                 seen.add(pos.asLong());
                 var next = new Node(pos, state, at, false);
                 queue.add(next);
@@ -174,10 +193,11 @@ public final class DataNetwork {
                 if (peer == null || seen.contains(peer.asLong())) continue;
                 var other = level.getBlockState(peer);
                 if (speed(other) < minimum) continue;
-                if (++count > MAX_CABLES) return;
+                if (++count > MAX_CABLES) return false;
                 seen.add(peer.asLong());
                 queue.add(new Node(peer, other, next, true));
             }
         }
+        return true;
     }
 }

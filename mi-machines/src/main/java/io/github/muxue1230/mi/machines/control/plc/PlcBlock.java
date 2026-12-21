@@ -263,6 +263,12 @@ public class PlcBlock extends Block implements EntityBlock {
 
         public int networkRate() { return spi == null ? DataNetwork.BASE : spi.networkRate(); }
 
+        @Nullable PlcSpiRack onlineRack(ServerLevel level) {
+            return spi != null && !isRemoved() && getLevel() == level && level.isLoaded(worldPosition)
+                    && level.shouldTickBlocksAt(worldPosition) && level.getBlockEntity(worldPosition) == this
+                    && runtime != null && bootFault().isEmpty() && !isPowerStarvedNow() ? spi : null;
+        }
+
         private int pin(Direction face) { return spi == null ? signal : spi.signal(face, signal); }
 
         CompoundTag exchangeSpi(int slot, int frame, long now) {

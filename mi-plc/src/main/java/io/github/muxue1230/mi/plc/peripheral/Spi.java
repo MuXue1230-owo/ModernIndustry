@@ -39,12 +39,19 @@ public final class Spi {
         private int period = 20, duty;
         private long origin;
         private boolean interrupt;
+        private final SpiNic nic = new SpiNic();
+        private final SpiNic.Channel channel;
+
+        public Slave() { this(null); }
+        public Slave(SpiNic.Channel channel) { this.channel = channel; }
+        public SpiNic nic() { return nic; }
 
         public void reset() {
             period = 20;
             duty = 0;
             origin = 0;
             interrupt = false;
+            nic.reset();
         }
 
         public int period() { return period; }
@@ -58,6 +65,7 @@ public final class Spi {
             int op = frame >>> 12, data = frame & 4095;
             if (op == 0 && data == 0) return type;
             if (type == NETWORK || type == FAST_NETWORK) {
+                if (op >= 6) return nic.transfer(frame, channel);
                 if (data != 0) return -1;
                 return switch (op) {
                     case 1 -> pins.rate;

@@ -273,4 +273,59 @@ public final class PlcNetworkGameTests {
                     "C firmware over radio " + l.hub.fault() + " " + vars + " " + l.row());
         });
     }
+
+    private static void frames(GameTestHelper h, PlcBlockEntity plc, int... commands) {
+        plc.setItem(PlcSocket.X0.ordinal(), new ItemStack(MiItems.NETWORK_CARD.get()));
+        StringBuilder code = new StringBuilder("SCAN 1\n");
+        for (int i = 0; i < commands.length; i++) {
+            code.append("f").append(i).append(" := CALL(\"mi:spi\", SLOT := 0, FRAME := ")
+                    .append(commands[i]).append(");\n");
+        }
+        check(h, plc.writeProgramToRom(code.toString()), "NIC firmware " + plc.buildError());
+    }
+
+    private static void steps(GameTestHelper h, PlcBlockEntity plc, int n) {
+        for (int i = 0; i < n; i++) check(h, plc.step(h.getLevel()), "NIC scan " + i + " " + plc.fault());
+    }
+
+    @GameTest(template = TEMPLATE)
+    public static void basicNicDeliversOpaqueBytesOnlyWithUniqueReciprocalEndpointsAndCredit(GameTestHelper h) {
+        var a = machine(h, 1, 4, true);
+        var b = machine(h, 7, 4, true);
+        var duplicate = machine(h, 2, 3, true);
+        var at = a.getBlockPos();
+        var antenna = MiControl.MICROWAVE_RELAY.get().defaultBlockState();
+        put(h, at.east(), MiControl.NETWORK_SWITCH.get().defaultBlockState());
+        put(h, at.east(2), antenna.setValue(BlockStateProperties.FACING, Direction.EAST));
+        put(h, at.east(4), antenna.setValue(BlockStateProperties.FACING, Direction.WEST));
+        put(h, at.east(5), MiControl.DATA_CABLE.get().defaultBlockState());
+        frames(h, a, 0x6001, 0x7002, 0x8000, 0x80ff, 0x9000, 0x9000, 0x9000, 0x9000);
+        frames(h, b, 0x6002, 0x7001, 0xa000, 0xb000, 0xb000, 0xe000);
+        frames(h, duplicate, 0x6002, 0x7001);
+        byte[] untouched = b.installedImage();
+        steps(h, b, 2);
+        steps(h, duplicate, 2);
+        steps(h, a, 5);
+        duplicate.setRunning(false);
+        put(h, at.east(3), Blocks.STONE.defaultBlockState());
+        steps(h, a, 1);
+        put(h, at.east(3), Blocks.AIR.defaultBlockState());
+        var route = DataNetwork.route(h.getLevel(), a, b);
+        check(h, route != null && route.wireless() && route.send(h.getLevel(), 1023) == 1023, "Radio path");
+        steps(h, a, 1);
+        check(h, route.send(h.getLevel(), 1) == 1, "A blocked datagram spent partial credit");
+        h.runAfterDelay(2, () -> {
+            steps(h, a, 2);
+            steps(h, b, 5);
+            var tx = a.variables();
+            var rx = b.variables();
+            check(h, tx.getOrDefault("f4.RX", -1d) == 0 && tx.getOrDefault("f5.RX", -1d) == 0
+                    && tx.getOrDefault("f6.RX", -1d) == 0 && tx.getOrDefault("f7.RX", -1d) == 2,
+                    "Duplicate, disconnected, busy, retried " + tx);
+            check(h, rx.getOrDefault("f2.RX", -1d) == 2 && rx.getOrDefault("f3.RX", -1d) == 0
+                    && rx.getOrDefault("f4.RX", -1d) == 255 && rx.getOrDefault("f5.RX", -1d) == 0
+                    && !b.running() && Arrays.equals(untouched, b.installedImage()), "Raw packet changed state " + rx);
+            h.succeed();
+        });
+    }
 }

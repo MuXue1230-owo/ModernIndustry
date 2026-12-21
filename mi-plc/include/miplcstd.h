@@ -52,6 +52,19 @@ mi_spi_reply mi_spi(int slot, int frame);
 #define MI_NIC_PENDING 0x3000
 #define MI_NIC_SENT_LO 0x4000
 #define MI_NIC_SENT_HI 0x5000
+/* Select reciprocal 12-bit addresses locally. Zero disables that direction.
+ * A SEND returning 0 keeps the TX buffer for an explicit retry or ABORT. */
+#define MI_NIC_ADDRESS 0x6000
+#define MI_NIC_PEER 0x7000
+#define MI_NIC_PUSH 0x8000
+#define MI_NIC_SEND 0x9000
+#define MI_NIC_LENGTH 0xa000
+#define MI_NIC_POP 0xb000
+#define MI_NIC_DROP 0xc000
+#define MI_NIC_ABORT 0xd000
+#define MI_NIC_COUNT 0xe000
+#define MI_NIC_MTU 256
+#define MI_NIC_DEPTH 4
 
 /* Basic board information. Selectors 10 and 11, Main ROM access and the boot
  * decision are only available to a factory controller's B-bank firmware. */
