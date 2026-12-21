@@ -406,6 +406,7 @@ final class Lowering extends Expressions {
             case "mi:inventory_commit", "mi:maintain" -> "STATUS";
             case "mi:inventory_release" -> "RELEASED";
             case "mi:device_status" -> "STATUS RECIPE QUOTA BATCHES POWER MAINT";
+            case "mi:plc_status", "mi:plc_flash" -> "GROUP RUNNING FAULT ENABLED CURRENT TRANSFERRING ACCEPTED";
             case "mi:energy_status" -> "STORED_KJ CAPACITY_KJ SOC";
             default -> "";
         };

@@ -5,6 +5,7 @@ import io.github.muxue1230.mi.core.gui.GuiWriter;
 import io.github.muxue1230.mi.platform.MiPlatform;
 import io.github.muxue1230.mi.machines.control.plc.OrderBook;
 import io.github.muxue1230.mi.machines.control.plc.PlcBlock.PlcBlockEntity;
+import io.github.muxue1230.mi.machines.control.plc.PlcRoom;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.RegistryFriendlyByteBuf;
@@ -33,6 +34,9 @@ public class DeviceMenu extends AbstractContainerMenu implements SyncedMenu {
     private CompoundTag data = new CompoundTag();
     private int tick;
     private final OrderBook.Lookup orderLookup = new OrderBook.Lookup();
+    private boolean roomOpen;
+    private String roomResult = "";
+    private long lastRoomCommand = Long.MIN_VALUE;
     private final ProgramTransferPayloads.Assembler c2sAssembler = new ProgramTransferPayloads.Assembler();
 
     /** 客户端：从打开时附带的数据读出槽位布局。 */
@@ -122,7 +126,13 @@ public class DeviceMenu extends AbstractContainerMenu implements SyncedMenu {
         GuiWriter w = new GuiWriter(player.registryAccess());
         if (orderLookup.id() != 0 && be instanceof PlcBlockEntity plc) plc.writeGui(w, orderLookup.id());
         else d.writeGui(w);
-        MiPlatform.get().sendToPlayer(player, new FacilitySyncPayload(containerId, w.build()));
+        var snapshot = w.build();
+        if (roomOpen && be instanceof PlcBlockEntity plc) {
+            var room = plc.room().view(player);
+            room.putString("reply", roomResult);
+            snapshot.put("plc_room", room);
+        }
+        MiPlatform.get().sendToPlayer(player, new FacilitySyncPayload(containerId, snapshot));
     }
 
     @Override
@@ -139,6 +149,24 @@ public class DeviceMenu extends AbstractContainerMenu implements SyncedMenu {
 
     void text(ServerPlayer p, int id, String text) {
         if (!(be instanceof GuiDevice d) || !stillValid(p)) return;
+        if (id == PlcRoom.MENU && be instanceof PlcBlockEntity plc && p == player) {
+            if (text.equals("close")) {
+                roomOpen = false;
+                roomResult = "";
+                return;
+            }
+            long now = p.level().getGameTime();
+            if (now == lastRoomCommand) return;
+            lastRoomCommand = now;
+            if (text.equals("open")) {
+                roomOpen = true;
+                roomResult = "";
+            } else if (roomOpen) roomResult = plc.room().action(p, text);
+            else return;
+            tick = 0;
+            broadcastChanges();
+            return;
+        }
         if (id == 3 && be instanceof PlcBlockEntity plc && plc.central() && orderLookup.accept(text)) {
             tick = 0;
             broadcastChanges();

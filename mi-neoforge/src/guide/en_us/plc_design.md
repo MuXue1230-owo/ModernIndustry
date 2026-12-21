@@ -580,3 +580,52 @@ END_IF;
 A failed reservation sets stage to -1. A failed withdrawal sets it to -2. Check stock, the sensor face and the time limit.
 
 For an unknown result, collect any loose items and count them with the contents of the chest. A reset or power loss clears stage. Remove the test stock before resetting to prevent another withdrawal.
+
+### room mi:factory_controller Build a PLC Room
+
+Place one factory controller and two PLCs on a test line. Fit each with a CPU, SRAM and a main ROM. Supply LV power to each and connect them to one data cable. Label the PLCs `line` and `spare`.
+
+**One valve per line**
+
+Connect two pump outlet valves to the network. Label them `west` and `east`. Set both to 25%. Stop the first PLC, bind pipe to west in the editor and flash this program.
+
+```st
+#!MI-PLC 2
+#@target plc
+#@bind pipe : valve
+pipe.open := 90;
+```
+
+Move this ROM to the controller’s LIB slot. Fit a blank ROM in the first PLC. The controller uses its main slot for its own program. Schedule downtime before swapping chips.
+
+**Try one station**
+
+At each PLC open Link to PLC room, select the controller, then choose Manual only. Open PLC room on the controller. Identify the first PLC by position. Back up old programs, select the station, press Flash ROM and check the LIB fingerprint.
+
+When the row reads Written, stopped, check that pipe still points to west. Step once at the PLC. West should open to 90% and east should stay at 25%. Flash the second PLC, bind pipe to east in its editor, save the binding and step once. East should reach 90% too.
+
+**Add a row of PLCs**
+
+Select both, cycle Group to 2 and press Assign. Use the top left filter to show G2. For the next upgrade, stop the group, flash, check each result and start it separately. One room supports 64 stations in eight groups. Select up to 16 at once.
+
+A power cut, a lost link or a chip swap can interrupt a write. The old ROM changes only after the new image passes POST. Source, debug maps and live variables stay off the wire. Finished stations keep their updates if another fails. Pair replacements again.
+
+### deploy mi:rom_2 Flash from a Program
+
+Use the LIB chip from the room exercise. Install a different program in the PLC named `line` and stop it. Back up the controller program and flash this code. Stay in single-step mode.
+
+```st
+r := CALL("mi:plc_flash", DEVICE := "line");
+```
+
+Unlink at the PLC and select the controller again. Check the main program fingerprint and choose Allow this program. Step the controller, wait a few ticks and step again. r.ACCEPTED at 1 means the request entered the queue. Check the row for the final result. Start the updated PLC separately.
+
+For a read-only check, step this program twice on the controller. Changing the controller program does not transfer automatic write access to the new program.
+
+```st
+s := CALL("mi:plc_status", DEVICE := "line");
+```
+
+With s.OK at 1, s.CURRENT at 1 means the station image matches LIB. s.RUNNING and s.FAULT show its state. s.GROUP is the group number. s.ENABLED shows write permission for the current program. s.TRANSFERRING means the controller queue is still active.
+
+Duplicate labels prevent program addressing. Check labels, facing relay pairs, line of sight and loaded chunks. You can unlink at the station even when its controller is offline.

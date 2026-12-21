@@ -4,6 +4,7 @@ import io.github.muxue1230.mi.api.unit.Temperature;
 import io.github.muxue1230.mi.api.unit.Units;
 import io.github.muxue1230.mi.machines.gui.DeviceMenu;
 import io.github.muxue1230.mi.machines.control.plc.PlcSocket;
+import io.github.muxue1230.mi.machines.control.plc.PlcRoom;
 import io.github.muxue1230.mi.platform.MiPlatform;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphics;
@@ -101,7 +102,7 @@ public class DeviceScreen extends net.minecraft.client.gui.screens.inventory.Abs
         editors.clear();
     }
 
-    private void sendText(int id, String text) {
+    void sendText(int id, String text) {
         io.github.muxue1230.mi.platform.MiPlatform.get().sendToServer(
                 new io.github.muxue1230.mi.machines.gui.DeviceTextPayload(menu.containerId, id, text));
     }
@@ -367,6 +368,11 @@ public class DeviceScreen extends net.minecraft.client.gui.screens.inventory.Abs
     }
 
     private void click(int id) {
+        if (id == PlcRoom.MENU && rack()) {
+            sendText(id, "open");
+            minecraft.setScreen(new PlcRoomScreen(this));
+            return;
+        }
         if (minecraft != null && minecraft.gameMode != null) minecraft.gameMode.handleInventoryButtonClick(menu.containerId, id);
     }
 

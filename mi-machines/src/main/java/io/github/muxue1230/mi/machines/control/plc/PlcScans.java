@@ -164,7 +164,13 @@ public final class PlcScans {
             for (var plc : loaded) if (ticking(level, plc)) active.add(plc);
             active.sort(Comparator.comparing(PlcBlockEntity::chassisId));
             long now = level.getGameTime();
-            for (var plc : active) plc.powerTick(level, now);
+            boolean staging = false;
+            for (var plc : active) {
+                plc.powerTick(level, now);
+                staging |= plc.room().busy();
+            }
+            // Complete staging only after both power rails have sampled this tick, before any scan takes a snapshot.
+            if (staging) for (var plc : active) if (plc.room().busy()) plc.room().tick(level, now);
             var jobs = new ArrayList<ScanBatch.Job<PlcMachine.Scan>>();
             for (var plc : active) {
                 if (!plc.due(now) || !ticking(level, plc)) continue;

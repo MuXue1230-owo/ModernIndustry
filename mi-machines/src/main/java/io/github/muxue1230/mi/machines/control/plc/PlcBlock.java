@@ -254,7 +254,23 @@ public class PlcBlock extends Block implements EntityBlock {
         private List<String> missing = List.of();
         private long scans;
         private final OrderBook orders = new OrderBook();
+        private final PlcRoom room = new PlcRoom(this);
         private String orderError = "";
+
+        public PlcRoom room() { return room; }
+
+        private int digestRevision = -1;
+        private String digest = "";
+
+        String programDigest() {
+            if (imageBytes == 0 || runtime == null) return "";
+            if (digestRevision != programRevision) {
+                var bytes = installedImage();
+                digest = bytes.length == 0 ? "" : Binary.digest(bytes);
+                digestRevision = programRevision;
+            }
+            return digest;
+        }
 
         /** 工厂中控才有订单簿。 */
         public @Nullable OrderBook orders() {
@@ -654,6 +670,7 @@ public class PlcBlock extends Block implements EntityBlock {
         @Override
         public void clearContent() {
             for (int i = 0; i < getContainerSize(); i++) hw.set(i, ItemStack.EMPTY);
+            if (central()) room.libraryChanged();
             source = "";
             biosDraftIssue = null;
             pkg = ProgramPackage.EMPTY;
@@ -667,7 +684,10 @@ public class PlcBlock extends Block implements EntityBlock {
             if (ItemStack.matches(prev, next)) return;
             pendingTried = false;
             if (!prev.isEmpty() || runtime != null) running = false;
-            if (slot == libRomSlot()) recoveryRom = PlcRomItem.rescue(next);
+            if (slot == libRomSlot()) {
+                recoveryRom = PlcRomItem.rescue(next);
+                room.libraryChanged();
+            }
             if (slot == cpuSlot()) {
                 powerFault = poweredLastTick = false;
                 currentWatts = 0;
@@ -1095,12 +1115,69 @@ public class PlcBlock extends Block implements EntityBlock {
 
         @Override
         public String installImage(byte[] image) {
+            return installImage(image, false);
+        }
+
+        /** The service port only accepts a stopped, physically provisioned station. */
+        String serviceFault() {
+            if (reviewRequired || !central() && requests.hasTransactions()) return "review";
+            if (quarantined() || temperature > PlcSupply.SHUTDOWN_C) return "fault";
+            if (!hasAllHardware()) return "hardware";
+            if (isPowerStarvedNow()) return "power";
+            if (!pendingProgram.isEmpty() || staged != null || migrationStop) return "migration";
+            if (central() && !bootFault().isEmpty()) return "fault";
+            return "";
+        }
+
+        String remoteRun(ServerLevel server, boolean on) {
+            if (!on) {
+                if (!hasAllHardware()) return "hardware";
+                if (isPowerStarvedNow()) return "power";
+                if (running) {
+                    cachedVersion = -1;
+                    refreshDevices(server, server.getGameTime());
+                    if (running) safeStop();
+                    setRunning(false);
+                }
+                return "stopped";
+            }
+            String error = serviceFault();
+            if (!error.isEmpty()) return error;
+            if (runtime == null || !bootFault().isEmpty() || requiredRom != null) return "fault";
+            cachedVersion = -1;
+            refreshDevices(server, server.getGameTime());
+            if (!bindFault.isEmpty()) return "binding";
+            setRunning(true);
+            return running ? "started" : "fault";
+        }
+
+        String installRemote(byte[] image) {
+            if (central() || running) return "stop_first";
+            String error = serviceFault();
+            if (!error.isEmpty()) return error;
+            if (PlcRomItem.rescue(hw.get(mainRomSlot())) || PlcRomItem.legacy(hw.get(mainRomSlot()))) return "protected";
+            if (requiredRom != null && !requiredRom.equals(PlcRequirements.describe(false, image))) return "required";
+            if (java.util.Arrays.equals(installedImage(), image)) return "same";
+            return installImage(image, true);
+        }
+
+        private String installImage(byte[] image, boolean remote) {
             if (quarantined()) return "FAULT_WORKER_TIMEOUT";
             if (image.length == 0) return "INVALID_FORMAT";
             if (image.length > romCapacity()) return "ROM_INSUFFICIENT";
             try {
                 PlcRuntime prepared = post(image);
                 var boot = startBios(image);
+                if (remote && level instanceof ServerLevel server) {
+                    cachedVersion = -1;
+                    refreshDevices(server, server.getGameTime());
+                    for (var entry : prepared.machine().layout().contract().bindings().entrySet()) {
+                        var dev = find(entry.getKey());
+                        if (dev != null && !ProgramPackage.matchesType(ProgramPackage.deviceType(dev), entry.getValue()))
+                            return "binding";
+                    }
+                }
+                // writeImage validates into a detached component, then updates the physical stack in place.
                 if (!PlcRomItem.writeImage(hw.get(mainRomSlot()), image, "")) return "INVALID_FORMAT";
                 invalidateRuntime();
                 if (handoff(boot)) runtime = prepared;
@@ -1109,7 +1186,7 @@ public class PlcBlock extends Block implements EntityBlock {
                 staged = null;
                 requiredRom = null;
                 pkg = ProgramPackage.EMPTY;
-                bindings.clear();
+                if (!remote) bindings.clear();
                 paramOverrides.clear();
                 validateBindings();
                 running = false;
@@ -1216,6 +1293,7 @@ public class PlcBlock extends Block implements EntityBlock {
         @Override
         public void setRemoved() {
             epoch++;
+            room.interrupt();
             if (level instanceof ServerLevel server) PlcScans.leave(server, this);
             super.setRemoved();
         }
@@ -1836,6 +1914,7 @@ public class PlcBlock extends Block implements EntityBlock {
             out.value(Component.translatable("mi.plc.scan"), scanTicks() + " tick");
             out.value(Component.translatable("mi.gui.signal"), Integer.toString(signal));
             out.button(1, Component.translatable(running ? "mi.plc.stop" : "mi.plc.run"));
+            out.button(PlcRoom.MENU, Component.translatable(central() ? "mi.plc.room.title" : "mi.plc.room.link"));
             if (reviewRequired) out.button(10, Component.translatable("mi.plc.review_reset"));
             else out.button(2, Component.translatable("mi.plc.reset"));
             out.button(8, Component.translatable("mi.plc.rom_to_card"));
@@ -2084,6 +2163,7 @@ public class PlcBlock extends Block implements EntityBlock {
             if (requiredRom != null) requiredRom.write(tag);
             tag.putLong("scan_count", scans);
             tag.putUUID("plc_id", chassisId);
+            room.save(tag);
             tag.putLong("plc_epoch", epoch);
             tag.putLong("plc_boot", bootGeneration);
             tag.putLong("plc_profile", profileVersion);
@@ -2275,6 +2355,7 @@ public class PlcBlock extends Block implements EntityBlock {
             requiredRom = PlcRequirements.read(tag);
             scans = Math.max(0, tag.getLong("scan_count"));
             if (tag.hasUUID("plc_id")) chassisId = tag.getUUID("plc_id");
+            room.load(tag);
             epoch = Math.max(epoch, tag.getLong("plc_epoch"));
             bootGeneration = Math.max(bootGeneration, tag.getLong("plc_boot"));
             profileVersion = Math.max(0, tag.getLong("plc_profile"));

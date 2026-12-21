@@ -12,6 +12,7 @@ import io.github.muxue1230.mi.machines.MiControl;
 import io.github.muxue1230.mi.machines.MiFluids;
 import io.github.muxue1230.mi.machines.MiItems;
 import io.github.muxue1230.mi.machines.MiPower;
+import io.github.muxue1230.mi.machines.control.plc.PlcBlock.PlcBlockEntity;
 import io.github.muxue1230.mi.multiblock.StructureRegistry;
 import io.github.muxue1230.mi.multiblock.Transform;
 import io.github.muxue1230.mi.multiblock.block.ControllerBlockEntity;
@@ -79,6 +80,7 @@ public final class DevGuiCheck {
             return;
         }
         if (mc.getOverlay() != null && ("plc_editor".equals(System.getenv("MI_GUICHECK_SCENE"))
+                || "plc_room".equals(System.getenv("MI_GUICHECK_SCENE"))
                 || "manual".equals(System.getenv("MI_GUICHECK_SCENE"))
                 || "matrix".equals(System.getenv("MI_GUICHECK_SCENE"))
                 || "builder".equals(System.getenv("MI_GUICHECK_SCENE"))
@@ -101,6 +103,10 @@ public final class DevGuiCheck {
         }
         if ("lab".equals(System.getenv("MI_GUICHECK_SCENE"))) {
             labScene(mc);
+            return;
+        }
+        if ("plc_room".equals(System.getenv("MI_GUICHECK_SCENE"))) {
+            roomScene(mc);
             return;
         }
         if ("plc_editor".equals(System.getenv("MI_GUICHECK_SCENE"))) {
@@ -392,6 +398,61 @@ public final class DevGuiCheck {
             }
             case 278 -> shot("lab_output");
             case 286 -> mc.stop();
+            default -> {}
+        }
+    }
+
+    /** Real menu packets from the local station, then a single flash over the shared trunk. */
+    private static void roomScene(Minecraft mc) {
+        switch (tick) {
+            case 35 -> server((level, sp) -> {
+                sp.setGameMode(GameType.CREATIVE);
+                base = sp.blockPosition().offset(-2, 1, -2);
+                for (int i = 0; i <= 3; i++) {
+                    var pos = i == 0 ? base : base.east(i).north();
+                    if (i > 0) level.setBlock(base.east(i), MiControl.DATA_CABLE.get().defaultBlockState(), 3);
+                    level.setBlock(pos, Blocks.AIR.defaultBlockState(), 3);
+                    level.setBlock(pos, (i == 0 ? MiControl.FACTORY_CONTROLLER : MiControl.PLC).get().defaultBlockState(), 3);
+                    var plc = (PlcBlockEntity) level.getBlockEntity(pos);
+                    plc.setLabel(new String[]{"Mill", "Pump A", "Pump B", "Feeder"}[i]);
+                    plc.setItem(plc.mainRomSlot(), new ItemStack(MiItems.ROM_2.get()));
+                    plc.setItem(plc.ramSlot1(), new ItemStack(MiItems.RAM_2.get()));
+                    plc.setItem(plc.cpuSlot(), new ItemStack(i == 3 ? MiItems.HIGH_SPEED_PROCESSOR.get() : MiItems.RISC_CPU_2.get()));
+                    plc.accept(20_000, 0);
+                    plc.setRunning(false);
+                    plc.writeProgramToRom("counter := counter + 1;");
+                    if (i == 0) {
+                        var source = new ItemStack(MiItems.ROM_2.get());
+                        var image = io.github.muxue1230.mi.plc.codegen.PlcToolchain.compile(
+                                plc.model().hardware, "#!MI-PLC 2\n#@target plc\ncounter := counter + 2;").image();
+                        io.github.muxue1230.mi.machines.control.plc.PlcRomItem.writeImage(source, image, "");
+                        plc.setItem(plc.libRomSlot(), source);
+                    } else if (i != 2) {
+                        var candidates = plc.room().view(sp).getList("rows", net.minecraft.nbt.Tag.TAG_COMPOUND);
+                        plc.room().action(sp, "pair " + candidates.getCompound(0).getString("ref"));
+                    }
+                }
+                GuiDevices.open(sp, level.getBlockEntity(base.east(2).north()));
+            });
+            case 72 -> mc.getToasts().clear();
+            case 78 -> press(mc, Component.translatable("mi.plc.room.link").getString());
+            case 93 -> {
+                int x = Math.max(10, (mc.screen.width - 522) / 2);
+                int y = Math.max(9, (mc.screen.height - 356) / 2);
+                mc.screen.mouseClicked(x + 12, y + 62, 0);
+            }
+            case 101 -> shot("room_pair");
+            case 105 -> press(mc, Component.translatable("mi.plc.room.pair").getString());
+            case 114, 201 -> press(mc, Component.translatable("gui.yes").getString());
+            case 129 -> shot("room_linked");
+            case 134 -> server((level, sp) -> GuiDevices.open(sp, level.getBlockEntity(base)));
+            case 152 -> press(mc, Component.translatable("mi.plc.room.title").getString());
+            case 165 -> press(mc, Component.translatable("mi.plc.room.page").getString());
+            case 177 -> shot("room");
+            case 184 -> press(mc, Component.translatable("mi.plc.room.flash").getString());
+            case 195 -> shot("room_confirm");
+            case 234 -> shot("room_results");
+            case 240 -> mc.stop();
             default -> {}
         }
     }
@@ -1330,7 +1391,7 @@ public final class DevGuiCheck {
         if (System.getenv("MI_GUICHECK_CREATE") == null || mc.getOverlay() != null) return;
         // In a fresh test directory this screen precedes Quick Play. Use its normal Continue action
         // so the next launch can reopen the same test world without waiting for a click.
-        if ("plc_editor".equals(System.getenv("MI_GUICHECK_SCENE"))
+        if (("plc_editor".equals(System.getenv("MI_GUICHECK_SCENE")) || "plc_room".equals(System.getenv("MI_GUICHECK_SCENE")))
                 && mc.screen instanceof net.minecraft.client.gui.screens.AccessibilityOnboardingScreen welcome) {
             welcome.onClose();
             return;

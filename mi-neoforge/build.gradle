@@ -35,6 +35,9 @@ neoForge {
             if (System.getenv('MI_GUICHECK_SCENE') == 'plc_editor') {
                 gameDirectory = layout.buildDirectory.dir('editor-client')
             }
+            if (System.getenv('MI_GUICHECK_SCENE') == 'plc_room') {
+                gameDirectory = layout.buildDirectory.dir('room-client')
+            }
             if (System.getenv('MI_GUICHECK_SCENE') == 'matrix') {
                 gameDirectory = layout.buildDirectory.dir('matrix-client')
             }

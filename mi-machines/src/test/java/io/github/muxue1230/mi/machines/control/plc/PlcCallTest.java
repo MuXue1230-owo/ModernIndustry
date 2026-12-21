@@ -21,6 +21,11 @@ class PlcCallTest {
         assertFalse(query.accepts(Set.of("DEVICE"), Set.of()));
         assertFalse(query.accepts(Set.of("DEVICE", "item", "extra"), Set.of()));
         assertEquals(SET, MiDataCommands.schema("dispatch").effect());
+        assertEquals(READ, MiDataCommands.schema("plc_status").effect());
+        assertEquals(SET, MiDataCommands.schema("plc_flash").effect());
+        assertTrue(MiDataCommands.schema("plc_flash").accepts(Set.of("DEVICE"), Set.of()));
+        assertFalse(MiDataCommands.schema("plc_flash").accepts(Set.of("DEVICE", "IMAGE"), Set.of()));
+        assertFalse(MiDataCommands.schema("plc_flash").accepts(Set.of(), Set.of("DEVICE")));
         assertEquals(TRANSACTION, MiDataCommands.schema("order_deliver").effect());
         assertEquals(8, PlcCall.LEGACY.cycles());
         assertThrows(IllegalArgumentException.class, () -> PlcCall.of(-1, SET, Map.of(), Map.of()));

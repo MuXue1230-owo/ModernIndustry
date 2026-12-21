@@ -63,6 +63,8 @@ public final class MiDataCommands {
         reg(plc, "inventory_commit", MiDataCommands::inventoryCommit);
         reg(plc, "inventory_release", MiDataCommands::inventoryRelease);
         reg(plc, "device_status", MiDataCommands::deviceStatus);
+        reg(plc, "plc_status", (ctx, args) -> room(ctx, args, false));
+        reg(plc, "plc_flash", (ctx, args) -> room(ctx, args, true));
         reg(plc, "dispatch", MiDataCommands::dispatch);
         reg(plc, "energy_status", MiDataCommands::energyStatus);
         reg(plc, "maintain", MiDataCommands::maintain);
@@ -81,7 +83,8 @@ public final class MiDataCommands {
                     Map.of("DEVICE", TEXT, "ITEM", ITEM, "QTY", NUMBER), Map.of("TTL", NUMBER));
             case "inventory_commit" -> PlcCall.of(8, TRANSACTION, Map.of("DEVICE", TEXT, "ID", NUMBER), Map.of());
             case "inventory_release" -> PlcCall.of(8, SET, Map.of("ID", NUMBER), Map.of());
-            case "device_status" -> PlcCall.of(8, READ, Map.of("DEVICE", TEXT), Map.of());
+            case "device_status", "plc_status" -> PlcCall.of(8, READ, Map.of("DEVICE", TEXT), Map.of());
+            case "plc_flash" -> PlcCall.of(8, SET, Map.of("DEVICE", TEXT), Map.of());
             case "dispatch" -> PlcCall.of(8, SET, Map.of("DEVICE", TEXT, "RECIPE", NUMBER), Map.of("QTY", NUMBER));
             case "maintain" -> PlcCall.of(8, TRANSACTION, Map.of("DEVICE", TEXT, "PART", TEXT), Map.of("ITEM", ITEM));
             default -> throw new IllegalArgumentException("Unknown built-in PLC call " + name);
@@ -138,6 +141,14 @@ public final class MiDataCommands {
         }
         if (found != null) return found;
         throw new IllegalArgumentException(io.github.muxue1230.mi.core.gui.MiText.key("mi.error.no_device", name));
+    }
+
+    private static CompoundTag room(PlcContext ctx, CompoundTag args, boolean flash) {
+        if (!(ctx.level().getBlockEntity(ctx.plcPos()) instanceof PlcBlock.PlcBlockEntity host) || !host.central()
+                || ctx.requestId().filter(id -> id.chassis().equals(host.chassisId())).isEmpty()
+                || !(device(ctx, args) instanceof PlcBlock.PlcBlockEntity target) || target.central())
+            throw new IllegalArgumentException("PLC_NOT_PAIRED");
+        return host.room().programRequest(ctx.level(), target, flash);
     }
 
     private static PlcBlock.PlcBlockEntity factory(PlcContext ctx) {
