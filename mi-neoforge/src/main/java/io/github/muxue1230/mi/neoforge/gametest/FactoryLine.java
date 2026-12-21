@@ -479,15 +479,21 @@ final class FactoryLine {
         wire(mv, MiPower.MV_CABLE.get());
         wire(lv, MiPower.LV_CABLE.get());
         wire(data, MiControl.DATA_CABLE.get());
-        // Leave the PLCs off while their input buffers charge. No free power is inserted into a PLC.
+        // Let the rig find the real water source while the pump and PLCs are off.
+        // Otherwise a first scan can stop the rig for maintenance before it ever sees the flood.
         for (var be : machines.values()) {
-            if (be != machines.get("drive") && be != machines.get("sump"))
+            if (be == machines.get("rig")) be.machine().turnOn(world.getGameTime());
+            else if (be != machines.get("drive") && be != machines.get("sump"))
                 be.machine().turnOff(BasicControllerBlock.STOPPED_BY_PLC, world.getGameTime());
         }
     }
 
     void commission(int ticks) {
         firstStored = charge();
+        expect(rig.flooded() && rig.mined() == 0 && world.getFluidState(p(0, 2, 0)).isSource()
+                && pump.readControl("DRAINED") == 0 && drained.tank().amount() == 0,
+                "Expected an untouched, flooded pit before PLC start: " + summary());
+        events.add("commission flooded=true mined=0 drained=0");
         expect(loader.loading() && ChunkLoaderBlock.heldChunks(world) == 9,
                 "Loader failed to take over, held=" + ChunkLoaderBlock.heldChunks(world)
                 + " demand=" + loader.demand() + " removed=" + loader.isRemoved() + " " + summary());
@@ -514,7 +520,7 @@ final class FactoryLine {
             orders.addOrder("mi:steel_plate 9 1 " + (ticks * fraction / 1200));
         }
         expect(orders.orders().all().size() == 3, "Missing orders");
-        for (String name : List.of("rig", "crusher", "flotation", "reducer", "caster", "stand", "shear")) {
+        for (String name : List.of("crusher", "flotation", "reducer", "caster", "stand", "shear")) {
             machines.get(name).machine().turnOn(world.getGameTime());
         }
         for (var plc : controls.values()) plc.setRunning(true);
@@ -605,6 +611,8 @@ final class FactoryLine {
         expect(poweredTicks == ticks && ChunkLoaderBlock.heldChunks(world) == 9, "Unpowered chunk loader");
         expect(minStored < firstStored && maxStored > minStored && generated && fuelLeft() < 32_000,
                 "No generator and storage cycle");
+        events.add("pit flooded_observed=" + flooded + " buckets=" + pump.readControl("DRAINED")
+                + " water_mB=" + drained.tank().amount() + " empty=" + world.isEmptyBlock(p(0, 2, 0)));
         expect(flooded && drained.tank().amount() == 1000 && pump.readControl("DRAINED") == 1
                 && world.isEmptyBlock(p(0, 2, 0)), "Pit drainage did not complete");
         expect(rig.mined() == ore && transport.get("ore").moved() == ore, "Not all of the deposit reached the crusher");

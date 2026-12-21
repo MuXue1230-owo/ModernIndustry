@@ -57,18 +57,22 @@ class FactoryProgramTest {
     @Test void turbineHoldsForSparesAndServicesOneSetAtATime() throws IOException {
         for (var model : List.of(CpuModel.RISC_2, CpuModel.CISC_2)) {
             var plc = load("turbine_service", model);
-            for (int flags = 0; flags < 32; flags++) {
-                boolean busy = (flags & 1) != 0, blades = (flags & 2) != 0, coil = (flags & 4) != 0;
-                boolean enoughBlades = (flags & 8) != 0, enoughCoils = (flags & 16) != 0;
-                var scan = plc.scan(10L * (flags + 1), Map.of("drive.MAINT", busy ? 1d : 0d,
+            // MAINT=2/3 records the last unsuccessful attempt. Only 1 means a swap is in progress.
+            for (int flags = 0; flags < 128; flags++) {
+                int status = flags & 3;
+                boolean busy = status == 1, running = (flags & 4) != 0;
+                boolean blades = (flags & 8) != 0, coil = (flags & 16) != 0;
+                boolean enoughBlades = (flags & 32) != 0, enoughCoils = (flags & 64) != 0;
+                var scan = plc.scan(10L * (flags + 1), Map.of(
+                        "drive.MAINT", (double) status, "drive.RUNNING", running ? 1d : 0d,
                         "drive.BLADES.REMAINING", blades ? 0.03 : 1d, "drive.BLADES.SPARES", enoughBlades ? 16d : 15d,
                         "drive.GENERATOR.REMAINING", coil ? 0.03 : 1d, "drive.GENERATOR.SPARES", enoughCoils ? 8d : 7d), PROFILES);
                 assertNull(scan.fault(), scan::toString);
                 assertTrue(scan.missing().isEmpty(), scan::toString);
                 assertEquals(!busy && !blades && !coil ? 1d : 0d, scan.outputs().get("drive.RUN"));
-                assertEquals(!busy && blades && enoughBlades ? 1d : 0d,
+                assertEquals(!busy && !running && blades && enoughBlades ? 1d : 0d,
                         scan.outputs().getOrDefault("drive.BLADES.REPLACE", 0d));
-                assertEquals(!busy && !blades && coil && enoughCoils ? 1d : 0d,
+                assertEquals(!busy && !running && !blades && coil && enoughCoils ? 1d : 0d,
                         scan.outputs().getOrDefault("drive.GENERATOR.REPLACE", 0d));
             }
         }
