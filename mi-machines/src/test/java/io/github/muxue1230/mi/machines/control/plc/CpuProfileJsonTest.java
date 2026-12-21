@@ -45,6 +45,7 @@ class CpuProfileJsonTest {
         assertEquals(CpuProfiles.defaults().models(), loaded.machine().models());
         for (var model : CpuModel.values()) {
             var p = loaded.machine().models().get(model);
+            assertEquals(PlcHardware.describe(p), loaded.specs().get(model));
             var legacy = loaded.legacy().get(model == RISC_1 ? "generic_1" : model.id);
             assertEquals(legacy.plcBudget() * 16, p.plcBudget());
             assertEquals(legacy.centralBudget() * 16, p.centralBudget());
@@ -56,6 +57,8 @@ class CpuProfileJsonTest {
         var next = PlcCpuProfiles.load(files, loaded.machine());
         assertEquals(2, next.machine().version());
         assertEquals(8000, next.machine().models().get(RISC_1).plcBudget());
+        assertEquals(8000, next.specs().get(RISC_1).plcBudget());
+        assertEquals(4096, loaded.specs().get(RISC_1).plcBudget());
         assertEquals(7, next.machine().models().get(RISC_1).prices().get(15).base());
         assertEquals(256, next.legacy().get("generic_1").plcBudget());
         assertEquals(4096, loaded.machine().models().get(RISC_1).plcBudget());

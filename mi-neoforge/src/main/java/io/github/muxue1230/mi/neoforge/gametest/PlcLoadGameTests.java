@@ -1,10 +1,13 @@
 package io.github.muxue1230.mi.neoforge.gametest;
 
+import com.mojang.authlib.GameProfile;
 import io.github.muxue1230.mi.machines.MiControl;
 import io.github.muxue1230.mi.machines.MiItems;
 import io.github.muxue1230.mi.machines.control.plc.PlcBlock.PlcBlockEntity;
+import io.github.muxue1230.mi.machines.control.plc.PlcRomItem;
 import io.github.muxue1230.mi.machines.control.plc.PlcScans;
 import io.github.muxue1230.mi.plc.Target;
+import io.github.muxue1230.mi.plc.codegen.PlcToolchain;
 import io.github.muxue1230.mi.plc.image.Mirm;
 import io.github.muxue1230.mi.plc.profile.CpuModel;
 import io.github.muxue1230.mi.plc.runtime.Binary;
@@ -12,10 +15,17 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestGenerator;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.gametest.framework.TestFunction;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.Tag;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.common.util.FakePlayerFactory;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 
@@ -25,18 +35,26 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
+import java.util.UUID;
 import java.util.function.Consumer;
 
-/** Opt-in, full level ticks. Run with -Pmi_plc_ticks=1200 and optionally -Pmi_plc_terms=2000. */
+/**
+ * Opt-in level ticks. -Pmi_plc_ticks=1200 runs the original 0/1/5/10 controller load.
+ * Add -Pmi_plc_room for 64 T5 stations. -Pmi_plc_terms=1 uses a counter, 16 sums 1..16.
+ */
 @GameTestHolder("mi_soak")
 public final class PlcLoadGameTests {
     private PlcLoadGameTests() {}
 
-    private static final int[] COUNTS = {0, 1, 5, 10};
+    private static final boolean ROOM = Boolean.getBoolean("mi.plcLoadRoom");
+    private static final int STATIONS = 64;
+    private static final int[] COUNTS = ROOM ? new int[]{0, STATIONS} : new int[]{0, 1, 5, 10};
+    private static final CpuModel MODEL = ROOM ? CpuModel.RISC_2 : CpuModel.RISC_3;
+    private static final int PERIOD = ROOM ? 5 : 1;
     private static final int WARMUP = 600;
     private static final String ST = """
-            SCAN 1
-            sum := 0;
+            SCAN %d
+            %ssum := 0;
             FOR i := 1 TO %d DO
                 sum := sum + i;
             END_FOR;
@@ -47,9 +65,107 @@ public final class PlcLoadGameTests {
     public static List<TestFunction> controllers() {
         int ticks = Integer.getInteger("mi.plcLoadTicks", 0);
         if (ticks <= 0) return List.of();
-        int terms = Integer.getInteger("mi.plcLoadTerms", 512);
+        int terms = Integer.getInteger("mi.plcLoadTerms", ROOM ? 16 : 512);
         return List.of(new TestFunction("mi_soak", "plcload", "mi_soak:" + MvpGameTests.TEMPLATE,
-                (ticks + WARMUP) * COUNTS.length + 200, 0, true, h -> new Run(h, ticks, terms).start()));
+                (ticks + WARMUP) * COUNTS.length + (ROOM ? 1200 : 200), 0, true, h -> new Run(h, ticks, terms).start()));
+    }
+
+    /** One stopped T6, 64 empty T5 stations, and the same service actions used by the player menu. */
+    private static final class Room {
+        private static final int BATCH = 16;
+        private final PlcBlockEntity hub;
+        private final ServerPlayer operator;
+        private final byte[] image;
+        private final List<PlcBlockEntity> boards;
+        private int requested, verified, started, elapsed;
+
+        Room(ServerLevel level, String source, List<PlcBlockEntity> boards) {
+            this.boards = boards;
+            for (int x = 4; x < 12; x++) for (int z = 4; z < 12; z++)
+                level.setBlockAndUpdate(new BlockPos(x, 69, z), MiControl.DATA_CABLE.get().defaultBlockState());
+            var center = new BlockPos(7, 68, 7);
+            level.setBlockAndUpdate(center, MiControl.FACTORY_CONTROLLER.get().defaultBlockState());
+            hub = (PlcBlockEntity) level.getBlockEntity(center);
+            PlcGameTests.equipStandard(hub);
+            hub.setRunning(false);
+            hub.setLabel("hub");
+            if (!hub.writeProgramToRom("ready := 1;")) throw new AssertionError(hub.buildError());
+            image = PlcToolchain.compile(MODEL.hardware, source).image();
+            var lib = new ItemStack(MiItems.ROM_2.get());
+            if (!PlcRomItem.writeImage(lib, image, "")) throw new AssertionError("Cannot write LIB");
+            hub.setItem(hub.libRomSlot(), lib);
+            operator = FakePlayerFactory.get(level, new GameProfile(UUID.randomUUID(), "[MI Room]"));
+            operator.setGameMode(GameType.SURVIVAL);
+            operator.setPos(Vec3.atCenterOf(center));
+            for (int i = 0; i < STATIONS; i++) {
+                var pos = new BlockPos(4 + i % 8, 70, 4 + i / 8);
+                level.setBlockAndUpdate(pos, MiControl.PLC.get().defaultBlockState());
+                var p = (PlcBlockEntity) level.getBlockEntity(pos);
+                p.setItem(p.mainRomSlot(), new ItemStack(MiItems.ROM_2.get()));
+                p.setItem(p.ramSlot1(), new ItemStack(MiItems.RAM_2.get()));
+                p.setItem(p.cpuSlot(), new ItemStack(MiItems.RISC_CPU_2.get()));
+                p.accept(20_000, 0);
+                p.setRunning(false);
+                p.setLabel("rack-" + i);
+                if (p.central() || PlcRomItem.hasProgram(p.getItem(p.mainRomSlot())))
+                    throw new AssertionError("Station " + i + " is not blank");
+                var candidates = p.room().view(operator).getList("rows", Tag.TAG_COMPOUND);
+                if (candidates.size() != 1) throw new AssertionError("Expected one hub for " + i);
+                var result = p.room().action(operator, "pair " + candidates.getCompound(0).getString("ref"));
+                if (!result.equals("paired")) throw new AssertionError("Pair " + i + " " + result);
+                boards.add(p);
+            }
+        }
+
+        private ListTag links(CompoundTag menu) {
+            var rows = menu.getList("rows", Tag.TAG_COMPOUND);
+            if (rows.size() != STATIONS) throw new AssertionError("Lost stations " + rows.size());
+            for (int i = 0; i < STATIONS; i++) {
+                var row = rows.getCompound(i);
+                if (!row.getBoolean("live") || !row.getBoolean("access") || !row.getString("label").equals("rack-" + i))
+                    throw new AssertionError("Station " + i + " " + row);
+            }
+            return rows;
+        }
+
+        boolean ready() { return started == STATIONS; }
+
+        void advance() {
+            if (++elapsed > 900) throw new AssertionError("Commissioning stalled");
+            for (var p : boards) p.accept(20_000, 0);
+            var menu = hub.room().view(operator);
+            if (menu.getInt("queue") != 0) return;
+            var rows = links(menu);
+            // Demand a receipt and read back each ROM while every newly flashed station is still stopped.
+            while (verified < requested) {
+                var p = boards.get(verified);
+                var row = rows.getCompound(verified);
+                if (!row.getString("result").equals("written") || p.running() || p.scans() != 0
+                        || !Arrays.equals(image, p.installedImage())) throw new AssertionError("Readback " + row);
+                verified++;
+            }
+            if (requested < STATIONS) {
+                var cmd = new StringBuilder("flash ").append(menu.getString("source"));
+                for (int i = requested; i < requested + BATCH; i++) cmd.append(' ').append(rows.getCompound(i).getString("ref"));
+                var result = hub.room().action(operator, cmd.toString());
+                if (!result.equals("queued") || hub.room().view(operator).getInt("queue") != BATCH)
+                    throw new AssertionError("Batch " + requested + " " + result);
+                requested += BATCH;
+                return;
+            }
+            // Stagger explicit starts at one per tick. No firmware is started as a side effect of flashing.
+            var result = hub.room().action(operator, "start " + rows.getCompound(started).getString("ref"));
+            if (!result.equals("checked") || !boards.get(started).running()) throw new AssertionError("Start " + started + " " + result);
+            started++;
+        }
+
+        String check() {
+            var menu = hub.room().view(operator);
+            links(menu);
+            if (menu.getInt("queue") != 0 || !ready()) throw new AssertionError("Pending room operations");
+            return "paired=" + boards.size() + " batches=" + requested / BATCH + " flashed=" + verified
+                    + " started=" + started + " staging_ticks=" + elapsed;
+        }
     }
 
     private static final class Run {
@@ -67,13 +183,16 @@ public final class PlcLoadGameTests {
         FactorySamples warmup, measured;
         int phase, checked;
         byte[] program;
+        Room room;
 
         Run(GameTestHelper helper, int ticks, int terms) {
             this.helper = helper;
             this.level = helper.getLevel();
             this.ticks = ticks;
             this.terms = terms;
-            source = String.format(Locale.ROOT, ST, terms);
+            source = ROOM && terms == 1
+                    ? "SCAN " + PERIOD + "\nVAR frames : INT; END_VAR\nframes := frames + 1;\n"
+                    : String.format(Locale.ROOT, ST, PERIOD, ROOM ? "VAR sum, i, frames : INT; END_VAR\n" : "", terms);
         }
 
         void start() {
@@ -90,6 +209,17 @@ public final class PlcLoadGameTests {
             boards.clear();
             int count = COUNTS[phase];
             String label = count == 0 ? "idle" : "plc-" + count;
+            if (ROOM && count > 0) room = new Room(level, source, boards);
+            else installControllers(count);
+            warmup = new FactorySamples(label + "-warmup", WARMUP);
+            measured = new FactorySamples(label, ticks);
+            samples.add(warmup);
+            samples.add(measured);
+            batch = null;
+            if (room == null) warmup.begin();
+        }
+
+        private void installControllers(int count) {
             for (int i = 0; i < count; i++) {
                 var pos = new BlockPos(1 + i % 4 * 2, 70, 1 + i / 4 * 2);
                 level.setBlockAndUpdate(pos, MiControl.FACTORY_CONTROLLER.get().defaultBlockState());
@@ -103,20 +233,14 @@ public final class PlcLoadGameTests {
                 verifyBoard(board);
                 boards.add(board);
             }
-            warmup = new FactorySamples(label + "-warmup", WARMUP);
-            measured = new FactorySamples(label, ticks);
-            samples.add(warmup);
-            samples.add(measured);
-            batch = null;
-            warmup.begin();
         }
 
         private void verifyBoard(PlcBlockEntity board) {
             var image = board.installedImage();
             var firmware = Mirm.read(image);
-            if (board.model() != CpuModel.RISC_3 || board.romCapacity() != 32768 || board.ramCapacity() != 65536
-                    || board.scanTicks() != 1 || !board.running() || firmware.arch() != Target.Isa.RISC.id
-                    || !firmware.text(Target.Isa.RISC).target().equals(CpuModel.RISC_3.hardware)) {
+            if (board.model() != MODEL || board.romCapacity() != 32768 || board.ramCapacity() != 65536
+                    || board.scanTicks() != PERIOD || !board.running() || firmware.arch() != Target.Isa.RISC.id
+                    || !firmware.text(Target.Isa.RISC).target().equals(MODEL.hardware)) {
                 throw new IllegalStateException("Unexpected load fixture at " + board.getBlockPos());
             }
             if (program == null) program = image;
@@ -127,6 +251,22 @@ public final class PlcLoadGameTests {
         private void tick(ServerTickEvent.Post event) {
             if (event.getServer() != level.getServer()) return;
             try {
+                if (room != null) {
+                    room.hub.accept(20_000, 0);
+                    if (!room.ready()) {
+                        room.advance();
+                        if (room.ready()) {
+                            for (int i = 0; i < boards.size(); i++) {
+                                var p = boards.get(i);
+                                verifyBoard(p);
+                                if (p.scans() != expected(i, 0)) throw new AssertionError("Startup scans on " + i);
+                            }
+                            batch = null;
+                            warmup.begin();
+                        }
+                        return;
+                    }
+                }
                 boolean warming = warmup.count() < WARMUP;
                 var current = warming ? warmup : measured;
                 current.record(event.getServer(), batch);
@@ -151,21 +291,34 @@ public final class PlcLoadGameTests {
             }
         }
 
+        // Each station can scan on the tick after it is started. The last station starts at tick zero.
+        private int expected(int index, int elapsed) {
+            return ROOM ? Math.ceilDiv(STATIONS - 1 - index + elapsed, PERIOD) : elapsed;
+        }
+
         private void verify() {
-            int expected = WARMUP + ticks;
+            if (room != null) checks.add(room.check());
             int sum = terms * (terms + 1) / 2;
             for (var sample : List.of(warmup, measured)) {
-                if (sample.jobs() != (long) boards.size() * sample.count() || sample.faults() != 0)
+                int start = sample == warmup ? 0 : WARMUP;
+                long jobs = 0;
+                for (int i = 0; i < boards.size(); i++)
+                    jobs += expected(i, start + sample.count()) - expected(i, start);
+                if (sample.jobs() != jobs || sample.faults() != 0)
                     failures.add("Incomplete batch " + sample.report().lines().findFirst().orElseThrow());
             }
-            for (var board : boards) {
+            for (int i = 0; i < boards.size(); i++) {
+                var board = boards.get(i);
+                int expected = expected(i, WARMUP + ticks);
                 var memory = board.variables();
                 String line = "plcs=" + boards.size() + " pos=" + board.getBlockPos().toShortString()
+                        + (ROOM ? " startup=" + expected(i, 0) : "")
                         + " scans=" + board.scans() + " sum=" + memory.get("sum") + " frames=" + memory.get("frames")
                         + " last=" + board.lastUsed() + "/" + board.instructionLimit() + " fault=" + board.fault();
                 checks.add(line);
                 if (board.scans() != expected || !board.running() || board.fault() != null
-                        || memory.getOrDefault("sum", -1d) != sum || memory.getOrDefault("frames", -1d) != expected)
+                        || ((!ROOM || terms != 1) && memory.getOrDefault("sum", -1d) != sum)
+                        || memory.getOrDefault("frames", -1d) != expected)
                     failures.add(line);
             }
         }
@@ -176,7 +329,7 @@ public final class PlcLoadGameTests {
                 trace.close();
                 level.setChunkForced(0, 0, false);
                 var dir = Files.createDirectories(Path.of(System.getProperty("mi.plcLoadSamples")));
-                var text = new StringBuilder("cpu=risc_3 ram=RAM_2 rom=ROM_2 period=1 seed=" + level.getSeed()
+                var text = new StringBuilder("cpu=" + MODEL.id + " ram=RAM_2 rom=ROM_2 period=" + PERIOD + " seed=" + level.getSeed()
                         + " terms=" + terms + " warmup=" + WARMUP + " samples=" + ticks
                         + " host_cpus=" + Runtime.getRuntime().availableProcessors() + "\n");
                 text.append("java=").append(Runtime.version()).append(" max_heap=").append(Runtime.getRuntime().maxMemory())

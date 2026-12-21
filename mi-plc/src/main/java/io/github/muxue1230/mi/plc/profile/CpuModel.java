@@ -18,6 +18,7 @@ public enum CpuModel {
     CISC_3("cisc_cpu_3", CISC, 3, 32768, 1200, 8000, 8),
     RISC_3("risc_cpu_3", RISC, 3, 49152, 600, 3000, 12);
 
+    private static final CpuModel[] MODELS = values();
     public final String id, item;
     public final int tier;
     public final Target hardware;
@@ -35,17 +36,17 @@ public enum CpuModel {
     }
 
     public static CpuModel fromId(String id) {
-        for (var model : values()) if (model.id.equals(id)) return model;
+        for (var model : MODELS) if (model.id.equals(id)) return model;
         throw new IllegalArgumentException("Unknown CPU model " + id);
     }
 
     public static CpuModel fromItem(String item) {
-        for (var model : values()) if (model.item.equals(item)) return model;
+        for (var model : MODELS) if (model.item.equals(item)) return model;
         throw new IllegalArgumentException("Unknown CPU item " + item);
     }
 
     public static CpuModel installed(Target cpu) {
-        for (var model : values()) if (model.hardware.equals(cpu)) return model;
+        for (var model : MODELS) if (model.hardware.equals(cpu)) return model;
         throw new IllegalArgumentException("Unlisted hardware " + cpu);
     }
 

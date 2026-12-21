@@ -63,8 +63,10 @@ neoForge {
             // A separate namespace keeps unrelated GameTests out of the idle and factory samples.
             def soak = project.findProperty('mi_factory_ticks')
             def plcTicks = project.findProperty('mi_plc_ticks')
+            def plcRoom = project.hasProperty('mi_plc_room')
+            if (plcRoom && plcTicks == null) throw new GradleException('Use -Pmi_plc_room with -Pmi_plc_ticks=<ticks>')
             if (plcTicks != null) {
-                def terms = project.findProperty('mi_plc_terms') ?: '512'
+                def terms = project.findProperty('mi_plc_terms') ?: (plcRoom ? '16' : '512')
                 if (!plcTicks.isInteger() || !(100..240000).contains(plcTicks.toInteger())) {
                     throw new GradleException('mi_plc_ticks must be 100..240000')
                 }
@@ -73,6 +75,7 @@ neoForge {
                 }
                 gameDirectory = layout.buildDirectory.dir('plc-load-server')
                 systemProperty 'mi.plcLoadTicks', plcTicks
+                systemProperty 'mi.plcLoadRoom', plcRoom.toString()
                 systemProperty 'mi.plcLoadTerms', terms
                 systemProperty 'mi.plcLoadSamples', layout.buildDirectory.dir('plc-load').get().asFile.absolutePath
             }

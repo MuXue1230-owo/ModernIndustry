@@ -97,8 +97,12 @@ public final class PlcCpuProfiles extends SimpleJsonResourceReloadListener {
     private static final Set<String> ITEMS = java.util.Arrays.stream(CpuModel.values())
             .map(model -> model.item).collect(Collectors.toUnmodifiableSet());
 
-    record Tables(Map<String, Profile> legacy, CpuProfiles machine) {
-        Tables { legacy = Map.copyOf(legacy); }
+    // Publish the immutable board descriptors together with the corresponding CPU prices.
+    record Tables(Map<String, Profile> legacy, CpuProfiles machine, Map<CpuModel, PlcHardware.CpuSpec> specs) {
+        Tables(Map<String, Profile> legacy, CpuProfiles machine) {
+            this(Map.copyOf(legacy), machine, machine.models().entrySet().stream()
+                    .collect(Collectors.toUnmodifiableMap(Map.Entry::getKey, e -> PlcHardware.describe(e.getValue()))));
+        }
     }
 
     private volatile Tables tables = new Tables(defaultMap(), CpuProfiles.defaults());
@@ -142,6 +146,7 @@ public final class PlcCpuProfiles extends SimpleJsonResourceReloadListener {
     }
 
     public CpuProfiles machine() { return tables.machine; }
+    PlcHardware.CpuSpec spec(CpuModel model) { return tables.specs.get(model); }
 
     @Override
     protected void apply(Map<ResourceLocation, JsonElement> objects, ResourceManager manager, ProfilerFiller profiler) {

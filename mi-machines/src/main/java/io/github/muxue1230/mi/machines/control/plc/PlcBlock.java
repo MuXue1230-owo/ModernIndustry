@@ -503,25 +503,29 @@ public class PlcBlock extends Block implements EntityBlock {
             return r == null ? 0 : r.capacity();
         }
 
-        private List<Integer> installedRam() {
-            List<Integer> chips = new ArrayList<>();
-            for (int slot : new int[]{ramSlot1(), ramSlot2()}) {
-                var ram = slot < 0 ? null : PlcHardware.ramOf(hw.get(slot));
-                if (ram != null) chips.add(ram.bytes());
-            }
+        private int ramBytes(int slot, @Nullable List<Integer> chips) {
+            var ram = slot < 0 ? null : PlcHardware.ramOf(hw.get(slot));
+            if (ram == null) return 0;
+            if (chips != null) chips.add(ram.bytes());
+            return ram.bytes();
+        }
+
+        /** Fault and power checks only need a total. POST also needs chips in slot order. */
+        private int countRam(@Nullable List<Integer> chips) {
+            int total = ramBytes(ramSlot1(), chips) + ramBytes(ramSlot2(), chips);
             if (hasBackplane()) {
-                for (int slot = upsSlot() + 1; slot < nvramSlot(0); slot++) {
-                    var extra = PlcHardware.ramOf(hw.get(slot));
-                    if (extra != null) chips.add(extra.bytes());
-                }
+                for (int slot = upsSlot() + 1; slot < nvramSlot(0); slot++) total += ramBytes(slot, chips);
             }
+            return total;
+        }
+
+        private List<Integer> installedRam() {
+            List<Integer> chips = new ArrayList<>(4);
+            countRam(chips);
             return chips;
         }
 
-        public int ramCapacity() {
-            return installedRam().stream().mapToInt(Integer::intValue).sum();
-        }
-
+        public int ramCapacity() { return countRam(null); }
 
         public int maxTasks() {
             return installedRam().stream().mapToInt(Integer::intValue).max().orElse(0) / 16384;
@@ -531,7 +535,7 @@ public class PlcBlock extends Block implements EntityBlock {
 
         public @Nullable PlcHardware.CpuSpec cpuSpec() {
             var model = model();
-            return model == null ? null : PlcHardware.describe(PlcCpuProfiles.INSTANCE.machine().models().get(model));
+            return model == null ? null : PlcCpuProfiles.INSTANCE.spec(model);
         }
 
         public PlcHardware.Isa currentIsa() {
@@ -1103,6 +1107,7 @@ public class PlcBlock extends Block implements EntityBlock {
                 if (runtime == null || !parameters.isEmpty() || !bindingTypes().keySet().containsAll(requested.keySet())) {
                     return "INVALID_BINDINGS";
                 }
+                if (!requested.isEmpty() && level instanceof ServerLevel server) cacheDevices(server, server.getGameTime());
                 for (var entry : requested.entrySet()) {
                     var dev = findDirect(entry.getValue());
                     if (dev != null && !ProgramPackage.matchesType(ProgramPackage.deviceType(dev),
@@ -1130,6 +1135,7 @@ public class PlcBlock extends Block implements EntityBlock {
                         && !next.target().equalsIgnoreCase(programTarget()))) return reject("TARGET_MISMATCH");
                 var map = Map.copyOf(requested);
                 var params = Map.copyOf(parameters);
+                if (!next.binds().isEmpty() && level instanceof ServerLevel server) cacheDevices(server, server.getGameTime());
                 for (var binding : next.binds()) {
                     String label = map.getOrDefault(binding.alias(), binding.alias());
                     var dev = findDirect(label);
@@ -1545,12 +1551,16 @@ public class PlcBlock extends Block implements EntityBlock {
             return true;
         }
 
-        private void refreshDevices(ServerLevel level, long now) {
+        private void cacheDevices(ServerLevel level, long now) {
             if (cachedVersion != DataNetwork.version() || now - cachedAt > 100) {
                 devices = DataNetwork.collect(level, worldPosition);
                 cachedVersion = DataNetwork.version();
                 cachedAt = now;
             }
+        }
+
+        private void refreshDevices(ServerLevel level, long now) {
+            cacheDevices(level, now);
             // Renaming a device need not change the cable graph.
             validateBindings();
         }
@@ -1579,9 +1589,21 @@ public class PlcBlock extends Block implements EntityBlock {
         record Prepared(PlcBlockEntity plc, PlcRuntime runtime, WorldIo io,
                         ScanBatch.Job<PlcMachine.Scan> job, Map<String, DataLabeled> targets) {}
 
+        private boolean usesDevices(PlcRuntime active) {
+            return !active.points().isEmpty() || !active.machine().layout().commands().isEmpty()
+                    || !bindFault.isEmpty() || !bindingTypes().isEmpty() || requests.hasTickets();
+        }
+
         @Nullable Prepared prepare(ServerLevel level, long now) {
-            refreshDevices(level, now);
-            if (runtime == null || fault() != null || quarantined()) return null;
+            if (runtime == null) return null;
+            // A purely local scan does not sample the cable graph. Menus, remote control
+            // and the physical NIC still discover their own live endpoints independently.
+            if (usesDevices(runtime)) refreshDevices(level, now);
+            else if (cachedVersion >= 0 && (cachedVersion != DataNetwork.version() || now - cachedAt > 100)) {
+                devices = List.of();
+                cachedVersion = -1;
+            }
+            if (fault() != null || quarantined()) return null;
             var io = new WorldIo(level, now);
             var inputs = new java.util.LinkedHashMap<String, Double>();
             var targets = new java.util.LinkedHashMap<String, DataLabeled>();
@@ -1646,7 +1668,7 @@ public class PlcBlock extends Block implements EntityBlock {
             var io = scan.io;
             var active = runtime;
             try {
-                refreshDevices(io.level, io.now);
+                if (usesDevices(active) || !frame.requests().isEmpty()) refreshDevices(io.level, io.now);
                 for (var target : scan.targets.entrySet()) {
                     if (find(target.getKey()) != target.getValue()) {
                         // Do not apply the previous program's safe output to a newly connected machine.
