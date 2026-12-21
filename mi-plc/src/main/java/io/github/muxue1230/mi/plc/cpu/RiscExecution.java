@@ -142,10 +142,10 @@ final class RiscExecution {
         int old = cpu.r[13], updated = old + (push ? -4 : 4) * count;
         int base = push ? updated : old;
         cpu.require(cpu.bus.estimateBlock(base, 4, count, push ? WRITE : READ));
-        int[] restored = push ? null : new int[16];
+        int[] restored = cpu.popScratch;
         int cursor = base;
-        for (int i = 0; i < 16; i++) {
-            if ((mask & 1 << i) == 0) continue;
+        for (int bits = mask; bits != 0; bits &= bits - 1) {
+            int i = Integer.numberOfTrailingZeros(bits);
             if (push) cpu.bus.write(cursor, 4, read(cpu, i));
             else {
                 restored[i] = cpu.bus.read(cursor, 4);
@@ -155,7 +155,10 @@ final class RiscExecution {
         }
         cpu.write(13, updated);
         if (!push) {
-            for (int i = 0; i < 16; i++) if ((mask & 1 << i) != 0) cpu.write(i, restored[i]);
+            for (int bits = mask; bits != 0; bits &= bits - 1) {
+                int i = Integer.numberOfTrailingZeros(bits);
+                cpu.write(i, restored[i]);
+            }
             if ((mask & 0x8000) != 0) cpu.returned();
         }
     }

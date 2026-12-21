@@ -63,6 +63,9 @@ public final class Processor {
     final int sp;
     private record Decoded(int pc, RiscWord word) {}
     private final Decoded[] riscWords;
+    private final RiscWord[] firmwareWords;
+    // Only registers selected by the current POP are consumed, after every value has validated.
+    final int[] popScratch;
     private final int riscFetch;
     private final long[] riscFees;
     private Schedule priced;
@@ -99,6 +102,8 @@ public final class Processor {
         sp = risc ? 13 : 4;
         riscFetch = risc ? 4 / boot.target().busBytes() : 0;
         riscWords = risc ? new Decoded[256] : null;
+        firmwareWords = risc ? new RiscWord[128] : null;
+        popScratch = risc ? new int[16] : null;
         riscFees = risc ? new long[64] : null;
         cisc = risc ? null : new CiscExecution(this);
         r[sp] = lowestSp = boot.stackTop();
@@ -497,8 +502,15 @@ public final class Processor {
     }
 
     private RiscWord decodeRisc() {
-        // A RISC target has a fixed address width. Only mapped user ROM is immutable.
-        // BIOS and mask ROM can be replaced between calls, even at the same PC.
+        // Firmware can change between calls. Always fetch it and reuse a validated
+        // decode only for the exact same bits, independently of immutable user TEXT.
+        if (pc < Region.USER_ROM.base) {
+            int bits = bus.fetchWord(pc);
+            int slot = (pc >>> 2) & (firmwareWords.length - 1);
+            var word = firmwareWords[slot];
+            if (word == null || word.word() != bits) firmwareWords[slot] = word = new RiscWord(bits);
+            return word;
+        }
         int index = (pc >>> 2) & (riscWords.length - 1);
         var hit = riscWords[index];
         if (hit != null && hit.pc == pc) return hit.word;

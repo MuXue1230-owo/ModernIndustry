@@ -12,6 +12,7 @@ import io.github.muxue1230.mi.plc.link.LinkerTest;
 import io.github.muxue1230.mi.plc.isa.Fee;
 import io.github.muxue1230.mi.plc.profile.CpuModel;
 import io.github.muxue1230.mi.plc.profile.CpuProfile;
+import io.github.muxue1230.mi.plc.risc.RiscAssembler;
 import io.github.muxue1230.mi.plc.risc.RiscOp;
 import org.junit.jupiter.api.Test;
 
@@ -305,6 +306,55 @@ public class ProcessorTest {
             assertEquals(FAULT_CANCELLED, cpu.fault().code());
             assertEquals(0, cpu.register(0));
         }
+    }
+
+    @Test
+    void riscRefetchesReplacedFirmwareEvenAtTheSamePc() {
+        var cpu = load(R2, "HLT");
+        int entry = cpu.pc();
+        for (int address : new int[]{0x40, 0x840, 0x40}) {
+            for (int value : new int[]{17, 17, 29}) {
+                cpu.bus().initialize(address, RiscAssembler.encode(R2, "MOVW R0, #" + value).bytes());
+                cpu.setRegister(0, 0);
+                cpu.startAt(address);
+                cpu.step(64);
+                assertNull(cpu.fault());
+                assertEquals(value, cpu.register(0));
+                cpu.startAt(entry);
+                cpu.run(64);
+                assertEquals(HALTED, cpu.status());
+            }
+        }
+    }
+
+    @Test
+    void reusedPopBufferCommitsOnlySelectedRegistersAfterValidatingThePc() {
+        var cpu = load(R2, "POP {R2, R9}\nPOP {R0, R9, PC}\nHLT");
+        cpu.setRegister(0, 42);
+        cpu.setRegister(13, 0xbfe8);
+        cpu.bus().write(0xbfe8, 4, 22);
+        cpu.bus().write(0xbfec, 4, 99);
+        cpu.bus().write(0xbff0, 4, 123);
+        cpu.bus().write(0xbff4, 4, 456);
+        cpu.bus().write(0xbff8, 4, 0x1001);
+        cpu.step(64);
+        var before = cpu.save();
+        cpu.step(64);
+        assertEquals(FAULT_SEGFAULT, cpu.fault().code());
+        assertEquals(0x1001, cpu.fault().address());
+        assertEquals(42, cpu.register(0));
+        assertEquals(22, cpu.register(2));
+        assertEquals(99, cpu.register(9));
+        assertEquals(0xbff0, cpu.register(13));
+        cpu.restore(before);
+        cpu.bus().write(0xbff8, 4, 0x1008);
+        cpu.bus().write(0xbff0, 4, 321);
+        cpu.run(128);
+        assertEquals(HALTED, cpu.status());
+        assertEquals(321, cpu.register(0));
+        assertEquals(22, cpu.register(2));
+        assertEquals(456, cpu.register(9));
+        assertEquals(0xbffc, cpu.register(13));
     }
 
     @Test

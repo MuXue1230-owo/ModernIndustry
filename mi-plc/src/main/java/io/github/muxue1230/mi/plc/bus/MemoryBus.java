@@ -51,9 +51,9 @@ public final class MemoryBus {
     // address range and must go through the segment lookup even for stack accesses.
     private final byte[] lowRam;
     private final NavigableMap<Integer, Segment> memory = new TreeMap<>();
-    // Reuse the last executable and data mappings. A hit never bypasses the requested width,
+    // Keep both sides of a firmware call hot. A hit never bypasses the requested width,
     // address limit or access policy. MMIO is resolved separately and always runs its callbacks.
-    private Map.Entry<Integer, Segment> fetchBank, dataBank;
+    private Map.Entry<Integer, Segment> fetchBank, previousFetchBank, dataBank;
     private final Map<Integer, Register> registers = new HashMap<>();
     private int pc;
     private int addressLimit;
@@ -274,17 +274,26 @@ public final class MemoryBus {
         return (int) address;
     }
 
+    private static boolean covers(Map.Entry<Integer, Segment> entry, int address, int size) {
+        return entry != null && address >= entry.getKey() && address - entry.getKey() <= entry.getValue().length - size;
+    }
+
     private Map.Entry<Integer, Segment> segment(int address, int size, Access access) {
         boolean fetch = access == Access.FETCH;
         var entry = fetch ? fetchBank : dataBank;
-        if (entry == null || address < entry.getKey() || address - entry.getKey() > entry.getValue().length - size) {
-            entry = memory.floorEntry(address);
-            if (entry == null || address - entry.getKey() > entry.getValue().length - size
-                    || fetch && !entry.getValue().executable) {
-                throw new Fault(pc, address, size, access);
+        if (!covers(entry, address, size)) {
+            if (fetch && covers(previousFetchBank, address, size)) {
+                entry = previousFetchBank;
+            } else {
+                entry = memory.floorEntry(address);
+                if (!covers(entry, address, size) || fetch && !entry.getValue().executable) {
+                    throw new Fault(pc, address, size, access);
+                }
             }
-            if (fetch) fetchBank = entry;
-            else dataBank = entry;
+            if (fetch) {
+                previousFetchBank = fetchBank;
+                fetchBank = entry;
+            } else dataBank = entry;
         }
         if (access == Access.WRITE && !entry.getValue().writable) throw new Fault(pc, address, size, access);
         return entry;

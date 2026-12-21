@@ -16,6 +16,24 @@ class MemoryBusTest {
     }
 
     @Test
+    void alternatingExecutableBanksStillEnforceWidthAccessAndTheLiveLimit() {
+        var mem = bus(CISC, 32);
+        mem.mapRom(USER_ROM.base, new byte[]{1, 2, 3, 4}, true);
+        mem.mapRom(USER_ROM.base + 4, new byte[]{5, 6, 7, 8}, false);
+        for (int i = 0; i < 2; i++) {
+            assertEquals(1, mem.fetchByte(USER_ROM.base, 0));
+            assertEquals(0, mem.fetchByte(BIOS.base, 0));
+            assertThrows(MemoryBus.Fault.class, () -> mem.fetchByte(USER_ROM.base, 4));
+            assertThrows(MemoryBus.Fault.class, () -> mem.fetchByte(USER_ROM.base + 4, 0));
+            assertThrows(MemoryBus.Fault.class, () -> mem.write(USER_ROM.base, 1, 9));
+            assertEquals(4, mem.fetchByte(USER_ROM.base, 3));
+            mem.setAddressLimit(USER_ROM.base + 2);
+            assertThrows(MemoryBus.Fault.class, () -> mem.fetchByte(USER_ROM.base, 3));
+            mem.setAddressLimit(0xffffff);
+        }
+    }
+
+    @Test
     void everyEndpointMatchesThePhysicalMap() {
         int[] starts = {0, 0x40, 0x800, 0x1000, 0x8000, 0xc000, 0xe000, 0xe800, 0xf000, 0xf100, 0xf200,
                 0xf240, 0xf280, 0xf2c0, 0xf300, 0xf400, 0xf800, 0xfc00, 0x10000, 0xb0000, 0x100000, 0x1000000};
