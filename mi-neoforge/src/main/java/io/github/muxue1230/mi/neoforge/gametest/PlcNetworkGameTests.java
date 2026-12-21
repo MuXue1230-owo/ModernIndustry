@@ -11,6 +11,7 @@ import io.github.muxue1230.mi.machines.control.plc.PlcSocket;
 import io.github.muxue1230.mi.plc.codegen.PlcToolchain;
 import io.github.muxue1230.mi.plc.frontend.SourceLanguage;
 import io.github.muxue1230.mi.plc.profile.CpuModel;
+import io.github.muxue1230.mi.plc.runtime.Binary;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
@@ -26,6 +27,7 @@ import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
 import java.util.Arrays;
+import java.util.IdentityHashMap;
 
 import static io.github.muxue1230.mi.neoforge.gametest.MultiblockGameTests.check;
 import static io.github.muxue1230.mi.neoforge.gametest.MvpGameTests.TEMPLATE;
@@ -330,13 +332,30 @@ public final class PlcNetworkGameTests {
         });
     }
 
-    private static PlcBlockEntity coldBoard(GameTestHelper h, int x, boolean sender, String loader) {
+    private static byte[] dualImage(String source) {
+        return PlcToolchain.pack(PlcToolchain.compile(CpuModel.RISC_2.hardware, source),
+                PlcToolchain.compile(CpuModel.CISC_3.hardware, source)).image();
+    }
+
+    private static void checkBootMedia(GameTestHelper h, PlcBlockEntity host, byte[] loader, byte[] bios) {
+        check(h, Arrays.equals(host.installedImage(), loader)
+                && Arrays.equals(PlcRomItem.readImage(host.getItem(host.libRomSlot())), loader)
+                && Arrays.equals(host.installedBios(), bios), "Boot media changed");
+    }
+
+    private static PlcBlockEntity coldBoard(GameTestHelper h, int x, boolean sender, String loader, byte[] image) {
         var host = machine(h, x, 4, true);
         host.setItem(host.cpuSlot(), new ItemStack((sender ? MiItems.RISC_CPU_2 : MiItems.CISC_CPU_3).get()));
         host.setItem(PlcSocket.X0.ordinal(), new ItemStack(MiItems.NETWORK_CARD.get()));
         host.setItem(PlcSocket.X1.ordinal(), new ItemStack(MiItems.SPI_ANALOG_CARD.get()));
         host.setItem(host.biosSlot(), new ItemStack(MiItems.ROM_2.get()));
-        check(h, host.writeProgramToRom(loader), host.buildError());
+        if (image == null) {
+            check(h, host.writeProgramToRom(loader), host.buildError());
+        } else {
+            String result = host.installImage(image);
+            check(h, result.isEmpty() && Arrays.equals(host.installedImage(), image)
+                    && PlcRomItem.readProgram(host.getItem(host.mainRomSlot())).isEmpty(), "Binary MAIN burn " + result);
+        }
         var secondary = new ItemStack(MiItems.ROM_2.get());
         check(h, PlcRomItem.writeImage(secondary, host.installedImage(), ""), "LIB medium");
         host.setItem(host.libRomSlot(), secondary);
@@ -349,12 +368,23 @@ public final class PlcNetworkGameTests {
 
     @GameTest(template = TEMPLATE, timeoutTicks = 140)
     public static void twoCustomBiosChipsTalkOnColdPowerBeforeEitherMainRuns(GameTestHelper h) throws java.io.IOException {
+        coldBoot(h, false);
+    }
+
+    @GameTest(template = TEMPLATE, timeoutTicks = 140)
+    public static void dualTargetBinaryBootsBothBoardsWithoutSource(GameTestHelper h) throws java.io.IOException {
+        coldBoot(h, true);
+    }
+
+    private static void coldBoot(GameTestHelper h, boolean binary) throws java.io.IOException {
         var loader = ManualGameTests.program("zh_cn", "io/preboot", "c", 0);
         var firmware = ManualGameTests.program("zh_cn", "io/preboot", "c", 1);
         check(h, loader.equals(ManualGameTests.program("en_us", "io/preboot", "c", 0))
                 && firmware.equals(ManualGameTests.program("en_us", "io/preboot", "c", 1)), "Tutorials disagree");
-        var a = coldBoard(h, 1, true, loader);
-        var b = coldBoard(h, 7, false, loader);
+        byte[] packed = binary ? dualImage(loader) : null;
+        var a = coldBoard(h, 1, true, loader, packed);
+        var b = coldBoard(h, 7, false, loader, packed);
+        var chips = new IdentityHashMap<PlcBlockEntity, byte[]>();
         var at = a.getBlockPos();
         var level = h.getLevel();
         var regs = level.registryAccess();
@@ -369,8 +399,17 @@ public final class PlcNetworkGameTests {
         h.runAfterDelay(4, () -> {
             for (var host : new PlcBlockEntity[]{a, b}) {
                 check(h, host.runtime() == null && host.saveWithFullMetadata(regs).getBoolean("power_loss"), "Cold board");
-                String result = host.installBios(host == a ? firmware : firmware.replace("LOCAL 1", "LOCAL 2"));
+                String listing = host == a ? firmware : firmware.replace("LOCAL 1", "LOCAL 2");
+                byte[] image = binary ? dualImage(listing) : null;
+                String result = binary ? host.installBiosImage(image) : host.installBios(listing);
                 check(h, result.isEmpty() && !host.booting() && host.runtime() == null, "Offline B burn " + result);
+                byte[] chip = host.installedBios();
+                if (binary) {
+                    check(h, Arrays.equals(chip, image) && host.biosSource().isEmpty(), "Binary B burn");
+                    System.out.println("[MI-BOOT-IMAGE] sender=" + (host == a) + " main=" + Binary.digest(packed)
+                            + " bios=" + Binary.digest(chip));
+                }
+                chips.put(host, chip);
             }
         });
         h.runAfterDelay(7, () -> {
@@ -405,13 +444,14 @@ public final class PlcNetworkGameTests {
                         "Firmware-selected SRAM " + v);
             }
             check(h, panel.frame().connected() && panel.frame().lit(116, 194), "B firmware display");
-            check(h, Arrays.equals(a.installedImage(), imageA) && Arrays.equals(b.installedImage(), imageB), "ROM changed");
+            checkBootMedia(h, a, imageA, chips.get(a));
+            checkBootMedia(h, b, imageB, chips.get(b));
             var saved = a.saveWithFullMetadata(regs);
             a.loadWithComponents(saved, regs);
             check(h, !a.booting() && a.runtime() != null && a.step(level) && a.variables().getOrDefault("boots", 0d) == 2
                     && a.variables().getOrDefault("reply", 0d) == 0x4e4a, "Warm load replayed or discarded handoff " + a.bootFault());
             System.out.println("[MI-BOOT] cold=true main_scans_before_handoff=0 wire=4d4900ff reply=4e4a adc=4095,0"
-                    + " frames=" + frames[0] + "," + frames[1] + " sram=0x10000+4 pixel=116,194 warm_replay=false");
+                    + " frames=" + frames[0] + "," + frames[1] + " sram=0x10000+4 pixel=116,194 warm_replay=false binary=" + binary);
             put(h, at.east(3), Blocks.AIR.defaultBlockState());
             for (var host : new PlcBlockEntity[]{a, b}) {
                 var off = host.saveWithFullMetadata(regs);
@@ -428,8 +468,9 @@ public final class PlcNetworkGameTests {
             check(h, a.bootFault().equals("BIOS_HOLD 2") && b.bootFault().equals("BIOS_HOLD 3")
                             && a.runtime() == null && b.runtime() == null && !a.step(level) && !b.step(level),
                     "Disconnected boot " + a.bootFault() + " / " + b.bootFault());
-            check(h, Arrays.equals(a.installedImage(), imageA) && Arrays.equals(b.installedImage(), imageB), "Lost ROM");
-            System.out.println("[MI-BOOT] cold=true link=down hold=2,3 main=false media_unchanged=true");
+            checkBootMedia(h, a, imageA, chips.get(a));
+            checkBootMedia(h, b, imageB, chips.get(b));
+            System.out.println("[MI-BOOT] cold=true link=down hold=2,3 main=false media_unchanged=true binary=" + binary);
             h.succeed();
         });
     }
