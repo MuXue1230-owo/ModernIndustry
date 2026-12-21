@@ -353,7 +353,7 @@ public final class PlcRoomScreen extends Screen {
             if (row.contains("progress"))
                 g.fill(x, y + top + ROW - 2, x + w * row.getInt("progress") / 100, y + top + ROW - 1, 0xFF80D4FF);
         }
-        if (!rows.isEmpty()) details(g, rows.get(hover >= 0 ? hover : begin()));
+        if (!rows.isEmpty()) details(g, rows.get(hover >= 0 ? hover : begin()), hover >= 0, mx, my);
         if (!hub) text(g, tr(linked ? "local_leave" : "permissions").getString(), 0, h - 49,
                 linked ? w : w / 2 - 3, 0xFFD0D0D0);
         String footer = message.isEmpty() ? status(data.getString("reply")) : message;
@@ -377,10 +377,10 @@ public final class PlcRoomScreen extends Screen {
         return row.getString("cpu").toUpperCase(Locale.ROOT).replace('_', ' ');
     }
 
-    private void details(GuiGraphics g, CompoundTag row) {
+    private void details(GuiGraphics g, CompoundTag row, boolean hovered, int mx, int my) {
         String hardware = row.getBoolean("live") ? String.format(Locale.ROOT, "%s   %.0f W   %.1f °C   ROM %d/%d B",
                 cpu(row), row.getDouble("watts"), row.getDouble("temp"), row.getInt("used"), row.getInt("rom")) : status("offline");
-        text(g, "#" + shortId(row.getString("id")) + "   " + hardware, 0, h - 79, w, 0xFFEAEAEA);
+        hardware = "#" + shortId(row.getString("id")) + "   " + hardware;
         String reason = row.getString("reason");
         if (reason.isEmpty()) reason = row.getString("result").matches("[a-z_]+")
                 ? status(row.getString("result")) : row.getString("result");
@@ -392,7 +392,25 @@ public final class PlcRoomScreen extends Screen {
             reason = path + "   " + reason;
         }
         if (!linked && !row.getBoolean("access")) reason = status("denied");
-        text(g, name(row) + "   " + reason, 0, h - 68, w, 0xFFCECECE);
+        // The row already names the station. Keep its link, permission and receipt together on narrow screens.
+        String specs = hardware;
+        String label = name(row) + "   ";
+        String receipt = label + reason;
+        if (!reason.isEmpty() && font.width(receipt) > w) {
+            if (font.width(label + specs) <= w) specs = label + specs;
+            receipt = reason;
+        }
+        String top = fitDetail(specs), bottom = fitDetail(receipt);
+        g.drawString(font, top, x, y + h - 79, 0xFFEAEAEA, false);
+        g.drawString(font, bottom, x, y + h - 68, 0xFFCECECE, false);
+        if (hovered && (!top.equals(specs) || !bottom.equals(receipt) || font.width(label) > w / 3)) {
+            g.renderTooltip(font, font.split(Component.literal(name(row) + "\n" + hardware + "\n" + reason),
+                    Math.min(240, w - 20)), mx, my);
+        }
+    }
+
+    private String fitDetail(String value) {
+        return font.width(value) <= w ? value : font.plainSubstrByWidth(value, w - font.width("…")) + "…";
     }
 
     @Override
