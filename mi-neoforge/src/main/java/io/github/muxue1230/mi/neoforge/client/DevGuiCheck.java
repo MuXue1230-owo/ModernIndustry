@@ -723,6 +723,8 @@ public final class DevGuiCheck {
         System.out.println("[mi-guicheck] missing button " + label + " on " + mc.screen);
     }
 
+    private static volatile boolean biosSourceOk, biosErrorOk, biosBinaryOk, biosRecoveryOk;
+
     private static void biosScene(Minecraft mc) {
         switch (tick) {
             case 65 -> shot("bios_basic");
@@ -741,6 +743,7 @@ public final class DevGuiCheck {
                 server((level, sp) -> {
                     var host = (io.github.muxue1230.mi.machines.control.plc.PlcBlock.PlcBlockEntity) level.getBlockEntity(base);
                     editorImage = host.installedBios();
+                    biosSourceOk = editorImage.length > 0 && !host.biosSource().isEmpty() && host.bootFault().isEmpty();
                     System.out.println("[mi-guicheck] BIOS bytes=" + editorImage.length + " source=" + host.biosSource().length()
                             + " main=" + host.romUsed() + " fault=" + host.bootFault());
                 });
@@ -778,6 +781,8 @@ public final class DevGuiCheck {
                     var writer = new io.github.muxue1230.mi.core.gui.GuiWriter(level.registryAccess());
                     host.writeGui(writer);
                     var data = writer.build().getCompound("plc_meta");
+                    biosErrorOk = java.util.Arrays.equals(editorImage, host.installedBios())
+                            && !data.getList("bios_errors", net.minecraft.nbt.Tag.TAG_COMPOUND).isEmpty();
                     System.out.println("[mi-guicheck] BIOS unchanged=" + java.util.Arrays.equals(editorImage, host.installedBios())
                             + " position=" + data.get("bios_errors") + " text=" + data.getInt("bios_text"));
                 });
@@ -796,6 +801,8 @@ public final class DevGuiCheck {
                 mc.options.hideGui = true;
                 server((level, sp) -> {
                     var host = (io.github.muxue1230.mi.machines.control.plc.PlcBlock.PlcBlockEntity) level.getBlockEntity(base);
+                    biosBinaryOk = java.util.Arrays.equals(editorImage, host.installedBios())
+                            && host.biosSource().isEmpty() && host.bootFault().isEmpty();
                     System.out.println("[mi-guicheck] BIOS roundtrip=" + java.util.Arrays.equals(editorImage, host.installedBios())
                             + " source=" + host.biosSource().length() + " main=" + host.romUsed() + " fault=" + host.bootFault());
                     host.setRunning(true);
@@ -806,9 +813,18 @@ public final class DevGuiCheck {
             case 346 -> server((level, sp) -> {
                 var host = (io.github.muxue1230.mi.machines.control.plc.PlcBlock.PlcBlockEntity) level.getBlockEntity(base);
                 System.out.println("[mi-guicheck] diagnostic scans=" + host.scans() + " fault=" + host.bootFault());
+                boolean running = host.running() && host.scans() >= 26 && host.bootFault().isEmpty();
                 host.removeItem(host.biosSlot(), 1);
+                biosRecoveryOk = running && host.installedBios().length == 0
+                        && host.runtime() != null && host.bootFault().isEmpty();
             });
-            case 366 -> shot("bios_recovery");
+            case 366 -> {
+                if (!biosSourceOk || !biosErrorOk || !biosBinaryOk || !biosRecoveryOk) {
+                    throw new IllegalStateException("BIOS source/error/binary/recovery " + biosSourceOk
+                            + "/" + biosErrorOk + "/" + biosBinaryOk + "/" + biosRecoveryOk);
+                }
+                shot("bios_recovery");
+            }
             case 370 -> {
                 mc.options.hideGui = false;
                 mc.stop();
@@ -1461,7 +1477,7 @@ public final class DevGuiCheck {
         // In a fresh test directory this screen precedes Quick Play. Use its normal Continue action
         // so the next launch can reopen the same test world without waiting for a click.
         if (("plc_editor".equals(System.getenv("MI_GUICHECK_SCENE")) || "plc_room".equals(System.getenv("MI_GUICHECK_SCENE"))
-                || "lab".equals(System.getenv("MI_GUICHECK_SCENE")))
+                || "matrix".equals(System.getenv("MI_GUICHECK_SCENE")) || "lab".equals(System.getenv("MI_GUICHECK_SCENE")))
                 && mc.screen instanceof net.minecraft.client.gui.screens.AccessibilityOnboardingScreen welcome) {
             welcome.onClose();
             return;

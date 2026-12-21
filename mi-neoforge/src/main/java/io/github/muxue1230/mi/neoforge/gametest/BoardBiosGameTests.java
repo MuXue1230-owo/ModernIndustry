@@ -5,6 +5,7 @@ import io.github.muxue1230.mi.core.gui.GuiWriter;
 import io.github.muxue1230.mi.machines.MiControl;
 import io.github.muxue1230.mi.machines.MiItems;
 import io.github.muxue1230.mi.machines.control.plc.PlcRomItem;
+import io.github.muxue1230.mi.machines.control.plc.PlcSocket;
 import io.github.muxue1230.mi.machines.control.plc.DotMatrixBlock.Panel;
 import io.github.muxue1230.mi.machines.control.plc.PlcBlock.PlcBlockEntity;
 import io.github.muxue1230.mi.plc.bios.BoardBios;
@@ -18,6 +19,7 @@ import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
@@ -264,5 +266,56 @@ public final class BoardBiosGameTests {
         check(h, plc.biosSlot() == -1 && !plc.canPlaceItem(plc.mainRomSlot(), bios)
                 && !plc.installBios(hold).isEmpty(), "Regular PLC has no B socket");
         h.succeed();
+    }
+
+    @GameTest(template = TEMPLATE)
+    public static void bareBoardUsesAnalogPinsAndPanelBeforeAnyMainIsFitted(GameTestHelper h) {
+        var level = h.getLevel();
+        var at = h.absolutePos(new BlockPos(4, 2, 4));
+        var host = board(h, at);
+        host.removeItem(host.mainRomSlot(), 1);
+        host.setItem(host.biosSlot(), new ItemStack(MiItems.ROM_2.get()));
+        host.setItem(PlcSocket.X1.ordinal(), new ItemStack(MiItems.SPI_ANALOG_CARD.get()));
+        put(h, at.south(), Blocks.REDSTONE_BLOCK.defaultBlockState());
+        put(h, at.north(), MiControl.DOT_MATRIX.get().defaultBlockState()
+                .setValue(BlockStateProperties.HORIZONTAL_FACING, Direction.NORTH));
+        var panel = (Panel) level.getBlockEntity(at.north());
+        String result = host.installBios("""
+                #!MI-PLC 2
+                #@target bios
+                #@language c
+                #include <miplcstd.h>
+                void scan(void) {
+                    if (mi_bios_info(MI_HW_MAIN_CAPACITY) != 0 || mi_bios_main(0) != -1) {
+                        mi_bios_hold(40);
+                        return;
+                    }
+                    mi_screen(MI_SCREEN_CLEAR);
+                    mi_pixel(317, 201, true);
+                    mi_bios_spi(1, MI_PWM_PERIOD | 4);
+                    mi_bios_spi(1, MI_PWM_DUTY | 4095);
+                    for (int i = 0; i < 20; i++) {
+                        if (mi_bios_spi(1, MI_ADC_READ) != 4095) {
+                            mi_bios_hold(41);
+                            return;
+                        }
+                    }
+                    mi_bios_hold(42);
+                }
+                """);
+        check(h, result.isEmpty() && host.booting() && level.getSignal(at, Direction.WEST) == 0,
+                "Dry run touched a live pin " + result + " " + host.bootFault());
+        h.runAfterDelay(13, () -> {
+            check(h, host.booting() && host.runtime() == null && host.scans() == 0
+                    && level.getSignal(at, Direction.WEST) == 15, "B-bank PWM " + host.bootFault());
+            check(h, panel.frame().connected() && panel.frame().lit(317, 201) && !panel.frame().lit(318, 201),
+                    "Preboot display");
+        });
+        h.runAfterDelay(29, () -> {
+            check(h, host.bootFault().equals("BIOS_HOLD 42") && level.getSignal(at, Direction.WEST) == 0
+                    && !host.booting() && host.runtime() == null && host.scans() == 0, "Failed to disarm " + host.bootFault());
+            System.out.println("[MI-BOOT] main_slot=empty adc=4095 pwm=0,15,0 pixel=317,201 hold=42 main_scans=0");
+            h.succeed();
+        });
     }
 }
