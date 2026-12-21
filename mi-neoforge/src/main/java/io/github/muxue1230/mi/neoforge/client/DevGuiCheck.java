@@ -30,7 +30,11 @@ import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.HorizontalDirectionalBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.ModList;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.common.NeoForge;
 
@@ -41,13 +45,15 @@ import java.io.File;
  * 放阀门和基础控制器，依次打开设施界面、设备界面、Jade 提示、JEI 配方和结构分类并截图到 run/screenshots，然后退出。
  * 正常游戏不会触发。
  */
+@EventBusSubscriber(modid = MiConstants.MOD_ID, value = Dist.CLIENT)
 public final class DevGuiCheck {
     private static int tick = -1;
     private static BlockPos base;
 
     private DevGuiCheck() {}
 
-    public static void init() {
+    @SubscribeEvent
+    public static void init(FMLClientSetupEvent event) {
         if (!Boolean.getBoolean("mi.guiCheck")) return;
         NeoForge.EVENT_BUS.addListener(ClientTickEvent.Post.class, e -> tick());
     }
@@ -790,7 +796,14 @@ public final class DevGuiCheck {
             case 242 -> {
                 if (editorImage == null || mc.screen == null) break;
                 String id = io.github.muxue1230.mi.plc.runtime.Binary.digest(editorImage).substring(0, 16);
-                mc.screen.onFilesDrop(java.util.List.of(mc.gameDirectory.toPath().resolve("mi-plc/bios-" + id + ".mirm")));
+                var file = mc.gameDirectory.toPath().resolve("mi-plc/bios-" + id + ".mirm");
+                try (var in = java.nio.file.Files.newInputStream(file, java.nio.file.LinkOption.NOFOLLOW_LINKS)) {
+                    if (!java.util.Arrays.equals(editorImage, in.readNBytes(editorImage.length + 1)))
+                        throw new IllegalStateException("Exported BIOS differs from the installed chip");
+                } catch (java.io.IOException e) {
+                    throw new IllegalStateException("Missing BIOS export", e);
+                }
+                mc.screen.onFilesDrop(java.util.List.of(file));
             }
             case 251 -> shot("bios_confirm");
             case 256 -> press(mc, Component.translatable("mi.plc.editor.burn_image").getString());

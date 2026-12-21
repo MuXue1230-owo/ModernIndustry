@@ -65,6 +65,9 @@ def constant_pool(data):
 
 
 FORBIDDEN_PREFIXES = (
+    PREFIX + "neoforge/client/DevGuiCheck",
+    PREFIX + "neoforge/gametest/",
+    PREFIX + "plc/cli/",
     "com/simibubi/create/",
     "mekanism/",
     "blusunrize/",
@@ -81,9 +84,9 @@ FORBIDDEN_PREFIXES = (
 def main(path):
     with zipfile.ZipFile(path) as jar:
         classes = {n[:-6] for n in jar.namelist() if n.endswith(".class")}
-        leaked = sorted(c for c in classes if any(c.startswith(p) for p in FORBIDDEN_PREFIXES))
+        leaked = sorted(c for c in classes if c.startswith(FORBIDDEN_PREFIXES))
         if leaked:
-            print(f"{path}：发布 jar 误打入了 {len(leaked)} 个第三方模组类：")
+            print(f"{path}：发布 jar 误打入了 {len(leaked)} 个开发工具或第三方模组类：")
             for c in leaked[:20]:
                 print(f"  {c}")
             return 1
@@ -100,7 +103,7 @@ def main(path):
         for ref, users in sorted(missing.items()):
             print(f"  {ref}  ← {', '.join(users[:5])}{' …' if len(users) > 5 else ''}")
         return 1
-    print(f"{path}：{own} 个类，模组内引用全部能在 jar 里找到，且无第三方模组类泄漏")
+    print(f"{path}：{own} 个类，模组内引用全部能在 jar 里找到，且无开发工具或第三方模组类泄漏")
     return 0
 
 

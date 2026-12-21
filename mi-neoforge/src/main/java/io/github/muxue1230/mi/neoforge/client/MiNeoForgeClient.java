@@ -88,7 +88,6 @@ public final class MiNeoForgeClient {
         MatrixTexture.init();
         io.github.muxue1230.mi.platform.MiPlatform.get().setClientHandler(io.github.muxue1230.mi.neoforge.MemberStatus.Reply.TYPE,
                 io.github.muxue1230.mi.neoforge.MemberStatus::accept);
-        DevGuiCheck.init();
         if (net.neoforged.fml.ModList.get().isLoaded("ponder")) io.github.muxue1230.mi.neoforge.compat.ponder.MiPonderPlugin.init();
     }
 

@@ -381,6 +381,7 @@ tasks.named('jar', Jar) {
     duplicatesStrategy = DuplicatesStrategy.EXCLUDE
     // 游戏内测试与性能基准只在开发环境跑，不进发布的 jar
     exclude 'io/github/muxue1230/mi/neoforge/gametest/**', 'data/mi_soak/**'
+    exclude 'io/github/muxue1230/mi/neoforge/client/DevGuiCheck*.class'
     exclude 'io/github/muxue1230/mi/plc/cli/**'
 }
 
@@ -436,7 +437,8 @@ def biosCheck = guiScene == 'matrix' && System.getenv('MI_GUICHECK_BIOS') == '1'
 if (guiScene in ['lab', 'plc_room'] || biosCheck) {
     def directory = guiScene == 'plc_room' ? 'room' : guiScene
     def shots = layout.buildDirectory.dir(directory + '-client/screenshots')
-    def expected = biosCheck ? ['bios_source', 'bios_saved', 'bios_fault', 'bios_binary', 'bios_recovery'] :
+    def expected = biosCheck ? ['bios_basic', 'bios_hub', 'bios_source', 'bios_saved', 'bios_fault',
+            'bios_confirm', 'bios_binary', 'bios_scroll_start', 'bios_scroll_end', 'bios_recovery'] :
             guiScene == 'lab' ? ['lab_network', 'lab_radio', 'lab_radio_adjusted', 'lab_output'] :
             ['room_pair', 'room_grant', 'room_results', 'room_links']
     tasks.named('runGuiCheck') {
