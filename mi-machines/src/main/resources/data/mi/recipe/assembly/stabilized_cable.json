@@ -1,0 +1,87 @@
+{
+  "type": "mi:process",
+  "process": "mi:assembly",
+  "priority": -10,
+  "item_inputs": [
+    {
+      "ingredient": {
+        "item": "mi:superconducting_wire"
+      },
+      "count": 5
+    },
+    {
+      "ingredient": {
+        "item": "mi:insulation"
+      },
+      "count": 8
+    },
+    {
+      "ingredient": {
+        "item": "mi:synthetic_rubber"
+      },
+      "count": 2
+    },
+    {
+      "ingredient": {
+        "type": "neoforge:components",
+        "items": "mi:technical_dossier",
+        "components": {
+          "mi:research_topic": "mi:wire_stabilization_fast"
+        }
+      },
+      "count": 1,
+      "consumed": false
+    },
+    {
+      "ingredient": {
+        "type": "neoforge:components",
+        "items": "mi:technical_dossier",
+        "components": {
+          "mi:research_topic": "mi:rubber_reactor_eco"
+        }
+      },
+      "count": 1,
+      "consumed": false
+    }
+  ],
+  "item_outputs": [
+    {
+      "result": {
+        "id": "mi:superconducting_cable",
+        "count": 8
+      },
+      "byproduct": false
+    }
+  ],
+  "duration": 80,
+  "energy": {
+    "medium": "mi:electric",
+    "power": 4000
+  },
+  "operations": [
+    {
+      "operation": "mi:fastening",
+      "duration": 80,
+      "part": {
+        "ingredient": {
+          "item": "mi:insulation"
+        },
+        "count": 8
+      }
+    },
+    {
+      "operation": "mi:fastening",
+      "duration": 80,
+      "part": {
+        "ingredient": {
+          "item": "mi:synthetic_rubber"
+        },
+        "count": 2
+      }
+    },
+    {
+      "operation": "mi:testing",
+      "duration": 80
+    }
+  ]
+}

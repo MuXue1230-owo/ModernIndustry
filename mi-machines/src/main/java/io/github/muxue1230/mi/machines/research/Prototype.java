@@ -11,16 +11,36 @@ public record Prototype(Subject subject, int code) {
         IGBT("igbt_module", "power_valve", 4, 84),
         SPINDLE("five_axis_spindle", "milling_machine", 3, 324),
         CPU("high_speed_processor", "integrated_circuit", 4, 168),
-        NETWORK("network_link", "network_card", 4, 216);
+        NETWORK("network_link", "network_card", 4, 216),
+        // Append only. The workbench packet and LAB_TEST both depend on this order.
+        CASTING("blade_casting", "superalloy_turbine_blade", new int[]{1, 5, 1, 5, 2, 6, 10, 14, 0, 3, 0, 2}),
+        POLYMER("rubber_reactor", "synthetic_rubber", new int[]{3, 7, 3, 7, 3, 7, 1, 4, 6, 11, 0, 4}),
+        WIRE("wire_stabilization", "superconducting_wire", new int[]{0, 3, 0, 3, 5, 10, 2, 6, 2, 9, 1, 4}),
+        RECOVERY("dust_recovery", "eaf_dust", new int[]{4, 8, 1, 4, 2, 5, 0, 1, 1, 4, 0, 2});
 
         public final String id, sample;
         public final int probes, combinations;
+        private final int[] ranges;
+
+        /** Pairs of inclusive dial endpoints, in the same order as the two rows on the bench. */
+        Subject(String id, String sample, int[] ranges) {
+            this.id = id;
+            this.sample = sample;
+            this.probes = 4;
+            this.ranges = ranges;
+            int count = 1;
+            for (int i = 0; i < ranges.length; i += 2) count *= ranges[i + 1] - ranges[i] + 1;
+            this.combinations = count;
+        }
+
+        public boolean industrial() { return ranges != null; }
 
         Subject(String id, String sample, int probes, int combinations) {
             this.id = id;
             this.sample = sample;
             this.probes = probes;
             this.combinations = combinations;
+            this.ranges = null;
         }
 
         public List<Mode> modes() {
@@ -35,11 +55,23 @@ public record Prototype(Subject subject, int code) {
                 case SPINDLE -> of(this, 1, 1, 0, 0, 1, 1);
                 case CPU -> of(this, 0, 2, 0, 0, 0);
                 case NETWORK -> of(this, 2, 1, 0, 0, 0);
+                case CASTING -> dials(3, 3, 5, 10, 0, 0);
+                case POLYMER -> dials(6, 6, 5, 1, 6, 0);
+                case WIRE -> dials(0, 0, 5, 2, 2, 1);
+                case RECOVERY -> dials(4, 1, 5, 0, 1, 0);
             };
+        }
+
+        public Prototype dials(int... values) {
+            if (!industrial() || values.length != controls()) throw new IllegalArgumentException("Invalid dials");
+            int[] digits = values.clone();
+            for (int i = 0; i < digits.length; i++) digits[i] -= ranges[2 * i];
+            return of(this, digits);
         }
 
         public int controls() {
             return switch (this) {
+                case CASTING, POLYMER, WIRE, RECOVERY -> ranges.length / 2;
                 case CELL -> 14; // Six cell types, six taps, two busbars.
                 case IGBT -> 4; // Two gaps, common driver, compensation.
                 case SPINDLE -> 6; // Clamps, route, lift, feed for both zones.
@@ -51,6 +83,7 @@ public record Prototype(Subject subject, int code) {
         public int options(int index) {
             if (index < 0 || index >= controls()) throw new IllegalArgumentException("Control index");
             return switch (this) {
+                case CASTING, POLYMER, WIRE, RECOVERY -> ranges[2 * index + 1] - ranges[2 * index] + 1;
                 case CELL -> index < 6 ? 3 : 2;
                 case IGBT -> index < 2 ? 6 : 2;
                 case SPINDLE -> index == 2 || index == 3 ? 2 : 3;
@@ -95,6 +128,11 @@ public record Prototype(Subject subject, int code) {
             code = 42 * controls[3] + pair;
         }
         return new Prototype(subject, code);
+    }
+
+    /** Physical setting shown to the player. Saved designs still use zero-based digits. */
+    public int dial(int index) {
+        return get(index) + (subject.industrial() ? subject.ranges[2 * index] : 0);
     }
 
     public int get(int index) {

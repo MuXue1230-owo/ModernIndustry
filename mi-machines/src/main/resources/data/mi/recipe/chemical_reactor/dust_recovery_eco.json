@@ -1,0 +1,56 @@
+{
+  "type": "mi:process",
+  "process": "mi:chemical_reactor",
+  "priority": -10,
+  "item_inputs": [
+    {
+      "ingredient": {
+        "item": "mi:eaf_dust"
+      },
+      "count": 8
+    },
+    {
+      "ingredient": {
+        "type": "neoforge:components",
+        "items": "mi:technical_dossier",
+        "components": {
+          "mi:research_topic": "mi:dust_recovery_eco"
+        }
+      },
+      "count": 1,
+      "consumed": false
+    }
+  ],
+  "fluid_inputs": [
+    {
+      "fluid": "mi:sulfuric_acid",
+      "amount": 350
+    }
+  ],
+  "item_outputs": [
+    {
+      "result": {
+        "id": "mi:zinc_dust",
+        "count": 4
+      },
+      "byproduct": false
+    },
+    {
+      "result": {
+        "id": "mi:slag",
+        "count": 2
+      },
+      "byproduct": true
+    }
+  ],
+  "conditions": {
+    "capabilities": {
+      "mi:operation/heating": 1
+    }
+  },
+  "duration": 400,
+  "energy": {
+    "medium": "mi:electric",
+    "power": 6000
+  }
+}

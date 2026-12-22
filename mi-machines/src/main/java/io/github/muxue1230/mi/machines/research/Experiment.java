@@ -13,7 +13,11 @@ public final class Experiment {
         CAPACITY(true), VOLTAGE(true), MATERIAL(false),
         OVERLAP(false), DELIVERY(true), IMBALANCE(false), DRIVER(false),
         COLLISION(false), DEVIATION(false), TIME(false),
-        WRITEBACK(true), FINISH(false), PARTS(false), DROPS(false), TRANSFER(false);
+        WRITEBACK(true), FINISH(false), PARTS(false), DROPS(false), TRANSFER(false),
+        FILL(true), SPILL(false), UNEVEN(false), PREHEAT(false),
+        CONVERSION(true), HOTSPOT(false), RESIDUE(false), DUTY(false),
+        CHARGE(true), HEAT_A(false), HEAT_B(false), STABILIZER(false),
+        ZINC(true), IMPURITIES(false), PRESSURE(false), ACID(false);
 
         public final boolean minimum;
         Metric(boolean minimum) { this.minimum = minimum; }
@@ -53,6 +57,7 @@ public final class Experiment {
             case SPINDLE -> new Experiment(design, mode, 19).spindle();
             case CPU -> new Experiment(design, mode, 201).processor();
             case NETWORK -> new Experiment(design, mode, 48).network();
+            case CASTING, POLYMER, WIRE, RECOVERY -> IndustrialTrials.run(new Experiment(design, mode, 12));
         };
     }
 
@@ -78,7 +83,16 @@ public final class Experiment {
     public int b(int step) { return frames[(step + 1) * stride - 2]; }
     public int flags(int step) { return frames[(step + 1) * stride - 1]; }
 
-    private void check(Metric key, int value, int bound, int step, int probe, int observed) {
+    void frame(int a, int b, int p0, int p1, int p2, int p3) {
+        int offset = size * stride;
+        frames[offset] = p0;
+        frames[offset + 1] = p1;
+        frames[offset + 2] = p2;
+        frames[offset + 3] = p3;
+        point(a, b, 0);
+    }
+
+    void check(Metric key, int value, int bound, int step, int probe, int observed) {
         readings.add(new Reading(key, value, bound, step, probe, observed));
     }
 

@@ -1,0 +1,13 @@
+{
+  "field": "power",
+  "icon": "mi:superconducting_wire",
+  "unlocks": [
+    "mi:superconducting_wire"
+  ],
+  "sample": "mi:superconducting_wire",
+  "trial": {
+    "mi:superconducting_wire": 2,
+    "mi:copper_wire": 2,
+    "mi:titanium_sponge": 1
+  }
+}

@@ -1,0 +1,59 @@
+{
+  "type": "mi:process",
+  "process": "mi:chemical_reactor",
+  "priority": -10,
+  "item_inputs": [
+    {
+      "ingredient": {
+        "item": "mi:polymerization_catalyst"
+      },
+      "count": 1
+    },
+    {
+      "ingredient": {
+        "type": "neoforge:components",
+        "items": "mi:technical_dossier",
+        "components": {
+          "mi:research_topic": "mi:rubber_reactor_eco"
+        }
+      },
+      "count": 1,
+      "consumed": false
+    }
+  ],
+  "fluid_inputs": [
+    {
+      "fluid": "mi:butadiene",
+      "amount": 900,
+      "fluid_tag": "c:butadiene"
+    }
+  ],
+  "item_outputs": [
+    {
+      "result": {
+        "id": "mi:synthetic_rubber",
+        "count": 12
+      },
+      "byproduct": false
+    },
+    {
+      "result": {
+        "id": "mi:polymerization_catalyst",
+        "count": 1
+      },
+      "byproduct": true,
+      "chance": 0.8
+    }
+  ],
+  "conditions": {
+    "capabilities": {
+      "mi:stirring": 1,
+      "mi:cooling": 1
+    }
+  },
+  "duration": 800,
+  "energy": {
+    "medium": "mi:electric",
+    "power": 12000
+  }
+}

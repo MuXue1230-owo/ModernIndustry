@@ -17,6 +17,7 @@ record LabDiagram(LabCanvas c, LabDraft d, int x, int y, int w, int h) {
             case SPINDLE -> spindle();
             case CPU -> cpu();
             case NETWORK -> network();
+            case CASTING, POLYMER, WIRE, RECOVERY -> industrial();
         }
     }
 
@@ -33,6 +34,69 @@ record LabDiagram(LabCanvas c, LabDraft d, int x, int y, int w, int h) {
             c.right(text, left + width - 4, top + (height - 8) / 2, YELLOW);
         }
         c.zone(left, top, width, height, hint + "\n" + tr("edit"), b -> d.edit(d.work.cycle(index, b == 1 ? -1 : 1)));
+    }
+
+    private void industrial() {
+        String key = id(d.subject) + ".";
+        int slot = (w - 8) / 3, bar = Math.clamp(h / 5, 13, 19);
+        for (int i = 0; i < 6; i++) {
+            part(x + 3 + (i % 3) * (slot + 1), i < 3 ? y + 3 : y + h - bar - 3, slot, bar,
+                    i, tr(key + "part" + i), Integer.toString(d.work.dial(i)),
+                    i < 3 ? 0xFF365569 : 0xFF52694B, tr(key + "tip" + i));
+        }
+        int mid = y + h / 2, center = x + w / 2;
+        int height = Math.clamp(h - 2 * bar - 14, 14, 46);
+        int top = mid - height / 2, left = x + 7, right = x + w - 7;
+        int a = d.trace.a(d.step), b = d.trace.b(d.step);
+        int v1 = d.trace.sample(d.step, 1), v2 = d.trace.sample(d.step, 2);
+        switch (d.subject) {
+            case CASTING -> {
+                // Two half-moulds. A solid cap marks a frozen gate.
+                c.box(center - 29, top, 58, 2, YELLOW);
+                for (int i = 0; i < 2; i++) {
+                    int cx = center + (i == 0 ? -28 : 28);
+                    boolean frozen = d.step + 1 > (i == 0 ? 7 : 9) + d.work.dial(4 + i);
+                    int level = i == 0 ? a : b;
+                    c.box(cx - 2, top, 4, 6, frozen ? GRAY : YELLOW);
+                    tank(cx, top + 5, 32, height - 5, level, 50, 0xFFED923B);
+                }
+            }
+            case POLYMER -> {
+                tank(center, top, 44, height, v2, 24, 0xFFDD8734);
+                c.box(center - 1, top, 2, height - 3, WHITE);
+                int reach = d.step % 2 == 0 ? 13 : 6;
+                c.box(center - reach, mid + 1, 2 * reach, 2, WHITE);
+                for (int side : new int[]{-1, 1})
+                    c.box(center + side * 26, top + 2, 3, height - 4, v1 > 9 ? CYAN : GRID);
+            }
+            case WIRE -> {
+                int bound = d.trace.readings().get(1).bound();
+                c.box(center - 40, mid - 1, 80, 3, GRAY);
+                for (int i = 0; i < 2; i++) {
+                    int heat = i == 0 ? v1 : v2;
+                    int color = heat > bound ? RED : heat * 2 > bound ? YELLOW : CYAN;
+                    for (int j = 0; j < 6; j++)
+                        c.box(center - 34 + i * 40 + j * 5, mid - 5, 3, 11, color);
+                }
+                c.box(center - 38, top, 76, 2, a == b ? GRID : GREEN);
+            }
+            case RECOVERY -> {
+                tank(center, top, 50, height, v2, 12, 0xFFA08151);
+                for (int i = -18; i <= 18; i += 6)
+                    c.box(center + i, top + 2, 2, height - 4, b > 0 ? CYAN : GRAY);
+                c.box(center - 30, mid - 1, 60, 2, b > 0 ? CYAN : WHITE);
+            }
+            default -> throw new IllegalStateException();
+        }
+        c.text(tr(key + "left", a), left, mid - 4, CYAN);
+        c.right(tr(key + "right", b), right, mid - 4, YELLOW);
+    }
+
+    private void tank(int cx, int top, int width, int height, int value, int max, int color) {
+        int left = cx - width / 2;
+        c.box(left, top, width, height, GRID);
+        int fill = (height - 4) * Math.min(value, max) / max;
+        if (fill > 0) c.box(left + 2, top + height - fill - 2, width - 4, fill, color);
     }
 
     private void network() {

@@ -1,0 +1,13 @@
+{
+  "field": "chemistry",
+  "icon": "mi:synthetic_rubber",
+  "unlocks": [
+    "mi:synthetic_rubber"
+  ],
+  "sample": "mi:synthetic_rubber",
+  "trial": {
+    "mi:synthetic_rubber": 2,
+    "mi:polymerization_catalyst": 1,
+    "mi:stainless_steel_plate": 1
+  }
+}

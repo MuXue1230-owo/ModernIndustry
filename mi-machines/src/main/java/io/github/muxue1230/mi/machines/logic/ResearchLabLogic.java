@@ -93,12 +93,12 @@ public final class ResearchLabLogic implements StructureLogic, ControlWritable {
         context = null;
     }
 
-    /** LAB_TEST 1..15 selects a saved draft and condition. There is no inventory operation here. */
+    /** LAB_TEST 1..27 selects a saved draft and condition. There is no inventory operation here. */
     @Override
     public boolean writeControl(String field, double value) {
         if (!"LAB_TEST".equals(field)) return false;
         if (value == 0) return true; // Safe state / idle command. Keep the previous reading.
-        if (value < 1 || value > 15 || value != Math.rint(value)
+        if (!Double.isFinite(value) || value < 1 || value != Math.rint(value)
                 || context == null || !running(context) || lastTick == context.gameTime()) return false;
         int i = 0;
         for (Subject s : Subject.values()) {
@@ -185,7 +185,8 @@ public final class ResearchLabLogic implements StructureLogic, ControlWritable {
      * completed batch is owed exactly one dossier. Preserve ambiguous custom jobs for review. */
     private void migrate(CompoundTag tag) {
         String recipe = tag.getCompound("progress").getString("recipe");
-        for (Subject s : Subject.values()) {
+        // Only these four batch recipes existed before the interactive laboratory.
+        for (Subject s : new Subject[]{Subject.CELL, Subject.IGBT, Subject.SPINDLE, Subject.CPU}) {
             if (tag.getInt("batches") == 1 && recipe.equals("mi:reverse_engineering/" + s.id)) {
                 project(s).start();
                 if (tag.getBoolean("finished")) owed = s;

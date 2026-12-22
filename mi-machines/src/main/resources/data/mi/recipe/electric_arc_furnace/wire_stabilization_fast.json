@@ -1,0 +1,50 @@
+{
+  "type": "mi:process",
+  "process": "mi:electric_arc_furnace",
+  "priority": -10,
+  "item_inputs": [
+    {
+      "ingredient": {
+        "item": "mi:titanium_sponge"
+      },
+      "count": 4
+    },
+    {
+      "ingredient": {
+        "tag": "c:ingots/tin"
+      },
+      "count": 2
+    },
+    {
+      "ingredient": {
+        "tag": "c:ingots/copper"
+      },
+      "count": 2
+    },
+    {
+      "ingredient": {
+        "type": "neoforge:components",
+        "items": "mi:technical_dossier",
+        "components": {
+          "mi:research_topic": "mi:wire_stabilization_fast"
+        }
+      },
+      "count": 1,
+      "consumed": false
+    }
+  ],
+  "item_outputs": [
+    {
+      "result": {
+        "id": "mi:superconducting_wire",
+        "count": 8
+      },
+      "byproduct": false
+    }
+  ],
+  "duration": 840,
+  "energy": {
+    "medium": "mi:electric",
+    "power": 900000
+  }
+}

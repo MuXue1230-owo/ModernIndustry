@@ -1,0 +1,15 @@
+{
+  "field": "metallurgy",
+  "icon": "mi:superalloy_turbine_blade",
+  "unlocks": [
+    "mi:superalloy_turbine_blade",
+    "mi:galvanized_steel_plate"
+  ],
+  "sample": "mi:superalloy_turbine_blade",
+  "trial": {
+    "mi:superalloy_ingot": 2,
+    "mi:ceramic_shell": 2,
+    "mi:alumina": 1
+  },
+  "requires": "mi:blade_casting"
+}

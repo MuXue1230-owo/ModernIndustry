@@ -1,0 +1,13 @@
+{
+  "field": "recycling",
+  "icon": "mi:zinc_dust",
+  "unlocks": [
+    "mi:zinc_dust"
+  ],
+  "sample": "mi:eaf_dust",
+  "trial": {
+    "mi:eaf_dust": 4,
+    "mi:limestone": 1,
+    "mi:zinc_dust": 1
+  }
+}

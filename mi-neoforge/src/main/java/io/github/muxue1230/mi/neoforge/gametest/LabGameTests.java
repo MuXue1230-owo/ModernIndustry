@@ -112,7 +112,7 @@ public final class LabGameTests {
     }
 
     @GameTest(template = TEMPLATE)
-    public static void fifteenTrialsShareFiveSamplesAndConsumeThirtyThreeKits(GameTestHelper h) {
+    public static void allTrialsShareNineSamplesAndConsumeSixtyOneKits(GameTestHelper h) {
         Bench b = bench(h, 2);
         long before = b.power.buffer().stored();
         int kits = 0;
@@ -133,7 +133,7 @@ public final class LabGameTests {
                 check(h, b.out.isEmpty(), "不得附带试件或回收料");
             }
         }
-        check(h, kits == 33 && before - b.power.buffer().stored() == 3_800_000, "五个课题总投料与电量");
+        check(h, kits == 61 && before - b.power.buffer().stored() == 7_000_000, "九个课题总投料与电量");
         h.succeed();
     }
 
@@ -244,6 +244,58 @@ public final class LabGameTests {
         h.succeed();
     }
 
+    @GameTest(template = TEMPLATE)
+    public static void industrialSpecializationsNeedAStandardTrialAndBurnAllThreeKits(GameTestHelper h) {
+        Bench b = bench(h, 2);
+        for (var s : java.util.List.of(CASTING, POLYMER, WIRE, RECOVERY)) {
+            b.start(s);
+            b.kit(s, STANDARD);
+            long energy = b.power.buffer().stored();
+            b.confirm(b.request(VERIFY, solved(s, ECO), ECO), "locked");
+            b.confirm(b.request(VERIFY, solved(s, FAST), FAST), "locked");
+            check(h, !b.in.isEmpty() && b.power.buffer().stored() == energy, "未解锁时不能扣费");
+            b.confirm(b.preview(b.request(VERIFY, solved(s, STANDARD), STANDARD)), "passed");
+            b.out.removeItem(0, 1);
+            b.kit(s, STANDARD);
+            b.confirm(b.request(VERIFY, s.original(), ECO), "short");
+            check(h, !b.in.isEmpty(), "省料专精需要三整套试验料");
+            b.kit(s, ECO);
+            b.confirm(b.preview(b.request(VERIFY, s.original(), ECO)), "failed");
+            check(h, b.in.isEmpty() && b.out.isEmpty() && b.lab.project(s).passed() == STANDARD.bit()
+                    && energy - b.power.buffer().stored() == 400_000, "失败销毁全部试件并保留标准验证 " + s);
+        }
+        h.succeed();
+    }
+
+    @GameTest(template = TEMPLATE)
+    public static void fiveSubjectSaveKeepsPriorResearchAndAddsBlankIndustrialNotebooks(GameTestHelper h) {
+        Bench b = bench(h, 2);
+        var regs = h.getLevel().registryAccess();
+        b.start(NETWORK);
+        b.kit(NETWORK, STANDARD);
+        var draft = solved(NETWORK, STANDARD);
+        b.confirm(b.preview(b.request(VERIFY, draft, STANDARD)), "passed");
+        b.out.removeItem(0, 1);
+        var oldSave = new CompoundTag();
+        b.lab.save(oldSave, regs);
+        for (Subject s : Subject.values()) if (s.industrial()) oldSave.getCompound("lab").remove(s.id);
+        b.start(CASTING);
+        b.lab.load(oldSave, regs);
+        check(h, b.lab.project(NETWORK).draft().equals(draft) && b.lab.project(NETWORK).available(FAST),
+                "升级后网络资料和草案必须保留");
+        for (Subject s : Subject.values()) if (s.industrial()) {
+            var p = b.lab.project(s);
+            check(h, !p.started() && p.passed() == 0 && p.draft().equals(s.original()), "新课题空白 " + s);
+        }
+        var fake = old(1, true);
+        fake.getCompound("progress").putString("recipe", "mi:reverse_engineering/" + CASTING.id);
+        b.lab.load(fake, regs);
+        b.lab.tick(b.be.context(), 100);
+        check(h, !b.lab.project(CASTING).started() && b.out.isEmpty() && b.menu.view().getBoolean("review"),
+                "旧批次不能凭空解锁新工艺");
+        h.succeed();
+    }
+
     private static CompoundTag old(int batches, boolean finished) {
         CompoundTag tag = new CompoundTag(), progress = new CompoundTag();
         progress.putString("recipe", "mi:reverse_engineering/" + IGBT.id);
@@ -348,6 +400,34 @@ public final class LabGameTests {
                     "真实 PLC 应能读到上次响应 " + plc.variables() + "/" + plc.fault());
             check(h, energy == b.power.buffer().stored() && !b.in.isEmpty() && b.out.isEmpty() && b.lab.project(CELL).passed() == 0,
                     "网络命令无权扣料或通过验证");
+        });
+    }
+
+    @GameTest(template = TEMPLATE, timeoutTicks = 160)
+    public static void plcReadsAllTwelveIndustrialTrialsWithoutChargingMaterials(GameTestHelper h) {
+        Bench b = bench(h, 2);
+        b.be.setLabel("bench");
+        for (var s : java.util.List.of(CASTING, POLYMER, WIRE, RECOVERY)) b.start(s);
+        b.kit(RECOVERY, FAST);
+        long energy = b.power.buffer().stored();
+        check(h, !b.lab.writeControl("LAB_TEST", 28) && !b.lab.writeControl("LAB_TEST", 16.5), "非法工况编号");
+        var plc = PlcGameTests.plc(h, CTRL.offset(0, 0, -1), """
+                SCAN 2
+                VAR n : INT; END_VAR
+                n := bench.LAB_RUN;
+                IF n < 12 THEN
+                  bench.LAB_TEST := n + 16;
+                END_IF;
+                """);
+        h.succeedWhen(() -> {
+            var failure = Experiment.run(RECOVERY.original(), FAST).failure();
+            check(h, plc.variables().getOrDefault("n", 0d) == 12 && plc.fault() == null
+                    && PlcBlock.PlcBlockEntity.dataPoint(b.be, "lab_test") == 27
+                    && PlcBlock.PlcBlockEntity.dataPoint(b.be, "lab_metric") == failure.metric().ordinal() + 1
+                    && PlcBlock.PlcBlockEntity.dataPoint(b.be, "lab_value") == failure.observed(),
+                    "LAB_TEST 16–27 " + plc.variables() + " " + plc.fault());
+            check(h, energy == b.power.buffer().stored() && b.in.getItem(0).getCount() == 12
+                    && b.out.isEmpty() && b.lab.project(RECOVERY).passed() == 0, "PLC 模拟不能扣料或授予资料");
         });
     }
 

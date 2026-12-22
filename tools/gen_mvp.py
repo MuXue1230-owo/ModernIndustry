@@ -360,7 +360,7 @@ structure("assembly_station", {
     "parameters": {"power": 4000}})
 
 
-def assembly(name, base, steps, result, keep=(), ticks=80, watts=4000):
+def assembly(name, base, steps, result, keep=(), ticks=80, watts=4000, priority=0):
     """装配配方：基件 + 有序工序。steps: (零件或 None, 工序)；零件缺省工序为紧固。
     item_inputs = 基件 + 各道零件（手工装配台只做全是紧固的配方，每道 20 s）；装配线每道 4 s。
     keep：不消耗的输入（技术资料），放在线头工位里，配方做完留在原位；有它的配方手工装配台不做。"""
@@ -373,7 +373,7 @@ def assembly(name, base, steps, result, keep=(), ticks=80, watts=4000):
             o["part"] = {"ingredient": item(p[0]), "count": p[1]}
         ops.append(o)
     recipe("assembly", name, [base] + parts + [(k[0], k[1], False) for k in keep], [], [result], duration=ticks, energy=("electric", watts),
-           extra={"operations": ops})
+           extra={"operations": ops}, priority=priority)
 
 
 assembly("motor_assembly", ("mi:motor_housing", 1),
@@ -1292,6 +1292,80 @@ def research_line(base, route, spec):
 for _topic, _spec in RESEARCH.items():
     for _route in (("", "_eco") if _spec[1] == "automation" else ("", "_eco", "_fast")):
         research_line(_topic, _route, _spec)
+
+
+# 工业扩产在原有产线之外增加新工艺。低优先级保证按编号选配方的旧机器和 PLC 不会换方。
+INDUSTRIAL = {
+    "blade_casting": ("metallurgy", "superalloy_turbine_blade", "superalloy_turbine_blade",
+                      {"superalloy_ingot": 2, "ceramic_shell": 2, "alumina": 1}),
+    "rubber_reactor": ("chemistry", "synthetic_rubber", "synthetic_rubber",
+                       {"synthetic_rubber": 2, "polymerization_catalyst": 1, "stainless_steel_plate": 1}),
+    "wire_stabilization": ("power", "superconducting_wire", "superconducting_wire",
+                           {"superconducting_wire": 2, "copper_wire": 2, "titanium_sponge": 1}),
+    "dust_recovery": ("recycling", "eaf_dust", "zinc_dust",
+                      {"eaf_dust": 4, "limestone": 1, "zinc_dust": 1}),
+}
+CABLE = ("wire_stabilization_fast", "rubber_reactor_eco")
+COATING = ("blade_casting_eco", "dust_recovery_fast")
+HEATING = {"capabilities": {"mi:operation/heating": 1}}
+
+
+def industrial_line(base, route, spec):
+    field, sample, product, kit = spec
+    topic = base + route
+    out, ing = dossier(topic)
+    unlocks = ["mi:" + product]
+    if topic in CABLE:
+        unlocks.append("mi:superconducting_cable")
+    if topic in COATING:
+        unlocks.append("mi:galvanized_steel_plate")
+    data = {"field": field, "icon": "mi:" + product, "unlocks": unlocks,
+            "sample": "mi:" + sample, "trial": {"mi:" + k: v for k, v in kit.items()}}
+    if route:
+        data["requires"] = "mi:" + base
+    write(f"mi/research/{topic}.json", data)
+    assembly("dossier_copy_" + topic, ("minecraft:paper", 8),
+             [("minecraft:ink_sac", 1), (("mi:advanced_control_board", 1), "soldering"), (None, "testing")],
+             (out, 1), keep=[(ing, 1)], priority=-10)
+
+    def batch(machine, inputs, fluids, products, ticks, watts, conditions=None):
+        recipe(machine, topic, inputs + [(ing, 1, False)], fluids, products, duration=ticks,
+               energy=("electric", watts), conditions=conditions, priority=-10)
+
+    eco = route == "_eco"
+    # 每组三个档位依次为标准、省料、提速。原版量产用量不变，省料节约辅料，提速需要更高峰值功率。
+    i = ("", "_eco", "_fast").index(route)
+    if base == "blade_casting":
+        batch("precision_casting", [("mi:ceramic_shell", 1 if eco else 2)],
+              [("mi:molten_superalloy", 576, 1350)], [("mi:superalloy_turbine_blade", 4)],
+              (720, 800, 560)[i], (22000, 20000, 30000)[i])
+    elif base == "rubber_reactor":
+        batch("chemical_reactor", [("mi:polymerization_catalyst", 1)],
+              [("mi:butadiene", 900 if eco else 1000, {"fluid_tag": "c:butadiene"})],
+              [("mi:synthetic_rubber", 12), ("mi:polymerization_catalyst", 1, 0.8, True)],
+              (720, 800, 560)[i], (14000, 12000, 18000)[i], {"capabilities": {"mi:stirring": 1, "mi:cooling": 1}})
+    elif base == "wire_stabilization":
+        batch("electric_arc_furnace", [("mi:titanium_sponge", 8 if eco else 4),
+              ({"tag": "c:ingots/tin"}, 4 if eco else 2), ({"tag": "c:ingots/copper"}, 3 if eco else 2)], [],
+              [("mi:superconducting_wire", 16 if eco else 8)], (1080, 2400, 840)[i], (650000, 600000, 900000)[i])
+    elif base == "dust_recovery":
+        batch("chemical_reactor", [("mi:eaf_dust", 8)], [("mi:sulfuric_acid", (450, 350, 500)[i])],
+              [("mi:zinc_dust", 4), ("mi:slag", 2, 1, True)], (360, 400, 280)[i], (7000, 6000, 9000)[i], HEATING)
+    else:
+        raise ValueError(base)
+
+
+for _topic, _spec in INDUSTRIAL.items():
+    for _route in ("", "_eco", "_fast"):
+        industrial_line(_topic, _route, _spec)
+
+# 两份专精资料都留在机内，普通电缆与镀锌配方继续可用。
+assembly("stabilized_cable", ("mi:superconducting_wire", 5),
+         [("mi:insulation", 8), ("mi:synthetic_rubber", 2), (None, "testing")],
+         ("mi:superconducting_cable", 8), keep=[(dossier(t)[1], 1) for t in CABLE], priority=-10)
+recipe("chemical_reactor", "powder_coating",
+       [({"tag": "c:plates/steel"}, 8), ("mi:zinc_dust", 1)] + [(dossier(t)[1], 1, False) for t in COATING],
+       [], [("mi:galvanized_steel_plate", 8)], duration=320, energy=("electric", 10000), conditions=HEATING, priority=-10)
 
 
 # 手写的结构定义（MVP 早期）：只补交直流参数

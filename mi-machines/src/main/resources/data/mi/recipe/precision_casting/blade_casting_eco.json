@@ -1,0 +1,45 @@
+{
+  "type": "mi:process",
+  "process": "mi:precision_casting",
+  "priority": -10,
+  "item_inputs": [
+    {
+      "ingredient": {
+        "item": "mi:ceramic_shell"
+      },
+      "count": 1
+    },
+    {
+      "ingredient": {
+        "type": "neoforge:components",
+        "items": "mi:technical_dossier",
+        "components": {
+          "mi:research_topic": "mi:blade_casting_eco"
+        }
+      },
+      "count": 1,
+      "consumed": false
+    }
+  ],
+  "fluid_inputs": [
+    {
+      "fluid": "mi:molten_superalloy",
+      "amount": 576,
+      "min_temperature": 1350
+    }
+  ],
+  "item_outputs": [
+    {
+      "result": {
+        "id": "mi:superalloy_turbine_blade",
+        "count": 4
+      },
+      "byproduct": false
+    }
+  ],
+  "duration": 800,
+  "energy": {
+    "medium": "mi:electric",
+    "power": 20000
+  }
+}

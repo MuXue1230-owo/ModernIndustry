@@ -183,9 +183,19 @@ public final class ResearchScreen extends Screen {
         c.button(left + slot * 5, top, slot - 1, 15, tr("paste"), tr("paste.tip"), BUTTON, ready ? this::paste : null);
         c.button(left + slot * 6, top, slot, 15, tr("back"), tr("back.tip"), BUTTON, this::goBack);
 
-        int step = (w - 12) / Subject.values().length;
-        for (Subject s : Subject.values()) {
-            int at = x + 6 + step * s.ordinal(), ty = y + 23;
+        // Keep room for the item, the caption and the progress lamp at minimum GUI size.
+        boolean industry = d.subject.industrial();
+        Subject[] subjects = Subject.values();
+        int split = Subject.CASTING.ordinal();
+        int first = industry ? split : 0, end = industry ? subjects.length : split;
+        int page = Math.clamp(w / 7, 44, 70);
+        int step = (w - 12 - page) / (end - first);
+        String next = industry ? "page.core" : "page.industry";
+        c.button(x + w - page - 6, y + 23, page, 21, tr(next), tr(next + ".tip"), 0xFF365569,
+                () -> select(industry ? Subject.CELL : Subject.CASTING));
+        for (int i = first; i < end; i++) {
+            Subject s = subjects[i];
+            int at = x + 6 + step * (i - first), ty = y + 23;
             String label = tr("subject." + id(s));
             boolean selected = s == d.subject;
             int color = c.over(at, ty, step - 1, 21) ? 0xFF616E96 : selected ? ACTIVE : BUTTON;
@@ -213,6 +223,7 @@ public final class ResearchScreen extends Screen {
             var name = Component.translatable("research.mi." + d.subject.id + m.suffix).getString();
             int tx = left + size * i;
             String note = name + "\n" + Component.translatable("research.mi." + d.subject.id + m.suffix + ".desc").getString();
+            if (d.subject.industrial() && m != Mode.STANDARD) note += "\n" + tr("industrial.branch", m.sets);
             c.button(tx, top, size - 1, 15, mode(m), note, d.mode == m ? ACTIVE : BUTTON, () -> d.select(m));
             if (cleared(m)) c.box(tx + 2, top + 2, 3, 3, GREEN);
         }

@@ -9,7 +9,8 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class ExperimentTest {
     @Test void allFiniteControlsAndAcceptanceEnvelopesMatchTheBench() {
-        int[][] expected = {{44828, 122, 5804}, {14, 2, 4}, {113, 25, 4}, {48, 5, 5, 3}, {3, 6}};
+        int[][] expected = {{44828, 122, 5804}, {14, 2, 4}, {113, 25, 4}, {48, 5, 5, 3}, {3, 6},
+                {307, 47, 100}, {885, 118, 206}, {980, 149, 172}, {79, 25, 38}};
         for (var subject : Prototype.Subject.values()) {
             var modes = subject.modes();
             int[] pass = new int[modes.size()];
@@ -21,10 +22,62 @@ class ExperimentTest {
                         assertEquals(design, design.cycle(n, subject.options(n)));
                     }
                 }
-                for (int m = 0; m < modes.size(); m++) if (run(design, modes.get(m)).pass()) pass[m]++;
+                boolean eco = false;
+                for (int m = 0; m < modes.size(); m++) {
+                    if (!run(design, modes.get(m)).pass()) continue;
+                    if (subject.industrial() && modes.get(m) == FAST) assertFalse(eco, design::share);
+                    if (modes.get(m) == ECO) eco = true;
+                    pass[m]++;
+                }
             }
             assertArrayEquals(expected[subject.ordinal()], pass, subject.name());
         }
+    }
+
+    @Test void industrialTracesExplainFailuresAtTheProbeAndKeepTimeAligned() {
+        for (var s : java.util.List.of(CASTING, POLYMER, WIRE, RECOVERY)) {
+            for (var mode : s.modes()) {
+                var sample = run(s.original(), mode);
+                assertFalse(sample.pass());
+                var failure = sample.failure();
+                assertEquals(failure.observed(), sample.sample(failure.step(), failure.probe()));
+                assertFalse(failure.metric().passes(failure.observed(), failure.bound()));
+                for (var r : sample.readings()) {
+                    if (r.metric().minimum || r.metric() == Metric.RESIDUE) {
+                        assertEquals(sample.length() - 1, r.step());
+                    } else {
+                        for (int t = 0; t < r.step(); t++)
+                            assertTrue(r.metric().passes(sample.sample(t, r.probe()), r.bound()));
+                    }
+                }
+            }
+        }
+        var poorMix = run(POLYMER.original(), STANDARD);
+        assertEquals(Metric.HOTSPOT, poorMix.failure().metric());
+        assertTrue(poorMix.failure().observed() < poorMix.failure().value());
+        var mixed = run(POLYMER.dials(4, 6, 5, 2, 6, 4), ECO);
+        assertTrue(mixed.pass());
+        assertTrue(mixed.sample(9, 2) > 0);
+        assertEquals(0, mixed.sample(11, 2));
+    }
+
+    @Test void productionExamplesConserveMeltMonomerAndDivertedCurrent() {
+        var mould = run(CASTING.dials(3, 3, 5, 10, 2, 1), STANDARD);
+        var reactor = run(POLYMER.dials(4, 6, 5, 3, 10, 0), STANDARD);
+        var wire = run(WIRE.dials(3, 3, 5, 2, 4, 2), STANDARD);
+        var bed = run(RECOVERY.dials(7, 2, 5, 0, 1, 0), STANDARD);
+        for (var e : java.util.List.of(mould, reactor, wire, bed)) assertTrue(e.pass(), e.design()::share);
+        for (int i = 0; i < mould.length(); i++)
+            assertEquals(10 * (i + 1), mould.a(i) + mould.b(i) + mould.sample(i, 1));
+        int fed = 0, delivered = 0;
+        for (int i = 0; i < reactor.length(); i++) {
+            fed += reactor.a(i);
+            assertEquals(fed, reactor.sample(i, 0) + reactor.sample(i, 2));
+            delivered += wire.b(i);
+            assertEquals(delivered, wire.sample(i, 0));
+            assertEquals(i == 3 || i == 4 ? 3 : 0, wire.a(i) - wire.b(i));
+        }
+        assertThrows(IllegalArgumentException.class, () -> CASTING.dials(3, 3, 5, 9, 2, 1));
     }
 
     @Test void pulseVoltageRecordsTheFirstFailureAndTheLaterPeakSeparately() {

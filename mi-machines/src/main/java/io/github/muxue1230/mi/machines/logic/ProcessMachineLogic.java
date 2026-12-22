@@ -14,6 +14,7 @@ import io.github.muxue1230.mi.api.unit.Temperature;
 import io.github.muxue1230.mi.api.unit.Units;
 import io.github.muxue1230.mi.core.machine.WearState;
 import io.github.muxue1230.mi.api.fluid.TemperedFluid;
+import io.github.muxue1230.mi.machines.MiItems;
 import io.github.muxue1230.mi.process.MiProcess;
 import io.github.muxue1230.mi.process.ProcessEvaluator;
 import io.github.muxue1230.mi.process.ProcessProgress;
@@ -538,9 +539,25 @@ public final class ProcessMachineLogic implements StructureLogic, io.github.muxu
         for (RecipeHolder<ProcessRecipe> h : rm.getAllRecipesFor(MiProcess.TYPE.get())) {
             if (h.value().process().equals(process)) out.add(h);
         }
-        out.sort(Comparator.comparingInt((RecipeHolder<ProcessRecipe> h) -> -h.value().priority()).thenComparing(h -> h.id().toString()));
+        // Pinned indices use the same priority/id order as the selector and PLC. In auto
+        // mode only, try supplied dossiers before an ordinary recipe can eat their inputs.
+        Comparator<RecipeHolder<ProcessRecipe>> order = Comparator
+                .comparingInt((RecipeHolder<ProcessRecipe> h) -> h.value().priority()).reversed()
+                .thenComparing(h -> h.id().toString());
+        if (pinnedRecipe == 0) order = Comparator.comparing(ProcessMachineLogic::usesDossier).reversed().thenComparing(order);
+        out.sort(order);
         if (pinnedRecipe > 0) return pinnedRecipe <= out.size() ? List.of(out.get(pinnedRecipe - 1)) : List.of();
         return out;
+    }
+
+    private static boolean usesDossier(RecipeHolder<ProcessRecipe> recipe) {
+        for (var input : recipe.value().itemInputs()) {
+            if (input.consumed()) continue;
+            for (var stack : input.ingredient().getItems()) {
+                if (stack.is(MiItems.TECHNICAL_DOSSIER.get())) return true;
+            }
+        }
+        return false;
     }
 
     /** 控制器指定的配方序号（0 = 自动）。 */
