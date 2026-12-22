@@ -465,7 +465,7 @@ public final class Processor {
             if (!currentBlocks()) prepareBlocks();
             while (runnable()) {
                 long left = budget - (ticks - start);
-                if (!currentBlocks() || !eligible() || !runBlock(left)) perform(left, false);
+                if (!currentBlocks() || !eligible() || !runBlock(left, Integer.MAX_VALUE)) perform(left, false);
             }
         } else {
             while (runnable()) perform(budget - (ticks - start), false);
@@ -499,10 +499,11 @@ public final class Processor {
     /** Host telemetry for accepted scans. Never part of saved guest state or its timing. */
     public long compiledInstructions() { return compiledInstructions; }
 
-    private boolean runBlock(long available) {
+    private boolean runBlock(long available, int fence) {
         if (status != Status.RUNNING || pending() >= 0) return false;
         var block = blocks.at(pc);
-        if (block == null || block.last.elapsed() > available || block.last.next() - 1 > bus.addressLimit()) return false;
+        if (block == null || block.last.next() > fence || block.last.elapsed() > available
+                || block.last.next() - 1 > bus.addressLimit()) return false;
         int count = block.execute(this);
         if (count == 0) return false;
         var exit = block.layout.symbols().get(count - 1);
@@ -540,6 +541,14 @@ public final class Processor {
     /** Execute a task instruction without retaining a debugger record unless a trace is attached. */
     public void runInstruction(long available) {
         executeOne(available, false);
+    }
+
+    /** Execute one instruction or a hot straight-line prefix within the admitted task segment.
+     * The scheduler must inspect every resume point, including an explicit YIELD between ALU ops. */
+    public void runTaskStep(long available, int fence) {
+        if (available < 0 || !runnable()) throw new IllegalStateException("CPU cannot step");
+        if (!accelerate || !currentBlocks() || !eligible() || !runBlock(available, fence))
+            perform(available, false);
     }
 
     private Step executeOne(long available, boolean stepping) {

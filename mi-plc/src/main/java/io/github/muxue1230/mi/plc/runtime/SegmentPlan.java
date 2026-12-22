@@ -27,10 +27,24 @@ import static io.github.muxue1230.mi.plc.runtime.ProgramLayout.invalid;
 public final class SegmentPlan {
     public record Segment(int pc, long maximum, boolean yield, Span source) {}
 
-    private final Map<Integer, Segment> segments;
-    private SegmentPlan(Map<Integer, Segment> segments) { this.segments = Map.copyOf(segments); }
-    public Segment at(int pc) { return segments.get(pc); }
-    public Collection<Segment> all() { return segments.values(); }
+    private final int[] entries;
+    private final List<Segment> segments;
+
+    private SegmentPlan(Map<Integer, Segment> plan) {
+        segments = plan.values().stream().sorted(Comparator.comparingInt(Segment::pc)).toList();
+        entries = segments.stream().mapToInt(Segment::pc).toArray();
+    }
+
+    // One unboxed lookup gives both the current admission rule and the next
+    // address a fall-through block must not cross, even for a zero-cost YIELD.
+    int locate(int pc) { return Arrays.binarySearch(entries, pc); }
+    Segment segment(int index) { return index < 0 ? null : segments.get(index); }
+    int fence(int index) {
+        int next = index < 0 ? ~index : index + 1;
+        return next < entries.length ? entries[next] : Integer.MAX_VALUE;
+    }
+    public Segment at(int pc) { return segment(locate(pc)); }
+    public Collection<Segment> all() { return segments; }
 
     public static SegmentPlan compile(Firmware fw, ProgramLayout layout, CpuProfile profile, int maxCommandCost) {
         if (layout.tasks().isEmpty()) return new SegmentPlan(Map.of());

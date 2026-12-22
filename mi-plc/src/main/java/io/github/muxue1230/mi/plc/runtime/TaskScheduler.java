@@ -183,14 +183,15 @@ final class TaskScheduler {
     static boolean execute(Processor cpu, SegmentPlan plan, long deadline, boolean yielded) {
         long segmentEnd = deadline;
         while (cpu.runnable()) {
-            var segment = cpu.inHandler() ? null : plan.at(cpu.pc());
+            int index = plan.locate(cpu.pc());
+            var segment = cpu.inHandler() ? null : plan.segment(index);
             if (segment != null) {
                 if (segment.yield() && !yielded) return true;
                 if (segment.maximum() > deadline - cpu.ticks()) return yielded;
                 yielded = false;
                 segmentEnd = cpu.ticks() + segment.maximum();
             }
-            cpu.runInstruction(deadline - cpu.ticks());
+            cpu.runTaskStep(deadline - cpu.ticks(), plan.fence(index));
             assert cpu.ticks() <= segmentEnd : "Unaccounted task cycles at PC " + cpu.pc();
         }
         return yielded;

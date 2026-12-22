@@ -1,16 +1,23 @@
 package io.github.muxue1230.mi.plc.cpu;
 
+import io.github.muxue1230.mi.plc.bios.Bios;
 import io.github.muxue1230.mi.plc.bus.Region;
+import io.github.muxue1230.mi.plc.codegen.PlcToolchain;
+import io.github.muxue1230.mi.plc.frontend.SourceLanguage;
+import io.github.muxue1230.mi.plc.image.Hardware;
 import io.github.muxue1230.mi.plc.isa.Fee;
 import io.github.muxue1230.mi.plc.peripheral.Peripherals;
 import io.github.muxue1230.mi.plc.peripheral.Timers;
 import io.github.muxue1230.mi.plc.profile.CpuModel;
 import io.github.muxue1230.mi.plc.profile.CpuProfile;
+import io.github.muxue1230.mi.plc.profile.CpuProfiles;
 import io.github.muxue1230.mi.plc.risc.RiscOp;
+import io.github.muxue1230.mi.plc.runtime.PlcMachine;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static io.github.muxue1230.mi.plc.cpu.ProcessorTest.*;
@@ -181,6 +188,74 @@ class BlockCompilerTest {
         assertEquals(ref.run(200), jit.run(200));
         assertEquals(CpuFault.Code.FAULT_SEGFAULT, ref.fault().code());
         JitDifferential.compare(ref, jit);
+    }
+
+    @Test
+    void taskStepStopsAtTheNextAdmissionPoint() throws ReflectiveOperationException {
+        String source = "MOVW R0, #3\nADD R1, R0, R0\nADD R2, R1, R0\nHLT";
+        var ref = load(R2, source);
+        var jit = load(R2, source);
+        var table = prime(jit);
+        var begin = jit.pc();
+        assertEquals(3, table.at(begin).layout.symbols().size());
+        ref.runInstruction(80);
+        jit.runTaskStep(80, begin + 4);
+        JitDifferential.compare(ref, jit);
+        assertEquals(begin + 4, jit.pc());
+        table.populate(jit.pc());
+        for (int i = 0; i < 2; i++) ref.runInstruction(80 - ref.ticks());
+        jit.runTaskStep(80 - jit.ticks(), begin + 12);
+        JitDifferential.compare(ref, jit);
+        assertEquals(2, jit.compiledInstructions());
+    }
+
+    private static PlcMachine task(CpuModel model, byte[] image, CpuProfiles profiles) {
+        var options = new Bios.Options(f -> true, f -> true, null, null, null);
+        var post = Bios.post(Hardware.minimum(model.hardware), image, null, new byte[Region.IO_OUT.size()], options);
+        assertTrue(post.ready(), () -> model + " " + post.failure());
+        return new PlcMachine(post.machine(), profiles, false);
+    }
+
+    @Test
+    void backgroundYieldsAndCheckpointImagesMatchTierZero() throws ReflectiveOperationException {
+        String source = """
+                VAR total : INT; END_VAR
+                TASK batch : BACKGROUND ON go TIMEOUT := 200
+                    FOR i := 1 TO 40 DO
+                        total := total + i;
+                        YIELD;
+                        YIELD;
+                        total := total - 1;
+                    END_FOR;
+                END_TASK
+                """;
+        var profiles = CpuProfiles.defaults();
+        for (var model : CpuModel.values()) {
+            var image = PlcToolchain.compile(model.hardware, SourceLanguage.ST, source).image();
+            var ref = task(model, image, profiles);
+            var jit = task(model, image, profiles);
+            var cpu = jit.bios().cpu();
+            ref.bios().cpu().acceleration(false);
+            cpu.schedule(profiles.profile(model.hardware), profiles.version());
+            var table = prime(cpu);
+            for (var segment : jit.segments().all()) table.populate(segment.pc());
+            var trigger = Map.of("go", 1d);
+            int scans = 0;
+            do {
+                long tick = ++scans * jit.layout().scanTicks();
+                var expected = ref.scan(tick, trigger, profiles);
+                assertNull(expected.fault(), expected::toString);
+                assertEquals(expected, jit.scan(tick, trigger, profiles));
+                var state = ref.save();
+                assertArrayEquals(state, jit.save());
+                if (scans % 7 == 0) jit.restore(state);
+                assertTrue(scans < 200);
+            } while (ref.activeTasks() != 0);
+            assertTrue(scans >= 81, model::toString);
+            assertEquals(780, jit.inspect("total"));
+            assertEquals(1, jit.inspect("batch.DONE"));
+            assertTrue(cpu.compiledInstructions() > 0, model::toString);
+        }
     }
 
     @Test
