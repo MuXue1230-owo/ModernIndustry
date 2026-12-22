@@ -160,33 +160,51 @@ public final class DisplayGameTests {
 
     @GameTest(template = TEMPLATE)
     public static void displayRespectsChipSupplyAndPower(GameTestHelper h) {
-        var level = h.getLevel();
-        var at = h.absolutePos(new BlockPos(2, 1, 2));
-        put(h, at, MiControl.FACTORY_CONTROLLER.get().defaultBlockState());
-        var host = (PlcBlockEntity) level.getBlockEntity(at);
-        PlcGameTests.equipStandard(host);
-        host.setItem(host.ramSlot1(), new ItemStack(MiItems.RAM_32.get()));
-        check(h, host.writeProgramToRom("n := n + 1;"), host.buildError());
-        host.setRunning(true);
-        var screen = panel(h, at, Direction.SOUTH);
-        h.runAfterDelay(12, () -> {
-            check(h, !screen.frame().connected() && host.videoBytes() == 0 && host.scans() > 0 && host.fault() == null,
-                    "Insufficient video memory must not halt a running PLC");
-            host.setItem(host.ramSlot2(), new ItemStack(MiItems.RAM_1.get()));
-        });
-        h.runAfterDelay(20, () -> {
-            check(h, screen.frame().connected() && host.videoBytes() == BiosDisplay.BYTES, "48 KiB BIOS console");
-            host.removeItem(host.mainRomSlot(), 1);
-        });
-        h.runAfterDelay(28, () -> {
-            check(h, host.runtime() == null && screen.frame().connected(), "The board must boot its console without user ROM");
-            var state = host.saveWithFullMetadata(level.registryAccess());
-            state.putLong("energy", 0);
-            host.loadWithComponents(state, level.registryAccess());
-        });
-        h.runAfterDelay(36, () -> {
-            check(h, host.videoBytes() == 0 && !screen.frame().connected(), "No phantom raster after power loss");
-            h.succeed();
-        });
+        // The PLC renders the BIOS and the panel samples its frame on separate four-tick clocks.
+        // Cover all chip-change phases. A state change on the sample tick can miss that sample.
+        final int period = 4;
+        final int settle = period * 2 + 1;
+        int[] completed = {0};
+        for (int phase = 0; phase < period; phase++) {
+            var level = h.getLevel();
+            var at = h.absolutePos(new BlockPos(2 + phase % 2 * 3, 1, 2 + phase / 2 * 3));
+            put(h, at, MiControl.FACTORY_CONTROLLER.get().defaultBlockState());
+            var host = (PlcBlockEntity) level.getBlockEntity(at);
+            PlcGameTests.equipStandard(host);
+            host.setItem(host.ramSlot1(), new ItemStack(MiItems.RAM_32.get()));
+            check(h, host.writeProgramToRom("n := n + 1;"), host.buildError());
+            host.setRunning(true);
+            var screen = panel(h, at, Direction.SOUTH);
+            int swap = 12 + phase;
+            h.runAfterDelay(swap, () -> {
+                check(h, !screen.frame().connected() && host.videoBytes() == 0 && host.scans() > 0 && host.fault() == null,
+                        "Insufficient video memory must not halt a running PLC " + displayStatus(host, screen));
+                host.setItem(host.ramSlot2(), new ItemStack(MiItems.RAM_1.get()));
+                check(h, host.ramCapacity() == 48 * 1024 && !host.running(), "Chip swap " + displayStatus(host, screen));
+            });
+            h.runAfterDelay(swap + settle, () -> {
+                check(h, screen.frame().connected() && host.videoBytes() == BiosDisplay.BYTES,
+                        "48 KiB BIOS console " + displayStatus(host, screen));
+                host.removeItem(host.mainRomSlot(), 1);
+            });
+            h.runAfterDelay(swap + 2 * settle, () -> {
+                check(h, host.runtime() == null && screen.frame().connected() && host.videoBytes() == BiosDisplay.BYTES,
+                        "Console without user ROM " + displayStatus(host, screen));
+                var state = host.saveWithFullMetadata(level.registryAccess());
+                state.putLong("energy", 0);
+                host.loadWithComponents(state, level.registryAccess());
+            });
+            h.runAfterDelay(swap + 3 * settle, () -> {
+                check(h, host.videoBytes() == 0 && !screen.frame().connected(),
+                        "No phantom raster after power loss " + displayStatus(host, screen));
+                if (++completed[0] == period) h.succeed();
+            });
+        }
+    }
+
+    private static String displayStatus(PlcBlockEntity host, Panel screen) {
+        return host.getBlockPos() + " ram=" + host.ramCapacity() + " video=" + host.videoBytes()
+                + " connected=" + screen.frame().connected() + " scans=" + host.scans() + " fault=" + host.fault()
+                + " boot=" + host.bootFault() + " watts=" + host.currentWatts();
     }
 }
