@@ -71,6 +71,7 @@ final class FactorySamples {
     private long total(int column) { return Arrays.stream(rows[column], 0, count).sum(); }
     long faults() { return total(10); }
     long jobs() { return total(6); }
+    long cycles() { return total(11); }
     double mspt() { return total(0) / (1e6 * count); }
 
     private String stats(int column, double scale) {
@@ -86,7 +87,7 @@ final class FactorySamples {
         if (count == 0) return phase + " samples=0";
         var result = new StringBuilder(phase + " samples=" + count + " jobs=" + jobs() + " worker_jobs=" + total(7)
                 + " queue_peak=" + Arrays.stream(rows[8], 0, count).max().orElse(0)
-                + " timeouts=" + total(9) + " faults=" + faults() + " cycles=" + total(11)
+                + " timeouts=" + total(9) + " faults=" + faults() + " cycles=" + cycles()
                 + " not_started=" + total(15) + " running=" + total(16));
         for (int i = 0; i <= 5; i++) result.append('\n').append(stats(i, i == 5 ? 1 : 1e6));
         result.append('\n').append(stats(13, 1e6)).append('\n').append(stats(14, 1e6));

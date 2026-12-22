@@ -297,6 +297,7 @@ public final class PlcLoadGameTests {
         }
 
         private void verify() {
+            int before = failures.size();
             if (room != null) checks.add(room.check());
             int sum = terms * (terms + 1) / 2;
             for (var sample : List.of(warmup, measured)) {
@@ -321,6 +322,14 @@ public final class PlcLoadGameTests {
                         || ((!ROOM || terms != 1) && memory.getOrDefault("sum", -1d) != sum)
                         || memory.getOrDefault("frames", -1d) != expected)
                     failures.add(line);
+            }
+            // Include idle ticks in the simulated rate and exclude failed scans.
+            if (failures.size() == before && measured.jobs() > 0) {
+                long cycles = measured.cycles();
+                checks.add(String.format(Locale.ROOT,
+                        "load_boards=%d cycles_per_scan=%.3f simulated_mhz_per_board_at_20tps=%.8f",
+                        boards.size(), (double) cycles / measured.jobs(),
+                        cycles * 20.0 / measured.count() / boards.size() / 1_000_000));
             }
         }
 
