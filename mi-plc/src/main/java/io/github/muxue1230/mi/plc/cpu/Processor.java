@@ -65,7 +65,8 @@ public final class Processor {
     final int sp;
     private record Decoded(int pc, RiscWord word) {}
     private final Decoded[] riscWords;
-    private final RiscWord[] firmwareWords;
+    private final Decoded[] firmwareWords;
+    private long firmwareRevision;
     // Only registers selected by the current POP are consumed, after every value has validated.
     final int[] popScratch;
     private final int riscFetch;
@@ -114,7 +115,7 @@ public final class Processor {
         sp = risc ? 13 : 4;
         riscFetch = risc ? 4 / boot.target().busBytes() : 0;
         riscWords = risc ? new Decoded[256] : null;
-        firmwareWords = risc ? new RiscWord[128] : null;
+        firmwareWords = risc ? new Decoded[128] : null;
         popScratch = risc ? new int[16] : null;
         riscFees = risc ? new long[64] : null;
         cisc = risc ? null : new CiscExecution(this);
@@ -627,20 +628,21 @@ public final class Processor {
     }
 
     private RiscWord decodeRisc() {
-        // Firmware can change between calls. Always fetch it and reuse a validated
-        // decode only for the exact same bits, independently of immutable user TEXT.
+        // Firmware writes bump the executable revision. Keep the two tables
+        // separate so a mask call cannot evict its return site in user TEXT.
+        var cache = riscWords;
         if (pc < Region.USER_ROM.base) {
-            int bits = bus.fetchWord(pc);
-            int slot = (pc >>> 2) & (firmwareWords.length - 1);
-            var word = firmwareWords[slot];
-            if (word == null || word.word() != bits) firmwareWords[slot] = word = new RiscWord(bits);
-            return word;
+            cache = firmwareWords;
+            if (firmwareRevision != bus.codeRevision()) {
+                java.util.Arrays.fill(cache, null);
+                firmwareRevision = bus.codeRevision();
+            }
         }
-        int index = (pc >>> 2) & (riscWords.length - 1);
-        var hit = riscWords[index];
+        int index = (pc >>> 2) & (cache.length - 1);
+        var hit = cache[index];
         if (hit != null && hit.pc == pc) return hit.word;
         var word = new RiscWord(bus.fetchWord(pc));
-        if (MemoryLayout.inUserRom(pc, 4)) riscWords[index] = new Decoded(pc, word);
+        if (cache == firmwareWords || MemoryLayout.inUserRom(pc, 4)) cache[index] = new Decoded(pc, word);
         return word;
     }
 

@@ -153,6 +153,58 @@ class BlockCompilerTest {
     }
 
     @Test
+    void interpreterInvalidatesFirmwareSlotsAndChecksCollidingAddresses() {
+        var cpu = load(R2, "HLT");
+        cpu.acceleration(false);
+        int mask = Region.MASK_ROM.base;
+        int other = mask + 512;
+        int bios = Region.BIOS.base;
+        for (int n = 1; n <= 4; n++) {
+            var code = load(R2, "MOVW R1, #" + n + "\nHLT").boot().firmware().text(R2.isa()).bytes();
+            int address = n <= 2 ? mask : n == 3 ? other : bios;
+            cpu.bus().initialize(address, code);
+            cpu.startAt(address);
+            cpu.run(64);
+            assertEquals(Processor.Status.HALTED, cpu.status());
+            assertEquals(n, cpu.register(1));
+        }
+        for (int address : new int[]{mask, other, bios, mask, other}) {
+            cpu.startAt(address);
+            cpu.run(64);
+            assertEquals(address == mask ? 2 : address == other ? 3 : 4, cpu.register(1));
+        }
+    }
+
+    @Test
+    void compilerBackpressureOnlyDelaysTheLastImage() throws InterruptedException {
+        var tables = new ArrayList<BlockCache>();
+        Processor last = null;
+        for (int i = 0; i < 72; i++) {
+            last = load(R2, "MOVW R0, #" + (32768 + i) + "\nADD R1, R0, R0\nHLT");
+            last.acceleration(true);
+            tables.add(last.prepareBlocks());
+        }
+        // Hold the compiler on the first populate call. Queue saturation must
+        // leave the last image executable, and a later hit must be able to compile.
+        int entry = last.pc();
+        synchronized (tables.getFirst()) {
+            for (var table : tables) table.at(entry);
+            last.run(64);
+            assertEquals(Processor.Status.HALTED, last.status());
+            assertEquals(142, last.register(1));
+            assertEquals(0, last.compiledInstructions());
+        }
+        var table = tables.getLast();
+        long start = System.nanoTime();
+        while (table.at(entry) == null && System.nanoTime() - start < 10_000_000_000L) Thread.sleep(1);
+        assertNotNull(table.at(entry));
+        last.startAt(entry);
+        last.run(64);
+        assertEquals(142, last.register(1));
+        assertEquals(2, last.compiledInstructions());
+    }
+
+    @Test
     void ciscIncrementAndDecrementPreserveCarryAcrossARegisterPair() throws ReflectiveOperationException {
         for (var target : new io.github.muxue1230.mi.plc.Target[]{C2, C3}) {
             String source = """

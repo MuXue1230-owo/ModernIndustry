@@ -11,6 +11,7 @@ import java.util.LinkedHashMap;
 import java.util.WeakHashMap;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.Semaphore;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -24,8 +25,10 @@ final class BlockCache {
     private static final int MAX_IMAGES = 128, MAX_LIVE = 4096, SLOTS = 2048;
     private static final LinkedHashMap<Key, WeakReference<BlockCache>> IMAGES = new LinkedHashMap<>();
     private static final WeakHashMap<HotBlock, Boolean> LIVE = new WeakHashMap<>();
+    private static final int MAX_REQUESTS = 64;
+    private static final Semaphore REQUESTS = new Semaphore(MAX_REQUESTS);
     private static final ThreadPoolExecutor COMPILER = new ThreadPoolExecutor(0, 1, 30, TimeUnit.SECONDS,
-            new ArrayBlockingQueue<>(64), Thread.ofPlatform().daemon().name("mi-plc-compiler").factory());
+            new ArrayBlockingQueue<>(MAX_REQUESTS), Thread.ofPlatform().daemon().name("mi-plc-compiler").factory());
 
     private record Key(String text, String mask, int base, Target active, Target installed,
                        Processor.Schedule schedule, long version) {}
@@ -71,7 +74,14 @@ final class BlockCache {
     HotBlock at(int pc) {
         var slot = slots.get(index(pc));
         if (slot != null) return slot.pc == pc ? slot.block : null;
-        if (!full && !pending.get() && mapped(pc) && pending.compareAndSet(false, true)) {
+        // A burst of different images can saturate the compiler. Fall through to
+        // Tier 0 until a slot opens, keeping the image eligible on its next hit.
+        if (!full && !pending.get() && mapped(pc) && REQUESTS.availablePermits() > 0
+                && pending.compareAndSet(false, true)) {
+            if (!REQUESTS.tryAcquire()) {
+                pending.set(false);
+                return null;
+            }
             try {
                 COMPILER.execute(() -> {
                     try {
@@ -81,12 +91,13 @@ final class BlockCache {
                         System.getLogger(BlockCache.class.getName()).log(System.Logger.Level.WARNING,
                                 "PLC block compilation disabled for this image", failure);
                     } finally {
+                        REQUESTS.release();
                         pending.set(false);
                     }
                 });
             } catch (RejectedExecutionException busy) {
+                REQUESTS.release();
                 pending.set(false);
-                full = true;
             }
         }
         return null;
