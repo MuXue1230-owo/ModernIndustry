@@ -19,7 +19,7 @@ import java.util.concurrent.atomic.AtomicReferenceArray;
 /** Tier 1 is advisory. Neither the server nor the scan worker waits for the compiler.
  * Only the CPU owns a strong reference to its active image outside a short compile request. */
 final class BlockCache {
-    static final int WARM_SCANS = 8;
+    static final int WARM_SCANS = 8, WARM_CYCLES = 4096;
     static final int MAX_BLOCKS = 128;
     private static final int MAX_IMAGES = 128, MAX_LIVE = 4096, SLOTS = 2048;
     private static final LinkedHashMap<Key, WeakReference<BlockCache>> IMAGES = new LinkedHashMap<>();

@@ -480,19 +480,35 @@ public final class Processor {
                 && cancelled instanceof ScanCancellation && (schedule == STANDARD || schedule instanceof CpuProfile);
     }
 
-    private boolean currentBlocks() {
-        return blocks != null && compiledPrices == schedule && compiledVersion == profileVersion
+    private boolean currentBlocks() { return matches(schedule, profileVersion); }
+
+    private boolean matches(Schedule prices, long version) {
+        return blocks != null && compiledPrices == prices && compiledVersion == version
                 && compiledMode == bus.target() && compiledRevision == bus.codeRevision();
+    }
+
+    /** The two worker snapshots alternate. Warmth belongs to the executed program,
+     * so one long scan or eight short scans should warm both. Resolve the immutable
+     * cache key before dispatch, without changing the price table or running code. */
+    public void prepareScan(CpuProfile profile, long version) {
+        if (!accelerate || (ticks < BlockCache.WARM_CYCLES && scan < BlockCache.WARM_SCANS)
+                || matches(profile, version) || !eligible()) return;
+        activate(profile, version).at(boot.entry());
     }
 
     BlockCache prepareBlocks() {
         if (!eligible()) throw new IllegalStateException("Instruction observer or dynamic pricing");
-        compiledPrices = schedule;
-        compiledVersion = profileVersion;
+        return activate(schedule, profileVersion);
+    }
+
+    private BlockCache activate(Schedule prices, long version) {
+        var table = BlockCache.acquire(this, prices, version);
+        compiledPrices = prices;
+        compiledVersion = version;
         compiledMode = bus.target();
         compiledRevision = bus.codeRevision();
         warm = BlockCache.WARM_SCANS;
-        return blocks = BlockCache.acquire(this, schedule, profileVersion);
+        return blocks = table;
     }
 
     void acceleration(boolean enabled) { accelerate = enabled; }

@@ -108,6 +108,29 @@ final class BlockCode {
     void add() { code.write(0x60); }
     void sub() { code.write(0x64); }
     void multiply() { code.write(0x68); }
+
+    void asFloat() { floatMethod("intBitsToFloat", "(I)F"); }
+    void floatBits() { floatMethod("floatToRawIntBits", "(F)I"); }
+    private void floatMethod(String name, String descriptor) {
+        code.write(0xb8);
+        code.u2(entry(10, clazz("java/lang/Float"), entry(12, utf(name), utf(descriptor))));
+    }
+    void convertInt() { code.write(0x86); }
+    void floatAdd() { code.write(0x62); }
+    void floatSubtract() { code.write(0x66); }
+    void floatMultiply() { code.write(0x6a); }
+
+    // Spill to the scratch slot so the side exit has an empty JVM operand stack.
+    void guardFiniteBits() {
+        saveAddress();
+        address();
+        number(0x7f800000);
+        and();
+        number(0x7f800000);
+        xor();
+        guard();
+        address();
+    }
     void and() { code.write(0x7e); }
     void or() { code.write(0x80); }
     void xor() { code.write(0x82); }

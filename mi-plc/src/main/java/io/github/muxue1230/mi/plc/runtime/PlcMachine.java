@@ -110,7 +110,9 @@ public final class PlcMachine {
         dst.maxFee = maxFee;
         dst.priced = priced;
         dst.plan = plan;
-        dst.price(profiles.profile(cpu.boot().hardware().cpu()));
+        var profile = profiles.profile(cpu.boot().hardware().cpu());
+        dst.price(profile);
+        dst.cpu.prepareScan(profile, profiles.version());
         return dst;
     }
 

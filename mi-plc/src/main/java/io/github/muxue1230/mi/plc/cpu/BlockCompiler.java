@@ -92,7 +92,7 @@ final class BlockCompiler {
         out.call("jitWrite", "(III)V");
     }
 
-    private void readRisc(int register) {
+    private void readOperand(int register) {
         if (register == 15) out.number(pc + 4);
         else out.read(register);
     }
@@ -120,16 +120,20 @@ final class BlockCompiler {
                     default -> 1;
                 };
                 // A 13-bit signed displacement cannot wrap an invalid base into LOW_RAM.
-                readRisc(w.rn());
+                readOperand(w.rn());
                 out.number(w.immediate());
                 out.add();
                 ram(bytes);
                 if (op == RiscOp.STR || op == RiscOp.STRH || op == RiscOp.STRB) store(rd, bytes);
                 else { load(bytes); out.write(rd); }
             }
+            case FADD, FSUB, FMUL, I2F -> {
+                if (rd >= 13 || !floating(op.name(), w.rn(), w.rm())) return false;
+                out.write(rd);
+            }
             case MOV -> {
                 if (rd >= 13 || w.setFlags() && w.shiftCount() != 0) return false;
-                readRisc(w.rm());
+                readOperand(w.rm());
                 if (w.shiftCount() != 0) {
                     out.number(w.shiftCount());
                     switch (w.shift()) {
@@ -148,8 +152,8 @@ final class BlockCompiler {
             case ADD, SUB, ADC, SBC, CMP, CMN, AND, EOR, ORR, MUL -> {
                 boolean compare = op == RiscOp.CMP || op == RiscOp.CMN;
                 if (!compare && rd >= 13 || w.shiftCount() != 0) return false;
-                readRisc(w.rn());
-                readRisc(w.rm());
+                readOperand(w.rn());
+                readOperand(w.rm());
                 if (w.setFlags()) {
                     switch (op) {
                         case ADD, ADC, CMN -> add(op == RiscOp.ADC);
@@ -174,6 +178,33 @@ final class BlockCompiler {
             default -> { return false; }
         }
         retire(op, 4, w.word(), bytes);
+        return true;
+    }
+
+    // For +, - and * a non-finite input necessarily produces a non-finite
+    // result. Reject that result (including finite overflow) before retirement,
+    // so Tier 0 raises the original fault at its exact PC. Division and conversions
+    // that can trap require different guards and stay in the interpreter.
+    private boolean floating(String op, int left, int right) {
+        if (!target.fpu() || bits != 32) return false;
+        if (op.equals("I2F")) {
+            readOperand(right);
+            out.convertInt();
+            out.floatBits();
+            return true;
+        }
+        readOperand(left);
+        out.asFloat();
+        readOperand(right);
+        out.asFloat();
+        switch (op) {
+            case "FADD" -> out.floatAdd();
+            case "FSUB" -> out.floatSubtract();
+            case "FMUL" -> out.floatMultiply();
+            default -> { return false; }
+        }
+        out.floatBits();
+        out.guardFiniteBits();
         return true;
     }
 
@@ -220,7 +251,10 @@ final class BlockCompiler {
             } else out.number(i.displacement());
             ram(bytes);
         }
-        if (code == 0x89 && i.memory()) {
+        if (form == CiscForm.FLOAT) {
+            if (i.memory() || i.reg() == 4 || !floating(op.mnemonic(), i.reg(), i.rm())) return false;
+            out.write(i.reg());
+        } else if (code == 0x89 && i.memory()) {
             store(i.reg(), bytes);
         } else if (code == 0x89 || code == 0x8b || code == 0x8d) {
             int dest = code == 0x8b ? i.reg() : i.rm();

@@ -191,6 +191,64 @@ class BlockCompilerTest {
     }
 
     @Test
+    void finiteFloatResultsRetireButFaultsResumeAtTheExactInstruction() throws ReflectiveOperationException {
+        for (var target : new io.github.muxue1230.mi.plc.Target[]{R3, C3}) {
+            var source = target == R3
+                    ? "I2F R3, R2\nNOP\nFADD R0, R0, R1\nFSUB R0, R0, R3\nFMUL R0, R0, R3\nHLT"
+                    : "I2F EBX, EDX\nMOV EAX, EAX\nFADD EAX, ECX\nFSUB EAX, EBX\nFMUL EAX, EBX\nHLT";
+            var ref = load(target, source);
+            var jit = load(target, source);
+            ref.acceleration(false);
+            var table = prime(jit);
+            assertEquals(5, table.at(jit.pc()).layout.symbols().size());
+            var start = ref.save();
+            int[] inputs = {0, Integer.MIN_VALUE, 1, 0x3fc00000, 0x7f7fffff, 0xff7fffff,
+                    0x7f800000, 0xff800000, 0x7fc01234, 0x7f800001};
+            for (int a : inputs) for (int b : inputs) {
+                for (var cpu : new Processor[]{ref, jit}) {
+                    cpu.restore(start);
+                    cpu.setRegister(0, a);
+                    cpu.setRegister(1, b);
+                    cpu.setRegister(2, -3);
+                }
+                long before = jit.compiledInstructions();
+                assertEquals(ref.run(512), jit.run(512));
+                JitDifferential.compare(ref, jit);
+                long count = jit.compiledInstructions() - before;
+                if (ref.fault() == null) assertEquals(5, count);
+                else {
+                    assertEquals(CpuFault.Code.FAULT_NON_FINITE, ref.fault().code());
+                    assertTrue(count >= 2 && count < 5);
+                }
+            }
+        }
+    }
+
+    @Test
+    void hotImageCanRunOnTheFirstTurnOfTheAlternateSnapshot() throws ReflectiveOperationException {
+        var profiles = CpuProfiles.defaults();
+        var model = CpuModel.RISC_3;
+        var image = PlcToolchain.compile(model.hardware, SourceLanguage.ST, """
+                VAR total, i : INT; END_VAR
+                total := 0;
+                FOR i := 1 TO 256 DO total := total + i; END_FOR;
+                """).image();
+        var live = task(model, image, profiles);
+        live.bios().cpu().acceleration(false);
+        var first = live.scan(5, Map.of(), profiles);
+        assertTrue(first.success() && first.cycles() >= BlockCache.WARM_CYCLES);
+        var peer = task(model, image, profiles).bios().cpu();
+        peer.schedule(profiles.profile(model.hardware), profiles.version());
+        var shared = prime(peer);
+        var alternate = live.detached(null, profiles);
+        assertArrayEquals(live.save(), alternate.save());
+        assertEquals(live.scan(10, Map.of(), profiles), alternate.scan(10, Map.of(), profiles));
+        assertArrayEquals(live.save(), alternate.save());
+        assertTrue(alternate.bios().cpu().compiledInstructions() > 0);
+        java.lang.ref.Reference.reachabilityFence(shared);
+    }
+
+    @Test
     void taskStepStopsAtTheNextAdmissionPoint() throws ReflectiveOperationException {
         String source = "MOVW R0, #3\nADD R1, R0, R0\nADD R2, R1, R0\nHLT";
         var ref = load(R2, source);
