@@ -40,8 +40,8 @@ jobs:
           java-version: '21'
       - uses: gradle/actions/setup-gradle@v5
       - run: chmod +x gradlew
-      - name: Unit tests and PLC code size
-        run: ./gradlew unitTest :mi-plc:isaBenchmark -PrequireIsaText --continue --no-daemon --console=plain
+      - name: Unit tests, PLC scan throughput and code size
+        run: ./gradlew unitTest :mi-plc:isaBenchmark -PrequireIsaTargets --continue --no-daemon --console=plain
       - name: Report both PLC targets
         if: always() && hashFiles('mi-plc/build/reports/isa/summary.md') != ''
         run: cat mi-plc/build/reports/isa/summary.md >> "$GITHUB_STEP_SUMMARY"

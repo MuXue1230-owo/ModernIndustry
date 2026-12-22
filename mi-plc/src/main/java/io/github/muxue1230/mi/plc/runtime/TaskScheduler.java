@@ -166,7 +166,7 @@ final class TaskScheduler {
             cpu.scanEntry();
             s.scans++;
             if (machine.accept(receipts)) {
-                execute(s, deadline);
+                s.yielded = execute(cpu, machine.segments(), deadline, s.yielded);
                 machine.peak();
                 if (cpu.fault() != null) return;
                 machine.collect();
@@ -179,22 +179,20 @@ final class TaskScheduler {
         cursor = (start + 1) % states.length;
     }
 
-    private void execute(State s, long deadline) {
-        var plan = machine.segments();
+    /** Run complete segments only. A refused segment leaves the PC and yield latch intact. */
+    static boolean execute(Processor cpu, SegmentPlan plan, long deadline, boolean yielded) {
         long segmentEnd = deadline;
         while (cpu.runnable()) {
             var segment = cpu.inHandler() ? null : plan.at(cpu.pc());
             if (segment != null) {
-                if (segment.yield() && !s.yielded) {
-                    s.yielded = true;
-                    return;
-                }
-                if (segment.maximum() > deadline - cpu.ticks()) return;
-                s.yielded = false;
+                if (segment.yield() && !yielded) return true;
+                if (segment.maximum() > deadline - cpu.ticks()) return yielded;
+                yielded = false;
                 segmentEnd = cpu.ticks() + segment.maximum();
             }
             cpu.runInstruction(deadline - cpu.ticks());
             assert cpu.ticks() <= segmentEnd : "Unaccounted task cycles at PC " + cpu.pc();
         }
+        return yielded;
     }
 }

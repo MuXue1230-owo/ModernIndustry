@@ -10,6 +10,8 @@ import io.github.muxue1230.mi.plc.image.Mirm;
 import io.github.muxue1230.mi.plc.ir.Scalar;
 import io.github.muxue1230.mi.plc.link.BuildException;
 import io.github.muxue1230.mi.plc.profile.CpuModel;
+import io.github.muxue1230.mi.plc.profile.CpuProfiles;
+import io.github.muxue1230.mi.plc.runtime.PlcMachine;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.DynamicTest;
 import org.junit.jupiter.api.TestFactory;
@@ -203,6 +205,24 @@ class PlcToolchainTest {
             }
         }
         return tests;
+    }
+
+    @Test
+    void previouslySuccessfulPeriodicJobsStillMeetTheStockWatchdog() {
+        var profiles = CpuProfiles.defaults();
+        var common = List.of("02_batch_dosing_timers", "03_ladder_safety_interlock", "06_fb_cascade_controllers");
+        for (var name : fixture("benchmarks/index.txt").lines().toList()) {
+            for (var model : List.of(RISC_2, CISC_2, RISC_3, CISC_3)) {
+                if (model == RISC_2 && !common.contains(name)) continue;
+                if (model == CISC_2 && !common.contains(name) && !name.equals("01_pid_furnace_bank")) continue;
+                var source = fixture("benchmarks/" + name + ".mipl");
+                var image = PlcToolchain.compile(model.hardware, MIXED, source).image();
+                var machine = new PlcMachine(boot(model, image), profiles, false);
+                var first = machine.scan(machine.layout().scanTicks(), Map.of(), profiles);
+                assertTrue(first.success(), () -> model + " " + name + " " + first);
+                assertEquals(Processor.Status.HALTED, machine.bios().cpu().status());
+            }
+        }
     }
 
     @TestFactory

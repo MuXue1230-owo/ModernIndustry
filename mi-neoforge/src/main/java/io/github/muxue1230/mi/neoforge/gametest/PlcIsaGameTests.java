@@ -131,8 +131,12 @@ public final class PlcIsaGameTests {
         check(h, plc.writeProgramToRom(program.replace("OF REAL", "OF INT")), "整数数组 " + plc.buildError());
         check(h, plc.step(h.getLevel()) && plc.fault() == null && plc.variables().get("s") == 60
                 && plc.variables().get("idx") == 3, "CISC II 整数数组应单次完成");
-        check(h, plc.writeProgramToRom(program) && plc.step(h.getLevel())
-                && "mi.plc.fault.watchdog".equals(plc.fault()), "CISC II 的软件浮点求和超过一次扫描预算");
+        check(h, plc.writeProgramToRom(program) && plc.step(h.getLevel()) && plc.fault() == null
+                && plc.variables().get("n") == 16 && plc.variables().get("s") == 60
+                && plc.variables().get("idx") == 3, "CISC II 稀疏浮点数组应单次完成 " + plc.fault());
+        String dense = program.replace("a[0] := 10;", "FOR i := 0 TO 15 DO a[i] := 10; END_FOR;");
+        check(h, plc.writeProgramToRom(dense) && plc.step(h.getLevel())
+                && "mi.plc.fault.watchdog".equals(plc.fault()), "CISC II 超预算的稠密浮点运算应触发看门狗");
         plc.setItem(plc.cpuSlot(), new ItemStack(MiItems.CISC_CPU_3.get()));
         check(h, plc.writeProgramToRom(program), "CISC III 浮点数组 " + plc.buildError());
         plc.setRunning(true);

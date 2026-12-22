@@ -37,6 +37,11 @@ public final class SegmentPlan {
         return new Compiler(fw, layout, profile, maxCommandCost).compile();
     }
 
+    /** Plan a finite job at the linked entry point using the same bounds as background tasks. */
+    static SegmentPlan forEntry(Firmware firmware, ProgramLayout layout, CpuProfile profile, int entry) {
+        return new Compiler(firmware, layout, profile, 8).compile(entry);
+    }
+
     public void requireFits(long budget) {
         var first = all().stream().filter(s -> s.maximum > budget).min(Comparator.comparingInt(Segment::pc));
         if (first.isPresent()) {
@@ -71,13 +76,19 @@ public final class SegmentPlan {
             this.command = Math.max(8, command);
         }
 
-        SegmentPlan compile() {
+        SegmentPlan compile() { return compile(-1); }
+
+        SegmentPlan compile(int entryPoint) {
             for (var gate : layout.gates()) {
                 gates.add(gate.pc());
                 if (gate.reason() == Reason.YIELD) yields.add(gate.pc());
                 lines.put(gate.pc(), gate.at());
             }
             ArrayDeque<Integer> pending = new ArrayDeque<>();
+            if (entryPoint >= 0) {
+                gates.add(entryPoint);
+                pending.add(entryPoint);
+            }
             for (var task : layout.tasks()) {
                 int entry = layout.entries().get(task.routine());
                 gates.add(entry);
