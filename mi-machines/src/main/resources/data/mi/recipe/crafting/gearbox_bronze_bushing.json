@@ -1,5 +1,5 @@
 {
-  "type": "minecraft:crafting_shaped",
+  "type": "mi:service_assembly",
   "category": "misc",
   "pattern": [
     "ISI",

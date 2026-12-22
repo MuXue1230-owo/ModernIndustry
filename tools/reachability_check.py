@@ -198,7 +198,9 @@ def read_recipes():
             continue  # 兼容配方（要装别的模组才加载）
         rid = "mi:" + os.path.relpath(path, os.path.join(DATA, "mi", "recipe"))[:-5].replace(os.sep, "/")
         t = d.get("type")
-        if t == "minecraft:crafting_shaped":
+        # ServiceAssembly extends ShapedRecipe. Base assembly works without MI-P.
+        # Conditional alternate patterns are excluded by the mod-loaded check above.
+        if t in ("minecraft:crafting_shaped", "mi:service_assembly"):
             used = set("".join(d["pattern"])) - {" "}
             inputs = [ingredient_options(d["key"][k]) for k in sorted(used)]
             recipes.append(Recipe(rid, inputs, [d["result"]["id"]], []))

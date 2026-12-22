@@ -137,6 +137,31 @@ public final class ServiceGameTests {
     }
 
     @GameTest(template = TEMPLATE, timeoutTicks = 100)
+    public static void bothGearboxRecipesRetainShaftCondition(GameTestHelper h) {
+        var rod = stock("steel_rod", 5);
+        var shaft = craft(h, 1, rod, rod, rod);
+        check(h, shaft.is(MiPower.SHAFT.get().asItem()) && shaft.getCount() == 2, "steel shaft recipe");
+        var worn = shaft.copyWithCount(1);
+        var state = new CompoundTag();
+        state.putDouble("damage", .625);
+        state.putDouble("heat", 70);
+        worn.set(MiDataComponents.SERVICE_STATE.get(), state);
+        var iron = new ItemStack(Items.IRON_INGOT);
+        int x = 2;
+        for (var hub : List.of(new ItemStack(Items.IRON_BLOCK), stock("bronze_bushing", 2))) {
+            var box = craft(h, 3, iron,shaft,iron,shaft,hub,shaft,iron,worn,iron);
+            check(h, box.is(MiPower.GEARBOX.get().asItem()), "gearbox recipe with " + hub);
+            var installed = placeItem(h, box, pos(h, x, 3)).service();
+            check(h, installed.stock().equals(MiConstants.id("steel_gear")), "shaft metal lost");
+            check(h, installed.grade() == (hub.is(Items.IRON_BLOCK) ? 5 : 2), "weakest batch lost");
+            near(h, .375, installed.remaining(), 1e-9, "shaft wear lost during assembly");
+            near(h, 0, installed.storedHeat(h.getLevel().getGameTime()), 0, "assembly duplicated heat");
+            x += 3;
+        }
+        h.succeed();
+    }
+
+    @GameTest(template = TEMPLATE, timeoutTicks = 100)
     public static void realWireLossTracksLoad(GameTestHelper h) {
         var source = place(h, pos(h, 1, 4), MiPower.LV_ENERGY_OUTPUT_PORT.get(), EnergyPortBlockEntity.class);
         var wires = new ServiceEntity[4];

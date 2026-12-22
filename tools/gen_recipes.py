@@ -391,6 +391,29 @@ shaped("spectrometer", ["WAW", "SKS", "SCS"], {"W": "mi:platinum_wire", "A": "mi
 shaped("reverse_engineering_lab_controller", ["AKA", "ARA", "AAA"], {"A": "mi:stainless_steel_plate",
                                                                       "K": "mi:advanced_control_board", "R": "robotic_arm"})
 
+# 旧配方保留形状、标签和产量。ServiceAssembly 只在 MI-P 提供选材模型时附加零件状态。
+for name in ("copper_coil", "lv_cable", "lv_cable_lead_sheathed", "mv_cable", "hv_cable", "ehv_cable",
+             "uhv_cable", "heat_pipe", "shaft", "gearbox", "gearbox_bronze_bushing", "electric_motor",
+             "electric_heater", "combustion_heater"):
+    assert recipes[name]["type"] == "minecraft:crafting_shaped", name
+    recipes[name]["type"] = "mi:service_assembly"
+
+
+def service_variant(result, parts, pattern, key, count):
+    group = "mi:service/" + parts
+    recipes[result + "_from_" + parts] = {
+        "neoforge:conditions": [{"type": "neoforge:mod_loaded", "modid": "mi_physics"}],
+        "type": "mi:service_assembly", "category": "misc", "group": group, "pattern": pattern,
+        "key": {**{k: ing(v) for k, v in key.items()}, "P": {"tag": group}},
+        "result": {"id": res(result), "count": count}}
+
+
+service_variant("lv_cable", "conductors", ["NNN", "PPP", "NNN"], {"N": "insulation"}, 6)
+service_variant("heat_pipe", "pipes", ["NNN", "PPP", "NNN"], {"N": "insulation"}, 8)
+service_variant("shaft", "rods", ["P", "P", "P"], {}, 2)
+service_variant("gearbox", "gears", ["IPI", "PBP", "IPI"],
+                {"I": "minecraft:iron_ingot", "B": "minecraft:iron_block"}, 1)
+
 if os.path.isdir(OUT):
     shutil.rmtree(OUT)
 os.makedirs(OUT)

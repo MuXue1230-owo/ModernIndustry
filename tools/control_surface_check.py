@@ -58,7 +58,9 @@ USE_ITEM_REGISTRY = {
     "mi-machines/src/main/java/io/github/muxue1230/mi/machines/transport/RoboticArmBlock.java":
         ("networked", "ControlPoint", ["FILTER", "RUN"]),
     "mi-machines/src/main/java/io/github/muxue1230/mi/machines/power/GearboxBlock.java":
-        ("networked", "ControlPoint", ["RATIO"]),
+        ("networked", "ControlPoint", ["RATIO", "EFFICIENCY", "MAX_TORQUE", "PART_TEMP", "PART_LIFE"]),
+    "mi-machines/src/main/java/io/github/muxue1230/mi/machines/power/ServiceBlock.java":
+        ("non_config", "更换耗材需消耗实体零件，品质由零件决定"),
     "mi-machines/src/main/java/io/github/muxue1230/mi/machines/power/BreakerBlock.java":
         ("networked", "ControlPoint", ["CLOSE", "OPEN", "SETTING", "CLOSED", "TRIPPED"]),
     "mi-machines/src/main/java/io/github/muxue1230/mi/machines/logic/PowerConversionLogic.java":
