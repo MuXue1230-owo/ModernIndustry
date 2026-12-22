@@ -36,7 +36,42 @@ tasks.register('jitBenchmark', JavaExec) {
     doFirst { report.get().asFile.parentFile.mkdirs() }
     args 'PlcScanBenchmark', '-foe', 'true', '-prof', 'gc', '-rf', 'json', '-rff', report.get().asFile.absolutePath
     if (project.hasProperty('jitCompilationLog')) {
-        args '-jvmArgsAppend', '-XX:+UnlockDiagnosticVMOptions -XX:+LogCompilation -XX:LogFile=build/reports/jit/c2-%p.log'
+        // Windows can reuse a process ID during a single JMH run. Separate runs
+        // as well as forks so a stale log can never satisfy this check.
+        def prefix = "c2-${System.currentTimeMillis()}-"
+        args '-jvmArgsAppend', "-XX:+UnlockDiagnosticVMOptions -XX:+LogCompilation -XX:LogFile=build/reports/jit/${prefix}%t-%p.log"
+        doLast {
+            def results = report.get().asFile
+            def rows = new groovy.json.JsonSlurper().parse(results)
+            def forks = rows.sum { it.forks }
+            def hotForks = rows.findAll { it.params.jit == 'true' }.sum { it.forks }
+            def logs = results.parentFile.listFiles().findAll { it.name.startsWith(prefix) && it.name.endsWith('.log') }
+            if (logs.size() != forks) throw new GradleException("Expected ${forks} HotSpot logs, found ${logs.size()}")
+            int compiled = 0, accelerated = 0, failures = 0
+            for (def file : logs) {
+                boolean block = false, installed = false, complete = false
+                file.eachLine('UTF-8') { line ->
+                    if (line.startsWith('<task ')) {
+                        block = line.contains('.PlcHotBlock/') && line.contains(' run ')
+                    } else if (line.startsWith('</task>')) {
+                        block = false
+                    } else if (block && line.startsWith('<failure ')) {
+                        failures++
+                        logger.warn("${file.name}: ${line}")
+                    } else if (line.startsWith('<nmethod ') && line.contains("compiler='c2'")
+                            && line.contains('.PlcHotBlock/') && line.contains(' run ')) {
+                        compiled++
+                        installed = true
+                    } else if (line.startsWith('</hotspot_log>')) complete = true
+                }
+                if (!complete) throw new GradleException("Incomplete HotSpot log ${file.name}")
+                if (installed) accelerated++
+            }
+            def audit = "forks=${forks} jit_forks=${hotForks} c2_forks=${accelerated} c2_blocks=${compiled} block_failures=${failures}"
+            logger.lifecycle(audit)
+            new File(results.parentFile, 'c2-summary.txt').setText(audit + '\n', 'UTF-8')
+            if (accelerated != hotForks || failures) throw new GradleException('Inspect HotSpot PLC block compilation logs')
+        }
     }
 }
 
