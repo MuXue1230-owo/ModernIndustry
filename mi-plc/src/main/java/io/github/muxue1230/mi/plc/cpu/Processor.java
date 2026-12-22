@@ -482,7 +482,7 @@ public final class Processor {
             if (!currentBlocks()) prepareBlocks();
             while (runnable()) {
                 long left = budget - (ticks - start);
-                if (!currentBlocks() || !eligible() || !runBlock(left, Integer.MAX_VALUE)) perform(left, false);
+                if (!currentBlocks() || !eligible() || !runBlock(left, Integer.MAX_VALUE, true)) perform(left, false);
             }
         } else {
             while (runnable()) perform(budget - (ticks - start), false);
@@ -532,40 +532,42 @@ public final class Processor {
     /** Host telemetry for accepted scans. Never part of saved guest state or its timing. */
     public long compiledInstructions() { return compiledInstructions; }
 
-    private boolean runBlock(long available, int fence) {
+    private boolean runBlock(long available, int fence, boolean repeat) {
         if (status != Status.RUNNING || pending() >= 0) return false;
         var block = blocks.at(pc);
         if (block == null || block.last.next() > fence || block.last.elapsed() > available
                 || block.last.next() - 1 > bus.addressLimit()) return false;
-        int count = block.run(this, r);
-        if (count == 0) return false;
-        var exit = block.layout.symbols().get(count - 1);
-        // Any failed memory guard or cancellation resumes at the first instruction
-        // not retired. Budget exhaustion is resolved by Tier 0, including partial costs.
-        if (exit.transfer() == 0) bus.beginInstruction(exit.pc());
-        checkpoint = exit == block.last && block.layout.backEdge() >= 0;
-        pc = next = checkpoint ? block.layout.backEdge() : exit.next();
-        ticks += exit.elapsed();
-        compiledInstructions += count;
-        budget = available - exit.elapsed() + exit.fetch() + exit.execution() + exit.transfer();
-        fetch = exit.fetch();
-        execution = exit.execution();
-        extension = 0;
-        advance.accept(exit.elapsed());
+        int entry = pc, size = block.layout.symbols().size();
+        boolean retired = false;
+        // A whole loop may fit in one block. Keep checking the peripheral clock,
+        // IRQ and budget on every edge. Task steps always return at the first edge.
+        do {
+            int count = block.run(this, r);
+            if (count == 0) return retired;
+            var exit = count == size ? block.last : block.layout.symbols().get(count - 1);
+            // Any failed memory guard or cancellation resumes at the first instruction
+            // not retired. Budget exhaustion is resolved by Tier 0, including partial costs.
+            bus.retireBlock(exit.pc(), exit.transfer());
+            checkpoint = exit == block.last && block.layout.backEdge() >= 0;
+            pc = next = checkpoint ? block.layout.backEdge() : exit.next();
+            ticks += exit.elapsed();
+            compiledInstructions += count;
+            budget = available - exit.elapsed() + exit.fetch() + exit.execution() + exit.transfer();
+            fetch = exit.fetch();
+            execution = exit.execution();
+            extension = 0;
+            advance.accept(exit.elapsed());
+            retired = true;
+            available -= exit.elapsed();
+        } while (repeat && checkpoint && pc == entry && available >= block.last.elapsed() && pending() < 0);
         return true;
     }
 
     // Entry points called only by the fixed templates in BlockCode.
     boolean jitCancelled() { return cancelled.getAsBoolean(); }
 
-    boolean jitRam(int pc, int address, int width) {
-        if (!bus.plainRam(address, width)) return false;
-        bus.beginInstruction(pc);
-        return true;
-    }
-
-    int jitRead(int address, int width) { return bus.read(address, width); }
-    void jitWrite(int address, int width, int value) { bus.write(address, width, value); }
+    long jitRead(int address, int width) { return bus.tryReadRam(address, width); }
+    boolean jitWrite(int address, int width, int value) { return bus.tryWriteRam(address, width, value); }
 
     public Step step(long available) {
         return executeOne(available, true);
@@ -580,7 +582,7 @@ public final class Processor {
      * The scheduler must inspect every resume point, including an explicit YIELD between ALU ops. */
     public void runTaskStep(long available, int fence) {
         if (available < 0 || !runnable()) throw new IllegalStateException("CPU cannot step");
-        if (!accelerate || !currentBlocks() || !eligible() || !runBlock(available, fence))
+        if (!accelerate || !currentBlocks() || !eligible() || !runBlock(available, fence, false))
             perform(available, false);
     }
 

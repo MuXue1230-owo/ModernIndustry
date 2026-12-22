@@ -17,6 +17,44 @@ class MemoryBusTest {
     }
 
     @Test
+    void compiledRamRejectsMissesBeforeAnyReadWriteOrCharge() {
+        var memory = bus(CISC, 32);
+        memory.beginInstruction(1234);
+        int last = LOW_RAM.end - 4;
+        memory.supply(last, 4, -1);
+        assertEquals(0xffff_ffffL, memory.tryReadRam(last, 4));
+        for (int width : new int[]{1, 2, 4}) {
+            int address = LOW_RAM.end - width;
+            assertTrue(memory.tryWriteRam(address, width, -1));
+            assertEquals((1L << (width * 8)) - 1, memory.tryReadRam(address, width));
+        }
+        for (int width : new int[]{-1, 0, 3, 5, 8, Integer.MAX_VALUE}) {
+            assertFalse(memory.tryWriteRam(last, width, 0));
+            assertEquals(-1L, memory.tryReadRam(last, width));
+        }
+        for (int address : new int[]{Integer.MIN_VALUE, -1, LOW_RAM.base - 4, LOW_RAM.base + 1,
+                last + 1, LOW_RAM.end, SYS.base, Integer.MAX_VALUE}) {
+            assertFalse(memory.tryWriteRam(address, 4, 0));
+            assertEquals(-1L, memory.tryReadRam(address, 4));
+        }
+        memory.setAddressLimit(last + 2);
+        assertFalse(memory.tryWriteRam(last, 4, 0));
+        assertEquals(-1L, memory.tryReadRam(last, 4));
+        assertEquals(65535, memory.tryReadRam(last, 2));
+        memory.setAddressLimit(0xffffff);
+        memory.observe((pc, op, a, w, v) -> fail("Guard miss contacted a watchpoint"));
+        assertFalse(memory.tryWriteRam(last, 4, 0));
+        assertEquals(-1L, memory.tryReadRam(last, 4));
+        memory.observe(null);
+        assertEquals(-1, memory.inspect(last, 4));
+        assertEquals(0, memory.transferCycles());
+        assertEquals(0, memory.waitCycles());
+        var service = MemoryBus.service(memory.target(), memory.layout());
+        assertFalse(service.tryWriteRam(last, 4, 0));
+        assertEquals(-1L, service.tryReadRam(last, 4));
+    }
+
+    @Test
     void alternatingExecutableBanksStillEnforceWidthAccessAndTheLiveLimit() {
         var mem = bus(CISC, 32);
         mem.mapRom(USER_ROM.base, new byte[]{1, 2, 3, 4}, true);

@@ -36,6 +36,88 @@ class BlockCompilerTest {
     }
 
     @Test
+    void forwardedLoadsKeepTheStoredWidthAndInvalidateOverlapsAliasesAndChangedBases()
+            throws ReflectiveOperationException {
+        String source = """
+                STR R1, [R8]
+                MOVW R1, #123
+                LDR R0, [R8]
+                STRB R2, [R8, #1]
+                LDRB R3, [R8, #1]
+                LDR R4, [R8]
+                STRH R2, [R8, #2]
+                LDRH R5, [R8, #2]
+                STR R2, [R9]
+                LDR R6, [R8]
+                MOV R9, R10
+                LDR R7, [R9]
+                HLT
+                """;
+        var ref = load(R3, source);
+        ref.acceleration(false);
+        var jit = load(R3, source);
+        var block = prime(jit).at(jit.pc());
+        assertEquals(12, block.layout.symbols().size());
+        for (var cpu : new Processor[]{ref, jit}) {
+            cpu.setRegister(1, -1);
+            cpu.setRegister(2, 0x87654321);
+            cpu.setRegister(8, 0x8000);
+            cpu.setRegister(9, 0x8000);
+            cpu.setRegister(10, 0x8004);
+            cpu.bus().supply(0x8004, 4, 123456);
+        }
+        long budget = block.last.elapsed();
+        for (int n = 0; n < 12; n++) ref.runInstruction(budget - ref.ticks());
+        jit.runTaskStep(budget, block.last.next());
+        assertEquals(12, jit.compiledInstructions());
+        JitDifferential.compare(ref, jit);
+        assertEquals(-1, jit.register(0));
+        assertEquals(0x21, jit.register(3));
+        assertEquals(0xffff21ff, jit.register(4));
+        assertEquals(0x4321, jit.register(5));
+        assertEquals(0x87654321, jit.register(6));
+        assertEquals(123456, jit.register(7));
+    }
+
+    @Test
+    void compiledCiscReadsTheFullUnsignedWordAndRespectsPinnedRam() throws ReflectiveOperationException {
+        String source = "MOV [ECX], EAX\nMOV EAX, 0\nMOV EDX, [ECX]\nHLT";
+        for (boolean pin : new boolean[]{false, true}) {
+            var cpu = load(C3, source);
+            cpu.setRegister(1, 0x8000);
+            cpu.setRegister(0, -1);
+            var transfers = new AtomicInteger();
+            if (pin) cpu.bus().bindScanIo((pc, access, address, width, data) -> {
+                if (address == 0x8000) {
+                    transfers.incrementAndGet();
+                    if (access == io.github.muxue1230.mi.plc.bus.MemoryBus.Access.WRITE)
+                        cpu.bus().supply(0x8000, 4, 77);
+                }
+            });
+            var block = prime(cpu).at(cpu.pc());
+            assertEquals(3, block.layout.symbols().size());
+            cpu.run(256);
+            assertEquals(Processor.Status.HALTED, cpu.status());
+            assertEquals(pin ? 77 : -1, cpu.register(2));
+            assertEquals(pin ? 2 : 0, transfers.get());
+            if (!pin) assertEquals(3, cpu.compiledInstructions());
+        }
+    }
+
+    @Test
+    void aTaskStepAlwaysReturnsAtTheFirstSelfEdge() throws ReflectiveOperationException {
+        var cpu = load(R3, "loop: ADD R0, R0, R1\nB loop\nHLT");
+        int entry = cpu.pc();
+        cpu.setRegister(1, 1);
+        var block = prime(cpu).at(entry);
+        cpu.runTaskStep(1000, block.last.next());
+        assertEquals(entry, cpu.pc());
+        assertEquals(1, cpu.register(0));
+        assertEquals(2, cpu.compiledInstructions());
+        assertEquals(block.last.elapsed(), cpu.ticks());
+    }
+
+    @Test
     void smokeCorpusExercisesCompiledCodeAndPartialBudgets() throws ReflectiveOperationException {
         JitDifferential.run(10);
     }

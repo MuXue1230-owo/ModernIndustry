@@ -2,7 +2,10 @@ package io.github.muxue1230.mi.plc.bus;
 
 import io.github.muxue1230.mi.plc.Target;
 
+import java.lang.invoke.MethodHandles;
+import java.lang.invoke.VarHandle;
 import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.NavigableMap;
@@ -47,6 +50,7 @@ public final class MemoryBus {
     }
     private record Register(int width, int waitCycles, IntSupplier read, IntConsumer write) {}
 
+    private static final VarHandle WORD = MethodHandles.byteArrayViewVarHandle(int[].class, ByteOrder.LITTLE_ENDIAN);
     private final Target configured;
     private Target target;
     private final MemoryLayout layout;
@@ -240,9 +244,34 @@ public final class MemoryBus {
     }
 
     public boolean plainRam(int address, int bytes) {
-        return lowRam != null && LOW_RAM.contains(address, bytes) && address <= addressLimit - bytes + 1
+        return lowRam != null && validWidth(bytes) && LOW_RAM.contains(address, bytes) && address <= addressLimit - bytes + 1
                 && (address & (bytes - 1)) == 0 && observer == null && (scanIo == null || !scanIo.observesRam());
     }
+
+    /** A compiled block accounts for aligned SRAM transfers at retirement.
+     * All 32 data bits are valid, so use a negative long for a side exit. */
+    public long tryReadRam(int address, int width) {
+        if (!plainRam(address, width)) return -1L;
+        int off = address - LOW_RAM.base;
+        return Integer.toUnsignedLong(width == 4 ? (int) WORD.get(lowRam, off) : load(lowRam, off, width));
+    }
+
+    /** A miss leaves the bus untouched. Successful stores are visible before the next cancellation point. */
+    public boolean tryWriteRam(int address, int width, int value) {
+        if (!plainRam(address, width)) return false;
+        int off = address - LOW_RAM.base;
+        if (width == 4) WORD.set(lowRam, off, value);
+        else store(lowRam, off, width, value);
+        return true;
+    }
+
+    /** Publish only the last retired instruction, even after a speculative read exits. */
+    public void retireBlock(int pc, int transfer) {
+        this.pc = pc;
+        transferCycles = transfer;
+        waitCycles = 0;
+    }
+
     public void observe(Observer observer) { this.observer = observer; }
 
     /** The runtime's shadow table and forced values are independent of debugger watchpoints. */

@@ -23,22 +23,25 @@ final class BlockCode {
     private static final String PKG = Processor.class.getPackageName().replace('.', '/') + "/";
     private static final MethodType TYPE = MethodType.methodType(int.class, Processor.class, int[].class);
     // this, Processor, int[], then the locals promoted by this block.
-    private static final int COUNT = 3, FLAGS = 4, ADDRESS = 6, FIRST = 7;
+    private static final int COUNT = 3, FLAGS = 4, SCRATCH = 6, FIRST = 7;
     private static final int CONSTRUCTOR_BYTES = 6;
-    private static final int LOCALS = FIRST + 16;
+    private static final int SAVED = FIRST + 16, WORDS = 4;
+    private static final int LOCALS = SAVED + WORDS;
     private static final int MAX_STACK = 12;
     private final Map<Object, Integer> ids = new HashMap<>();
     private final Bytes pool = new Bytes();
     private final Bytes code = new Bytes();
     private final ArrayList<Integer> exits = new ArrayList<>();
+    private final Word[] words = new Word[WORDS];
+    private int nextWord;
     private int reads, writes;
     private boolean flags;
     private final int mask;
-    private final String predicate;
+    private final boolean risc;
 
     BlockCode(boolean risc) {
         mask = risc ? Arithmetic.NZCV : Arithmetic.SZPCO;
-        predicate = risc ? "taken" : "ciscTaken";
+        this.risc = risc;
     }
 
     private static final class Bytes extends ByteArrayOutputStream {
@@ -102,16 +105,51 @@ final class BlockCode {
         code.u2(method("Arithmetic", name, descriptor));
     }
 
+    // Store-to-load forwarding is local to a straight-line prefix. Never defer a store.
+    // A different base may alias every saved byte. PC-relative addresses change at each instruction.
+    private record Word(int base, int offset, int width) {
+        boolean aliases(int otherBase, int start, int bytes) {
+            return base != otherBase || start < (long) offset + width && offset < (long) start + bytes;
+        }
+    }
+
+    void remember(int register, int base, int offset, int width) {
+        for (int i = 0; i < words.length; i++) {
+            var w = words[i];
+            if (w != null && w.aliases(base, offset, width)) words[i] = null;
+        }
+        if (base == 15) return;
+        int slot = nextWord++ % WORDS;
+        words[slot] = new Word(base, offset, width);
+        read(register);
+        narrow(width * 8);
+        code.emit(0x36, SAVED + slot);
+    }
+
+    boolean forward(int base, int offset, int width) {
+        for (int i = 0; i < words.length; i++) {
+            var w = words[i];
+            if (w != null && w.base == base && w.offset == offset && w.width == width) {
+                code.emit(0x15, SAVED + i);
+                saveScratch();
+                return true;
+            }
+        }
+        return false;
+    }
+
     void read(int r) {
         reads |= 1 << r;
         code.emit(0x15, FIRST + r);
     }
     void write(int r) {
+        for (int i = 0; i < words.length; i++)
+            if (words[i] != null && words[i].base == r) words[i] = null;
         writes |= 1 << r;
         code.emit(0x36, FIRST + r);
     }
-    void address() { code.emit(0x15, ADDRESS); }
-    void saveAddress() { code.emit(0x36, ADDRESS); }
+    void scratch() { code.emit(0x15, SCRATCH); }
+    void saveScratch() { code.emit(0x36, SCRATCH); }
     void add() { code.write(0x60); }
     void sub() { code.write(0x64); }
     void multiply() { code.write(0x68); }
@@ -129,14 +167,14 @@ final class BlockCode {
 
     // Spill to the scratch slot so the side exit has an empty JVM operand stack.
     void guardFiniteBits() {
-        saveAddress();
-        address();
+        saveScratch();
+        scratch();
         number(0x7f800000);
         and();
         number(0x7f800000);
         xor();
         guard();
-        address();
+        scratch();
     }
     void and() { code.write(0x7e); }
     void or() { code.write(0x80); }
@@ -166,6 +204,13 @@ final class BlockCode {
     }
     void guard() { exitIf(0x99); }
 
+    void guardRead() {
+        code.emit(0x5c, 0x88); // dup2, l2i
+        saveScratch();        // scratch now contains the value
+        code.emit(0x09, 0x94); // lconst_0, lcmp
+        exitIf(0x9b);         // iflt, empty stack on both paths
+    }
+
     static boolean taken(long result, int instruction) {
         int flags = Arithmetic.flags(result);
         return RiscCondition.fromWord(instruction).test((flags & Arithmetic.N) != 0, (flags & Arithmetic.Z) != 0,
@@ -179,10 +224,17 @@ final class BlockCode {
     }
 
     void requireFallthrough(int instruction) {
+        // Exactly five low flag bits feed any predicate. Compile its truth table
+        // once and select the live bit with iushr (the JVM masks int shifts by 31).
+        int table = 0;
+        for (int f = 0; f < 32; f++) {
+            long flags = (long) f << 32;
+            if (risc ? taken(flags, instruction) : ciscTaken(flags, instruction)) table |= 1 << f;
+        }
+        number(table);
         previous();
-        number(instruction);
-        code.write(0xb8);
-        code.u2(method("BlockCode", predicate, "(JI)Z"));
+        number(32);
+        code.emit(0x7d, 0x88, 0x7c, 0x04, 0x7e); // lushr, l2i, iushr, iconst_1, iand
         exitIf(0x9a);
     }
 
@@ -196,6 +248,7 @@ final class BlockCode {
         return m;
     }
 
+    // The compiler stops at a rejected instruction. No forwarding fact is read after rollback.
     void rollback(Mark m) {
         code.truncate(m.offset);
         reads = m.reads;

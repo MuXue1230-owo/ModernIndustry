@@ -72,29 +72,23 @@ final class BlockCompiler {
 
     // Aligned accesses to the ordinary low SRAM bank have a fixed cost. MMIO,
     // aliases, unaligned addresses and address-limit failures exit before any effect.
-    private void ram(int bytes) {
-        out.saveAddress();
-        out.cpu();
-        out.number(pc);
-        out.address();
-        out.number(bytes);
-        out.call("jitRam", "(III)Z");
-        out.guard();
-    }
-
     private void load(int bytes) {
+        out.saveScratch();
         out.cpu();
-        out.address();
+        out.scratch();
         out.number(bytes);
-        out.call("jitRead", "(II)I");
+        out.call("jitRead", "(II)J");
+        out.guardRead();
     }
 
     private void store(int register, int bytes) {
+        out.saveScratch();
         out.cpu();
-        out.address();
+        out.scratch();
         out.number(bytes);
         out.read(register);
-        out.call("jitWrite", "(III)V");
+        out.call("jitWrite", "(III)Z");
+        out.guard();
     }
 
     private void readOperand(int register) {
@@ -141,12 +135,17 @@ final class BlockCompiler {
                     default -> 1;
                 };
                 // A 13-bit signed displacement cannot wrap an invalid base into LOW_RAM.
-                readOperand(w.rn());
-                out.number(w.immediate());
-                out.add();
-                ram(bytes);
-                if (op == RiscOp.STR || op == RiscOp.STRH || op == RiscOp.STRB) store(rd, bytes);
-                else { load(bytes); out.write(rd); }
+                boolean write = op == RiscOp.STR || op == RiscOp.STRH || op == RiscOp.STRB;
+                if (write || !out.forward(w.rn(), w.immediate(), bytes)) {
+                    readOperand(w.rn());
+                    out.number(w.immediate());
+                    out.add();
+                    if (write) {
+                        store(rd, bytes);
+                        out.remember(rd, w.rn(), w.immediate(), bytes);
+                    } else load(bytes);
+                }
+                if (!write) { out.scratch(); out.write(rd); }
             }
             case FADD, FSUB, FMUL, I2F -> {
                 if (rd >= 13 || !floating(op.name(), w.rn(), w.rm())) return false;
@@ -203,7 +202,7 @@ final class BlockCompiler {
     }
 
     private void floatSource(int operand) {
-        if (operand < 0) load(4); // CISC r/m32, guarded ordinary SRAM only
+        if (operand < 0) out.scratch(); // CISC r/m32, guarded ordinary SRAM only
         else readOperand(operand);
     }
 
@@ -282,25 +281,28 @@ final class BlockCompiler {
         }
         if (form.byteOperand() || i.index() >= 0) return false;
         int bytes = i.memory() ? bits / 8 : 0;
-        if (i.memory()) {
+        boolean write = i.memory() && code == 0x89;
+        int origin = i.absolute() ? -1 : i.base();
+        if (i.memory() && (write || !out.forward(origin, i.displacement(), bytes))) {
             if (!i.absolute()) {
                 out.read(i.base());
                 out.narrow(i.addressBits());
                 out.number(i.displacement());
                 out.add();
             } else out.number(i.displacement());
-            ram(bytes);
+            if (!write) load(bytes);
         }
         if (form == CiscForm.FLOAT) {
             if (i.reg() == 4 || !floating(op.mnemonic(), i.reg(), i.memory() ? -1 : i.rm())) return false;
             out.write(i.reg());
-        } else if (code == 0x89 && i.memory()) {
+        } else if (write) {
             store(i.reg(), bytes);
+            out.remember(i.reg(), origin, i.displacement(), bytes);
         } else if (code == 0x89 || code == 0x8b || code == 0x8d) {
             int dest = code == 0x8b ? i.reg() : i.rm();
             if (dest == 4) return false;
             if (code == 0x8d) out.number(i.immediate());
-            else if (i.memory()) load(bytes);
+            else if (i.memory()) out.scratch();
             else out.read(code == 0x89 ? i.reg() : i.rm());
             writeCisc(dest);
         } else if (code >= 0x40 && code <= 0x4f) {
@@ -322,13 +324,13 @@ final class BlockCompiler {
             // Keep read-modify-write, stack accounting and byte subregisters in Tier 0.
             boolean leftMemory = form == CiscForm.MW && i.memory();
             if (group != 7 && (leftMemory || dest == 4)) return false;
-            if (leftMemory) load(bytes);
+            if (leftMemory) out.scratch();
             else out.read(dest);
             switch (form) {
                 case AW, IW -> out.number(i.immediate());
                 case MW -> out.read(i.reg());
                 case RW -> {
-                    if (i.memory()) load(bytes);
+                    if (i.memory()) out.scratch();
                     else out.read(i.rm());
                 }
                 default -> { return false; }
