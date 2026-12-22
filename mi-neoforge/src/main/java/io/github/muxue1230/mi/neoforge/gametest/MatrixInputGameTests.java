@@ -62,8 +62,12 @@ public final class MatrixInputGameTests {
         }
 
         Console(GameTestHelper h, int socket, int frame, String driver) {
+            this(h, socket, frame, driver, 4, 4);
+        }
+
+        Console(GameTestHelper h, int socket, int frame, String driver, int x, int z) {
             this.h = h;
-            hub = machine(h, 4, 4, true);
+            hub = machine(h, x, z, true);
             hub.setItem(hub.cpuSlot(), new ItemStack(MiItems.RISC_CPU_2.get()));
             slot = (socket == 0 ? PlcSocket.X0 : PlcSocket.X1).ordinal();
             var input = new ItemStack(MiItems.SPI_HID_CARD.get());
@@ -141,24 +145,43 @@ public final class MatrixInputGameTests {
                 }
                 mi_bios_hold(9);
                 """);
-        var c = new Console(h, 0, 0x1000, firmware);
-        h.runAfterDelay(12, () -> {
-            c.ready();
-            check(h, c.hub.booting() && c.hub.runtime() == null && !c.hub.step(h.getLevel()), "Premature MAIN");
-            check(h, c.send(c.a, 40, OPEN) == GRANTED && c.send(c.a, 40, 1, 0x1041, 0x2041) == GRANTED,
-                    "B has no keyboard before MAIN");
-        });
+        // Stagger the make/break pairs across the four panel sample phases.
+        Console[] consoles = new Console[4];
+        for (int phase = 0; phase < consoles.length; phase++) {
+            var c = consoles[phase] = new Console(h, 0, 0x1000, firmware,
+                    2 + (phase & 1) * 4, 2 + (phase >> 1) * 4);
+            h.runAfterDelay(12 + phase, () -> {
+                c.ready();
+                check(h, c.hub.booting() && c.hub.runtime() == null && !c.hub.step(h.getLevel()), "Premature MAIN");
+                check(h, c.send(c.a, 40, OPEN) == GRANTED && c.send(c.a, 40, 1, 0x1041, 0x2041) == GRANTED,
+                        "B has no keyboard before MAIN");
+            });
+        }
+        for (int t = 13; t <= 22; t++) {
+            h.runAfterDelay(t, () -> {
+                for (var c : consoles) {
+                    c.ready();
+                    check(h, c.hub.videoBytes() > 0, "Lost scanout during handoff");
+                }
+            });
+        }
         h.runAfterDelay(23, () -> {
-            check(h, !c.hub.booting() && c.hub.runtime() != null && c.hub.scans() == 0 && !c.hub.running(),
-                    "B did not hand off after A " + c.hub.bootFault());
-            check(h, c.receive() == 0x2041, "Key press leaked through POST or key release was lost");
-            check(h, c.send(c.a, 40, 2, 0x1044) == GRANTED, "Lost operator after handoff");
+            for (int phase = 0; phase < consoles.length; phase++) {
+                var c = consoles[phase];
+                check(h, !c.hub.booting() && c.hub.runtime() != null && c.hub.scans() == 0 && !c.hub.running(),
+                        "B did not hand off after A " + c.hub.bootFault());
+                int word = c.receive();
+                check(h, word == 0x2041, "Expected A release at display phase " + phase + ", got " + word);
+                check(h, c.send(c.a, 40, 2, 0x1044) == GRANTED, "Lost operator after handoff");
+            }
+            var c = consoles[0];
             var regs = h.getLevel().registryAccess();
             var saved = c.hub.saveWithFullMetadata(regs);
             check(h, saved.getInt("bios_input") == 1 && saved.getInt("bios_frames") > 0, "Missing service latch");
             c.hub.loadWithComponents(saved, regs);
         });
         h.runAfterDelay(34, () -> {
+            var c = consoles[0];
             c.ready();
             check(h, !c.hub.booting() && c.hub.runtime() != null && c.hub.bootFault().isEmpty(),
                     "Replayed the BIOS input wait " + c.hub.bootFault());

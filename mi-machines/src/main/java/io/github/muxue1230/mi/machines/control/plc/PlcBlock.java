@@ -361,7 +361,15 @@ public class PlcBlock extends Block implements EntityBlock {
                 display = null;
                 captured = null;
                 BoardBios.checkConsole(hardware(), next);
-                if (handoff(next)) loadPrimary(PlcRomItem.readImage(hw.get(mainRomSlot())));
+                if (handoff(next)) {
+                    loadPrimary(PlcRomItem.readImage(hw.get(mainRomSlot())));
+                    // A panel can sample later this tick. Bind the new SRAM before it sees
+                    // a dark frame and drops the input session that just completed POST.
+                    if (panelSeen != Long.MIN_VALUE) {
+                        clockDisplay(true, List.of());
+                        panelSample = now;
+                    }
+                }
                 spi.tick(level, now, running && runtime != null && bootFault.isEmpty());
                 setChanged();
             } catch (RuntimeException failure) {
