@@ -351,7 +351,7 @@ dependencies {
 }
 ```
 
-[API 变更记录](CHANGELOG-api.md)列出了版本兼容性。要给 PLC 增加指令，请先看 [PlcCommand](mi-api/src/main/java/io/github/muxue1230/mi/api/plc/PlcCommand.java) 和 [PlcCall](mi-api/src/main/java/io/github/muxue1230/mi/api/plc/PlcCall.java)。
+[衍生模组开发指南](mi-api/README.md)介绍注册时机、库存预留和兼容范围。[API 变更记录](CHANGELOG-api.md)列出了各版本差异。要给 PLC 增加指令，请先看 [PlcCommand](mi-api/src/main/java/io/github/muxue1230/mi/api/plc/PlcCommand.java) 和 [PlcCall](mi-api/src/main/java/io/github/muxue1230/mi/api/plc/PlcCall.java)。
 
 ## 游戏内手册（帕秋莉）
 

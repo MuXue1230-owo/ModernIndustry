@@ -3,7 +3,6 @@ package io.github.muxue1230.mi.api.storage;
 import net.minecraft.resources.ResourceLocation;
 import org.jetbrains.annotations.ApiStatus;
 
-import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
@@ -54,6 +53,6 @@ public class StorageApi {
 
     /** MI: Storage 调用：发出入出库事件。没装 Storage 时没人调用，等同 no-op。 */
     public void fire(StorageEvent event) {
-        for (StorageEvent.Listener l : new ArrayList<>(listeners)) l.on(event);
+        for (StorageEvent.Listener l : listeners) l.on(event);
     }
 }

@@ -122,7 +122,8 @@ public final class InventoryApiImpl implements InventoryApi {
         }
         if (view == null) return CommitResult.of(CommitResult.Status.SHORTAGE);
         if (handle == null) return CommitResult.of(CommitResult.Status.UNSUPPORTED);
-        java.util.function.Predicate<ItemStack> same = s -> ItemStack.isSameItemSameComponents(s, r.template());
+        ItemStack expected = r.template();
+        java.util.function.Predicate<ItemStack> same = s -> ItemStack.isSameItemSameComponents(s, expected);
         // 第一步：核对。先到的预留优先：比本预留早的同种预留占的份额不能被本次取走
         // （库存被外部拿走一部分时，由后到的预留承担短缺，不会所有人一起卡到到期）
         long have = view.count(same);
@@ -158,7 +159,10 @@ public final class InventoryApiImpl implements InventoryApi {
     @Override
     public synchronized boolean release(ServerLevel level, UUID reservation) {
         expire(level);
-        return reservations.remove(reservation) != null;
+        Reservation r = reservations.get(reservation);
+        if (r == null || !r.dimension().equals(level.dimension())) return false;
+        reservations.remove(reservation);
+        return true;
     }
 
     @Override

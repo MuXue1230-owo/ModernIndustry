@@ -2,6 +2,10 @@
 // 版本按 semver 独立于模组版本，以 MiConstants.API_VERSION 为准；改版本时两处一起改（构建会校验）。
 apply plugin: 'maven-publish'
 
+dependencies {
+    testImplementation 'org.ow2.asm:asm-tree:9.9.1'
+}
+
 version = project.mi_api_version
 
 java {

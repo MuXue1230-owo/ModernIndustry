@@ -16,4 +16,11 @@ import java.util.UUID;
  */
 @ApiStatus.Experimental
 public record Reservation(UUID id, ResourceKey<Level> dimension, BlockPos pos, ItemStack template, int count, long expiresAt) {
+    public Reservation {
+        pos = pos.immutable();
+        template = template.copy();
+    }
+
+    /** 调用方可修改返回值，不会改变待提交的物品种类和组件。 */
+    @Override public ItemStack template() { return template.copy(); }
 }

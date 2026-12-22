@@ -46,7 +46,7 @@ public final class Units {
 
     /** 散料数量折合多少标准堆（向上取整）。 */
     public static long standardStacks(long items) {
-        return (items + STANDARD_STACK - 1) / STANDARD_STACK;
+        return Math.ceilDiv(items, (long) STANDARD_STACK);
     }
 
     public static long seconds(double s) {

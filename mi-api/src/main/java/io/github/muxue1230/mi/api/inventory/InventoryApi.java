@@ -39,7 +39,7 @@ public interface InventoryApi {
      */
     CommitResult commit(ServerLevel level, UUID reservation, @Nullable Direction side);
 
-    /** 提前释放。@return 是否真的释放了一条仍有效的预留 */
+    /** 在预留所在维度提前释放。@return 是否真的释放了一条仍有效的预留 */
     boolean release(ServerLevel level, UUID reservation);
 
     /** pos 处仍有效的预留。 */

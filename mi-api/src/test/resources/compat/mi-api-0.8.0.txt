@@ -1,0 +1,854 @@
+# io.github.muxue1230.mi:mi-api:0.8.0 (published JAR, SHA-256 ac5d375c442b257b3f7fbff5c383d3e01bd198c4675b76e32ba04986b4a242db)
+# JVM access flags and descriptors. Enum suffixes are zero-based ordinals.
+MiApi method 9 inventory()Lio/github/muxue1230/mi/api/inventory/InventoryApi;
+MiApi method 9 materials()Lio/github/muxue1230/mi/api/material/MaterialRegistry;
+MiApi method 9 plc()Lio/github/muxue1230/mi/api/plc/PlcApi;
+MiApi method 9 rooms()Lio/github/muxue1230/mi/api/room/RoomApi;
+MiApi method 9 storage()Lio/github/muxue1230/mi/api/storage/StorageApi;
+MiApi method 9 structures()Lio/github/muxue1230/mi/api/multiblock/StructureApi;
+MiApi type 17 java/lang/Object
+MiApi$Internal method 9 install(Lio/github/muxue1230/mi/api/inventory/InventoryApi;)V
+MiApi$Internal method 9 install(Lio/github/muxue1230/mi/api/material/MaterialRegistry;)V
+MiApi$Internal method 9 install(Lio/github/muxue1230/mi/api/multiblock/StructureApi;)V
+MiApi$Internal method 9 install(Lio/github/muxue1230/mi/api/plc/PlcApi;)V
+MiApi$Internal method 9 markStorageInstalled()V
+MiApi$Internal type 25 java/lang/Object
+MiConstants field 25 API_VERSION:Ljava/lang/String;
+MiConstants field 25 DATA_VERSION:I=1
+MiConstants field 25 DATA_VERSION_KEY:Ljava/lang/String;=mi_data_version
+MiConstants field 25 MOD_ID:Ljava/lang/String;=mi
+MiConstants method 9 id(Ljava/lang/String;)Lnet/minecraft/resources/ResourceLocation;
+MiConstants type 17 java/lang/Object
+capability/CapabilitySet field 25 CODEC:Lcom/mojang/serialization/Codec; Lcom/mojang/serialization/Codec<Lio/github/muxue1230/mi/api/capability/CapabilitySet;>;
+capability/CapabilitySet field 25 EMPTY:Lio/github/muxue1230/mi/api/capability/CapabilitySet;
+capability/CapabilitySet method 1 asMap()Ljava/util/Map; ()Ljava/util/Map<Lio/github/muxue1230/mi/api/capability/StructureCapability;Ljava/lang/Long;>;
+capability/CapabilitySet method 1 equals(Ljava/lang/Object;)Z
+capability/CapabilitySet method 1 get(Lio/github/muxue1230/mi/api/capability/StructureCapability;)Ljava/util/OptionalLong;
+capability/CapabilitySet method 1 getOrZero(Lio/github/muxue1230/mi/api/capability/StructureCapability;)J
+capability/CapabilitySet method 1 has(Lio/github/muxue1230/mi/api/capability/StructureCapability;)Z
+capability/CapabilitySet method 1 hashCode()I
+capability/CapabilitySet method 1 isEmpty()Z
+capability/CapabilitySet method 1 merge(Lio/github/muxue1230/mi/api/capability/CapabilitySet;)Lio/github/muxue1230/mi/api/capability/CapabilitySet;
+capability/CapabilitySet method 1 toString()Ljava/lang/String;
+capability/CapabilitySet method 9 builder()Lio/github/muxue1230/mi/api/capability/CapabilitySet$Builder;
+capability/CapabilitySet method 9 of(Ljava/util/Map;)Lio/github/muxue1230/mi/api/capability/CapabilitySet; (Ljava/util/Map<Lio/github/muxue1230/mi/api/capability/StructureCapability;Ljava/lang/Long;>;)Lio/github/muxue1230/mi/api/capability/CapabilitySet;
+capability/CapabilitySet type 17 java/lang/Object
+capability/CapabilitySet$Builder method 1 <init>()V
+capability/CapabilitySet$Builder method 1 add(Lio/github/muxue1230/mi/api/capability/StructureCapability;J)Lio/github/muxue1230/mi/api/capability/CapabilitySet$Builder;
+capability/CapabilitySet$Builder method 1 build()Lio/github/muxue1230/mi/api/capability/CapabilitySet;
+capability/CapabilitySet$Builder method 1 flag(Lio/github/muxue1230/mi/api/capability/StructureCapability;)Lio/github/muxue1230/mi/api/capability/CapabilitySet$Builder;
+capability/CapabilitySet$Builder type 25 java/lang/Object
+capability/MergeRule field 25 ANY:Lio/github/muxue1230/mi/api/capability/MergeRule;#3
+capability/MergeRule field 25 CODEC:Lnet/minecraft/util/StringRepresentable$EnumCodec; Lnet/minecraft/util/StringRepresentable$EnumCodec<Lio/github/muxue1230/mi/api/capability/MergeRule;>;
+capability/MergeRule field 25 MAX:Lio/github/muxue1230/mi/api/capability/MergeRule;#1
+capability/MergeRule field 25 MIN:Lio/github/muxue1230/mi/api/capability/MergeRule;#0
+capability/MergeRule field 25 SUM:Lio/github/muxue1230/mi/api/capability/MergeRule;#2
+capability/MergeRule implements net/minecraft/util/StringRepresentable
+capability/MergeRule method 1 getSerializedName()Ljava/lang/String;
+capability/MergeRule method 1 merge(JJ)J
+capability/MergeRule method 9 valueOf(Ljava/lang/String;)Lio/github/muxue1230/mi/api/capability/MergeRule;
+capability/MergeRule method 9 values()[Lio/github/muxue1230/mi/api/capability/MergeRule;
+capability/MergeRule type 16401 java/lang/Enum Ljava/lang/Enum<Lio/github/muxue1230/mi/api/capability/MergeRule;>;Lnet/minecraft/util/StringRepresentable;
+capability/StructureCapability field 25 COOLING:Lio/github/muxue1230/mi/api/capability/StructureCapability;
+capability/StructureCapability field 25 HEAT_MAX_TEMP:Lio/github/muxue1230/mi/api/capability/StructureCapability;
+capability/StructureCapability field 25 PRESSURE_RATING:Lio/github/muxue1230/mi/api/capability/StructureCapability;
+capability/StructureCapability field 25 STIRRING:Lio/github/muxue1230/mi/api/capability/StructureCapability;
+capability/StructureCapability field 25 TEMPERATURE_RATING:Lio/github/muxue1230/mi/api/capability/StructureCapability;
+capability/StructureCapability method 1 <init>(Lnet/minecraft/resources/ResourceLocation;Lio/github/muxue1230/mi/api/capability/MergeRule;)V
+capability/StructureCapability method 1 id()Lnet/minecraft/resources/ResourceLocation;
+capability/StructureCapability method 1 rule()Lio/github/muxue1230/mi/api/capability/MergeRule;
+capability/StructureCapability method 17 equals(Ljava/lang/Object;)Z
+capability/StructureCapability method 17 hashCode()I
+capability/StructureCapability method 17 toString()Ljava/lang/String;
+capability/StructureCapability method 9 byId(Lnet/minecraft/resources/ResourceLocation;)Lio/github/muxue1230/mi/api/capability/StructureCapability;
+capability/StructureCapability method 9 catalyst(Lnet/minecraft/resources/ResourceLocation;)Lio/github/muxue1230/mi/api/capability/StructureCapability;
+capability/StructureCapability method 9 implicitIds()Ljava/util/Set; ()Ljava/util/Set<Lnet/minecraft/resources/ResourceLocation;>;
+capability/StructureCapability method 9 operation(Lnet/minecraft/resources/ResourceLocation;)Lio/github/muxue1230/mi/api/capability/StructureCapability;
+capability/StructureCapability method 9 register(Lnet/minecraft/resources/ResourceLocation;Lio/github/muxue1230/mi/api/capability/MergeRule;)Lio/github/muxue1230/mi/api/capability/StructureCapability;
+capability/StructureCapability type 17 java/lang/Record
+control/ControlPoint implements io/github/muxue1230/mi/api/control/DataLabeled
+control/ControlPoint method 1 readControl(Ljava/lang/String;)D
+control/ControlPoint method 1 writeControl(Ljava/lang/String;D)Z
+control/ControlPoint requires readControl(Ljava/lang/String;)D
+control/ControlPoint type 1537 java/lang/Object
+control/DataLabeled method 1 label()Ljava/lang/String;
+control/DataLabeled method 1 setLabel(Ljava/lang/String;)V
+control/DataLabeled requires label()Ljava/lang/String;
+control/DataLabeled requires setLabel(Ljava/lang/String;)V
+control/DataLabeled type 1537 java/lang/Object
+energy/CurrentType field 25 AC:Lio/github/muxue1230/mi/api/energy/CurrentType;#0
+energy/CurrentType field 25 ANY:Lio/github/muxue1230/mi/api/energy/CurrentType;#2
+energy/CurrentType field 25 CODEC:Lcom/mojang/serialization/Codec; Lcom/mojang/serialization/Codec<Lio/github/muxue1230/mi/api/energy/CurrentType;>;
+energy/CurrentType field 25 DC:Lio/github/muxue1230/mi/api/energy/CurrentType;#1
+energy/CurrentType implements net/minecraft/util/StringRepresentable
+energy/CurrentType method 1 compatibleWith(Lio/github/muxue1230/mi/api/energy/CurrentType;)Z
+energy/CurrentType method 1 getSerializedName()Ljava/lang/String;
+energy/CurrentType method 9 byName(Ljava/lang/String;Lio/github/muxue1230/mi/api/energy/CurrentType;)Lio/github/muxue1230/mi/api/energy/CurrentType;
+energy/CurrentType method 9 valueOf(Ljava/lang/String;)Lio/github/muxue1230/mi/api/energy/CurrentType;
+energy/CurrentType method 9 values()[Lio/github/muxue1230/mi/api/energy/CurrentType;
+energy/CurrentType type 16401 java/lang/Enum Ljava/lang/Enum<Lio/github/muxue1230/mi/api/energy/CurrentType;>;Lnet/minecraft/util/StringRepresentable;
+energy/EnergyMedium field 25 CHEMICAL:Lio/github/muxue1230/mi/api/energy/EnergyMedium;
+energy/EnergyMedium field 25 CODEC:Lcom/mojang/serialization/Codec; Lcom/mojang/serialization/Codec<Lio/github/muxue1230/mi/api/energy/EnergyMedium;>;
+energy/EnergyMedium field 25 ELECTRIC:Lio/github/muxue1230/mi/api/energy/EnergyMedium;
+energy/EnergyMedium field 25 HEAT:Lio/github/muxue1230/mi/api/energy/EnergyMedium;
+energy/EnergyMedium field 25 MECHANICAL:Lio/github/muxue1230/mi/api/energy/EnergyMedium;
+energy/EnergyMedium field 25 STEAM:Lio/github/muxue1230/mi/api/energy/EnergyMedium;
+energy/EnergyMedium method 1 <init>(Lnet/minecraft/resources/ResourceLocation;)V
+energy/EnergyMedium method 1 id()Lnet/minecraft/resources/ResourceLocation;
+energy/EnergyMedium method 17 equals(Ljava/lang/Object;)Z
+energy/EnergyMedium method 17 hashCode()I
+energy/EnergyMedium method 17 toString()Ljava/lang/String;
+energy/EnergyMedium method 9 of(Ljava/lang/String;)Lio/github/muxue1230/mi/api/energy/EnergyMedium;
+energy/EnergyMedium type 17 java/lang/Record
+energy/EnergyPort method 1 acceptable()J
+energy/EnergyPort method 1 available()J
+energy/EnergyPort method 1 currentType()Lio/github/muxue1230/mi/api/energy/CurrentType;
+energy/EnergyPort method 1 extract(JZ)J
+energy/EnergyPort method 1 insert(JZ)J
+energy/EnergyPort method 1 medium()Lio/github/muxue1230/mi/api/energy/EnergyMedium;
+energy/EnergyPort method 1 tier()Lio/github/muxue1230/mi/api/energy/VoltageTier;
+energy/EnergyPort requires acceptable()J
+energy/EnergyPort requires available()J
+energy/EnergyPort requires extract(JZ)J
+energy/EnergyPort requires insert(JZ)J
+energy/EnergyPort requires medium()Lio/github/muxue1230/mi/api/energy/EnergyMedium;
+energy/EnergyPort requires tier()Lio/github/muxue1230/mi/api/energy/VoltageTier;
+energy/EnergyPort type 1537 java/lang/Object
+energy/VoltageTier field 25 CODEC:Lnet/minecraft/util/StringRepresentable$EnumCodec; Lnet/minecraft/util/StringRepresentable$EnumCodec<Lio/github/muxue1230/mi/api/energy/VoltageTier;>;
+energy/VoltageTier field 25 EHV:Lio/github/muxue1230/mi/api/energy/VoltageTier;#3
+energy/VoltageTier field 25 HV:Lio/github/muxue1230/mi/api/energy/VoltageTier;#2
+energy/VoltageTier field 25 LV:Lio/github/muxue1230/mi/api/energy/VoltageTier;#0
+energy/VoltageTier field 25 MV:Lio/github/muxue1230/mi/api/energy/VoltageTier;#1
+energy/VoltageTier field 25 UHV:Lio/github/muxue1230/mi/api/energy/VoltageTier;#4
+energy/VoltageTier implements net/minecraft/util/StringRepresentable
+energy/VoltageTier method 1 getSerializedName()Ljava/lang/String;
+energy/VoltageTier method 1 lineCapacity()J
+energy/VoltageTier method 1 ratedVoltage()J
+energy/VoltageTier method 9 valueOf(Ljava/lang/String;)Lio/github/muxue1230/mi/api/energy/VoltageTier;
+energy/VoltageTier method 9 values()[Lio/github/muxue1230/mi/api/energy/VoltageTier;
+energy/VoltageTier type 16401 java/lang/Enum Ljava/lang/Enum<Lio/github/muxue1230/mi/api/energy/VoltageTier;>;Lnet/minecraft/util/StringRepresentable;
+fluid/FluidProperties field 25 CODEC:Lcom/mojang/serialization/Codec; Lcom/mojang/serialization/Codec<Lio/github/muxue1230/mi/api/fluid/FluidProperties;>;
+fluid/FluidProperties field 25 DEFAULT:Lio/github/muxue1230/mi/api/fluid/FluidProperties;
+fluid/FluidProperties method 1 <init>(IIIIZZZ)V
+fluid/FluidProperties method 1 boilingPoint()I
+fluid/FluidProperties method 1 corrosive()Z
+fluid/FluidProperties method 1 defaultTemperature()I
+fluid/FluidProperties method 1 density()I
+fluid/FluidProperties method 1 freezingPoint()I
+fluid/FluidProperties method 1 gaseous()Z
+fluid/FluidProperties method 1 hazardous()Z
+fluid/FluidProperties method 1 isFrozenAt(I)Z
+fluid/FluidProperties method 1 specificHeat()I
+fluid/FluidProperties method 17 equals(Ljava/lang/Object;)Z
+fluid/FluidProperties method 17 hashCode()I
+fluid/FluidProperties method 17 toString()Ljava/lang/String;
+fluid/FluidProperties type 17 java/lang/Record
+fluid/TemperedFluid field 25 CODEC:Lcom/mojang/serialization/Codec; Lcom/mojang/serialization/Codec<Lio/github/muxue1230/mi/api/fluid/TemperedFluid;>;
+fluid/TemperedFluid field 25 DEFAULT_PURITY:Lio/github/muxue1230/mi/api/material/PurityGrade;
+fluid/TemperedFluid field 25 EMPTY:Lio/github/muxue1230/mi/api/fluid/TemperedFluid;
+fluid/TemperedFluid method 1 <init>(Lnet/minecraft/world/level/material/Fluid;JI)V
+fluid/TemperedFluid method 1 <init>(Lnet/minecraft/world/level/material/Fluid;JIJLio/github/muxue1230/mi/api/material/PurityGrade;)V
+fluid/TemperedFluid method 1 amount()J
+fluid/TemperedFluid method 1 fluid()Lnet/minecraft/world/level/material/Fluid;
+fluid/TemperedFluid method 1 isEmpty()Z
+fluid/TemperedFluid method 1 mix(Lio/github/muxue1230/mi/api/fluid/TemperedFluid;)Lio/github/muxue1230/mi/api/fluid/TemperedFluid;
+fluid/TemperedFluid method 1 pressure()J
+fluid/TemperedFluid method 1 purity()Lio/github/muxue1230/mi/api/material/PurityGrade;
+fluid/TemperedFluid method 1 temperature()I
+fluid/TemperedFluid method 1 withAmount(J)Lio/github/muxue1230/mi/api/fluid/TemperedFluid;
+fluid/TemperedFluid method 1 withPressure(J)Lio/github/muxue1230/mi/api/fluid/TemperedFluid;
+fluid/TemperedFluid method 1 withPurity(Lio/github/muxue1230/mi/api/material/PurityGrade;)Lio/github/muxue1230/mi/api/fluid/TemperedFluid;
+fluid/TemperedFluid method 1 withTemperature(I)Lio/github/muxue1230/mi/api/fluid/TemperedFluid;
+fluid/TemperedFluid method 17 equals(Ljava/lang/Object;)Z
+fluid/TemperedFluid method 17 hashCode()I
+fluid/TemperedFluid method 17 toString()Ljava/lang/String;
+fluid/TemperedFluid type 17 java/lang/Record
+fluid/VesselStrength field 25 DEFAULT:Lio/github/muxue1230/mi/api/fluid/VesselStrength;
+fluid/VesselStrength field 25 DEFAULT_SAFETY_FACTOR:D=4.0
+fluid/VesselStrength method 1 burstPressure(Lio/github/muxue1230/mi/api/multiblock/StructureContext;J)J
+fluid/VesselStrength method 9 get()Lio/github/muxue1230/mi/api/fluid/VesselStrength;
+fluid/VesselStrength method 9 install(Lio/github/muxue1230/mi/api/fluid/VesselStrength;)V
+fluid/VesselStrength requires burstPressure(Lio/github/muxue1230/mi/api/multiblock/StructureContext;J)J
+fluid/VesselStrength type 1537 java/lang/Object
+fluid/VesselStrength$Holder type 25 java/lang/Object
+inventory/CommitResult method 1 <init>(Lio/github/muxue1230/mi/api/inventory/CommitResult$Status;Ljava/util/List;)V (Lio/github/muxue1230/mi/api/inventory/CommitResult$Status;Ljava/util/List<Lnet/minecraft/world/item/ItemStack;>;)V
+inventory/CommitResult method 1 committed()Z
+inventory/CommitResult method 1 items()Ljava/util/List; ()Ljava/util/List<Lnet/minecraft/world/item/ItemStack;>;
+inventory/CommitResult method 1 status()Lio/github/muxue1230/mi/api/inventory/CommitResult$Status;
+inventory/CommitResult method 1 total()J
+inventory/CommitResult method 17 equals(Ljava/lang/Object;)Z
+inventory/CommitResult method 17 hashCode()I
+inventory/CommitResult method 17 toString()Ljava/lang/String;
+inventory/CommitResult method 9 of(Lio/github/muxue1230/mi/api/inventory/CommitResult$Status;)Lio/github/muxue1230/mi/api/inventory/CommitResult;
+inventory/CommitResult type 17 java/lang/Record
+inventory/CommitResult$Status field 25 COMMITTED:Lio/github/muxue1230/mi/api/inventory/CommitResult$Status;#0
+inventory/CommitResult$Status field 25 NOT_FOUND:Lio/github/muxue1230/mi/api/inventory/CommitResult$Status;#1
+inventory/CommitResult$Status field 25 SHORTAGE:Lio/github/muxue1230/mi/api/inventory/CommitResult$Status;#2
+inventory/CommitResult$Status field 25 UNSUPPORTED:Lio/github/muxue1230/mi/api/inventory/CommitResult$Status;#3
+inventory/CommitResult$Status method 9 valueOf(Ljava/lang/String;)Lio/github/muxue1230/mi/api/inventory/CommitResult$Status;
+inventory/CommitResult$Status method 9 values()[Lio/github/muxue1230/mi/api/inventory/CommitResult$Status;
+inventory/CommitResult$Status type 16409 java/lang/Enum Ljava/lang/Enum<Lio/github/muxue1230/mi/api/inventory/CommitResult$Status;>;
+inventory/InventoryApi method 1 available(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/item/ItemStack;)J
+inventory/InventoryApi method 1 commit(Lnet/minecraft/server/level/ServerLevel;Ljava/util/UUID;Lnet/minecraft/core/Direction;)Lio/github/muxue1230/mi/api/inventory/CommitResult;
+inventory/InventoryApi method 1 registerProvider(ILio/github/muxue1230/mi/api/inventory/InventoryProvider;)V
+inventory/InventoryApi method 1 release(Lnet/minecraft/server/level/ServerLevel;Ljava/util/UUID;)Z
+inventory/InventoryApi method 1 reservations(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;)Ljava/util/List; (Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;)Ljava/util/List<Lio/github/muxue1230/mi/api/inventory/Reservation;>;
+inventory/InventoryApi method 1 reserve(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/item/ItemStack;II)Ljava/util/Optional; (Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/item/ItemStack;II)Ljava/util/Optional<Lio/github/muxue1230/mi/api/inventory/Reservation;>;
+inventory/InventoryApi method 1 view(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction;)Lio/github/muxue1230/mi/api/inventory/InventoryView;
+inventory/InventoryApi requires available(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/item/ItemStack;)J
+inventory/InventoryApi requires commit(Lnet/minecraft/server/level/ServerLevel;Ljava/util/UUID;Lnet/minecraft/core/Direction;)Lio/github/muxue1230/mi/api/inventory/CommitResult;
+inventory/InventoryApi requires registerProvider(ILio/github/muxue1230/mi/api/inventory/InventoryProvider;)V
+inventory/InventoryApi requires release(Lnet/minecraft/server/level/ServerLevel;Ljava/util/UUID;)Z
+inventory/InventoryApi requires reservations(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;)Ljava/util/List;
+inventory/InventoryApi requires reserve(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/item/ItemStack;II)Ljava/util/Optional;
+inventory/InventoryApi requires view(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction;)Lio/github/muxue1230/mi/api/inventory/InventoryView;
+inventory/InventoryApi type 1537 java/lang/Object
+inventory/InventoryHandle method 1 extract(Ljava/util/function/Predicate;IZ)Lnet/minecraft/world/item/ItemStack; (Ljava/util/function/Predicate<Lnet/minecraft/world/item/ItemStack;>;IZ)Lnet/minecraft/world/item/ItemStack;
+inventory/InventoryHandle method 1 insert(Lnet/minecraft/world/item/ItemStack;Z)Lnet/minecraft/world/item/ItemStack;
+inventory/InventoryHandle requires extract(Ljava/util/function/Predicate;IZ)Lnet/minecraft/world/item/ItemStack;
+inventory/InventoryHandle requires insert(Lnet/minecraft/world/item/ItemStack;Z)Lnet/minecraft/world/item/ItemStack;
+inventory/InventoryHandle type 1537 java/lang/Object
+inventory/InventoryProvider method 1 handle(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction;)Lio/github/muxue1230/mi/api/inventory/InventoryHandle;
+inventory/InventoryProvider method 1 view(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction;)Lio/github/muxue1230/mi/api/inventory/InventoryView;
+inventory/InventoryProvider requires view(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction;)Lio/github/muxue1230/mi/api/inventory/InventoryView;
+inventory/InventoryProvider type 1537 java/lang/Object
+inventory/InventoryView field 25 EMPTY:Lio/github/muxue1230/mi/api/inventory/InventoryView;
+inventory/InventoryView method 1 count(Ljava/util/function/Predicate;)J (Ljava/util/function/Predicate<Lnet/minecraft/world/item/ItemStack;>;)J
+inventory/InventoryView method 1 get(I)Lnet/minecraft/world/item/ItemStack;
+inventory/InventoryView method 1 slots()I
+inventory/InventoryView requires get(I)Lnet/minecraft/world/item/ItemStack;
+inventory/InventoryView requires slots()I
+inventory/InventoryView type 1537 java/lang/Object
+inventory/Reservation method 1 <init>(Ljava/util/UUID;Lnet/minecraft/resources/ResourceKey;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/item/ItemStack;IJ)V (Ljava/util/UUID;Lnet/minecraft/resources/ResourceKey<Lnet/minecraft/world/level/Level;>;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/item/ItemStack;IJ)V
+inventory/Reservation method 1 count()I
+inventory/Reservation method 1 dimension()Lnet/minecraft/resources/ResourceKey; ()Lnet/minecraft/resources/ResourceKey<Lnet/minecraft/world/level/Level;>;
+inventory/Reservation method 1 expiresAt()J
+inventory/Reservation method 1 id()Ljava/util/UUID;
+inventory/Reservation method 1 pos()Lnet/minecraft/core/BlockPos;
+inventory/Reservation method 1 template()Lnet/minecraft/world/item/ItemStack;
+inventory/Reservation method 17 equals(Ljava/lang/Object;)Z
+inventory/Reservation method 17 hashCode()I
+inventory/Reservation method 17 toString()Ljava/lang/String;
+inventory/Reservation type 17 java/lang/Record
+machine/DataPointProvider method 1 writeDataPoints(Lio/github/muxue1230/mi/api/machine/DataPointSink;)V
+machine/DataPointProvider requires writeDataPoints(Lio/github/muxue1230/mi/api/machine/DataPointSink;)V
+machine/DataPointProvider type 1537 java/lang/Object
+machine/DataPointSink method 1 put(Ljava/lang/String;D)V
+machine/DataPointSink method 1 put(Ljava/lang/String;J)V
+machine/DataPointSink method 1 put(Ljava/lang/String;Ljava/lang/String;)V
+machine/DataPointSink method 1 put(Ljava/lang/String;Z)V
+machine/DataPointSink requires put(Ljava/lang/String;D)V
+machine/DataPointSink requires put(Ljava/lang/String;J)V
+machine/DataPointSink requires put(Ljava/lang/String;Ljava/lang/String;)V
+machine/DataPointSink requires put(Ljava/lang/String;Z)V
+machine/DataPointSink type 1537 java/lang/Object
+machine/MachineStatus field 25 BLOCKED:Lio/github/muxue1230/mi/api/machine/MachineStatus;#3
+machine/MachineStatus field 25 CODEC:Lnet/minecraft/util/StringRepresentable$EnumCodec; Lnet/minecraft/util/StringRepresentable$EnumCodec<Lio/github/muxue1230/mi/api/machine/MachineStatus;>;
+machine/MachineStatus field 25 FAULT:Lio/github/muxue1230/mi/api/machine/MachineStatus;#4
+machine/MachineStatus field 25 IDLE:Lio/github/muxue1230/mi/api/machine/MachineStatus;#1
+machine/MachineStatus field 25 OFF:Lio/github/muxue1230/mi/api/machine/MachineStatus;#0
+machine/MachineStatus field 25 RUNNING:Lio/github/muxue1230/mi/api/machine/MachineStatus;#2
+machine/MachineStatus implements net/minecraft/util/StringRepresentable
+machine/MachineStatus method 1 getSerializedName()Ljava/lang/String;
+machine/MachineStatus method 1 isWorking()Z
+machine/MachineStatus method 9 valueOf(Ljava/lang/String;)Lio/github/muxue1230/mi/api/machine/MachineStatus;
+machine/MachineStatus method 9 values()[Lio/github/muxue1230/mi/api/machine/MachineStatus;
+machine/MachineStatus type 16401 java/lang/Enum Ljava/lang/Enum<Lio/github/muxue1230/mi/api/machine/MachineStatus;>;Lnet/minecraft/util/StringRepresentable;
+machine/MaintenanceTarget field 25 STATUS_IDLE:I=0
+machine/MaintenanceTarget field 25 STATUS_MISSING_SPARES:I=2
+machine/MaintenanceTarget field 25 STATUS_REJECTED:I=3
+machine/MaintenanceTarget field 25 STATUS_SWAPPING:I=1
+machine/MaintenanceTarget method 1 acceptsAnySpare(Lnet/minecraft/world/item/ItemStack;)Z
+machine/MaintenanceTarget method 1 acceptsSpare(Ljava/lang/String;Lnet/minecraft/world/item/ItemStack;)Z
+machine/MaintenanceTarget method 1 canStartMaintenance(Lio/github/muxue1230/mi/api/multiblock/StructureContext;Ljava/lang/String;)Ljava/lang/String;
+machine/MaintenanceTarget method 1 maintenanceParts()Ljava/util/List; ()Ljava/util/List<Ljava/lang/String;>;
+machine/MaintenanceTarget method 1 maintenanceStatus()I
+machine/MaintenanceTarget method 1 requestMaintenance(Lio/github/muxue1230/mi/api/multiblock/StructureContext;Ljava/lang/String;Lnet/minecraft/resources/ResourceLocation;)I
+machine/MaintenanceTarget method 1 spareCount(Lio/github/muxue1230/mi/api/multiblock/StructureContext;Ljava/lang/String;)I
+machine/MaintenanceTarget requires acceptsSpare(Ljava/lang/String;Lnet/minecraft/world/item/ItemStack;)Z
+machine/MaintenanceTarget requires canStartMaintenance(Lio/github/muxue1230/mi/api/multiblock/StructureContext;Ljava/lang/String;)Ljava/lang/String;
+machine/MaintenanceTarget requires maintenanceParts()Ljava/util/List;
+machine/MaintenanceTarget requires requestMaintenance(Lio/github/muxue1230/mi/api/multiblock/StructureContext;Ljava/lang/String;Lnet/minecraft/resources/ResourceLocation;)I
+machine/MaintenanceTarget requires spareCount(Lio/github/muxue1230/mi/api/multiblock/StructureContext;Ljava/lang/String;)I
+machine/MaintenanceTarget type 1537 java/lang/Object
+machine/ReasonCode field 25 CHUNK_UNLOADED:Lio/github/muxue1230/mi/api/machine/ReasonCode;
+machine/ReasonCode field 25 CODEC:Lcom/mojang/serialization/Codec; Lcom/mojang/serialization/Codec<Lio/github/muxue1230/mi/api/machine/ReasonCode;>;
+machine/ReasonCode field 25 FLOODED:Lio/github/muxue1230/mi/api/machine/ReasonCode;
+machine/ReasonCode field 25 HARDWARE:Lio/github/muxue1230/mi/api/machine/ReasonCode;
+machine/ReasonCode field 25 MAINTENANCE:Lio/github/muxue1230/mi/api/machine/ReasonCode;
+machine/ReasonCode field 25 MISSING_INPUT:Lio/github/muxue1230/mi/api/machine/ReasonCode;
+machine/ReasonCode field 25 MISSING_MODULE:Lio/github/muxue1230/mi/api/machine/ReasonCode;
+machine/ReasonCode field 25 NONE:Lio/github/muxue1230/mi/api/machine/ReasonCode;
+machine/ReasonCode field 25 NO_ENERGY:Lio/github/muxue1230/mi/api/machine/ReasonCode;
+machine/ReasonCode field 25 NO_RECIPE:Lio/github/muxue1230/mi/api/machine/ReasonCode;
+machine/ReasonCode field 25 OUTPUT_FULL:Lio/github/muxue1230/mi/api/machine/ReasonCode;
+machine/ReasonCode field 25 OVERHEAT:Lio/github/muxue1230/mi/api/machine/ReasonCode;
+machine/ReasonCode field 25 OVERLOAD:Lio/github/muxue1230/mi/api/machine/ReasonCode;
+machine/ReasonCode field 25 OVERPRESSURE:Lio/github/muxue1230/mi/api/machine/ReasonCode;
+machine/ReasonCode field 25 OVERVOLTAGE:Lio/github/muxue1230/mi/api/machine/ReasonCode;
+machine/ReasonCode field 25 POWER:Lio/github/muxue1230/mi/api/machine/ReasonCode;
+machine/ReasonCode field 25 STOPPED_BY_CONTROL:Lio/github/muxue1230/mi/api/machine/ReasonCode;
+machine/ReasonCode field 25 STOPPED_BY_USER:Lio/github/muxue1230/mi/api/machine/ReasonCode;
+machine/ReasonCode field 25 STRUCTURE_BROKEN:Lio/github/muxue1230/mi/api/machine/ReasonCode;
+machine/ReasonCode field 25 TEMPERATURE_LOW:Lio/github/muxue1230/mi/api/machine/ReasonCode;
+machine/ReasonCode field 25 UNDERVOLTAGE:Lio/github/muxue1230/mi/api/machine/ReasonCode;
+machine/ReasonCode field 25 WORN_OUT:Lio/github/muxue1230/mi/api/machine/ReasonCode;
+machine/ReasonCode method 1 <init>(Lnet/minecraft/resources/ResourceLocation;)V
+machine/ReasonCode method 1 id()Lnet/minecraft/resources/ResourceLocation;
+machine/ReasonCode method 1 translationKey()Ljava/lang/String;
+machine/ReasonCode method 17 equals(Ljava/lang/Object;)Z
+machine/ReasonCode method 17 hashCode()I
+machine/ReasonCode method 17 toString()Ljava/lang/String;
+machine/ReasonCode method 9 of(Ljava/lang/String;)Lio/github/muxue1230/mi/api/machine/ReasonCode;
+machine/ReasonCode type 17 java/lang/Record
+machine/WearView method 1 capacity()J
+machine/WearView method 1 damage()J
+machine/WearView method 1 hotSwap()Z
+machine/WearView method 1 isWornOut()Z
+machine/WearView method 1 lifeFactor()D
+machine/WearView method 1 name()Ljava/lang/String;
+machine/WearView method 1 remaining()D
+machine/WearView method 1 swapSeconds()I
+machine/WearView requires capacity()J
+machine/WearView requires damage()J
+machine/WearView requires name()Ljava/lang/String;
+machine/WearView type 1537 java/lang/Object
+machine/WearView$Provider method 1 wearParts()Ljava/util/List; ()Ljava/util/List<+Lio/github/muxue1230/mi/api/machine/WearView;>;
+machine/WearView$Provider requires wearParts()Ljava/util/List;
+machine/WearView$Provider type 1545 java/lang/Object
+material/FormKind field 25 CODEC:Lnet/minecraft/util/StringRepresentable$EnumCodec; Lnet/minecraft/util/StringRepresentable$EnumCodec<Lio/github/muxue1230/mi/api/material/FormKind;>;
+material/FormKind field 25 FLUID:Lio/github/muxue1230/mi/api/material/FormKind;#1
+material/FormKind field 25 ITEM:Lio/github/muxue1230/mi/api/material/FormKind;#0
+material/FormKind implements net/minecraft/util/StringRepresentable
+material/FormKind method 1 getSerializedName()Ljava/lang/String;
+material/FormKind method 9 valueOf(Ljava/lang/String;)Lio/github/muxue1230/mi/api/material/FormKind;
+material/FormKind method 9 values()[Lio/github/muxue1230/mi/api/material/FormKind;
+material/FormKind type 16401 java/lang/Enum Ljava/lang/Enum<Lio/github/muxue1230/mi/api/material/FormKind;>;Lnet/minecraft/util/StringRepresentable;
+material/Material method 1 color()I
+material/Material method 1 forms()Ljava/util/List; ()Ljava/util/List<Lnet/minecraft/resources/ResourceLocation;>;
+material/Material method 1 hasForm(Lnet/minecraft/resources/ResourceLocation;)Z
+material/Material method 1 id()Lnet/minecraft/resources/ResourceLocation;
+material/Material method 1 maxPurity()Lio/github/muxue1230/mi/api/material/PurityGrade;
+material/Material method 1 properties()Lio/github/muxue1230/mi/api/material/MaterialProperties;
+material/Material method 1 translationKey()Ljava/lang/String;
+material/Material requires color()I
+material/Material requires forms()Ljava/util/List;
+material/Material requires id()Lnet/minecraft/resources/ResourceLocation;
+material/Material requires maxPurity()Lio/github/muxue1230/mi/api/material/PurityGrade;
+material/Material requires properties()Lio/github/muxue1230/mi/api/material/MaterialProperties;
+material/Material type 1537 java/lang/Object
+material/MaterialForm field 25 CODEC:Lcom/mojang/serialization/Codec; Lcom/mojang/serialization/Codec<Lio/github/muxue1230/mi/api/material/MaterialForm;>;
+material/MaterialForm method 1 <init>(Lnet/minecraft/resources/ResourceLocation;Lio/github/muxue1230/mi/api/material/FormKind;JLjava/lang/String;)V
+material/MaterialForm method 1 id()Lnet/minecraft/resources/ResourceLocation;
+material/MaterialForm method 1 itemSuffix()Ljava/lang/String;
+material/MaterialForm method 1 kind()Lio/github/muxue1230/mi/api/material/FormKind;
+material/MaterialForm method 1 translationKey()Ljava/lang/String;
+material/MaterialForm method 1 unitAmount()J
+material/MaterialForm method 17 equals(Ljava/lang/Object;)Z
+material/MaterialForm method 17 hashCode()I
+material/MaterialForm method 17 toString()Ljava/lang/String;
+material/MaterialForm type 17 java/lang/Record
+material/MaterialProperties field 25 CODEC:Lcom/mojang/serialization/Codec; Lcom/mojang/serialization/Codec<Lio/github/muxue1230/mi/api/material/MaterialProperties;>;
+material/MaterialProperties field 25 DEFAULT:Lio/github/muxue1230/mi/api/material/MaterialProperties;
+material/MaterialProperties method 1 <init>(IIIIII)V
+material/MaterialProperties method 1 boilingPoint()I
+material/MaterialProperties method 1 conductivity()I
+material/MaterialProperties method 1 density()I
+material/MaterialProperties method 1 hardness()I
+material/MaterialProperties method 1 meltingPoint()I
+material/MaterialProperties method 1 specificHeat()I
+material/MaterialProperties method 17 equals(Ljava/lang/Object;)Z
+material/MaterialProperties method 17 hashCode()I
+material/MaterialProperties method 17 toString()Ljava/lang/String;
+material/MaterialProperties type 17 java/lang/Record
+material/MaterialRegistry method 1 form(Lnet/minecraft/resources/ResourceLocation;)Ljava/util/Optional; (Lnet/minecraft/resources/ResourceLocation;)Ljava/util/Optional<Lio/github/muxue1230/mi/api/material/MaterialForm;>;
+material/MaterialRegistry method 1 forms()Ljava/util/Collection; ()Ljava/util/Collection<Lio/github/muxue1230/mi/api/material/MaterialForm;>;
+material/MaterialRegistry method 1 material(Lnet/minecraft/resources/ResourceLocation;)Ljava/util/Optional; (Lnet/minecraft/resources/ResourceLocation;)Ljava/util/Optional<Lio/github/muxue1230/mi/api/material/Material;>;
+material/MaterialRegistry method 1 materials()Ljava/util/Collection; ()Ljava/util/Collection<+Lio/github/muxue1230/mi/api/material/Material;>;
+material/MaterialRegistry requires form(Lnet/minecraft/resources/ResourceLocation;)Ljava/util/Optional;
+material/MaterialRegistry requires forms()Ljava/util/Collection;
+material/MaterialRegistry requires material(Lnet/minecraft/resources/ResourceLocation;)Ljava/util/Optional;
+material/MaterialRegistry requires materials()Ljava/util/Collection;
+material/MaterialRegistry type 1537 java/lang/Object
+material/PurityGrade field 25 CODEC:Lnet/minecraft/util/StringRepresentable$EnumCodec; Lnet/minecraft/util/StringRepresentable$EnumCodec<Lio/github/muxue1230/mi/api/material/PurityGrade;>;
+material/PurityGrade field 25 CRUDE:Lio/github/muxue1230/mi/api/material/PurityGrade;#0
+material/PurityGrade field 25 ELECTRONIC:Lio/github/muxue1230/mi/api/material/PurityGrade;#3
+material/PurityGrade field 25 HIGH:Lio/github/muxue1230/mi/api/material/PurityGrade;#2
+material/PurityGrade field 25 INDUSTRIAL:Lio/github/muxue1230/mi/api/material/PurityGrade;#1
+material/PurityGrade field 25 STREAM_CODEC:Lnet/minecraft/network/codec/StreamCodec; Lnet/minecraft/network/codec/StreamCodec<Lio/netty/buffer/ByteBuf;Lio/github/muxue1230/mi/api/material/PurityGrade;>;
+material/PurityGrade implements net/minecraft/util/StringRepresentable
+material/PurityGrade method 1 atLeast(Lio/github/muxue1230/mi/api/material/PurityGrade;)Z
+material/PurityGrade method 1 getSerializedName()Ljava/lang/String;
+material/PurityGrade method 1 minimumFraction()D
+material/PurityGrade method 1 translationKey()Ljava/lang/String;
+material/PurityGrade method 9 min(Lio/github/muxue1230/mi/api/material/PurityGrade;Lio/github/muxue1230/mi/api/material/PurityGrade;)Lio/github/muxue1230/mi/api/material/PurityGrade;
+material/PurityGrade method 9 valueOf(Ljava/lang/String;)Lio/github/muxue1230/mi/api/material/PurityGrade;
+material/PurityGrade method 9 values()[Lio/github/muxue1230/mi/api/material/PurityGrade;
+material/PurityGrade type 16401 java/lang/Enum Ljava/lang/Enum<Lio/github/muxue1230/mi/api/material/PurityGrade;>;Lnet/minecraft/util/StringRepresentable;
+multiblock/DropSink method 1 fluid(Lnet/minecraft/world/level/material/Fluid;JI)V
+multiblock/DropSink method 1 item(Lnet/minecraft/world/item/ItemStack;)V
+multiblock/DropSink method 1 itemQueued(Lnet/minecraft/world/item/ItemStack;)V
+multiblock/DropSink requires fluid(Lnet/minecraft/world/level/material/Fluid;JI)V
+multiblock/DropSink requires item(Lnet/minecraft/world/item/ItemStack;)V
+multiblock/DropSink type 1537 java/lang/Object
+multiblock/ModuleBlock method 1 capabilities(Lnet/minecraft/world/level/block/state/BlockState;)Lio/github/muxue1230/mi/api/capability/CapabilitySet;
+multiblock/ModuleBlock method 1 moduleType(Lnet/minecraft/world/level/block/state/BlockState;)Lnet/minecraft/resources/ResourceLocation;
+multiblock/ModuleBlock requires capabilities(Lnet/minecraft/world/level/block/state/BlockState;)Lio/github/muxue1230/mi/api/capability/CapabilitySet;
+multiblock/ModuleBlock requires moduleType(Lnet/minecraft/world/level/block/state/BlockState;)Lnet/minecraft/resources/ResourceLocation;
+multiblock/ModuleBlock type 1537 java/lang/Object
+multiblock/PortBlock method 1 fixedRole(Lnet/minecraft/world/level/block/state/BlockState;)Ljava/util/Optional; (Lnet/minecraft/world/level/block/state/BlockState;)Ljava/util/Optional<Lio/github/muxue1230/mi/api/multiblock/PortRole;>;
+multiblock/PortBlock method 1 portType(Lnet/minecraft/world/level/block/state/BlockState;)Lio/github/muxue1230/mi/api/multiblock/PortType;
+multiblock/PortBlock requires portType(Lnet/minecraft/world/level/block/state/BlockState;)Lio/github/muxue1230/mi/api/multiblock/PortType;
+multiblock/PortBlock type 1537 java/lang/Object
+multiblock/PortInfo method 1 <init>(Lnet/minecraft/core/BlockPos;Lio/github/muxue1230/mi/api/multiblock/PortType;Lio/github/muxue1230/mi/api/multiblock/PortRole;)V
+multiblock/PortInfo method 1 pos()Lnet/minecraft/core/BlockPos;
+multiblock/PortInfo method 1 role()Lio/github/muxue1230/mi/api/multiblock/PortRole;
+multiblock/PortInfo method 1 type()Lio/github/muxue1230/mi/api/multiblock/PortType;
+multiblock/PortInfo method 17 equals(Ljava/lang/Object;)Z
+multiblock/PortInfo method 17 hashCode()I
+multiblock/PortInfo method 17 toString()Ljava/lang/String;
+multiblock/PortInfo type 17 java/lang/Record
+multiblock/PortRole field 25 BYPRODUCT:Lio/github/muxue1230/mi/api/multiblock/PortRole;#2
+multiblock/PortRole field 25 CATALYST:Lio/github/muxue1230/mi/api/multiblock/PortRole;#3
+multiblock/PortRole field 25 CODEC:Lnet/minecraft/util/StringRepresentable$EnumCodec; Lnet/minecraft/util/StringRepresentable$EnumCodec<Lio/github/muxue1230/mi/api/multiblock/PortRole;>;
+multiblock/PortRole field 25 CONSUME:Lio/github/muxue1230/mi/api/multiblock/PortRole;#4
+multiblock/PortRole field 25 INPUT:Lio/github/muxue1230/mi/api/multiblock/PortRole;#0
+multiblock/PortRole field 25 LINK_IN:Lio/github/muxue1230/mi/api/multiblock/PortRole;#6
+multiblock/PortRole field 25 LINK_OUT:Lio/github/muxue1230/mi/api/multiblock/PortRole;#7
+multiblock/PortRole field 25 NONE:Lio/github/muxue1230/mi/api/multiblock/PortRole;#8
+multiblock/PortRole field 25 OUTPUT:Lio/github/muxue1230/mi/api/multiblock/PortRole;#1
+multiblock/PortRole field 25 PRODUCE:Lio/github/muxue1230/mi/api/multiblock/PortRole;#5
+multiblock/PortRole implements net/minecraft/util/StringRepresentable
+multiblock/PortRole method 1 getSerializedName()Ljava/lang/String;
+multiblock/PortRole method 9 valueOf(Ljava/lang/String;)Lio/github/muxue1230/mi/api/multiblock/PortRole;
+multiblock/PortRole method 9 values()[Lio/github/muxue1230/mi/api/multiblock/PortRole;
+multiblock/PortRole type 16401 java/lang/Enum Ljava/lang/Enum<Lio/github/muxue1230/mi/api/multiblock/PortRole;>;Lnet/minecraft/util/StringRepresentable;
+multiblock/PortType field 25 CODEC:Lcom/mojang/serialization/Codec; Lcom/mojang/serialization/Codec<Lio/github/muxue1230/mi/api/multiblock/PortType;>;
+multiblock/PortType field 25 DATA:Lio/github/muxue1230/mi/api/multiblock/PortType;
+multiblock/PortType field 25 ENERGY:Lio/github/muxue1230/mi/api/multiblock/PortType;
+multiblock/PortType field 25 FLUID:Lio/github/muxue1230/mi/api/multiblock/PortType;
+multiblock/PortType field 25 HEAT:Lio/github/muxue1230/mi/api/multiblock/PortType;
+multiblock/PortType field 25 ITEM:Lio/github/muxue1230/mi/api/multiblock/PortType;
+multiblock/PortType field 25 LINK:Lio/github/muxue1230/mi/api/multiblock/PortType;
+multiblock/PortType field 25 MAINTENANCE:Lio/github/muxue1230/mi/api/multiblock/PortType;
+multiblock/PortType field 25 SHAFT:Lio/github/muxue1230/mi/api/multiblock/PortType;
+multiblock/PortType method 1 <init>(Lnet/minecraft/resources/ResourceLocation;)V
+multiblock/PortType method 1 id()Lnet/minecraft/resources/ResourceLocation;
+multiblock/PortType method 1 shortName()Ljava/lang/String;
+multiblock/PortType method 17 equals(Ljava/lang/Object;)Z
+multiblock/PortType method 17 hashCode()I
+multiblock/PortType method 17 toString()Ljava/lang/String;
+multiblock/PortType method 9 of(Ljava/lang/String;)Lio/github/muxue1230/mi/api/multiblock/PortType;
+multiblock/PortType method 9 parse(Ljava/lang/String;)Lio/github/muxue1230/mi/api/multiblock/PortType;
+multiblock/PortType type 17 java/lang/Record
+multiblock/StructureApi method 1 addListener(Lio/github/muxue1230/mi/api/multiblock/StructureListener;)V
+multiblock/StructureApi method 1 bindLogic(Lnet/minecraft/resources/ResourceLocation;Lio/github/muxue1230/mi/api/multiblock/StructureLogicFactory;)V
+multiblock/StructureApi method 1 newController(Lnet/minecraft/world/level/block/state/BlockBehaviour$Properties;)Lnet/minecraft/world/level/block/Block;
+multiblock/StructureApi method 1 registerLogicType(Lnet/minecraft/resources/ResourceLocation;Lio/github/muxue1230/mi/api/multiblock/StructureLogicFactory;)V
+multiblock/StructureApi method 1 trackController(Ljava/util/function/Supplier;)V (Ljava/util/function/Supplier<+Lnet/minecraft/world/level/block/Block;>;)V
+multiblock/StructureApi requires addListener(Lio/github/muxue1230/mi/api/multiblock/StructureListener;)V
+multiblock/StructureApi requires bindLogic(Lnet/minecraft/resources/ResourceLocation;Lio/github/muxue1230/mi/api/multiblock/StructureLogicFactory;)V
+multiblock/StructureApi requires newController(Lnet/minecraft/world/level/block/state/BlockBehaviour$Properties;)Lnet/minecraft/world/level/block/Block;
+multiblock/StructureApi requires registerLogicType(Lnet/minecraft/resources/ResourceLocation;Lio/github/muxue1230/mi/api/multiblock/StructureLogicFactory;)V
+multiblock/StructureApi requires trackController(Ljava/util/function/Supplier;)V
+multiblock/StructureApi type 1537 java/lang/Object
+multiblock/StructureContext method 1 blocked(Lio/github/muxue1230/mi/api/machine/ReasonCode;)V
+multiblock/StructureContext method 1 capabilities()Lio/github/muxue1230/mi/api/capability/CapabilitySet;
+multiblock/StructureContext method 1 clearFault()V
+multiblock/StructureContext method 1 controllerPos()Lnet/minecraft/core/BlockPos;
+multiblock/StructureContext method 1 fault(Lio/github/muxue1230/mi/api/machine/ReasonCode;)V
+multiblock/StructureContext method 1 gameTime()J
+multiblock/StructureContext method 1 idle()V
+multiblock/StructureContext method 1 level()Lnet/minecraft/server/level/ServerLevel;
+multiblock/StructureContext method 1 markDirty()V
+multiblock/StructureContext method 1 memberCount(Lnet/minecraft/world/level/block/Block;)I
+multiblock/StructureContext method 1 parameters()Lnet/minecraft/nbt/CompoundTag;
+multiblock/StructureContext method 1 ports()Ljava/util/List; ()Ljava/util/List<Lio/github/muxue1230/mi/api/multiblock/PortInfo;>;
+multiblock/StructureContext method 1 ports(Lio/github/muxue1230/mi/api/multiblock/PortType;Lio/github/muxue1230/mi/api/multiblock/PortRole;)Ljava/util/List; (Lio/github/muxue1230/mi/api/multiblock/PortType;Lio/github/muxue1230/mi/api/multiblock/PortRole;)Ljava/util/List<Lio/github/muxue1230/mi/api/multiblock/PortInfo;>;
+multiblock/StructureContext method 1 reason()Lio/github/muxue1230/mi/api/machine/ReasonCode;
+multiblock/StructureContext method 1 running()V
+multiblock/StructureContext method 1 segmentCount()I
+multiblock/StructureContext method 1 setActive(Z)V
+multiblock/StructureContext method 1 status()Lio/github/muxue1230/mi/api/machine/MachineStatus;
+multiblock/StructureContext method 1 structureId()Lnet/minecraft/resources/ResourceLocation;
+multiblock/StructureContext method 1 turnOff(Lio/github/muxue1230/mi/api/machine/ReasonCode;)V
+multiblock/StructureContext method 1 turnOn()V
+multiblock/StructureContext requires blocked(Lio/github/muxue1230/mi/api/machine/ReasonCode;)V
+multiblock/StructureContext requires capabilities()Lio/github/muxue1230/mi/api/capability/CapabilitySet;
+multiblock/StructureContext requires clearFault()V
+multiblock/StructureContext requires controllerPos()Lnet/minecraft/core/BlockPos;
+multiblock/StructureContext requires fault(Lio/github/muxue1230/mi/api/machine/ReasonCode;)V
+multiblock/StructureContext requires gameTime()J
+multiblock/StructureContext requires idle()V
+multiblock/StructureContext requires level()Lnet/minecraft/server/level/ServerLevel;
+multiblock/StructureContext requires markDirty()V
+multiblock/StructureContext requires parameters()Lnet/minecraft/nbt/CompoundTag;
+multiblock/StructureContext requires ports()Ljava/util/List;
+multiblock/StructureContext requires ports(Lio/github/muxue1230/mi/api/multiblock/PortType;Lio/github/muxue1230/mi/api/multiblock/PortRole;)Ljava/util/List;
+multiblock/StructureContext requires reason()Lio/github/muxue1230/mi/api/machine/ReasonCode;
+multiblock/StructureContext requires running()V
+multiblock/StructureContext requires segmentCount()I
+multiblock/StructureContext requires setActive(Z)V
+multiblock/StructureContext requires status()Lio/github/muxue1230/mi/api/machine/MachineStatus;
+multiblock/StructureContext requires structureId()Lnet/minecraft/resources/ResourceLocation;
+multiblock/StructureContext type 1537 java/lang/Object
+multiblock/StructureKind field 25 CODEC:Lnet/minecraft/util/StringRepresentable$EnumCodec; Lnet/minecraft/util/StringRepresentable$EnumCodec<Lio/github/muxue1230/mi/api/multiblock/StructureKind;>;
+multiblock/StructureKind field 25 COMPOSITE:Lio/github/muxue1230/mi/api/multiblock/StructureKind;#2
+multiblock/StructureKind field 25 FIXED:Lio/github/muxue1230/mi/api/multiblock/StructureKind;#0
+multiblock/StructureKind field 25 MODULAR:Lio/github/muxue1230/mi/api/multiblock/StructureKind;#1
+multiblock/StructureKind field 25 SPATIAL:Lio/github/muxue1230/mi/api/multiblock/StructureKind;#3
+multiblock/StructureKind implements net/minecraft/util/StringRepresentable
+multiblock/StructureKind method 1 getSerializedName()Ljava/lang/String;
+multiblock/StructureKind method 9 valueOf(Ljava/lang/String;)Lio/github/muxue1230/mi/api/multiblock/StructureKind;
+multiblock/StructureKind method 9 values()[Lio/github/muxue1230/mi/api/multiblock/StructureKind;
+multiblock/StructureKind type 16401 java/lang/Enum Ljava/lang/Enum<Lio/github/muxue1230/mi/api/multiblock/StructureKind;>;Lnet/minecraft/util/StringRepresentable;
+multiblock/StructureListener method 1 onDismantled(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/resources/ResourceLocation;)V
+multiblock/StructureListener method 1 onFormed(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/resources/ResourceLocation;)V
+multiblock/StructureListener method 1 onInvalidated(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/resources/ResourceLocation;)V
+multiblock/StructureListener type 1537 java/lang/Object
+multiblock/StructureLogic implements io/github/muxue1230/mi/api/machine/DataPointProvider
+multiblock/StructureLogic method 1 load(Lnet/minecraft/nbt/CompoundTag;Lnet/minecraft/core/HolderLookup$Provider;)V
+multiblock/StructureLogic method 1 onDismantled(Lio/github/muxue1230/mi/api/multiblock/StructureContext;Lio/github/muxue1230/mi/api/multiblock/DropSink;)V
+multiblock/StructureLogic method 1 onFormed(Lio/github/muxue1230/mi/api/multiblock/StructureContext;)V
+multiblock/StructureLogic method 1 onSuspended(Lio/github/muxue1230/mi/api/multiblock/StructureContext;Lio/github/muxue1230/mi/api/multiblock/SuspendReason;)V
+multiblock/StructureLogic method 1 readConfig(Lnet/minecraft/nbt/CompoundTag;Lnet/minecraft/core/HolderLookup$Provider;)V
+multiblock/StructureLogic method 1 save(Lnet/minecraft/nbt/CompoundTag;Lnet/minecraft/core/HolderLookup$Provider;)V
+multiblock/StructureLogic method 1 tick(Lio/github/muxue1230/mi/api/multiblock/StructureContext;I)V
+multiblock/StructureLogic method 1 tickInterval()I
+multiblock/StructureLogic method 1 tickWhenStopped(Lio/github/muxue1230/mi/api/multiblock/StructureContext;I)V
+multiblock/StructureLogic method 1 useItem(Lio/github/muxue1230/mi/api/multiblock/StructureContext;Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/entity/player/Player;)Z
+multiblock/StructureLogic method 1 writeConfig(Lnet/minecraft/nbt/CompoundTag;Lnet/minecraft/core/HolderLookup$Provider;)V
+multiblock/StructureLogic method 1 writeDataPoints(Lio/github/muxue1230/mi/api/machine/DataPointSink;)V
+multiblock/StructureLogic requires tick(Lio/github/muxue1230/mi/api/multiblock/StructureContext;I)V
+multiblock/StructureLogic type 1537 java/lang/Object
+multiblock/StructureLogicFactory method 1 create(Lnet/minecraft/nbt/CompoundTag;)Lio/github/muxue1230/mi/api/multiblock/StructureLogic;
+multiblock/StructureLogicFactory requires create(Lnet/minecraft/nbt/CompoundTag;)Lio/github/muxue1230/mi/api/multiblock/StructureLogic;
+multiblock/StructureLogicFactory type 1537 java/lang/Object
+multiblock/StructureState field 25 CODEC:Lnet/minecraft/util/StringRepresentable$EnumCodec; Lnet/minecraft/util/StringRepresentable$EnumCodec<Lio/github/muxue1230/mi/api/multiblock/StructureState;>;
+multiblock/StructureState field 25 FORMED:Lio/github/muxue1230/mi/api/multiblock/StructureState;#2
+multiblock/StructureState field 25 FORMING:Lio/github/muxue1230/mi/api/multiblock/StructureState;#1
+multiblock/StructureState field 25 INVALIDATED:Lio/github/muxue1230/mi/api/multiblock/StructureState;#4
+multiblock/StructureState field 25 ORPHANED:Lio/github/muxue1230/mi/api/multiblock/StructureState;#5
+multiblock/StructureState field 25 SUSPENDED:Lio/github/muxue1230/mi/api/multiblock/StructureState;#3
+multiblock/StructureState field 25 UNFORMED:Lio/github/muxue1230/mi/api/multiblock/StructureState;#0
+multiblock/StructureState implements net/minecraft/util/StringRepresentable
+multiblock/StructureState method 1 getSerializedName()Ljava/lang/String;
+multiblock/StructureState method 1 holdsIndex()Z
+multiblock/StructureState method 9 valueOf(Ljava/lang/String;)Lio/github/muxue1230/mi/api/multiblock/StructureState;
+multiblock/StructureState method 9 values()[Lio/github/muxue1230/mi/api/multiblock/StructureState;
+multiblock/StructureState type 16401 java/lang/Enum Ljava/lang/Enum<Lio/github/muxue1230/mi/api/multiblock/StructureState;>;Lnet/minecraft/util/StringRepresentable;
+multiblock/SuspendReason field 25 CHUNK_UNLOADED:Lio/github/muxue1230/mi/api/multiblock/SuspendReason;#0
+multiblock/SuspendReason field 25 STRUCTURE_BROKEN:Lio/github/muxue1230/mi/api/multiblock/SuspendReason;#1
+multiblock/SuspendReason method 9 valueOf(Ljava/lang/String;)Lio/github/muxue1230/mi/api/multiblock/SuspendReason;
+multiblock/SuspendReason method 9 values()[Lio/github/muxue1230/mi/api/multiblock/SuspendReason;
+multiblock/SuspendReason type 16401 java/lang/Enum Ljava/lang/Enum<Lio/github/muxue1230/mi/api/multiblock/SuspendReason;>;
+plc/PlcApi method 1 budgetPerScan()I
+plc/PlcApi method 1 command(Lnet/minecraft/resources/ResourceLocation;)Ljava/util/Optional; (Lnet/minecraft/resources/ResourceLocation;)Ljava/util/Optional<Lio/github/muxue1230/mi/api/plc/PlcCommand;>;
+plc/PlcApi method 1 commands()Ljava/util/Collection; ()Ljava/util/Collection<Lio/github/muxue1230/mi/api/plc/PlcCommand;>;
+plc/PlcApi method 1 registerCall(Lio/github/muxue1230/mi/api/plc/PlcCommand;)V
+plc/PlcApi method 1 registerCommand(Lio/github/muxue1230/mi/api/plc/PlcCommand;)V
+plc/PlcApi method 1 scanPeriodTicks()I
+plc/PlcApi method 9 inventoryCost(J)I
+plc/PlcApi requires budgetPerScan()I
+plc/PlcApi requires command(Lnet/minecraft/resources/ResourceLocation;)Ljava/util/Optional;
+plc/PlcApi requires commands()Ljava/util/Collection;
+plc/PlcApi requires registerCommand(Lio/github/muxue1230/mi/api/plc/PlcCommand;)V
+plc/PlcApi requires scanPeriodTicks()I
+plc/PlcApi type 1537 java/lang/Object
+plc/PlcCall field 25 LEGACY:Lio/github/muxue1230/mi/api/plc/PlcCall;
+plc/PlcCall method 1 <init>(ILio/github/muxue1230/mi/api/plc/PlcCall$Effect;Ljava/util/Map;Z)V (ILio/github/muxue1230/mi/api/plc/PlcCall$Effect;Ljava/util/Map<Ljava/lang/String;Lio/github/muxue1230/mi/api/plc/PlcCall$Argument;>;Z)V
+plc/PlcCall method 1 accepts(Ljava/util/Set;Ljava/util/Set;)Z (Ljava/util/Set<Ljava/lang/String;>;Ljava/util/Set<Ljava/lang/String;>;)Z
+plc/PlcCall method 1 arguments()Ljava/util/Map; ()Ljava/util/Map<Ljava/lang/String;Lio/github/muxue1230/mi/api/plc/PlcCall$Argument;>;
+plc/PlcCall method 1 cycles()I
+plc/PlcCall method 1 effect()Lio/github/muxue1230/mi/api/plc/PlcCall$Effect;
+plc/PlcCall method 1 variadic()Z
+plc/PlcCall method 17 equals(Ljava/lang/Object;)Z
+plc/PlcCall method 17 hashCode()I
+plc/PlcCall method 17 toString()Ljava/lang/String;
+plc/PlcCall method 9 of(ILio/github/muxue1230/mi/api/plc/PlcCall$Effect;Ljava/util/Map;Ljava/util/Map;)Lio/github/muxue1230/mi/api/plc/PlcCall; (ILio/github/muxue1230/mi/api/plc/PlcCall$Effect;Ljava/util/Map<Ljava/lang/String;Lio/github/muxue1230/mi/api/plc/PlcCall$Type;>;Ljava/util/Map<Ljava/lang/String;Lio/github/muxue1230/mi/api/plc/PlcCall$Type;>;)Lio/github/muxue1230/mi/api/plc/PlcCall;
+plc/PlcCall type 17 java/lang/Record
+plc/PlcCall$Argument method 1 <init>(Lio/github/muxue1230/mi/api/plc/PlcCall$Type;Z)V
+plc/PlcCall$Argument method 1 required()Z
+plc/PlcCall$Argument method 1 type()Lio/github/muxue1230/mi/api/plc/PlcCall$Type;
+plc/PlcCall$Argument method 17 equals(Ljava/lang/Object;)Z
+plc/PlcCall$Argument method 17 hashCode()I
+plc/PlcCall$Argument method 17 toString()Ljava/lang/String;
+plc/PlcCall$Argument type 25 java/lang/Record
+plc/PlcCall$Effect field 25 READ:Lio/github/muxue1230/mi/api/plc/PlcCall$Effect;#0
+plc/PlcCall$Effect field 25 SET:Lio/github/muxue1230/mi/api/plc/PlcCall$Effect;#1
+plc/PlcCall$Effect field 25 TRANSACTION:Lio/github/muxue1230/mi/api/plc/PlcCall$Effect;#2
+plc/PlcCall$Effect method 9 valueOf(Ljava/lang/String;)Lio/github/muxue1230/mi/api/plc/PlcCall$Effect;
+plc/PlcCall$Effect method 9 values()[Lio/github/muxue1230/mi/api/plc/PlcCall$Effect;
+plc/PlcCall$Effect type 16409 java/lang/Enum Ljava/lang/Enum<Lio/github/muxue1230/mi/api/plc/PlcCall$Effect;>;
+plc/PlcCall$Type field 25 ITEM:Lio/github/muxue1230/mi/api/plc/PlcCall$Type;#2
+plc/PlcCall$Type field 25 NUMBER:Lio/github/muxue1230/mi/api/plc/PlcCall$Type;#0
+plc/PlcCall$Type field 25 TEXT:Lio/github/muxue1230/mi/api/plc/PlcCall$Type;#1
+plc/PlcCall$Type method 9 valueOf(Ljava/lang/String;)Lio/github/muxue1230/mi/api/plc/PlcCall$Type;
+plc/PlcCall$Type method 9 values()[Lio/github/muxue1230/mi/api/plc/PlcCall$Type;
+plc/PlcCall$Type type 16409 java/lang/Enum Ljava/lang/Enum<Lio/github/muxue1230/mi/api/plc/PlcCall$Type;>;
+plc/PlcCommand method 1 execute(Lio/github/muxue1230/mi/api/plc/PlcContext;Lnet/minecraft/nbt/CompoundTag;Lnet/minecraft/nbt/CompoundTag;)Lio/github/muxue1230/mi/api/plc/PlcCommand$Status;
+plc/PlcCommand method 1 id()Lnet/minecraft/resources/ResourceLocation;
+plc/PlcCommand method 1 schema()Lio/github/muxue1230/mi/api/plc/PlcCall;
+plc/PlcCommand requires execute(Lio/github/muxue1230/mi/api/plc/PlcContext;Lnet/minecraft/nbt/CompoundTag;Lnet/minecraft/nbt/CompoundTag;)Lio/github/muxue1230/mi/api/plc/PlcCommand$Status;
+plc/PlcCommand requires id()Lnet/minecraft/resources/ResourceLocation;
+plc/PlcCommand type 1537 java/lang/Object
+plc/PlcCommand$Status field 25 DONE:Lio/github/muxue1230/mi/api/plc/PlcCommand$Status;#0
+plc/PlcCommand$Status field 25 FAILED:Lio/github/muxue1230/mi/api/plc/PlcCommand$Status;#2
+plc/PlcCommand$Status field 25 PENDING:Lio/github/muxue1230/mi/api/plc/PlcCommand$Status;#1
+plc/PlcCommand$Status method 9 valueOf(Ljava/lang/String;)Lio/github/muxue1230/mi/api/plc/PlcCommand$Status;
+plc/PlcCommand$Status method 9 values()[Lio/github/muxue1230/mi/api/plc/PlcCommand$Status;
+plc/PlcCommand$Status type 16409 java/lang/Enum Ljava/lang/Enum<Lio/github/muxue1230/mi/api/plc/PlcCommand$Status;>;
+plc/PlcContext method 1 budget()I
+plc/PlcContext method 1 gameTime()J
+plc/PlcContext method 1 level()Lnet/minecraft/server/level/ServerLevel;
+plc/PlcContext method 1 plcPos()Lnet/minecraft/core/BlockPos;
+plc/PlcContext method 1 requestId()Ljava/util/Optional; ()Ljava/util/Optional<Lio/github/muxue1230/mi/api/plc/PlcContext$RequestId;>;
+plc/PlcContext method 1 spend(I)Z
+plc/PlcContext method 1 state()Lnet/minecraft/nbt/CompoundTag;
+plc/PlcContext requires budget()I
+plc/PlcContext requires gameTime()J
+plc/PlcContext requires level()Lnet/minecraft/server/level/ServerLevel;
+plc/PlcContext requires plcPos()Lnet/minecraft/core/BlockPos;
+plc/PlcContext requires spend(I)Z
+plc/PlcContext requires state()Lnet/minecraft/nbt/CompoundTag;
+plc/PlcContext type 1537 java/lang/Object
+plc/PlcContext$RequestId method 1 <init>(Ljava/util/UUID;JJ)V
+plc/PlcContext$RequestId method 1 boot()J
+plc/PlcContext$RequestId method 1 chassis()Ljava/util/UUID;
+plc/PlcContext$RequestId method 1 sequence()J
+plc/PlcContext$RequestId method 17 equals(Ljava/lang/Object;)Z
+plc/PlcContext$RequestId method 17 hashCode()I
+plc/PlcContext$RequestId method 17 toString()Ljava/lang/String;
+plc/PlcContext$RequestId type 25 java/lang/Record
+plc/PlcDiagnostic method 1 <init>(Ljava/lang/String;IIILjava/lang/String;Ljava/util/List;)V (Ljava/lang/String;IIILjava/lang/String;Ljava/util/List<Ljava/lang/String;>;)V
+plc/PlcDiagnostic method 1 arguments()Ljava/util/List; ()Ljava/util/List<Ljava/lang/String;>;
+plc/PlcDiagnostic method 1 code()Ljava/lang/String;
+plc/PlcDiagnostic method 1 column()I
+plc/PlcDiagnostic method 1 endColumn()I
+plc/PlcDiagnostic method 1 line()I
+plc/PlcDiagnostic method 1 source()Ljava/lang/String;
+plc/PlcDiagnostic method 17 equals(Ljava/lang/Object;)Z
+plc/PlcDiagnostic method 17 hashCode()I
+plc/PlcDiagnostic method 17 toString()Ljava/lang/String;
+plc/PlcDiagnostic type 17 java/lang/Record
+plc/PlcExpansionCard field 25 WINDOW_BYTES:I=1024
+plc/PlcExpansionCard method 1 <init>(Ljava/lang/String;Ljava/util/List;)V (Ljava/lang/String;Ljava/util/List<Lio/github/muxue1230/mi/api/plc/PlcExpansionCard$Register;>;)V
+plc/PlcExpansionCard method 1 id()Ljava/lang/String;
+plc/PlcExpansionCard method 1 registers()Ljava/util/List; ()Ljava/util/List<Lio/github/muxue1230/mi/api/plc/PlcExpansionCard$Register;>;
+plc/PlcExpansionCard method 17 equals(Ljava/lang/Object;)Z
+plc/PlcExpansionCard method 17 hashCode()I
+plc/PlcExpansionCard method 17 toString()Ljava/lang/String;
+plc/PlcExpansionCard type 17 java/lang/Record
+plc/PlcExpansionCard$Access field 25 READ:Lio/github/muxue1230/mi/api/plc/PlcExpansionCard$Access;#0
+plc/PlcExpansionCard$Access field 25 READ_WRITE:Lio/github/muxue1230/mi/api/plc/PlcExpansionCard$Access;#2
+plc/PlcExpansionCard$Access field 25 W1C:Lio/github/muxue1230/mi/api/plc/PlcExpansionCard$Access;#3
+plc/PlcExpansionCard$Access field 25 WRITE:Lio/github/muxue1230/mi/api/plc/PlcExpansionCard$Access;#1
+plc/PlcExpansionCard$Access method 9 valueOf(Ljava/lang/String;)Lio/github/muxue1230/mi/api/plc/PlcExpansionCard$Access;
+plc/PlcExpansionCard$Access method 9 values()[Lio/github/muxue1230/mi/api/plc/PlcExpansionCard$Access;
+plc/PlcExpansionCard$Access type 16409 java/lang/Enum Ljava/lang/Enum<Lio/github/muxue1230/mi/api/plc/PlcExpansionCard$Access;>;
+plc/PlcExpansionCard$Register method 1 <init>(IIIILio/github/muxue1230/mi/api/plc/PlcExpansionCard$Access;)V
+plc/PlcExpansionCard$Register method 1 access()Lio/github/muxue1230/mi/api/plc/PlcExpansionCard$Access;
+plc/PlcExpansionCard$Register method 1 fits(I)Z
+plc/PlcExpansionCard$Register method 1 offset()I
+plc/PlcExpansionCard$Register method 1 resetValue()I
+plc/PlcExpansionCard$Register method 1 waitCycles()I
+plc/PlcExpansionCard$Register method 1 width()I
+plc/PlcExpansionCard$Register method 17 equals(Ljava/lang/Object;)Z
+plc/PlcExpansionCard$Register method 17 hashCode()I
+plc/PlcExpansionCard$Register method 17 toString()Ljava/lang/String;
+plc/PlcExpansionCard$Register type 25 java/lang/Record
+plc/PlcExpansionItem method 1 plcCard()Lio/github/muxue1230/mi/api/plc/PlcExpansionCard;
+plc/PlcExpansionItem requires plcCard()Lio/github/muxue1230/mi/api/plc/PlcExpansionCard;
+plc/PlcExpansionItem type 1537 java/lang/Object
+port/FluidEndpoint field 25 DEFAULT_HEAD_PA:J=100000
+port/FluidEndpoint method 1 backPressure()J
+port/FluidEndpoint method 1 offer()Lio/github/muxue1230/mi/api/fluid/TemperedFluid;
+port/FluidEndpoint method 1 pumpHead()J
+port/FluidEndpoint method 1 receive(Lio/github/muxue1230/mi/api/fluid/TemperedFluid;Z)J
+port/FluidEndpoint method 1 take(J)Lio/github/muxue1230/mi/api/fluid/TemperedFluid;
+port/FluidEndpoint requires offer()Lio/github/muxue1230/mi/api/fluid/TemperedFluid;
+port/FluidEndpoint requires receive(Lio/github/muxue1230/mi/api/fluid/TemperedFluid;Z)J
+port/FluidEndpoint requires take(J)Lio/github/muxue1230/mi/api/fluid/TemperedFluid;
+port/FluidEndpoint type 1537 java/lang/Object
+port/FluidEndpoint$Sided method 1 endpoint(Lnet/minecraft/core/Direction;)Lio/github/muxue1230/mi/api/port/FluidEndpoint;
+port/FluidEndpoint$Sided requires endpoint(Lnet/minecraft/core/Direction;)Lio/github/muxue1230/mi/api/port/FluidEndpoint;
+port/FluidEndpoint$Sided type 1545 java/lang/Object
+port/ItemEndpoint method 1 count(Ljava/util/function/Predicate;)I (Ljava/util/function/Predicate<Lnet/minecraft/world/item/ItemStack;>;)I
+port/ItemEndpoint method 1 extract(Ljava/util/function/Predicate;IZ)Lnet/minecraft/world/item/ItemStack; (Ljava/util/function/Predicate<Lnet/minecraft/world/item/ItemStack;>;IZ)Lnet/minecraft/world/item/ItemStack;
+port/ItemEndpoint method 1 insert(Lnet/minecraft/world/item/ItemStack;Z)Lnet/minecraft/world/item/ItemStack;
+port/ItemEndpoint requires count(Ljava/util/function/Predicate;)I
+port/ItemEndpoint requires extract(Ljava/util/function/Predicate;IZ)Lnet/minecraft/world/item/ItemStack;
+port/ItemEndpoint requires insert(Lnet/minecraft/world/item/ItemStack;Z)Lnet/minecraft/world/item/ItemStack;
+port/ItemEndpoint type 1537 java/lang/Object
+port/PortRateLimit field 25 UNLIMITED:Lio/github/muxue1230/mi/api/port/PortRateLimit;
+port/PortRateLimit method 1 <init>(JJ)V
+port/PortRateLimit method 1 burst()J
+port/PortRateLimit method 1 perTick()J
+port/PortRateLimit method 1 unlimited()Z
+port/PortRateLimit method 17 equals(Ljava/lang/Object;)Z
+port/PortRateLimit method 17 hashCode()I
+port/PortRateLimit method 17 toString()Ljava/lang/String;
+port/PortRateLimit method 9 perTick(J)Lio/github/muxue1230/mi/api/port/PortRateLimit;
+port/PortRateLimit type 17 java/lang/Record
+port/PortRateLimit$Limited method 1 bucket()Lio/github/muxue1230/mi/api/port/TokenBucket;
+port/PortRateLimit$Limited method 1 rateLimit()Lio/github/muxue1230/mi/api/port/PortRateLimit;
+port/PortRateLimit$Limited requires bucket()Lio/github/muxue1230/mi/api/port/TokenBucket;
+port/PortRateLimit$Limited requires rateLimit()Lio/github/muxue1230/mi/api/port/PortRateLimit;
+port/PortRateLimit$Limited type 1545 java/lang/Object
+port/TokenBucket method 1 <init>(Lio/github/muxue1230/mi/api/port/PortRateLimit;)V
+port/TokenBucket method 1 available(J)J
+port/TokenBucket method 1 limit()Lio/github/muxue1230/mi/api/port/PortRateLimit;
+port/TokenBucket method 1 setLimit(Lio/github/muxue1230/mi/api/port/PortRateLimit;)V
+port/TokenBucket method 1 take(JJ)J
+port/TokenBucket type 17 java/lang/Object
+process/ProcessEnvironment method 1 availablePower()J
+process/ProcessEnvironment method 1 availablePower(Lio/github/muxue1230/mi/api/energy/EnergyMedium;)J
+process/ProcessEnvironment method 1 capabilities()Lio/github/muxue1230/mi/api/capability/CapabilitySet;
+process/ProcessEnvironment method 1 cleanliness()I
+process/ProcessEnvironment method 1 inputPurity()Lio/github/muxue1230/mi/api/material/PurityGrade;
+process/ProcessEnvironment method 1 pressure()J
+process/ProcessEnvironment method 1 temperature()I
+process/ProcessEnvironment requires availablePower()J
+process/ProcessEnvironment requires capabilities()Lio/github/muxue1230/mi/api/capability/CapabilitySet;
+process/ProcessEnvironment requires pressure()J
+process/ProcessEnvironment requires temperature()I
+process/ProcessEnvironment type 1537 java/lang/Object
+room/Room method 1 contains(Lnet/minecraft/core/BlockPos;)Z
+room/Room method 1 controller()Lnet/minecraft/core/BlockPos;
+room/Room method 1 property(Lnet/minecraft/resources/ResourceLocation;)D
+room/Room method 1 type()Lio/github/muxue1230/mi/api/room/RoomType;
+room/Room method 1 volume()I
+room/Room requires contains(Lnet/minecraft/core/BlockPos;)Z
+room/Room requires controller()Lnet/minecraft/core/BlockPos;
+room/Room requires type()Lio/github/muxue1230/mi/api/room/RoomType;
+room/Room requires volume()I
+room/Room type 1537 java/lang/Object
+room/RoomApi field 25 CLEANLINESS:Lnet/minecraft/resources/ResourceLocation;
+room/RoomApi field 25 TEMPERATURE:Lnet/minecraft/resources/ResourceLocation;
+room/RoomApi method 1 <init>()V
+room/RoomApi method 1 clear()V
+room/RoomApi method 1 property(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/resources/ResourceLocation;)D
+room/RoomApi method 1 publish(Lnet/minecraft/world/level/Level;Lio/github/muxue1230/mi/api/room/Room;)V
+room/RoomApi method 1 registerType(Lio/github/muxue1230/mi/api/room/RoomType;)V
+room/RoomApi method 1 room(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;)Ljava/util/Optional; (Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;)Ljava/util/Optional<Lio/github/muxue1230/mi/api/room/Room;>;
+room/RoomApi method 1 roomsAt(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;)Ljava/util/List; (Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;)Ljava/util/List<Lio/github/muxue1230/mi/api/room/Room;>;
+room/RoomApi method 1 setDataTypes(Ljava/util/Map;)V (Ljava/util/Map<Lnet/minecraft/resources/ResourceLocation;Lio/github/muxue1230/mi/api/room/RoomType;>;)V
+room/RoomApi method 1 type(Lnet/minecraft/resources/ResourceLocation;)Ljava/util/Optional; (Lnet/minecraft/resources/ResourceLocation;)Ljava/util/Optional<Lio/github/muxue1230/mi/api/room/RoomType;>;
+room/RoomApi method 1 typeFor(Lnet/minecraft/world/level/block/Block;)Ljava/util/Optional; (Lnet/minecraft/world/level/block/Block;)Ljava/util/Optional<Lio/github/muxue1230/mi/api/room/RoomType;>;
+room/RoomApi method 1 types()Ljava/util/Collection; ()Ljava/util/Collection<Lio/github/muxue1230/mi/api/room/RoomType;>;
+room/RoomApi method 1 withdraw(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;)V
+room/RoomApi type 1 java/lang/Object
+room/RoomScanner method 1 <init>(Lio/github/muxue1230/mi/api/room/RoomType;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/BlockPos;)V
+room/RoomScanner method 1 cells()Lit/unimi/dsi/fastutil/longs/LongSet;
+room/RoomScanner method 1 controller()Lnet/minecraft/core/BlockPos;
+room/RoomScanner method 1 countWalls(Lnet/minecraft/world/level/Level;Ljava/util/function/Predicate;)I (Lnet/minecraft/world/level/Level;Ljava/util/function/Predicate<Lnet/minecraft/world/level/block/state/BlockState;>;)I
+room/RoomScanner method 1 result()Lio/github/muxue1230/mi/api/room/RoomScanner$Result;
+room/RoomScanner method 1 scanAll(Lnet/minecraft/world/level/Level;)Lio/github/muxue1230/mi/api/room/RoomScanner$Result;
+room/RoomScanner method 1 step(Lnet/minecraft/world/level/Level;)Lio/github/muxue1230/mi/api/room/RoomScanner$Result;
+room/RoomScanner method 1 toRoom(Ljava/util/function/ToDoubleFunction;)Lio/github/muxue1230/mi/api/room/Room; (Ljava/util/function/ToDoubleFunction<Lnet/minecraft/resources/ResourceLocation;>;)Lio/github/muxue1230/mi/api/room/Room;
+room/RoomScanner method 1 type()Lio/github/muxue1230/mi/api/room/RoomType;
+room/RoomScanner method 1 volume()I
+room/RoomScanner method 1 walls()Lit/unimi/dsi/fastutil/longs/LongSet;
+room/RoomScanner type 17 java/lang/Object
+room/RoomScanner$Result field 25 LEAK:Lio/github/muxue1230/mi/api/room/RoomScanner$Result;#2
+room/RoomScanner$Result field 25 SCANNING:Lio/github/muxue1230/mi/api/room/RoomScanner$Result;#0
+room/RoomScanner$Result field 25 SEALED:Lio/github/muxue1230/mi/api/room/RoomScanner$Result;#1
+room/RoomScanner$Result field 25 TOO_BIG:Lio/github/muxue1230/mi/api/room/RoomScanner$Result;#3
+room/RoomScanner$Result method 9 valueOf(Ljava/lang/String;)Lio/github/muxue1230/mi/api/room/RoomScanner$Result;
+room/RoomScanner$Result method 9 values()[Lio/github/muxue1230/mi/api/room/RoomScanner$Result;
+room/RoomScanner$Result type 16409 java/lang/Enum Ljava/lang/Enum<Lio/github/muxue1230/mi/api/room/RoomScanner$Result;>;
+room/RoomType field 25 DEFAULT_CELLS_PER_TICK:I=2048
+room/RoomType field 25 DEFAULT_MAX_EDGE:I=64
+room/RoomType field 25 DEFAULT_MAX_VOLUME:I=32768
+room/RoomType method 1 <init>(Lnet/minecraft/resources/ResourceLocation;Ljava/util/Optional;Ljava/util/function/Predicate;IIILjava/util/Map;)V (Lnet/minecraft/resources/ResourceLocation;Ljava/util/Optional<Lnet/minecraft/world/level/block/Block;>;Ljava/util/function/Predicate<Lnet/minecraft/world/level/block/state/BlockState;>;IIILjava/util/Map<Lnet/minecraft/resources/ResourceLocation;Ljava/lang/Double;>;)V
+room/RoomType method 1 cellsPerTick()I
+room/RoomType method 1 controller()Ljava/util/Optional; ()Ljava/util/Optional<Lnet/minecraft/world/level/block/Block;>;
+room/RoomType method 1 id()Lnet/minecraft/resources/ResourceLocation;
+room/RoomType method 1 isWall(Lnet/minecraft/world/level/block/state/BlockState;)Z
+room/RoomType method 1 maxEdge()I
+room/RoomType method 1 maxVolume()I
+room/RoomType method 1 properties()Ljava/util/Map; ()Ljava/util/Map<Lnet/minecraft/resources/ResourceLocation;Ljava/lang/Double;>;
+room/RoomType method 1 wall()Ljava/util/function/Predicate; ()Ljava/util/function/Predicate<Lnet/minecraft/world/level/block/state/BlockState;>;
+room/RoomType method 17 equals(Ljava/lang/Object;)Z
+room/RoomType method 17 hashCode()I
+room/RoomType method 17 toString()Ljava/lang/String;
+room/RoomType method 9 of(Lnet/minecraft/resources/ResourceLocation;Ljava/util/function/Predicate;)Lio/github/muxue1230/mi/api/room/RoomType; (Lnet/minecraft/resources/ResourceLocation;Ljava/util/function/Predicate<Lnet/minecraft/world/level/block/state/BlockState;>;)Lio/github/muxue1230/mi/api/room/RoomType;
+room/RoomType type 17 java/lang/Record
+storage/StorageApi method 1 <init>()V
+storage/StorageApi method 1 addListener(Lio/github/muxue1230/mi/api/storage/StorageEvent$Listener;)V
+storage/StorageApi method 1 condition(Lnet/minecraft/resources/ResourceLocation;)Ljava/util/Optional; (Lnet/minecraft/resources/ResourceLocation;)Ljava/util/Optional<Lio/github/muxue1230/mi/api/storage/StorageCondition;>;
+storage/StorageApi method 1 conditions()Ljava/util/Collection; ()Ljava/util/Collection<Lio/github/muxue1230/mi/api/storage/StorageCondition;>;
+storage/StorageApi method 1 fire(Lio/github/muxue1230/mi/api/storage/StorageEvent;)V
+storage/StorageApi method 1 installed()Z
+storage/StorageApi method 1 markInstalled()V
+storage/StorageApi method 1 registerCondition(Lio/github/muxue1230/mi/api/storage/StorageCondition;)V
+storage/StorageApi type 1 java/lang/Object
+storage/StorageCondition method 1 appliesTo(Lnet/minecraft/world/item/ItemStack;)Z
+storage/StorageCondition method 1 id()Lnet/minecraft/resources/ResourceLocation;
+storage/StorageCondition method 1 test(Lio/github/muxue1230/mi/api/storage/StorageEnvironment;Lnet/minecraft/world/item/ItemStack;)Z
+storage/StorageCondition requires appliesTo(Lnet/minecraft/world/item/ItemStack;)Z
+storage/StorageCondition requires id()Lnet/minecraft/resources/ResourceLocation;
+storage/StorageCondition requires test(Lio/github/muxue1230/mi/api/storage/StorageEnvironment;Lnet/minecraft/world/item/ItemStack;)Z
+storage/StorageCondition type 1537 java/lang/Object
+storage/StorageEnvironment method 1 <init>(IDLjava/util/Set;)V (IDLjava/util/Set<Lnet/minecraft/resources/ResourceLocation;>;)V
+storage/StorageEnvironment method 1 has(Lnet/minecraft/resources/ResourceLocation;)Z
+storage/StorageEnvironment method 1 humidity()D
+storage/StorageEnvironment method 1 temperature()I
+storage/StorageEnvironment method 1 traits()Ljava/util/Set; ()Ljava/util/Set<Lnet/minecraft/resources/ResourceLocation;>;
+storage/StorageEnvironment method 17 equals(Ljava/lang/Object;)Z
+storage/StorageEnvironment method 17 hashCode()I
+storage/StorageEnvironment method 17 toString()Ljava/lang/String;
+storage/StorageEnvironment type 17 java/lang/Record
+storage/StorageEvent method 1 <init>(Lio/github/muxue1230/mi/api/storage/StorageEvent$Kind;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/item/ItemStack;)V
+storage/StorageEvent method 1 kind()Lio/github/muxue1230/mi/api/storage/StorageEvent$Kind;
+storage/StorageEvent method 1 level()Lnet/minecraft/server/level/ServerLevel;
+storage/StorageEvent method 1 stack()Lnet/minecraft/world/item/ItemStack;
+storage/StorageEvent method 1 warehouse()Lnet/minecraft/core/BlockPos;
+storage/StorageEvent method 17 equals(Ljava/lang/Object;)Z
+storage/StorageEvent method 17 hashCode()I
+storage/StorageEvent method 17 toString()Ljava/lang/String;
+storage/StorageEvent type 17 java/lang/Record
+storage/StorageEvent$Kind field 25 RETRIEVE:Lio/github/muxue1230/mi/api/storage/StorageEvent$Kind;#1
+storage/StorageEvent$Kind field 25 STORE:Lio/github/muxue1230/mi/api/storage/StorageEvent$Kind;#0
+storage/StorageEvent$Kind method 9 valueOf(Ljava/lang/String;)Lio/github/muxue1230/mi/api/storage/StorageEvent$Kind;
+storage/StorageEvent$Kind method 9 values()[Lio/github/muxue1230/mi/api/storage/StorageEvent$Kind;
+storage/StorageEvent$Kind type 16409 java/lang/Enum Ljava/lang/Enum<Lio/github/muxue1230/mi/api/storage/StorageEvent$Kind;>;
+storage/StorageEvent$Listener method 1 on(Lio/github/muxue1230/mi/api/storage/StorageEvent;)V
+storage/StorageEvent$Listener requires on(Lio/github/muxue1230/mi/api/storage/StorageEvent;)V
+storage/StorageEvent$Listener type 1545 java/lang/Object
+unit/FixedMath method 9 add(JJ)J
+unit/FixedMath method 9 mul(JJ)J
+unit/FixedMath method 9 mulDiv(JJJ)J
+unit/FixedMath method 9 sub(JJ)J
+unit/FixedMath method 9 toInt(J)I
+unit/FixedMath type 17 java/lang/Object
+unit/Temperature field 25 ABSOLUTE_ZERO:I=0
+unit/Temperature field 25 AMBIENT:I
+unit/Temperature field 25 ZERO_CELSIUS:I=2732
+unit/Temperature method 9 format(I)Ljava/lang/String;
+unit/Temperature method 9 ofCelsius(D)I
+unit/Temperature method 9 ofKelvin(D)I
+unit/Temperature method 9 toCelsius(I)D
+unit/Temperature method 9 toKelvin(I)D
+unit/Temperature type 17 java/lang/Object
+unit/Units field 25 ATMOSPHERE_PA:J=101325
+unit/Units field 25 BLOCK_MB:J=1296
+unit/Units field 25 BUCKET_MB:J=1000
+unit/Units field 25 CUBIC_METER_MB:J=1000
+unit/Units field 25 INGOT_MB:J=144
+unit/Units field 25 KJ:J=1000
+unit/Units field 25 KW:J=1000
+unit/Units field 25 MJ:J=1000000
+unit/Units field 25 MW:J=1000000
+unit/Units field 25 PA_PER_BAR:J=100000
+unit/Units field 25 STANDARD_STACK:I=64
+unit/Units field 25 TICKS_PER_SECOND:I=20
+unit/Units method 9 bar(D)J
+unit/Units method 9 cubicMeters(D)J
+unit/Units method 9 energyFor(JJ)J
+unit/Units method 9 formatEnergy(J)Ljava/lang/String;
+unit/Units method 9 formatPower(J)Ljava/lang/String;
+unit/Units method 9 seconds(D)J
+unit/Units method 9 standardStacks(J)J
+unit/Units method 9 toBar(J)D
+unit/Units type 17 java/lang/Object
