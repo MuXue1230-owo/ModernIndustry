@@ -244,7 +244,7 @@ public final class LabGameTests {
         h.succeed();
     }
 
-    @GameTest(template = TEMPLATE)
+    @GameTest(template = TEMPLATE, batch = IndustrialGameTests.BATCH)
     public static void industrialSpecializationsNeedAStandardTrialAndBurnAllThreeKits(GameTestHelper h) {
         Bench b = bench(h, 2);
         for (var s : java.util.List.of(CASTING, POLYMER, WIRE, RECOVERY)) {
@@ -267,7 +267,7 @@ public final class LabGameTests {
         h.succeed();
     }
 
-    @GameTest(template = TEMPLATE)
+    @GameTest(template = TEMPLATE, batch = IndustrialGameTests.BATCH)
     public static void fiveSubjectSaveKeepsPriorResearchAndAddsBlankIndustrialNotebooks(GameTestHelper h) {
         Bench b = bench(h, 2);
         var regs = h.getLevel().registryAccess();
@@ -403,7 +403,7 @@ public final class LabGameTests {
         });
     }
 
-    @GameTest(template = TEMPLATE, timeoutTicks = 160)
+    @GameTest(template = TEMPLATE, batch = IndustrialGameTests.BATCH, timeoutTicks = 160)
     public static void plcReadsAllTwelveIndustrialTrialsWithoutChargingMaterials(GameTestHelper h) {
         Bench b = bench(h, 2);
         b.be.setLabel("bench");

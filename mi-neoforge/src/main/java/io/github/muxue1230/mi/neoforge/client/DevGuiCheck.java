@@ -71,7 +71,7 @@ public final class DevGuiCheck {
         });
     }
 
-    private static void shot(String name) {
+    static void shot(String name) {
         var mc = Minecraft.getInstance();
         try (NativeImage img = Screenshot.takeScreenshot(mc.getMainRenderTarget())) {
             File dir = new File(mc.gameDirectory, "screenshots");
@@ -338,15 +338,17 @@ public final class DevGuiCheck {
         }
     }
 
-    /** Exercise a real menu, both confirmations and the three cable changes on the client. */
-    private static volatile boolean labOutputOk;
-
+    /** Exercise the real lab menu, paid trials and all nine subject tabs. */
     private static void labScene(Minecraft mc) {
         mc.getToasts().clear();
         var screen = mc.screen;
         int w = Math.min(mc.getWindow().getGuiScaledWidth() - 6, 500);
         int h = Math.min(mc.getWindow().getGuiScaledHeight() - 6, 344);
         int x = (mc.getWindow().getGuiScaledWidth() - w) / 2, y = (mc.getWindow().getGuiScaledHeight() - h) / 2;
+        if (tick >= 362) {
+            DevGuiCheckLab.tick(mc, base, tick - 362, x, y, w, h);
+            return;
+        }
         switch (tick) {
             case 35 -> server((level, sp) -> {
                 sp.setGameMode(GameType.CREATIVE);
@@ -357,13 +359,13 @@ public final class DevGuiCheck {
                 for (Cell cell : def.layout(new int[0])) level.setBlock(t.apply(base, cell.x(), cell.y(), cell.z()),
                         galleryState(cell.matcher(), Direction.NORTH), 3);
                 var at = t.apply(base, 2, 0, 0);
-                level.setBlock(at, MiPower.MV_ENERGY_PORT.get().defaultBlockState(), 3);
+                level.setBlock(at, MiPower.HV_ENERGY_PORT.get().defaultBlockState(), 3);
                 var be = (ControllerBlockEntity) level.getBlockEntity(base);
                 if (!be.tryForm(null, true)) throw new IllegalStateException(be.lastErrors().toString());
-                ((io.github.muxue1230.mi.machines.power.EnergyPortBlockEntity) level.getBlockEntity(at)).buffer().insert(900_000, false);
+                ((io.github.muxue1230.mi.machines.power.EnergyPortBlockEntity) level.getBlockEntity(at)).buffer().insert(1_000_000, false);
                 var lab = (io.github.muxue1230.mi.machines.logic.ResearchLabLogic) be.logic();
                 for (var s : io.github.muxue1230.mi.machines.research.Prototype.Subject.values()) {
-                    if (s.ordinal() != 0) lab.project(s).start();
+                    if (s.ordinal() != 0 && !s.industrial()) lab.project(s).start();
                 }
                 var in = io.github.muxue1230.mi.machines.logic.FacilityStorage.of(level, base).itemIn();
                 in.setItem(0, new ItemStack(net.minecraft.world.item.Items.NETHER_STAR));
@@ -422,23 +424,6 @@ public final class DevGuiCheck {
             }
             case 315 -> screen.keyPressed(32, 0, 0);
             case 354 -> shot("lab_radio_adjusted");
-            case 362 -> {
-                screen.onClose();
-                server((level, sp) -> {
-                    var fs = io.github.muxue1230.mi.machines.logic.FacilityStorage.of(level, base);
-                    var dossier = fs.itemOut().getItem(0);
-                    var topic = dossier.get(io.github.muxue1230.mi.core.registry.MiDataComponents.RESEARCH_TOPIC.get());
-                    labOutputOk = fs.itemIn().isEmpty() && dossier.getCount() == 1
-                            && MiConstants.id("high_density_cell").equals(topic);
-                    System.out.println("[mi-guicheck] Lab " + w + "x" + h + " spent=" + fs.itemIn().isEmpty()
-                            + " dossier=" + topic + " count=" + dossier.getCount());
-                });
-            }
-            case 380 -> {
-                if (!labOutputOk) throw new IllegalStateException("Lab material or dossier mismatch");
-                shot("lab_output");
-            }
-            case 388 -> mc.stop();
             default -> {}
         }
     }

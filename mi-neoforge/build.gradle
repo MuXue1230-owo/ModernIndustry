@@ -465,7 +465,8 @@ if (guiScene in ['lab', 'plc_room'] || biosCheck) {
     def shots = layout.buildDirectory.dir(directory + '-client/screenshots')
     def expected = biosCheck ? ['bios_basic', 'bios_hub', 'bios_source', 'bios_saved', 'bios_fault',
             'bios_confirm', 'bios_binary', 'bios_scroll_start', 'bios_scroll_end', 'bios_recovery'] :
-            guiScene == 'lab' ? ['lab_cell', 'lab_verified', 'lab_cpu', 'lab_network', 'lab_radio', 'lab_radio_adjusted', 'lab_output'] :
+            guiScene == 'lab' ? ['lab_cell', 'lab_verified', 'lab_cpu', 'lab_network', 'lab_radio', 'lab_radio_adjusted',
+                    'lab_casting_verified', 'lab_polymer_verified', 'lab_wire_verified', 'lab_recovery_verified', 'lab_output'] :
             ['room_pair', 'room_grant', 'room_linked', 'room', 'room_confirm', 'room_results', 'room_links']
     tasks.named('runGuiCheck') {
         timeout = java.time.Duration.ofMinutes(5)
