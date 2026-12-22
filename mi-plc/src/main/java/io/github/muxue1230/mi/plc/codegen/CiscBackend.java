@@ -491,6 +491,10 @@ final class CiscBackend extends AssemblyBackend {
     }
 
     @Override boolean nativeBlock(Block b, Slot descriptor) {
+        if (pairedHelpers && b.op() == BlockOp.SUM && b.array().first().type() == REAL) {
+            sumReal(b, descriptor);
+            return true;
+        }
         // Hardware SUM adds integer lanes. REAL reductions require floating-point instructions.
         if (b.op() != BlockOp.COPY && b.array().first().type() == REAL) return false;
         if (b.op() == BlockOp.SUM && narrow) return false;
@@ -520,6 +524,44 @@ final class CiscBackend extends AssemblyBackend {
         }
         store(b.dst());
         return true;
+    }
+
+    // The complete non-empty range has already been checked. Walk it in order
+    // with SI and keep the accumulator in DX:AX even across task suspensions.
+    // Starting at +0, an exact sum of binary32 values cannot produce -0 under
+    // nearest-even rounding. Skipping a +0 lane is therefore exact. Other lanes,
+    // including signed zeros and non-finite inputs, use the normal guest helper.
+    private void sumReal(Block b, Slot end) {
+        String head = fresh(), add = fresh(), next = fresh();
+        if (preserveBx) line("PUSH BX");
+        line("PUSH SI");
+        pointer(b.array(), b.start());
+        line("MOV SI, AX");
+        load(b.count());
+        line("ADD AX, AX");
+        line("ADD AX, AX");
+        line("ADD AX, SI");
+        line("MOV " + address(end, 0) + ", AX");
+        line("XOR AX, AX");
+        line("XOR DX, DX");
+        mark(head);
+        line("MOV BX, [SI]");
+        line("MOV CX, [SI+2]");
+        line("OR CX, CX");
+        line("JNE " + add);
+        line("OR BX, BX");
+        line("JE " + next);
+        mark(add);
+        floating.add(SoftFloat.Op.FADD);
+        line("CALL " + CiscWords.pairedName(SoftFloat.Op.FADD.symbol()));
+        mark(next);
+        line("ADD SI, 4");
+        line("CMP SI, " + address(end, 0));
+        gate(Reason.LOOP);
+        line("JNE " + head);
+        line("POP SI");
+        if (preserveBx) line("POP BX");
+        store(b.dst());
     }
 
     private boolean addressableWord(Value v) {

@@ -80,6 +80,38 @@ final class CiscWords extends WordAssembly {
             emit("MOV CX, [CX+2]");
         }
         super.entry(pairedName(symbol));
+        if (symbol.equals(SoftFloat.Op.I2F.symbol())) smallInteger();
+    }
+
+    // Every unsigned 16-bit magnitude is exactly representable in binary32. Align
+    // its leading bit with bit 15, then splice the two bytes across DX:AX. The
+    // leading one supplies the last exponent unit. Wide values use the full packer.
+    private void smallInteger() {
+        String wide = label(), normalize = label(), ready = label(), done = label();
+        emit("OR DX, DX");
+        emit("JNE " + wide);
+        emit("OR AX, AX");
+        emit("JE " + done);
+        emit("MOV CX, " + ((127 + 15 - 1) << 7));
+        emit("CMP AX, 256");
+        emit("JAE " + normalize);
+        emit("MOV AH, AL");
+        emit("XOR AL, AL");
+        emit("SUB CX, 1024");
+        mark(normalize);
+        emit("OR AX, AX");
+        emit("JL " + ready);
+        emit("ADD AX, AX");
+        emit("SUB CX, 128");
+        jump(normalize);
+        mark(ready);
+        emit("MOV DL, AH");
+        emit("MOV AH, AL");
+        emit("XOR AL, AL");
+        emit("ADD DX, CX");
+        mark(done);
+        emit("RET");
+        mark(wide);
     }
 
     @Override void enter(boolean binary) {

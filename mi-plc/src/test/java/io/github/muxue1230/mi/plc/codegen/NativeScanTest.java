@@ -363,6 +363,71 @@ class NativeScanTest {
     }
 
     @Test
+    void pairedConversionKeepsTheEntireUnsignedWordAndTheWideFallbackExact() {
+        var plc = build(CISC_2, "VAR x : INT; out : REAL; END_VAR\nout := x;");
+        for (int i = 0; i <= 65535; i++) {
+            assertTrue(plc.preset("x", i));
+            scan(plc, Map.of());
+            assertEquals((double) i, plc.inspect("out"));
+        }
+        for (int i : new int[]{Integer.MIN_VALUE, -65535, -1, 65536, 16777217, 16777219, Integer.MAX_VALUE}) {
+            assertTrue(plc.preset("x", i));
+            scan(plc, Map.of());
+            assertEquals((double) (float) i, plc.inspect("out"));
+        }
+    }
+
+    @Test
+    void pairedRealSumChecksTheWholeRangeAndPreservesBinary32Order() {
+        String source = """
+                VAR buf : ARRAY[3..11] OF REAL; first, count : INT; out : REAL; END_VAR
+                out := ARR_SUM(buf, first, count);
+                """;
+        var plc = build(CISC_2, source);
+        float[] data = {90, 16777216, 1, -16777216, -0.0f, 0, Float.MIN_VALUE, 0, 90};
+        var buf = plc.layout().arrays().get("buf");
+        for (int i = 0; i < data.length; i++)
+            plc.bios().cpu().bus().supply(buf.element(i + 3).offset(), 4, Float.floatToRawIntBits(data[i]));
+        assertTrue(plc.preset("first", 4));
+        for (int n = 0; n <= 7; n++) {
+            assertTrue(plc.preset("count", n));
+            scan(plc, Map.of());
+            float expected = 0;
+            for (int i = 1; i <= n; i++) expected += data[i];
+            assertEquals(Float.floatToRawIntBits(expected), Float.floatToRawIntBits((float) plc.inspect("out")));
+        }
+        plc.bios().cpu().bus().supply(buf.element(4).offset(), 4, 0x7fc00001);
+        assertEquals(CpuFault.Code.FAULT_NON_FINITE, plc.scan(100, Map.of(), PROFILES).fault().code());
+        var invalid = build(CISC_2, source);
+        assertTrue(invalid.preset("first", 11));
+        assertTrue(invalid.preset("count", 2));
+        assertEquals(CpuFault.Code.FAULT_INDEX, invalid.scan(4, Map.of(), PROFILES).fault().code());
+    }
+
+    @Test
+    void pairedRealSumResumesWithPointerAndAccumulatorAcrossSaves() {
+        var code = PlcToolchain.compile(CISC_2.hardware, ST, """
+                VAR buf : ARRAY[0..63] OF REAL; out : REAL; END_VAR
+                TASK reduce : BACKGROUND ON go
+                  out := ARR_SUM(buf, 0, 64);
+                END_TASK
+                """);
+        var plc = machine(CISC_2, code.image());
+        for (int i = 0; i < 64; i++) assertTrue(plc.preset("buf[" + i + "]", i - 32));
+        int scans = 0;
+        do {
+            scan(plc, Map.of("go", 1d));
+            var state = plc.save();
+            plc = machine(CISC_2, code.image());
+            plc.restore(state);
+            assertTrue(++scans < 100);
+        } while (plc.activeTasks() > 0);
+        assertTrue(scans > 1);
+        assertEquals(-32, plc.inspect("out"));
+        assertEquals(1, plc.inspect("reduce.DONE"));
+    }
+
+    @Test
     void overlappingArrayCopyPublishesAllDestinationsTogether() {
         for (var model : List.of(RISC_2, RISC_3, CISC_2, CISC_3)) {
             var plc = build(model, """

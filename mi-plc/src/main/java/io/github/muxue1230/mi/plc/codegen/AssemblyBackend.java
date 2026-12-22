@@ -81,7 +81,7 @@ abstract class AssemblyBackend {
     private String label(int id) { return "b" + scope + "_" + id; }
     static boolean root(Routine r) { return r.kind() == Kind.SCAN || r.kind() == Kind.BACKGROUND; }
 
-    private void gate(Reason reason) {
+    final void gate(Reason reason) {
         String name = "gate_" + gates.size();
         gates.add(new Gate(name, reason, origin));
         export(name);
