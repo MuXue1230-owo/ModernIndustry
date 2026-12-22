@@ -2,6 +2,7 @@ package io.github.muxue1230.mi.neoforge.gametest;
 
 import io.github.muxue1230.mi.api.MiConstants;
 import io.github.muxue1230.mi.core.config.MiConfigurable;
+import io.github.muxue1230.mi.machines.MiControl;
 import io.github.muxue1230.mi.machines.MiItems;
 import io.github.muxue1230.mi.machines.control.plc.PlcBlock.PlcBlockEntity;
 import net.minecraft.core.BlockPos;
@@ -55,6 +56,29 @@ public final class PlcScanGameTests {
             }
             h.succeed();
         });
+    }
+
+    @GameTest(template = TEMPLATE)
+    public static void chargingAndLocalScanStillMarkTheChunkForSaving(GameTestHelper h) {
+        var level = h.getLevel();
+        var plc = PlcGameTests.plc(h, new BlockPos(3, 1, 3), "SCAN 1\nVAR n : INT; END_VAR\nn := n + 1;");
+        plc.setRunning(false);
+        var emptyPos = h.absolutePos(new BlockPos(4, 1, 3));
+        level.setBlockAndUpdate(emptyPos, MiControl.PLC.get().defaultBlockState());
+        var empty = (PlcBlockEntity) level.getBlockEntity(emptyPos);
+        var chunk = level.getChunkAt(plc.getBlockPos());
+        var bufferChunk = level.getChunkAt(emptyPos);
+        try {
+            chunk.setUnsaved(false);
+            check(h, plc.step(level) && chunk.isUnsaved() && plc.variables().get("n") == 1d,
+                    "无外部输出的扫描仍须保存 CPU 状态");
+            bufferChunk.setUnsaved(false);
+            check(h, empty.accept(1, 0) == 1 && bufferChunk.isUnsaved(), "电量变化仍须保存");
+        } finally {
+            chunk.setUnsaved(true);
+            bufferChunk.setUnsaved(true);
+        }
+        h.succeed();
     }
 
     @GameTest(template = TEMPLATE)

@@ -969,10 +969,14 @@ public class PlcBlock extends Block implements EntityBlock {
         public long accept(long joules, double rpm) {
             electric.resetTick();
             long n = electric.insert(joules, false);
-            if (n > 0) {
-                setChanged();
-            }
+            if (n > 0) markRuntimeChanged();
             return n;
+        }
+
+        // Charge and CPU state must be saved, but neither drives a comparator.
+        // Signal and SPI pin transitions notify neighbours at the actual edge.
+        private void markRuntimeChanged() {
+            if (level != null) level.blockEntityChanged(worldPosition);
         }
 
         @Override
@@ -1468,7 +1472,7 @@ public class PlcBlock extends Block implements EntityBlock {
             boolean powered = true;
             currentWatts = 0;
             if (cpu != null && MiServerConfig.plcRequirePower) {
-                int cap = instructionLimit();
+                int cap = PlcSupply.cycles(cpu.budget(central()), temperature);
                 double load = running && runtime != null && cap > 0 ? Math.clamp((double) lastUsed() / cap, 0, 1) : 0;
                 double requested = cpu.idleWatts() + (cpu.fullWatts() - cpu.idleWatts()) * load;
                 var ups = hw.get(upsSlot());
@@ -1480,7 +1484,8 @@ public class PlcBlock extends Block implements EntityBlock {
                     electric.extract(draw.mainDraw(), false);
                     if (draw.backupAfter() != stored) PlcUpsItem.set(ups, draw.backupAfter());
                     currentWatts = requested;
-                    if (now % 20 == 0 || draw.backupAfter() != stored) setChanged();
+                    if (draw.backupAfter() != stored) setChanged();
+                    else if (now % 20 == 0) markRuntimeChanged();
                 }
             }
             temperature = PlcSupply.nextTemperature(temperature, ambientC, currentWatts);
@@ -1709,7 +1714,7 @@ public class PlcBlock extends Block implements EntityBlock {
                     clockDisplay(true, events);
                     panelSample = io.now;
                 }
-                setChanged();
+                markRuntimeChanged();
                 return true;
             } catch (RuntimeException ex) {
                 trip(diagnostic(ex));

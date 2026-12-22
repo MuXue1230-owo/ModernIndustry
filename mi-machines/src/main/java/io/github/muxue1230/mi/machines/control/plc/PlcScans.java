@@ -84,7 +84,7 @@ public final class PlcScans {
         events.onLevelTickStart(level -> {
             var server = SERVERS.get(level.getServer());
             if (server == null || !level.tickRateManager().runsNormally()) return;
-            server.quarantine.values().removeIf(BooleanSupplier::getAsBoolean);
+            if (!server.quarantine.isEmpty()) server.quarantine.values().removeIf(BooleanSupplier::getAsBoolean);
             var world = server.worlds.get(level);
             if (world != null) world.pre(level);
         });
@@ -136,7 +136,7 @@ public final class PlcScans {
 
     static boolean quarantined(ServerLevel level, UUID id) {
         var server = SERVERS.get(level.getServer());
-        if (server == null) return false;
+        if (server == null || server.quarantine.isEmpty()) return false;
         var exited = server.quarantine.get(id);
         return exited != null && !exited.getAsBoolean();
     }
