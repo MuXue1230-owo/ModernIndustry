@@ -12,6 +12,7 @@ import io.github.muxue1230.mi.plc.ir.Scalar;
 import io.github.muxue1230.mi.plc.profile.CpuModel;
 import io.github.muxue1230.mi.plc.profile.CpuProfiles;
 import io.github.muxue1230.mi.plc.runtime.PlcMachine;
+import io.github.muxue1230.mi.plc.runtime.ScanCancellation;
 import org.junit.jupiter.api.DynamicTest;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestFactory;
@@ -30,6 +31,29 @@ class FirmwareRegressionTest {
     void interpreterWarmupChecksBothInstructionSetsWithoutALevel() {
         PlcScans.primeInterpreters();
         PlcScans.primeInterpreters();
+    }
+
+    @Test
+    void warmupUsesAcceptedLocalScansEvenAfterRestoringAnOlderWorld() {
+        var cpu = CpuModel.RISC_3.hardware;
+        var image = PlcToolchain.compile(cpu, "SCAN 1\nframes := frames + 1;").image();
+        var original = PlcRuntime.boot(Hardware.minimum(cpu), true, PROFILES, image, null, "", null);
+        for (int i = 1; i <= 8; i++) {
+            assertTrue(original.scan(i, Map.of(), PROFILES, 0, List.of()).success());
+        }
+        var runtime = PlcRuntime.boot(Hardware.minimum(cpu), true, PROFILES, image, null, "", null);
+        runtime.machine().restore(original.machine().save());
+        assertNull(runtime.warmingImage());
+        for (int i = 1; i <= 6; i++) {
+            var work = runtime.prepare(8 + i, Map.of(), PROFILES, 0, List.of());
+            var scan = work.run(ScanCancellation.NONE);
+            assertTrue(scan.success());
+            assertEquals(8 + i, scan.number());
+            assertEquals(i > 1 && i <= 4 ? runtime.identity() : null, runtime.warmingImage());
+            runtime.accept(work, scan);
+            assertEquals(i < 4 ? runtime.identity() : null, runtime.warmingImage());
+        }
+        assertEquals(14, runtime.memory().get("frames"));
     }
 
     private static final Gson JSON = new Gson();

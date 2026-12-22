@@ -14,6 +14,7 @@ import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static io.github.muxue1230.mi.plc.runtime.ScanBatch.*;
 import static org.junit.jupiter.api.Assertions.*;
@@ -74,6 +75,90 @@ class ScanBatchTest {
             small.finishPre();
             assertTrue(small.direct());
             assertEquals(1, small.post().getFirst().value());
+        }
+    }
+
+    @Test void warmingPeersReuseTheFirstDrainAndKeepSeparateOutcomes() {
+        var started = new CountDownLatch(1);
+        var release = new CountDownLatch(1);
+        var first = new AtomicReference<Thread>();
+        try (var pool = new ScanBatch<Integer>(2, TimeUnit.SECONDS.toNanos(2))) {
+            var batch = pool.beginOrdered(2);
+            batch.add(job(1, DIRECT_LIMIT, cancel -> {
+                first.set(Thread.currentThread());
+                started.countDown();
+                await(release);
+                throw new IllegalStateException("one CPU failed");
+            }), "firmware");
+            try {
+                await(started); // A hint must not delay the first scan until finishPre.
+                batch.add(job(2, DIRECT_LIMIT, cancel -> Thread.currentThread() == first.get() ? 2 : -1),
+                        new String("firmware"));
+                batch.finishPre();
+            } finally {
+                release.countDown();
+            }
+            var out = batch.post();
+            assertEquals(Status.FAILED, out.getFirst().event().status());
+            assertEquals(2, out.getLast().value());
+            assertEquals(Status.OK, out.getLast().event().status());
+        }
+    }
+
+    @Test void unrelatedImagesAndLargeBatchesCanStillWakeAnotherWorker() {
+        for (int mode = 0; mode < 3; mode++) {
+            var started = new CountDownLatch(1);
+            var independent = new CountDownLatch(1);
+            var release = new CountDownLatch(1);
+            try (var pool = new ScanBatch<Integer>(2, TimeUnit.SECONDS.toNanos(2))) {
+                var batch = pool.beginOrdered(mode == 2 ? pool.capacity() + 1 : 2);
+                batch.add(job(1, DIRECT_LIMIT, cancel -> {
+                    started.countDown();
+                    await(release);
+                    return 1;
+                }), "firmware");
+                try {
+                    await(started);
+                    batch.add(job(2, DIRECT_LIMIT, cancel -> {
+                        independent.countDown();
+                        return 2;
+                    }), mode == 0 ? "other" : mode == 1 ? null : "firmware");
+                    batch.finishPre();
+                    await(independent);
+                } finally {
+                    release.countDown();
+                }
+                assertEquals(List.of(1, 2), batch.post().stream().map(Result::value).toList());
+            }
+        }
+    }
+
+    @Test void warmingPeersKeepIndividualCancellationAndReturnQueueSlots() {
+        var started = new CountDownLatch(1);
+        var release = new CountDownLatch(1);
+        var ran = new AtomicInteger();
+        try (var pool = new ScanBatch<Integer>(2, TimeUnit.SECONDS.toNanos(2))) {
+            var batch = pool.beginOrdered(3);
+            batch.add(job(1, DIRECT_LIMIT, cancel -> {
+                started.countDown();
+                await(release);
+                return 1;
+            }), "firmware");
+            try {
+                await(started);
+                batch.add(job(2, DIRECT_LIMIT, cancel -> ran.incrementAndGet()), "firmware");
+                batch.add(job(3, DIRECT_LIMIT, cancel -> ran.incrementAndGet()), "firmware");
+                batch.finishPre();
+                var draining = batch.cancelAndTrack();
+                assertEquals(java.util.Set.of(new UUID(1, 1)), draining.keySet());
+                assertEquals(0, ran.get());
+                var next = pool.pre(List.of(job(4, DIRECT_LIMIT, cancel -> 4)));
+                var result = next.post().getFirst();
+                assertEquals(0, result.event().queueDepth());
+                assertEquals(4, result.value());
+            } finally {
+                release.countDown();
+            }
         }
     }
 

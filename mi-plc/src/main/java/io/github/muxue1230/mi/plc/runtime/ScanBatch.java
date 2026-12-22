@@ -101,14 +101,17 @@ public final class ScanBatch<T> implements AutoCloseable {
         }
     }
 
-    private void enqueue(Queued work) {
+    private void enqueue(Queued work, Ticket prior) {
         if (!queueSlots.tryAcquire()) {
             work.reject(Status.OVERLOAD);
             return;
         }
         backlog.add(work);
         if (executor.isShutdown()) remove(work);
-        else wake();
+        // Check after publication. If the prior job hasn't finished, its drain
+        // will see this ticket. Another active worker can still steal it. Keep
+        // waking workers when the queue is under pressure.
+        else if (prior == null || prior.exited || queueSlots.availablePermits() < workers) wake();
     }
 
     private void remove(Queued work) {
@@ -136,6 +139,7 @@ public final class ScanBatch<T> implements AutoCloseable {
     private final class Ticket implements Queued {
         Packet packet;
         final Job<T> job;
+        final String warmingImage;
         final CountDownLatch ready;
         final ScanCancellation cancel = new ScanCancellation();
         int queued;
@@ -147,8 +151,9 @@ public final class ScanBatch<T> implements AutoCloseable {
         RuntimeException error;
         Status rejected;
 
-        Ticket(Job<T> job, CountDownLatch ready) {
+        Ticket(Job<T> job, CountDownLatch ready, String warmingImage) {
             this.job = job;
+            this.warmingImage = job.estimate >= DIRECT_LIMIT ? warmingImage : null;
             this.ready = ready;
         }
 
@@ -222,11 +227,16 @@ public final class ScanBatch<T> implements AutoCloseable {
         /** Pre, level thread only. The caller has already taken a detached snapshot.
          * Lower estimates never make a worker batch direct again, so the first
          * complete packets can run while later input snapshots are being prepared. */
-        public void add(Job<T> job) {
+        public void add(Job<T> job) { add(job, null); }
+
+        /** A hint for adjacent heavy scans sharing newly generated code. A cold
+         * JVM can spend more time updating the same profiling counters across
+         * cores than executing the block. Do not hold up the first submission. */
+        public void add(Job<T> job, String warmingImage) {
             if (sealed || closed || jobs.size() == maximum) throw new IllegalStateException("Batch full or closed");
             if (!jobs.isEmpty() && jobs.getLast().job.id.compareTo(job.id) >= 0)
                 throw new IllegalArgumentException("Expected distinct chassis in UUID order");
-            jobs.add(new Ticket(job, ready));
+            jobs.add(new Ticket(job, ready, maximum <= capacity ? warmingImage : null));
             cycles += job.estimate;
             if (cycles >= DIRECT_LIMIT) {
                 direct = false;
@@ -270,7 +280,9 @@ public final class ScanBatch<T> implements AutoCloseable {
                 Queued work = end == start + 1 ? jobs.get(start)
                         : new Packet(new ArrayList<>(jobs.subList(start, end)));
                 submitted = end;
-                enqueue(work);
+                var image = jobs.get(start).warmingImage;
+                var prior = image != null && start > 0 ? jobs.get(start - 1) : null;
+                enqueue(work, prior != null && image.equals(prior.warmingImage) ? prior : null);
             }
         }
 
@@ -389,7 +401,7 @@ public final class ScanBatch<T> implements AutoCloseable {
                     || (event.status != Status.TIMEOUT && event.status != Status.OVERLOAD))) {
                 throw new IllegalArgumentException("Invalid replay event");
             }
-            batch.jobs.add(new Ticket(job, batch.ready));
+            batch.jobs.add(new Ticket(job, batch.ready, null));
         }
         batch.finishPre(recorded);
         return batch.post();

@@ -19,10 +19,13 @@ import static io.github.muxue1230.mi.plc.image.ImageException.Code.*;
 
 /** One boot of a PLC. No source parser, item stacks or world references on the CPU side. */
 public final class PlcRuntime {
+    private static final int STARTUP_SCANS = 4;
+
     private PlcMachine machine, spare;
     private final List<Metadata.Io> points;
     private final Map<String, Double> forces = new LinkedHashMap<>();
     private PlcMachine.Scan last;
+    private int workerScans;
     private final List<RetainChip> chips;
     private final RetainedMemory retention;
 
@@ -161,6 +164,12 @@ public final class PlcRuntime {
         return last != null && last.success() ? events : List.of();
     }
 
+    // Host-only. Restoring guest scan numbers must not skip a fresh JVM's warm-up.
+    // The first estimate comes from image size, so only group measured scans.
+    String warmingImage() {
+        return workerScans > 0 && workerScans < STARTUP_SCANS ? identity() : null;
+    }
+
     int estimate(int budget) {
         // Cold estimate uses the executable text. Subsequent estimates use measured logical time.
         int ticks = last == null ? machine.layout().programBytes() : lastUsed();
@@ -174,6 +183,7 @@ public final class PlcRuntime {
         spare = machine;
         machine = work.cpu;
         last = result;
+        if (workerScans < STARTUP_SCANS) workerScans++;
     }
 
     PlcMachine.Scan scan(long tick, Map<String, Double> inputs, CpuProfiles profiles, int budget,
