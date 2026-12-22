@@ -192,6 +192,10 @@ public class SensorBlock extends Block implements EntityBlock {
             if (!sl.isLoaded(target)) return Double.NaN;
             BlockEntity be = sl.getBlockEntity(target);
             Map<String, Double> dp = be instanceof ControllerBlockEntity c ? dataPoints(c) : Map.of();
+            if (be instanceof io.github.muxue1230.mi.machines.power.ServiceEntity part && part.service().rating() != null) {
+                dp = Map.of("temperature", part.service().temperature(sl.getGameTime()),
+                        "power", part.service().lastPower(sl.getGameTime()));
+            }
             return switch (kind()) {
                 case TEMPERATURE, HIGH_TEMPERATURE, ULTRA_HIGH_TEMPERATURE -> Math.min(maxCelsius(kind()), be instanceof FluidPortBlockEntity p
                         ? (p.tank().isEmpty() ? Temperature.toCelsius(Temperature.AMBIENT) : Temperature.toCelsius(p.tank().temperature()))

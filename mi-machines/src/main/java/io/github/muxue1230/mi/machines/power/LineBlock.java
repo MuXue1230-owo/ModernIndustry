@@ -21,7 +21,7 @@ import org.jetbrains.annotations.Nullable;
  * 线路方块（主规格 4.3）：电缆向六个方向连接同型号电缆与能源设备；传动轴只沿自己的轴向连接。
  * 放置和破坏时让网络失效重建，运行时不扫描。
  */
-public class LineBlock extends Block {
+public class LineBlock extends ServiceBlock {
     private static final VoxelShape CABLE = Block.box(5, 5, 5, 11, 11, 11);
     private static final VoxelShape SHAFT_X = Block.box(0, 6, 6, 16, 10, 10);
     private static final VoxelShape SHAFT_Y = Block.box(6, 0, 6, 10, 16, 10);

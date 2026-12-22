@@ -43,6 +43,7 @@ public final class SteamTurbineLogic implements StructureLogic, io.github.muxue1
         io.github.muxue1230.mi.machines.control.ControlWritable, io.github.muxue1230.mi.api.machine.MaintenanceTarget {
     private static final int SWAP_SECONDS = 120;
     private final MaintenanceSession maint = new MaintenanceSession();
+    private final TurbineParts parts = new TurbineParts();
     public static final ReasonCode GENERATOR_FAULT = ReasonCode.of("generator_fault");
     public static final ReasonCode OVERSPEED = ReasonCode.of("overspeed");
     /** 并网后缺汽，被电网倒拖（没有发电机保护）。 */
@@ -221,7 +222,7 @@ public final class SteamTurbineLogic implements StructureLogic, io.github.muxue1
         var scrap = "blades".equals(p) ? new net.minecraft.world.item.ItemStack(io.github.muxue1230.mi.machines.MiItems.WORN_TURBINE_BLADE.get(), need)
                 : net.minecraft.world.item.ItemStack.EMPTY;
         maint.start(ctx, p, SWAP_SECONDS, false, io.github.muxue1230.mi.core.registry.MiDataComponents.lifeFactor(taken),
-                net.minecraft.world.item.ItemStack.EMPTY, scrap);
+                taken, scrap);
         maint.updateSpares(ctx, this);
         return STATUS_SWAPPING;
     }
@@ -232,8 +233,7 @@ public final class SteamTurbineLogic implements StructureLogic, io.github.muxue1
     }
 
     private void completeMaintenance(MaintenanceSession.Completed done) {
-        if ("blades".equals(done.part())) blades.repair(done.lifeFactor());
-        else if ("generator".equals(done.part())) sync.generator().repair(done.lifeFactor());
+        parts.complete(done, blades, sync.generator());
     }
 
     /** 手持涡轮叶片（每级 4 片）或 8 个铜线圈右键控制器：遵守停机且转速 < 300 rpm 与 120 s 检修规则（D01）。 */
@@ -245,6 +245,7 @@ public final class SteamTurbineLogic implements StructureLogic, io.github.muxue1
                 player.displayClientMessage(net.minecraft.network.chat.Component.translatable("mi.maint.denied." + deny), true);
                 return true;
             }
+            var sample = stack.copyWithCount(1);
             if (!player.getAbilities().instabuild) {
                 if (stack.getCount() < GeneratorSync.COILS_TO_REPAIR) {
                     player.displayClientMessage(net.minecraft.network.chat.Component.translatable("mi.generator.coils_needed", GeneratorSync.COILS_TO_REPAIR), true);
@@ -252,7 +253,8 @@ public final class SteamTurbineLogic implements StructureLogic, io.github.muxue1
                 }
                 stack.shrink(GeneratorSync.COILS_TO_REPAIR);
             }
-            maint.start(ctx, "generator", SWAP_SECONDS, false, 1.0, net.minecraft.world.item.ItemStack.EMPTY, net.minecraft.world.item.ItemStack.EMPTY);
+            maint.start(ctx, "generator", SWAP_SECONDS, false, io.github.muxue1230.mi.core.registry.MiDataComponents.lifeFactor(sample),
+                    sample, net.minecraft.world.item.ItemStack.EMPTY);
             return true;
         }
         if (!stack.is(io.github.muxue1230.mi.machines.MiItems.TURBINE_BLADE.get()) || blades.damage() == 0) return false;
@@ -262,6 +264,7 @@ public final class SteamTurbineLogic implements StructureLogic, io.github.muxue1
             return true;
         }
         int need = 4 * Math.max(1, ctx.segmentCount());
+        var sample = stack.copyWithCount(1);
         if (!player.getAbilities().instabuild) {
             if (stack.getCount() < need) {
                 player.displayClientMessage(net.minecraft.network.chat.Component.translatable("mi.turbine.blades_needed", need), true);
@@ -270,8 +273,8 @@ public final class SteamTurbineLogic implements StructureLogic, io.github.muxue1
             stack.shrink(need);
         }
         var scrap = new net.minecraft.world.item.ItemStack(io.github.muxue1230.mi.machines.MiItems.WORN_TURBINE_BLADE.get(), need);
-        maint.start(ctx, "blades", SWAP_SECONDS, false, io.github.muxue1230.mi.core.registry.MiDataComponents.lifeFactor(stack),
-                net.minecraft.world.item.ItemStack.EMPTY, scrap);
+        maint.start(ctx, "blades", SWAP_SECONDS, false, io.github.muxue1230.mi.core.registry.MiDataComponents.lifeFactor(sample),
+                sample, scrap);
         return true;
     }
 
@@ -302,7 +305,7 @@ public final class SteamTurbineLogic implements StructureLogic, io.github.muxue1
 
     /** 当前效率（蒸汽 → 轴功，高压蒸汽）。 */
     public double efficiency(int stages) {
-        return baseEfficiency + stageEfficiency * stages;
+        return (baseEfficiency + stageEfficiency * stages) * parts.bladeEfficiency();
     }
 
     public double power() {
@@ -318,7 +321,7 @@ public final class SteamTurbineLogic implements StructureLogic, io.github.muxue1
 
     /** 通流量折扣：全钢 1，全铁 0.5。 */
     public double rotorFactor() {
-        return 1 - IRON_ROTOR_PENALTY * ironRotorShare;
+        return (1 - IRON_ROTOR_PENALTY * ironRotorShare) * parts.bladeFlow();
     }
 
     static final double IRON_ROTOR_PENALTY = 0.5;
@@ -351,6 +354,7 @@ public final class SteamTurbineLogic implements StructureLogic, io.github.muxue1
         int step = Math.min(dt, 20);
         int stages = Math.max(1, ctx.segmentCount());
         double eff = efficiency(stages);
+        double conversion = generatorEfficiency * parts.coilEfficiency();
 
         // 选进汽：高压优先
         Fluid steam = null;
@@ -368,7 +372,7 @@ public final class SteamTurbineLogic implements StructureLogic, io.github.muxue1
 
         // 输出口还能收多少（电口按发电机效率折算回轴功）
         double room = 0;
-        for (EnergyPortBlockEntity p : electric) room += (p.buffer().capacity() - p.buffer().stored()) / generatorEfficiency;
+        for (EnergyPortBlockEntity p : electric) room += (p.buffer().capacity() - p.buffer().stored()) / conversion;
         for (EnergyPortBlockEntity p : shaft) room += p.buffer().capacity() - p.buffer().stored();
 
         double seconds = step / 20.0;
@@ -378,7 +382,7 @@ public final class SteamTurbineLogic implements StructureLogic, io.github.muxue1
         double kinetic = 0.5 * inertia * omega(rpm) * omega(rpm);
         double ratedKinetic = 0.5 * inertia * omega(ratedRpm) * omega(ratedRpm);
 
-        ratedPowerW = Math.max(1, Math.round(maxShaftPower * generatorEfficiency));
+        ratedPowerW = Math.max(1, Math.round(maxShaftPower * conversion));
         sync.tick(level, electric, rpm, step);
         boolean generatorBlocked = !sync.canGenerate() && !electric.isEmpty();
         if (!sync.canGenerate()) electric.clear();
@@ -459,8 +463,9 @@ public final class SteamTurbineLogic implements StructureLogic, io.github.muxue1
             double before = remaining;
             for (EnergyPortBlockEntity p : electric) {
                 if (remaining <= 0) break;
-                long accepted = p.produce(Math.round(remaining * generatorEfficiency), ratedRpm);
-                remaining -= accepted / generatorEfficiency;
+                long accepted = p.produce(Math.round(remaining * conversion), ratedRpm);
+                remaining -= accepted / conversion;
+                parts.generated(sync.generator(), accepted, ratedPowerW);
             }
             for (EnergyPortBlockEntity p : shaft) {
                 if (remaining <= 0) break;
@@ -549,6 +554,7 @@ public final class SteamTurbineLogic implements StructureLogic, io.github.muxue1
         sink.put("steam_flow", Math.round(flow));
         if (ironRotorShare > 0) sink.put("iron_rotors", Math.round(ironRotorShare * 100));
         sync.writeDataPoints(sink);
+        parts.report(sink);
         maint.writeDataPoints(sink, maintenanceParts());
     }
 
@@ -565,6 +571,7 @@ public final class SteamTurbineLogic implements StructureLogic, io.github.muxue1
         CompoundTag w = new CompoundTag();
         blades.save(w);
         tag.put("blades", w);
+        parts.save(tag);
         maint.save(tag, registries);
     }
 
@@ -579,6 +586,7 @@ public final class SteamTurbineLogic implements StructureLogic, io.github.muxue1
         tripped = tag.getBoolean("tripped");
         ironRotorShare = tag.getDouble("iron_rotor_share");
         blades.load(tag.getCompound("blades"));
+        parts.load(tag);
         maint.load(tag, registries);
     }
 

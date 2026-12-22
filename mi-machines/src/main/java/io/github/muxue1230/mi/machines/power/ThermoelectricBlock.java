@@ -69,6 +69,28 @@ public class ThermoelectricBlock extends Block implements EntityBlock {
 
     /** 热面温度 °C：贴着的流体口里流体的温度，或贴着的已成型设施的 temperature 数据点，取最热的；都没有为环境温度。 */
     public static double hotSide(ServerLevel level, BlockPos pos) {
+        double wall = wallTemperature(level, pos);
+        var component = hottestPart(level, pos, wall);
+        return component == null ? wall : component.service().temperature(level.getGameTime());
+    }
+
+    /** Unlike pre-existing furnace walls, a component is a finite heat reservoir. */
+    private static @Nullable ServiceEntity hottestPart(ServerLevel level, BlockPos pos, double wall) {
+        if (!ServiceProfile.enabled()) return null;
+        ServiceEntity hottest = null;
+        for (Direction d : Direction.values()) {
+            BlockPos n = pos.relative(d);
+            if (!level.isLoaded(n) || !(level.getBlockEntity(n) instanceof ServiceEntity part)) continue;
+            double t = part.service().temperature(level.getGameTime());
+            if (t > wall) {
+                wall = t;
+                hottest = part;
+            }
+        }
+        return hottest;
+    }
+
+    private static double wallTemperature(ServerLevel level, BlockPos pos) {
         double ambient = Temperature.toCelsius(Temperature.AMBIENT);
         double hot = ambient;
         var world = StructureWorlds.getIfPresent(level);
@@ -96,6 +118,7 @@ public class ThermoelectricBlock extends Block implements EntityBlock {
     public static class ModuleBlockEntity extends BlockEntity implements EnergyEndpoint {
         private final EnergyBuffer electric = new EnergyBuffer(EnergyMedium.ELECTRIC, VoltageTier.LV, BUFFER, BUFFER, BUFFER);
         private double hotSide = Temperature.toCelsius(Temperature.AMBIENT);
+        private double wall = hotSide;
         private double power;
         private double carry;
 
@@ -134,14 +157,24 @@ public class ThermoelectricBlock extends Block implements EntityBlock {
 
         void tick(ServerLevel level) {
             electric.resetTick();
-            if (level.getGameTime() % 20 == 0) {
-                hotSide = hotSide(level, worldPosition);
+            if (level.getGameTime() % 20 == 0) wall = wallTemperature(level, worldPosition);
+            var part = hottestPart(level, worldPosition, wall);
+            if (part == null) {
+                hotSide = wall;
                 power = powerAt(hotSide);
+            } else {
+                hotSide = part.service().temperature(level.getGameTime());
+                double room = Math.max(0, electric.capacity() - electric.stored() - carry);
+                double request = Math.min(room, powerAt(hotSide) / 20) / EFFICIENCY;
+                power = part.takeHeat(request) * EFFICIENCY * 20;
             }
             double joules = power / 20 + carry;
             long whole = (long) Math.floor(joules);
             carry = joules - whole;
             if (whole > 0 && electric.insert(whole, false) > 0) setChanged();
+            if (ServiceProfile.enabled() && electric.stored() > 0) {
+                LineNetworks.get(level).pump(worldPosition, EnergyMedium.ELECTRIC);
+            }
         }
 
         @Override

@@ -1,0 +1,14 @@
+{
+  "values": [
+    "mi:alloy_steel_pipe",
+    "mi:aluminum_pipe",
+    "mi:brass_pipe",
+    "mi:bronze_pipe",
+    "mi:copper_pipe",
+    "mi:iron_pipe",
+    "mi:stainless_steel_pipe",
+    "mi:steel_pipe",
+    "mi:tin_pipe",
+    "mi:zinc_pipe"
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "values": [
+    "mi:aluminum_wire",
+    "mi:brass_wire",
+    "mi:bronze_wire",
+    "mi:copper_wire",
+    "mi:gold_bonding_wire",
+    "mi:iron_wire",
+    "mi:platinum_wire",
+    "mi:steel_wire",
+    "mi:tin_wire",
+    "mi:tungsten_wire",
+    "mi:zinc_wire"
+  ]
+}

@@ -34,9 +34,31 @@ Core 自带工程材料表。将同一套新版 Core 和 [MI-P](https://github.c
 
 八个位置中有 `g` 个合格时，合格品写入 `mi:workmanship = g`，降级品写入 0。旧物品和未分级物品按 8 处理，不主动改写。纯度 `mi:purity`、热处理 `mi:heat_treatment` 和制造等级分别保存。上游损伤会参与下道工序的良品率判定，不会随投料清零。单件实际是否合格取决于当次位置，设备累计百分比不会反向改写历史产品。
 
-设 `d = 8 - g`。强度、韧性、电导率、热导率分别保留标称值的 `(100 - 5d)%`、`(100 - 6d)%`、`(100 - 4d)%`、`(100 - 3d)%`。硬度先加热处理修正，再减去 `floor((d + 1) / 4)` 并限于 0 到 10。备件基础寿命乘上 `(8 + g) / 16`，与热处理系数相乘。密度、比热和相变温度保持不变。导电率反映在属性和工艺模型里，未改动既有电网求解。安装的叶片、转子、轧辊等按有效寿命工作。
+设 `d = 8 - g`。强度、韧性、电导率、热导率分别保留标称值的 `(100 - 5d)%`、`(100 - 6d)%`、`(100 - 4d)%`、`(100 - 3d)%`。硬度先加热处理修正，再减去 `floor((d + 1) / 4)` 并限于 0 到 10。备件基础寿命乘上 `(8 + g) / 16`，与热处理系数相乘。密度、比热和相变温度保持不变。使用支持 `mi_physics:service/v1` 的 MI-P 时，电网、热网、传动轴和动力设备按实际安装件计算损耗与寿命。
 
 例如标称 59600 kS/m 的铜线在 4 级时为 50064 kS/m，0 级时为 40528 kS/m。用 0 级高纯原料拉丝，60 rpm 通过 6/8，换同纯度 8 级原料可达 8/8。高纯原料也可能已有加工缺陷。
+
+## 导线、热管和动力设备
+
+这部分需要 `v0.7.0` 标签之后的 Core 开发构建与支持 `mi_physics:service/v1` 的 MI-P。已发布的 0.7.0 提供生产验收。客户端和服务端请使用同一对文件，更新前先备份存档。
+
+在工作台中央一排放三根同种金属线，上下各三份绝缘材料，得到 6 格 LV 电缆。把电缆接在电源和负载之间，空手右击读本段电阻、电流、输入功率、局部损耗、全网损耗、温度和剩余寿命。拿其他金属线右击即可换芯。生存模式每次消耗一件，拆下的旧件不返还。
+
+| 对象 | 工作零件与实际影响 |
+| --- | --- |
+| LV 至 UHV 电缆 | 标称芯材分别为铜、铜、铝、铝、铝。同截面电阻与有效电导率成反比，随温度和磨损增大。温升过高会限流、断开，再冷却复位。 |
+| 热管、电加热器和燃烧加热器 | 手持金属管换件。导热率和品质影响传热量与损耗。铜壁输送快，保温层漏热也更多。 |
+| 轴和齿轮箱 | 分别手持金属棒和齿轮换件。强度与韧性决定极限扭矩，接触硬度与韧性影响摩擦。负载过高时轴会堵转。 |
+| 电动机 | 使用金属线或铜线圈更换绕组。效率、可用功率、扭矩、温升和寿命随零件变化。 |
+| 汽轮机、燃气轮机 | 保持原检修流程。叶片等级决定流量、效率和寿命，发电机线圈影响转换效率与负载寿命。换件中途存档也会保留样件。 |
+
+- 传动轴、热管和齿轮箱也能用同种棒、管和齿轮在工作台合成。装配保留最差等级和最大已有磨损。换件保留余热，拆装保存已装零件及磨损。Shift 查看实际工作材料。旧存档中未标记的设备和轴沿用原参数，未标记的电缆和热管使用标称金属且不累计永久磨损。
+- 温度传感器和测温仪能读取零件温度。温差发电模块可从相邻热零件抽取有限的废热并按 6% 转电。电缓冲满时停止从零件取热。
+- 齿轮箱增加 `EFFICIENCY`、`MAX_TORQUE`、`PART_TEMP`、`PART_LIFE` 读数。机组更换后提供 `blades.grade`、`blades.flow_factor`、`blades.efficiency_factor`、`generator.grade`、`generator.efficiency_factor`。
+- 材料来自现有工程表。替换件清单在 [service 物品标签](../mi-machines/src/main/resources/data/mi/tags/item/service/) 中。工作台使用 `mi:service_assembly`，沿用原版有序配方的字段和网络格式。组件 `mi:service_part` 记录零件 ID，`mi:service_state` 保存磨损、余热和不足 1 J 的转换余量。使用原有 `mi:workmanship` 和 `mi:heat_treatment`。
+- 联动入口 `mi_physics:service/v1` 仅接收 MI-P 发送的标定函数。Core 按角色、功率、材质、等级和热处理状态缓存结果，服务器掌握库存、供需、能量和存档。没有该函数时使用原有求解器。
+
+电网按实际接收量计算每段电流及 `I²R`，交流按带载长度修正。空闲支线没有新损耗。回路按电阻迭代分流，复杂网限制校正工作量。整焦耳预付的余额在下一周期抵扣，重建网络会放弃不足 1 J 的余额。热管按串联效率传热，轴系受最弱轴段的扭矩限制。详见 [MI-P 公式、限制与定量实测](https://github.com/MuXue1230-owo/ModernIndustry-Physics/blob/341f9f95df734305085414548b563463a009b46b521e2eeedbe2301c8a52de25/docs/service.md)。
 
 ## 开发与配置
 
@@ -84,12 +106,15 @@ Core 使用 NeoForge IMC 消息 `mi_physics:forming/v1` 接受来自 `mi_physics
 
 ## 回归验证
 
-在个人仓 MI-P 源码根目录运行 `./gradlew :mi-physics-neoforge:jar`，再从 Core 根目录运行以下命令。第二条使用独立测试世界，需指向刚构建的 MI-P 模组 JAR。
+在个人仓 MI-P 源码根目录运行 `./gradlew :mi-physics-neoforge:jar`，再从 Core 根目录运行以下命令。第二条验证 MI-P 联动，第三条在加载 MI-P 的情况下重跑 Core 通用测试，两条命令均需指向刚构建的 MI-P 模组 JAR。
 
 ```bash
-./gradlew :mi-machines:test :mi-neoforge:jar :mi-neoforge:runGameTestServer -Pwithout_patchouli
+./gradlew :mi-energy:test :mi-machines:test :mi-neoforge:jar :mi-neoforge:runGameTestServer -Pwithout_patchouli
 ./gradlew :mi-neoforge:runGameTestServer -Pwithout_patchouli -Pmi_test_physics_jar=/absolute/path/to/mi-physics-neoforge-0.0.1.jar
+./gradlew :mi-neoforge:runGameTestServer -Pwithout_patchouli -Pmi_test_physics_jar=/absolute/path/to/mi-physics-neoforge-0.0.1.jar -Pmi_test_physics_base
 ```
+
+[用电与传动联测](../mi-neoforge/src/main/java/io/github/muxue1230/mi/neoforge/gametest/ServiceGameTests.java)验证各等级选件、串并联电流和发热、堵转、热回收、机组换件、寿命和读档。搜索 `SERVICE CHECK` 可核对实际测量值。
 
 [生产联测](../mi-neoforge/src/main/java/io/github/muxue1230/mi/neoforge/gametest/ProductionQualityGameTests.java)覆盖原料和工况对照、并行件、堵料重试、保存恢复、承接前道缺陷、主副产物分流与界面同步。日志中搜索 `QUALITY CHECK` 可查看数值。[注册表测试](../mi-neoforge/src/main/java/io/github/muxue1230/mi/neoforge/gametest/MaterialCatalogueGameTests.java)检查全量绑定、组件读写及性能变化。
 

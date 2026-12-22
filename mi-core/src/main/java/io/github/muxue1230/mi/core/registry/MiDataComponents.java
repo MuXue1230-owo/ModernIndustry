@@ -27,6 +27,20 @@ public final class MiDataComponents {
                     .networkSynchronized(ByteBufCodecs.VAR_INT)
                     .build());
 
+    /** Stock used for the active winding, conductor, wall, shaft or gear, separate from the casing. */
+    public static final RegistryRef<DataComponentType<net.minecraft.resources.ResourceLocation>> SERVICE_PART =
+            MiRegistries.DATA_COMPONENTS.register("service_part", () -> DataComponentType.<net.minecraft.resources.ResourceLocation>builder()
+                    .persistent(net.minecraft.resources.ResourceLocation.CODEC)
+                    .networkSynchronized(net.minecraft.resources.ResourceLocation.STREAM_CODEC)
+                    .build());
+
+    /** Operating history of a dismantled part. Never use it for inventories or usable energy buffers. */
+    public static final RegistryRef<DataComponentType<net.minecraft.nbt.CompoundTag>> SERVICE_STATE =
+            MiRegistries.DATA_COMPONENTS.register("service_state", () -> DataComponentType.<net.minecraft.nbt.CompoundTag>builder()
+                    .persistent(net.minecraft.nbt.CompoundTag.CODEC)
+                    .networkSynchronized(ByteBufCodecs.COMPOUND_TAG)
+                    .build());
+
     public static int workmanship(net.minecraft.world.item.ItemStack stack) {
         return Math.clamp(stack.getOrDefault(WORKMANSHIP.get(), 8), 0, 8);
     }

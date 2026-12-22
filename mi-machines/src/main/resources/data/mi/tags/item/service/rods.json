@@ -1,0 +1,17 @@
+{
+  "values": [
+    "mi:alloy_steel_rod",
+    "mi:aluminum_rod",
+    "mi:brass_rod",
+    "mi:bronze_rod",
+    "mi:copper_rod",
+    "mi:iron_rod",
+    "mi:platinum_rod",
+    "mi:stainless_steel_rod",
+    "mi:steel_rod",
+    "mi:superalloy_rod",
+    "mi:tin_rod",
+    "mi:tungsten_rod",
+    "mi:zinc_rod"
+  ]
+}

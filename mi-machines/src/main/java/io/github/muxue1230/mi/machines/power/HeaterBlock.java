@@ -42,7 +42,7 @@ import java.util.Map;
  *   <li>燃烧加热器：烧煤 / 木炭 / 焦炭 / 烟煤（漏斗可送料），50 kW，热效率 85%。</li>
  * </ul>
  */
-public class HeaterBlock extends Block implements EntityBlock {
+public class HeaterBlock extends ServiceBlock implements EntityBlock {
     public static final long ELECTRIC_POWER = 200_000;
     public static final long COMBUSTION_POWER = 50_000;
     public static final double COMBUSTION_EFFICIENCY = 0.85;
@@ -93,7 +93,7 @@ public class HeaterBlock extends Block implements EntityBlock {
     @Override
     protected ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player,
                                               InteractionHand hand, BlockHitResult hit) {
-        if (electric || !fuels().containsKey(stack.getItem())) return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+        if (electric || !fuels().containsKey(stack.getItem())) return super.useItemOn(stack, state, level, pos, player, hand, hit);
         if (!level.isClientSide && level.getBlockEntity(pos) instanceof HeaterBlockEntity h) {
             ItemStack slot = h.fuel.get(0);
             if (slot.isEmpty() || ItemStack.isSameItemSameComponents(slot, stack)) {
@@ -110,6 +110,7 @@ public class HeaterBlock extends Block implements EntityBlock {
 
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
+        if (ServiceProfile.enabled()) return super.useWithoutItem(state, level, pos, player, hit);
         if (!level.isClientSide && level.getBlockEntity(pos) instanceof HeaterBlockEntity h) {
             player.displayClientMessage(Component.translatable(getDescriptionId()).append(String.format(Locale.ROOT,
                     ": %,d kJ", h.heat / 1000)).append(electric ? Component.empty() : Component.literal(" · ").append(h.fuel.get(0).getHoverName())
@@ -118,8 +119,20 @@ public class HeaterBlock extends Block implements EntityBlock {
         return InteractionResult.sidedSuccess(level.isClientSide);
     }
 
-    public static class HeaterBlockEntity extends BlockEntity implements EnergyEndpoints.Multi, Container {
+    public static class HeaterBlockEntity extends ServiceEntity implements EnergyEndpoints.Multi, Container {
         private final NonNullList<ItemStack> fuel = NonNullList.withSize(1, ItemStack.EMPTY);
+        @Override
+        public void writeGui(io.github.muxue1230.mi.core.gui.GuiWriter out) {
+            if (ServiceProfile.enabled()) out.tab(field("device"));
+            if (service.rating() != null) out.value(field("limit"), format("%.1f kW", service.design().watts() * service.throughput(now()) / 1000));
+            out.value(field("heat"), format("%,d J", heat));
+            if (!isElectric()) out.value(field("fuel"), fuel.get(0).getHoverName().copy().append(" ×" + fuel.get(0).getCount()));
+            if (ServiceProfile.enabled()) {
+                out.tab(field("service"));
+                super.writeGui(out);
+            }
+        }
+
         /** 待送出的热 J。 */
         private long heat;
         /** 电加热器收到的电 J。 */
@@ -148,7 +161,7 @@ public class HeaterBlock extends Block implements EntityBlock {
             @Override public boolean isProducer() { return false; }
             @Override public long available() { return 0; }
             @Override public long extract(long joules) { return 0; }
-            @Override public long demand() { return Math.max(0, ELECTRIC_POWER - electricity); }
+            @Override public long demand() { return service.unavailable(now()) ? 0 : Math.max(0, ELECTRIC_POWER - electricity); }
             @Override public long accept(long joules, double rpm) {
                 long n = Math.min(joules, demand());
                 electricity += n;
@@ -183,12 +196,14 @@ public class HeaterBlock extends Block implements EntityBlock {
             long cap = (isElectric() ? ELECTRIC_POWER : COMBUSTION_POWER);
             long room = cap - heat;
             boolean lit = false;
-            if (room > 0) {
-                long step = cap / 20;
+            boolean fitted = service.rating() != null;
+            if (fitted) service.work(now(), .05, 0, 0, 0);
+            if (room > 0 && !service.unavailable(now())) {
+                long step = (long) (cap * service.throughput(now()) / 20);
                 if (isElectric()) {
                     long n = Math.min(Math.min(step, room), electricity);
                     electricity -= n;
-                    heat += n;
+                    heat += fitted ? service.convert(now(), n, service.efficiency(1, now())) : n;
                     lit = n > 0;
                 } else {
                     if (burning <= 0) {
@@ -201,10 +216,11 @@ public class HeaterBlock extends Block implements EntityBlock {
                     }
                     long n = Math.min(Math.min(step, room), burning);
                     burning -= n;
-                    heat += n;
+                    heat += fitted ? service.convert(now(), n, service.efficiency(1, now())) : n;
                     lit = n > 0;
                 }
-            } else {
+                if (lit) setChanged();
+            } else if (!fitted) {
                 lit = isElectric() ? electricity > 0 : burning > 0;
             }
             // 加热器是热网的产出端：自己不推，热网就没人求解，热量送不出去

@@ -18,6 +18,8 @@ import io.github.muxue1230.mi.machines.power.HeatTracedPipeBlock;
 import io.github.muxue1230.mi.machines.power.CreativeSourceBlock;
 import io.github.muxue1230.mi.machines.power.ElectricMotorBlock;
 import io.github.muxue1230.mi.machines.power.LineBlock;
+import io.github.muxue1230.mi.machines.power.ServiceLineBlock;
+import io.github.muxue1230.mi.machines.power.ServiceAssembly;
 import io.github.muxue1230.mi.machines.power.ShaftBlock;
 import io.github.muxue1230.mi.machines.power.EnergyPortBlock;
 import io.github.muxue1230.mi.machines.power.EnergyPortBlockEntity;
@@ -36,6 +38,9 @@ import java.util.function.Supplier;
 
 /** 能源口与创造模式能源。 */
 public final class MiPower {
+    public static final RegistryRef<net.minecraft.world.item.crafting.RecipeSerializer<ServiceAssembly>> SERVICE_ASSEMBLY =
+            MiRegistries.RECIPE_SERIALIZERS.register("service_assembly", ServiceAssembly.Serializer::new);
+
     /** LV 电能输入口：缓冲 1 秒的 LV 回路上限（32 kJ）。 */
     public static final RegistryRef<EnergyPortBlock> LV_ENERGY_PORT = port("lv_energy_port", PortType.ENERGY, PortRole.CONSUME,
             EnergyMedium.ELECTRIC, VoltageTier.LV, VoltageTier.LV.lineCapacity());
@@ -75,22 +80,22 @@ public final class MiPower {
             EnergyMedium.MECHANICAL, null, 1_000_000);
 
     /** LV 铜电缆：每格 0.8 mΩ。 */
-    public static final RegistryRef<LineBlock> LV_CABLE = register("lv_cable", () -> new LineBlock(lineProps(),
+    public static final RegistryRef<LineBlock> LV_CABLE = register("lv_cable", () -> new ServiceLineBlock(lineProps(),
             EnergyMedium.ELECTRIC, VoltageTier.LV, 0.0008), Rarity.COMMON);
     /** MV 铜电缆：每格 0.5 mΩ。 */
-    public static final RegistryRef<LineBlock> MV_CABLE = register("mv_cable", () -> new LineBlock(lineProps(),
+    public static final RegistryRef<LineBlock> MV_CABLE = register("mv_cable", () -> new ServiceLineBlock(lineProps(),
             EnergyMedium.ELECTRIC, VoltageTier.MV, 0.0005), Rarity.COMMON);
     /** HV 铝芯钢绞线：每格 0.2 mΩ（110 kV 下电流小，远距离损耗低）。 */
-    public static final RegistryRef<LineBlock> HV_CABLE = register("hv_cable", () -> new LineBlock(lineProps(),
+    public static final RegistryRef<LineBlock> HV_CABLE = register("hv_cable", () -> new ServiceLineBlock(lineProps(),
             EnergyMedium.ELECTRIC, VoltageTier.HV, 0.0002), Rarity.COMMON);
     /** EHV 分裂导线：每格 0.05 mΩ。 */
-    public static final RegistryRef<LineBlock> EHV_CABLE = register("ehv_cable", () -> new LineBlock(lineProps(),
+    public static final RegistryRef<LineBlock> EHV_CABLE = register("ehv_cable", () -> new ServiceLineBlock(lineProps(),
             EnergyMedium.ELECTRIC, VoltageTier.EHV, 0.00005), Rarity.UNCOMMON);
     /** UHV 特高压导线（八分裂）：每格 0.02 mΩ。 */
-    public static final RegistryRef<LineBlock> UHV_CABLE = register("uhv_cable", () -> new LineBlock(lineProps(),
+    public static final RegistryRef<LineBlock> UHV_CABLE = register("uhv_cable", () -> new ServiceLineBlock(lineProps(),
             EnergyMedium.ELECTRIC, VoltageTier.UHV, 0.00002), Rarity.RARE);
     /** 热管：保温钢管里走导热油，每格散失 0.2%（最多一半）。 */
-    public static final RegistryRef<LineBlock> HEAT_PIPE = register("heat_pipe", () -> new LineBlock(lineProps(),
+    public static final RegistryRef<LineBlock> HEAT_PIPE = register("heat_pipe", () -> new ServiceLineBlock(lineProps(),
             EnergyMedium.HEAT, null, 0.002), Rarity.COMMON);
     /** EHV 超导电缆：零电阻。 */
     public static final RegistryRef<LineBlock> SUPERCONDUCTING_CABLE = register("superconducting_cable", () -> new LineBlock(lineProps(),
@@ -183,6 +188,10 @@ public final class MiPower {
             MiRegistries.BLOCK_ENTITIES.register("energy_port", () -> MiPlatform.get().createBlockEntityType(
                     EnergyPortBlockEntity::new, LV_ENERGY_PORT.get(), LV_ENERGY_OUTPUT_PORT.get(),
                     MV_ENERGY_PORT.get(), MV_ENERGY_OUTPUT_PORT.get(), HV_ENERGY_PORT.get(), HV_ENERGY_OUTPUT_PORT.get(), EHV_ENERGY_PORT.get(), EHV_ENERGY_OUTPUT_PORT.get(), UHV_ENERGY_PORT.get(), UHV_ENERGY_OUTPUT_PORT.get(), HEAT_PORT.get(), SHAFT_PORT.get(), SHAFT_OUTPUT_PORT.get()));
+    public static final RegistryRef<BlockEntityType<ServiceLineBlock.Section>> LINE_SECTION =
+            MiRegistries.BLOCK_ENTITIES.register("line_section", () -> MiPlatform.get().createBlockEntityType(
+                    ServiceLineBlock.Section::new, LV_CABLE.get(), MV_CABLE.get(), HV_CABLE.get(),
+                    EHV_CABLE.get(), UHV_CABLE.get(), HEAT_PIPE.get()));
     public static final RegistryRef<BlockEntityType<ShaftBlock.ShaftBlockEntity>> SHAFT_BLOCK_ENTITY =
             MiRegistries.BLOCK_ENTITIES.register("shaft", () -> MiPlatform.get().createBlockEntityType(ShaftBlock.ShaftBlockEntity::new, SHAFT.get()));
     public static final RegistryRef<BlockEntityType<ElectricMotorBlock.MotorBlockEntity>> MOTOR_BLOCK_ENTITY =

@@ -2,6 +2,9 @@
 
 ## 未发布 / Unreleased
 
+- 与配套 MI-P 联动。五档电缆按材质、批次、温度和实际负载计算电阻、线损与发热，热管和传动轴按零件结算传热或摩擦损失。电机、加热器、齿轮箱及汽轮机和燃气轮机检修件影响性能与寿命。支持在设备上换件、读取温度、回收余热和带磨损拆装，详见[选材与检修](docs/mi-p.md#导线热管和动力设备)。
+- With the matching MI-P build, conductor material and grade affect resistance, loss and heat. Heat pipes, shafts, motors, heaters, gearboxes and turbine spares now respond to material quality, load and wear.
+
 ## 0.7.0（2026-12-22）
 
 **Minecraft Java 1.21.1 · NeoForge 21.1.268+ (1.21.1) · Java 21**

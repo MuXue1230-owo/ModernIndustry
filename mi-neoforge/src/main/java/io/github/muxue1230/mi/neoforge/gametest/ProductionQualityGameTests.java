@@ -329,6 +329,10 @@ public final class ProductionQualityGameTests {
             check(h, tool.is(MiItems.HSS_TOOL.get()) && MiDataComponents.treatment(tool) == MiDataComponents.QUENCHED_TEMPERED,
                     "淬火回火标记应保留");
             check(h, MiDataComponents.lifeFactor(tool) == .75, "次品与淬火回火寿命应叠乘");
+            var state = new io.github.muxue1230.mi.core.machine.WearState("tool", 100);
+            state.repair(MiDataComponents.lifeFactor(tool));
+            state.applyNormal(30);
+            check(h, state.damage() == 40, "次品刀具回火后 30 件应磨 40");
             inspect(h, be, fs.itemOut(), MiItems.HSS_TOOL.get(), 1, 0, 0, "tempered damaged tool");
         });
     }

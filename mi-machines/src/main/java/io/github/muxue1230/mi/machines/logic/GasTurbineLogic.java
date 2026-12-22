@@ -41,6 +41,7 @@ public final class GasTurbineLogic implements StructureLogic, io.github.muxue123
         io.github.muxue1230.mi.api.machine.MaintenanceTarget {
     private static final int SWAP_SECONDS = 120;
     private final MaintenanceSession maint = new MaintenanceSession();
+    private final TurbineParts parts = new TurbineParts();
     public static final ResourceLocation TYPE = MiConstants.id("gas_turbine");
     /** 燃料每 mB 的热值 J（按精确流体 ID）。 */
     public static final Map<ResourceLocation, Long> FUELS = new LinkedHashMap<>();
@@ -183,7 +184,9 @@ public final class GasTurbineLogic implements StructureLogic, io.github.muxue123
         double seconds = step / 20.0;
         power = 0;
         heatRate = 0;
-        ratedPowerW = Math.max(1, Math.round(heatPerSegment * Math.max(1, ctx.segmentCount()) * efficiency));
+        double conversion = efficiency * parts.bladeEfficiency() * parts.coilEfficiency();
+        double thermalRating = heatPerSegment * Math.max(1, ctx.segmentCount()) * parts.bladeFlow();
+        ratedPowerW = Math.max(1, Math.round(thermalRating * conversion));
         sync.tick(ctx.level(), electric, running ? sync.setpointRpm() : 0, step);
         running = false;
         if (!sync.canGenerate()) {
@@ -244,8 +247,8 @@ public final class GasTurbineLogic implements StructureLogic, io.github.muxue123
         sync.stopMotoring(electric);
         double room = 0;
         for (EnergyPortBlockEntity p : electric) room += p.buffer().capacity() - p.buffer().stored();
-        double maxHeat = heatPerSegment * Math.max(1, ctx.segmentCount()) * seconds;
-        double wantHeat = manualFuel < 0 ? Math.min(maxHeat, room / efficiency) : maxHeat * (manualFuel / 100.0);
+        double maxHeat = thermalRating * seconds;
+        double wantHeat = manualFuel < 0 ? Math.min(maxHeat, room / conversion) : maxHeat * (manualFuel / 100.0);
         long value = heatValue(fuel);
         double wantMb = wantHeat / value + fuelCarry;
         long take = Math.min(available, (long) Math.floor(wantMb));
@@ -262,7 +265,7 @@ public final class GasTurbineLogic implements StructureLogic, io.github.muxue123
             ctx.setActive(false);
             return;
         }
-        long electricJ = Math.round(heat * efficiency);
+        long electricJ = Math.round(heat * conversion);
         long sent = 0;
         for (EnergyPortBlockEntity p : electric) {
             if (sent >= electricJ) break;
@@ -278,6 +281,7 @@ public final class GasTurbineLogic implements StructureLogic, io.github.muxue123
         }
         for (FluidPortBlockEntity p : out) p.autoPush();
         blades.apply(step, 1.0);
+        parts.generated(sync.generator(), sent, ratedPowerW);
         power = sent / seconds;
         heatRate = heat / seconds;
         running = true;
@@ -296,8 +300,7 @@ public final class GasTurbineLogic implements StructureLogic, io.github.muxue123
     }
 
     private void completeMaintenance(MaintenanceSession.Completed done) {
-        if ("blades".equals(done.part())) blades.repair(done.lifeFactor());
-        else if ("generator".equals(done.part())) sync.generator().repair(done.lifeFactor());
+        parts.complete(done, blades, sync.generator());
     }
 
     @Override
@@ -350,7 +353,7 @@ public final class GasTurbineLogic implements StructureLogic, io.github.muxue123
         }
         ItemStack scrap = "blades".equals(p) ? new ItemStack(MiItems.WORN_TURBINE_BLADE.get(), need) : ItemStack.EMPTY;
         maint.start(ctx, p, SWAP_SECONDS, false, io.github.muxue1230.mi.core.registry.MiDataComponents.lifeFactor(taken),
-                ItemStack.EMPTY, scrap);
+                taken, scrap);
         maint.updateSpares(ctx, this);
         return STATUS_SWAPPING;
     }
@@ -369,6 +372,7 @@ public final class GasTurbineLogic implements StructureLogic, io.github.muxue123
                 player.displayClientMessage(Component.translatable("mi.maint.denied." + deny), true);
                 return true;
             }
+            var sample = stack.copyWithCount(1);
             if (!player.getAbilities().instabuild) {
                 if (stack.getCount() < GeneratorSync.COILS_TO_REPAIR) {
                     player.displayClientMessage(Component.translatable("mi.generator.coils_needed", GeneratorSync.COILS_TO_REPAIR), true);
@@ -376,7 +380,8 @@ public final class GasTurbineLogic implements StructureLogic, io.github.muxue123
                 }
                 stack.shrink(GeneratorSync.COILS_TO_REPAIR);
             }
-            maint.start(ctx, "generator", SWAP_SECONDS, false, 1.0, ItemStack.EMPTY, ItemStack.EMPTY);
+            maint.start(ctx, "generator", SWAP_SECONDS, false, io.github.muxue1230.mi.core.registry.MiDataComponents.lifeFactor(sample),
+                    sample, ItemStack.EMPTY);
             return true;
         }
         if (!stack.is(MiItems.SUPERALLOY_TURBINE_BLADE.get()) || blades.damage() == 0) return false;
@@ -386,6 +391,7 @@ public final class GasTurbineLogic implements StructureLogic, io.github.muxue123
             return true;
         }
         int need = 4 * Math.max(1, ctx.segmentCount());
+        var sample = stack.copyWithCount(1);
         if (!player.getAbilities().instabuild) {
             if (stack.getCount() < need) {
                 player.displayClientMessage(Component.translatable("mi.turbine.blades_needed", need), true);
@@ -393,8 +399,8 @@ public final class GasTurbineLogic implements StructureLogic, io.github.muxue123
             }
             stack.shrink(need);
         }
-        maint.start(ctx, "blades", SWAP_SECONDS, false, io.github.muxue1230.mi.core.registry.MiDataComponents.lifeFactor(stack),
-                ItemStack.EMPTY, new ItemStack(MiItems.WORN_TURBINE_BLADE.get(), need));
+        maint.start(ctx, "blades", SWAP_SECONDS, false, io.github.muxue1230.mi.core.registry.MiDataComponents.lifeFactor(sample),
+                sample, new ItemStack(MiItems.WORN_TURBINE_BLADE.get(), need));
         return true;
     }
 
@@ -407,6 +413,7 @@ public final class GasTurbineLogic implements StructureLogic, io.github.muxue123
         sink.put("auto", manualFuel < 0 ? 1 : 0);
         blades.writeDataPoints(sink);
         sync.writeDataPoints(sink);
+        parts.report(sink);
         maint.writeDataPoints(sink, maintenanceParts());
     }
 
@@ -420,6 +427,7 @@ public final class GasTurbineLogic implements StructureLogic, io.github.muxue123
         CompoundTag w = new CompoundTag();
         blades.save(w);
         tag.put("blades", w);
+        parts.save(tag);
         maint.save(tag, registries);
     }
 
@@ -431,6 +439,7 @@ public final class GasTurbineLogic implements StructureLogic, io.github.muxue123
         exhaustCarry = tag.getDouble("exhaust_carry");
         manualFuel = tag.contains("manual_fuel") ? tag.getDouble("manual_fuel") : -1;
         blades.load(tag.getCompound("blades"));
+        parts.load(tag);
         maint.load(tag, registries);
     }
 

@@ -27,7 +27,7 @@ import java.util.Locale;
  * 电动机（主规格 4.1 的机械能来源之一，单方块）：从 LV 电网取电，额定 10 kW、120 rpm、效率 90%，
  * 轴功送给相邻的机械轴口或传动轴网络。
  */
-public class ElectricMotorBlock extends Block implements EntityBlock {
+public class ElectricMotorBlock extends ServiceBlock implements EntityBlock {
     public static final long RATED_POWER = 10_000;
     public static final double RPM = 120;
     public static final double EFFICIENCY = 0.9;
@@ -74,7 +74,7 @@ public class ElectricMotorBlock extends Block implements EntityBlock {
         return InteractionResult.sidedSuccess(level.isClientSide);
     }
 
-    public static class MotorBlockEntity extends BlockEntity implements EnergyEndpoints.Multi, io.github.muxue1230.mi.core.gui.GuiDevice, io.github.muxue1230.mi.machines.anim.Spinning {
+    public static class MotorBlockEntity extends ServiceEntity implements EnergyEndpoints.Multi, io.github.muxue1230.mi.machines.anim.Spinning {
         private final io.github.muxue1230.mi.machines.anim.Spin spin = new io.github.muxue1230.mi.machines.anim.Spin();
 
         @Override
@@ -92,12 +92,22 @@ public class ElectricMotorBlock extends Block implements EntityBlock {
 
         @Override
         public void writeGui(io.github.muxue1230.mi.core.gui.GuiWriter out) {
+            if (ServiceProfile.enabled()) out.tab(field("device"));
             out.bar(Component.translatable("mi.gui.electric"), (double) electric.stored() / electric.capacity(), 0xFFE8C43A,
                     Component.literal(String.format(Locale.ROOT, "%,d / %,d J", electric.stored(), electric.capacity())));
             out.bar(Component.translatable("mi.gui.shaft"), (double) shaft.stored() / shaft.capacity(), 0xFFB0703A,
                     Component.literal(String.format(Locale.ROOT, "%,d / %,d J", shaft.stored(), shaft.capacity())));
             out.value(Component.translatable("mi.gui.rpm"), String.format(Locale.ROOT, "%.0f", running ? RPM : 0));
-            out.value(Component.translatable("mi.gui.rated_power"), String.format(Locale.ROOT, "%.1f kW", RATED_POWER / 1000.0));
+            out.value(Component.translatable("mi.gui.rated_power"), format("%.1f kW", inputPower() / 1000.0));
+            if (service.rating() != null) out.value(field("torque"), format("%.0f N·m", shaftEnd.maxTorque()));
+            if (ServiceProfile.enabled()) {
+                out.tab(field("service"));
+                super.writeGui(out);
+            }
+        }
+
+        private long inputPower() {
+            return (long) (RATED_POWER * service.throughput(now()));
         }
 
         final EnergyBuffer electric = new EnergyBuffer(EnergyMedium.ELECTRIC, VoltageTier.LV, RATED_POWER, RATED_POWER, RATED_POWER);
@@ -111,8 +121,9 @@ public class ElectricMotorBlock extends Block implements EntityBlock {
             @Override public boolean isProducer() { return false; }
             @Override public long available() { return 0; }
             @Override public long extract(long joules) { return 0; }
-            @Override public long demand() { return electric.capacity() - electric.stored(); }
+            @Override public long demand() { return service.unavailable(now()) ? 0 : electric.capacity() - electric.stored(); }
             @Override public long accept(long joules, double rpm) {
+                if (service.unavailable(now())) return 0;
                 electric.resetTick();
                 long n = electric.insert(joules, false);
                 if (n > 0) setChanged();
@@ -126,17 +137,20 @@ public class ElectricMotorBlock extends Block implements EntityBlock {
             @Override public EnergyMedium medium() { return EnergyMedium.MECHANICAL; }
             @Override public @Nullable VoltageTier tier() { return null; }
             @Override public boolean isProducer() { return true; }
-            @Override public long available() { return shaft.stored(); }
+            @Override public long available() { return service.unavailable(now()) ? 0 : shaft.stored(); }
             @Override public long extract(long joules) {
+                if (service.unavailable(now())) return 0;
                 shaft.resetTick();
                 long n = shaft.extract(joules, false);
                 if (n > 0) setChanged();
                 return n;
             }
-            @Override public double rpm() { return running ? RPM : 0; }
-            @Override public long ratedPower() { return RATED_POWER; }
+            @Override public double rpm() { return running && !service.unavailable(now()) ? RPM : 0; }
+            @Override public long ratedPower() {
+                return service.rating() == null ? RATED_POWER : (long) (inputPower() * service.efficiency(EFFICIENCY, now()));
+            }
             /** 堵转扭矩 = 2 × 额定扭矩（约 1592 N·m）。 */
-            @Override public double maxTorque() { return 2 * RATED_POWER / EnergyEndpoint.radPerSecond(RPM); }
+            @Override public double maxTorque() { return service.torque(2 * RATED_POWER / EnergyEndpoint.radPerSecond(RPM), now()); }
             @Override public long demand() { return 0; }
             @Override public long accept(long joules, double rpm) { return 0; }
         };
@@ -157,13 +171,16 @@ public class ElectricMotorBlock extends Block implements EntityBlock {
             shaft.resetTick();
             // 每 tick 最多转换额定功率的 1/20
             long room = shaft.capacity() - shaft.stored();
-            long want = Math.min(RATED_POWER / 20, Math.round(room / EFFICIENCY));
+            double efficiency = service.efficiency(EFFICIENCY, now());
+            boolean fitted = service.rating() != null;
+            long want = Math.min(inputPower() / 20, fitted ? (long) (room / efficiency) : Math.round(room / EFFICIENCY));
             long got = electric.extract(want, false);
-            if (got > 0) shaft.insert(Math.round(got * EFFICIENCY), false);
-            running = got > 0 || shaft.stored() > 0;
+            if (got > 0) shaft.insert(fitted ? service.convert(now(), got, efficiency) : Math.round(got * EFFICIENCY), false);
+            else if (fitted) service.work(now(), .05, 0, 0, 0);
+            running = !service.unavailable(now()) && (got > 0 || shaft.stored() > 0);
             if (got > 0) indicator.mark(level);
             indicator.update(level, worldPosition);
-            if (shaft.stored() > 0) {
+            if (shaftEnd.available() > 0) {
                 EnergyEndpoints.feedAdjacent(level, worldPosition, shaftEnd);
                 LineNetworks.get(level).pump(worldPosition, EnergyMedium.MECHANICAL);
             }

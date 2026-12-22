@@ -1,0 +1,25 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "mi_physics"
+    }
+  ],
+  "type": "mi:service_assembly",
+  "category": "misc",
+  "group": "mi:service/rods",
+  "pattern": [
+    "P",
+    "P",
+    "P"
+  ],
+  "key": {
+    "P": {
+      "tag": "mi:service/rods"
+    }
+  },
+  "result": {
+    "id": "mi:shaft",
+    "count": 2
+  }
+}

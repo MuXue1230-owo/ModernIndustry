@@ -34,7 +34,7 @@ import java.util.Locale;
  * 齿轮箱（主规格 4.3）：输入面（背面）接一张传动轴网络，输出面（正面，朝向 facing）接另一张，
  * 按变速比改变转速，功率守恒、效率 97%。手持扳手右键切换变速比 ×2 → ×4 → ×1/2 → ×1/4。
  */
-public class GearboxBlock extends Block implements EntityBlock {
+public class GearboxBlock extends ServiceBlock implements EntityBlock {
     public static final double[] RATIOS = {2, 4, 0.5, 0.25};
     public static final double EFFICIENCY = 0.97;
     public static final long CAPACITY = 20_000;
@@ -88,7 +88,7 @@ public class GearboxBlock extends Block implements EntityBlock {
         if (io.github.muxue1230.mi.machines.control.DataLabels.nameTag(stack, level, pos, player)) {
             return ItemInteractionResult.sidedSuccess(level.isClientSide);
         }
-        if (!stack.is(MiMultiblock.WRENCH.get())) return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+        if (!stack.is(MiMultiblock.WRENCH.get())) return super.useItemOn(stack, state, level, pos, player, hand, hit);
         if (!level.isClientSide && level.getBlockEntity(pos) instanceof GearboxBlockEntity g) {
             g.cycle();
             player.displayClientMessage(Component.translatable("mi.gearbox.ratio", g.ratioText()), true);
@@ -110,7 +110,7 @@ public class GearboxBlock extends Block implements EntityBlock {
         return (ServerLevel) level;
     }
 
-    public static class GearboxBlockEntity extends BlockEntity implements EnergyEndpoints.Sided, io.github.muxue1230.mi.core.gui.GuiDevice,
+    public static class GearboxBlockEntity extends ServiceEntity implements EnergyEndpoints.Sided,
             io.github.muxue1230.mi.machines.anim.Spinning, io.github.muxue1230.mi.api.control.ControlPoint, io.github.muxue1230.mi.core.config.MiConfigurable {
         private String label = "";
 
@@ -131,6 +131,10 @@ public class GearboxBlock extends Block implements EntityBlock {
             return switch (field) {
                 case "", "RATIO" -> ratioIndex;
                 case "FACTOR" -> ratio();
+                case "EFFICIENCY" -> efficiency();
+                case "MAX_TORQUE" -> output.maxTorque();
+                case "PART_TEMP" -> service.temperature(now());
+                case "PART_LIFE" -> service.remaining();
                 case "INPUT_RPM" -> level instanceof ServerLevel sl ? inputRpm(sl) : 0;
                 case "OUTPUT_RPM", "RPM" -> level instanceof ServerLevel sl ? outputRpm(sl) : 0;
                 default -> Double.NaN;
@@ -181,12 +185,18 @@ public class GearboxBlock extends Block implements EntityBlock {
 
         @Override
         public void writeGui(io.github.muxue1230.mi.core.gui.GuiWriter out) {
+            if (ServiceProfile.enabled()) out.tab(field("device"));
             ServerLevel sl = (ServerLevel) level;
+            if (service.rating() != null) out.value(field("torque"), format("%.0f N·m", output.maxTorque()));
             out.value(Component.translatable("mi.gui.ratio"), ratioText());
             out.value(Component.translatable("mi.gui.input_rpm"), String.format(Locale.ROOT, "%.0f", inputRpm(sl)));
             out.value(Component.translatable("mi.gui.output_rpm"), String.format(Locale.ROOT, "%.0f", outputRpm(sl)));
             out.button(0, Component.translatable("mi.gui.next_ratio"));
             out.editor(1, label, false, Component.translatable("mi.gui.label_hint"));
+            if (ServiceProfile.enabled()) {
+                out.tab(field("service"));
+                super.writeGui(out);
+            }
         }
 
         @Override
@@ -203,19 +213,22 @@ public class GearboxBlock extends Block implements EntityBlock {
         private double outLoad;
         private long outLoadAt = -100;
 
+        private double efficiency() { return service.efficiency(EFFICIENCY, now()); }
+
         private final EnergyEndpoint input = new EnergyEndpoint() {
             @Override public EnergyMedium medium() { return EnergyMedium.MECHANICAL; }
             @Override public @Nullable VoltageTier tier() { return null; }
             @Override public boolean isProducer() { return false; }
             @Override public long available() { return 0; }
             @Override public long extract(long joules) { return 0; }
-            @Override public long demand() { return CAPACITY - stored; }
+            @Override public long demand() { return service.unavailable(now()) ? 0 : CAPACITY - stored; }
             /** 输入轴的负载扭矩 = 输出负载 × 变速比 / 效率（升速比要更大的输入扭矩）。 */
             @Override public double loadTorque() {
                 if (level == null || level.getGameTime() - outLoadAt > 40) return 0;
-                return outLoad * ratio() / EFFICIENCY;
+                return service.unavailable(now()) ? 0 : outLoad * ratio() / efficiency();
             }
             @Override public long accept(long joules, double rpm) {
+                if (service.unavailable(now())) return 0;
                 long n = Math.max(0, Math.min(joules, CAPACITY - stored));
                 stored += n;
                 if (rpm > 0) {
@@ -231,15 +244,20 @@ public class GearboxBlock extends Block implements EntityBlock {
             @Override public EnergyMedium medium() { return EnergyMedium.MECHANICAL; }
             @Override public @Nullable VoltageTier tier() { return null; }
             @Override public boolean isProducer() { return true; }
-            @Override public long available() { return (long) (stored * EFFICIENCY); }
+            @Override public long available() {
+                if (service.unavailable(now())) return 0;
+                return service.rating() == null ? (long) (stored * EFFICIENCY) : service.available(stored, efficiency());
+            }
             @Override public long extract(long joules) {
-                long n = Math.min(joules, available());
-                stored -= Math.min(stored, (long) Math.ceil(n / EFFICIENCY));
+                long n = Math.clamp(joules, 0, available());
+                long cost = service.rating() == null ? (long) Math.ceil(n / EFFICIENCY)
+                        : service.draw(now(), LineNetworks.SOLVE_INTERVAL / 20.0, n, efficiency());
+                stored -= Math.min(stored, cost);
                 if (n > 0) setChanged();
                 return n;
             }
             @Override public double rpm() { return level instanceof ServerLevel s ? outputRpm(s) : 0; }
-            @Override public double maxTorque() { return MAX_OUTPUT_TORQUE; }
+            @Override public double maxTorque() { return service.torque(MAX_OUTPUT_TORQUE, now()); }
             @Override public void onLoad(double torque) {
                 outLoad = torque;
                 if (level != null) outLoadAt = level.getGameTime();
@@ -285,7 +303,7 @@ public class GearboxBlock extends Block implements EntityBlock {
 
         /** 输入转速：最近 2 秒内没有收到轴功就视为停转。 */
         public double inputRpm(ServerLevel level) {
-            return level.getGameTime() - lastInput <= 40 ? inRpm : 0;
+            return level.getGameTime() - lastInput <= 40 && !service.unavailable(now()) ? inRpm : 0;
         }
 
         public double outputRpm(ServerLevel level) {
@@ -306,8 +324,12 @@ public class GearboxBlock extends Block implements EntityBlock {
             // 输出面直接贴着机械轴口：直接送；接着传动轴：让输出网络求解
             EnergyEndpoint direct = EnergyEndpoints.find(level, worldPosition.relative(f), EnergyMedium.MECHANICAL, f.getOpposite());
             if (stored > 0 && direct != null && !direct.isProducer()) {
-                long n = direct.accept(Math.min(output.available(), direct.demand()), outputRpm(level));
-                if (n > 0) output.extract(n);
+                boolean fitted = service.rating() != null;
+                if (fitted) output.onLoad(direct.loadTorque());
+                if (!fitted || (outputRpm(level) > 0 && direct.loadTorque() <= output.maxTorque())) {
+                    long n = direct.accept(Math.min(output.available(), direct.demand()), outputRpm(level));
+                    if (n > 0) output.extract(n);
+                }
             }
             LineNetworks.get(level).pump(worldPosition, EnergyMedium.MECHANICAL);
         }

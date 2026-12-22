@@ -102,7 +102,9 @@ neoForge {
                     systemProperty 'mi.storageTestJar', rootProject.file(project.property('mi_test_storage_jar')).canonicalPath
             }
             if (quality) gameDirectory = layout.buildDirectory.dir('quality-server')
-            systemProperty 'neoforge.enabledGameTestNamespaces', quality ? 'mi_quality' :
+            // Optional compatibility pass: run the ordinary Core suite with the add-on installed.
+            def baseWithPhysics = quality && project.hasProperty('mi_test_physics_base')
+            systemProperty 'neoforge.enabledGameTestNamespaces', quality && !baseWithPhysics ? 'mi_quality' :
                     (soak != null || plcTicks != null) ? 'mi_soak' : project.mod_id
             if (soak != null) {
                 if (!(soak in ['24000', '240000'])) throw new GradleException('mi_factory_ticks must be 24000 or 240000')

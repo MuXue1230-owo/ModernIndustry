@@ -111,6 +111,7 @@ public final class LineNetworks {
             BlockState s = level.getBlockState(p);
             if (!(s.getBlock() instanceof LineBlock line) || !line.medium().equals(medium) || !line.connects(s, d.getOpposite())) continue;
             Net net = byPos.get(p.asLong());
+            if (net != null && net.reconnected()) net = null;
             if (net == null || net.dead) net = build(p, line);
             if (net != null) net.maybeSolve();
         }
@@ -141,7 +142,13 @@ public final class LineNetworks {
         return net == null || net.dead ? build(pos, line) : net;
     }
 
+    private boolean isolated(BlockPos pos) {
+        return ServiceProfile.enabled() && level.getBlockEntity(pos) instanceof ServiceEntity e
+                && e.service().unavailable(level.getGameTime());
+    }
+
     private @Nullable Net build(BlockPos start, LineBlock type) {
+        if (isolated(start)) return null;
         Net net = new Net(type);
         LongArrayFIFOQueue queue = new LongArrayFIFOQueue();
         queue.enqueue(start.asLong());
@@ -157,7 +164,12 @@ public final class LineNetworks {
                 if (!level.isLoaded(n)) continue;
                 BlockState ns = level.getBlockState(n);
                 if (ns.getBlock() instanceof LineBlock other) {
-                    if (type.sameLine(other) && other.connects(ns, d.getOpposite()) && net.lines.add(n.asLong())) {
+                    if (!type.sameLine(other) || !other.connects(ns, d.getOpposite()) || net.lines.contains(n.asLong())) continue;
+                    if (isolated(n)) {
+                        net.isolated.add(n.asLong());
+                        continue;
+                    }
+                    if (net.lines.add(n.asLong())) {
                         if (net.lines.size() > MAX_LINE_BLOCKS) return null;
                         queue.enqueue(n.asLong());
                     }
@@ -177,6 +189,21 @@ public final class LineNetworks {
     public final class Net {
         final LineBlock type;
         final LongOpenHashSet lines = new LongOpenHashSet();
+        private final LongOpenHashSet isolated = new LongOpenHashSet();
+        private ServiceNetwork service;
+
+        /** Only the affected branch opens. Restore it after hysteretic cooling or a refit. */
+        private boolean reconnected() {
+            if (isolated.isEmpty() || level.getGameTime() - lastSolve < SOLVE_INTERVAL) return false;
+            for (long p : isolated) {
+                var pos = BlockPos.of(p);
+                if (level.isLoaded(pos) && !isolated(pos)) {
+                    invalidate(pos);
+                    return true;
+                }
+            }
+            return false;
+        }
         /** 与线路相邻的非线路位置：设备可能在这里。每次求解时现查方块实体，所以设备放置无需失效网络。 */
         final LongOpenHashSet boundary = new LongOpenHashSet();
         boolean dead;
@@ -188,6 +215,8 @@ public final class LineNetworks {
         /** 上次求解的结果（调试与数据点）：送出功率 W、线损 W。 */
         long lastPower;
         long lastLoss;
+        private double measuredLoss;
+        public double lossWatts() { return level.getGameTime() - lastSolve <= 20 ? measuredLoss : 0; }
         /** 平滑后的传输功率 W（断路器判定用）。 */
         double avgPower;
         /** 网络里（闭合的）断路器位置。 */
@@ -284,6 +313,17 @@ public final class LineNetworks {
             if (lastSolve >= 0 && now - lastSolve < SOLVE_INTERVAL) return;
             long period = lastSolve < 0 ? SOLVE_INTERVAL : Math.min(now - lastSolve, 20 * SOLVE_INTERVAL);
             lastSolve = now;
+            measuredLoss = 0;
+            lastLoss = 0;
+            lastPower = 0;
+            if (ServiceProfile.enabled()) {
+                if (service == null) service = new ServiceNetwork(level, type, lines);
+                if (!service.sample(period)) {
+                    if (type.isShaft()) showSpinning(0);
+                    drop(this);
+                    return;
+                }
+            }
             solve(period);
         }
 
@@ -313,6 +353,7 @@ public final class LineNetworks {
             BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
             for (long p : lines) {
                 m.set(p);
+                if (!level.isLoaded(m)) continue;
                 if (level.getBlockEntity(m) instanceof ShaftBlock.ShaftBlockEntity be) be.showRpm(rpmNow);
                 BlockState s = level.getBlockState(m);
                 if (s.hasProperty(net.minecraft.world.level.block.state.properties.BlockStateProperties.POWERED)
@@ -391,6 +432,10 @@ public final class LineNetworks {
                     maxTorque += e.maxTorque();
                     power += e.ratedPower();
                 }
+                if (service != null) {
+                    maxTorque = Math.min(maxTorque, service.shaftTorque());
+                    load /= service.shaftEfficiency();
+                }
                 rpm = loadedRpm(rpm, power, load, maxTorque);
                 lastRpm = rpm;
                 showSpinning(rpm);
@@ -402,6 +447,30 @@ public final class LineNetworks {
                     return;
                 }
             }
+            if (service != null) {
+                var result = service.transfer(producers, consumers, charging, where, rpm, currentType);
+                lastPower = io.github.muxue1230.mi.api.unit.FixedMath.mulDiv(result.delivered(), 20, periodTicks);
+                measuredLoss = result.lostWatts();
+                lastLoss = Math.round(measuredLoss);
+            } else {
+                legacyTransfer(periodTicks, producers, consumers, charging, tier, supply, rpm);
+                measuredLoss = lastLoss;
+            }
+            // 断路器：按约 1 秒的平均功率判定（躲开端口缓冲刚接上时的冲击），超过整定值就跳闸
+            avgPower += (lastPower - avgPower) * 0.2;
+            for (int i = 0; i < breakers.size(); i++) {
+                BlockPos bp = BlockPos.of(breakers.getLong(i));
+                BlockState bs = level.getBlockState(bp);
+                if (bs.getBlock() instanceof BreakerBlock b && !bs.getValue(BreakerBlock.OPEN) && avgPower > b.tripPower(bs)
+                        && b.protects(currentType)) {
+                    b.trip(level, bp);
+                    return;
+                }
+            }
+        }
+
+        private void legacyTransfer(long periodTicks, List<EnergyEndpoint> producers, List<EnergyEndpoint> consumers,
+                                    java.util.Set<EnergyEndpoint> charging, @Nullable VoltageTier tier, long supply, double rpm) {
             // I²R 线损：按本周期平均功率计算，从可送出的能量里扣
             long loss = 0;
             // 热管：每格散失一定比例的热（最多一半）
@@ -437,17 +506,6 @@ public final class LineNetworks {
             }
             lastPower = io.github.muxue1230.mi.api.unit.FixedMath.mulDiv(delivered, 20, periodTicks);
             lastLoss = io.github.muxue1230.mi.api.unit.FixedMath.mulDiv(loss, 20, periodTicks);
-            // 断路器：按约 1 秒的平均功率判定（躲开端口缓冲刚接上时的冲击），超过整定值就跳闸
-            avgPower += (lastPower - avgPower) * 0.2;
-            for (int i = 0; i < breakers.size(); i++) {
-                BlockPos bp = BlockPos.of(breakers.getLong(i));
-                BlockState bs = level.getBlockState(bp);
-                if (bs.getBlock() instanceof BreakerBlock b && !bs.getValue(BreakerBlock.OPEN) && avgPower > b.tripPower(bs)
-                        && b.protects(currentType)) {
-                    b.trip(level, bp);
-                    return;
-                }
-            }
         }
 
         /**

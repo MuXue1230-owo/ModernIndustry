@@ -34,7 +34,7 @@ public class ShaftBlock extends LineBlock implements EntityBlock {
         return RenderShape.MODEL;
     }
 
-    public static class ShaftBlockEntity extends BlockEntity {
+    public static class ShaftBlockEntity extends ServiceEntity {
         private float rpm;
         /** 客户端：停转时轴停在的角度（度），再转起来从这里接着转。 */
         public float clientAngle;

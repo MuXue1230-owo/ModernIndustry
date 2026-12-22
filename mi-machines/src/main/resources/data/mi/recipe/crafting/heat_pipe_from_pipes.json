@@ -1,0 +1,28 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "mi_physics"
+    }
+  ],
+  "type": "mi:service_assembly",
+  "category": "misc",
+  "group": "mi:service/pipes",
+  "pattern": [
+    "NNN",
+    "PPP",
+    "NNN"
+  ],
+  "key": {
+    "N": {
+      "item": "mi:insulation"
+    },
+    "P": {
+      "tag": "mi:service/pipes"
+    }
+  },
+  "result": {
+    "id": "mi:heat_pipe",
+    "count": 8
+  }
+}

@@ -177,7 +177,7 @@ jobs:
       - name: Test a pinned Physics binary against this checkout
         if: matrix.combo == 'addons'
         env:
-          PHYSICS_REV: 'b9aa20403446ee17b42001929a7c0d0a052950a3e40952bc4fd6cb804adda66d'
+          PHYSICS_REV: '341f9f95df734305085414548b563463a009b46b521e2eeedbe2301c8a52de25'
         run: |
           set -euo pipefail
           P="$RUNNER_TEMP/mi-physics"
@@ -197,6 +197,15 @@ jobs:
           test -s "$JAR"
           ./gradlew :mi-neoforge:runGameTestServer "-Pmi_test_physics_jar=$JAR" --no-daemon --console=plain 2>&1 | tee physics.log
           grep -F "mi_physics:production/v2" physics.log
+          grep -F "mi_physics:service/v1" physics.log
+          grep -F "SERVICE CHECK calibrated" physics.log
+          grep -F "SERVICE CHECK 50 A / 20 kW" physics.log
+          grep -F "SERVICE CHECK parallel conductors" physics.log
+          grep -F "SERVICE CHECK waste heat drawn" physics.log
+          grep -F "SERVICE CHECK 20 motor ticks" physics.log
+          grep -F "SERVICE CHECK electric heater" physics.log
+          grep -F "SERVICE CHECK gearbox torque" physics.log
+          grep -F "SERVICE CHECK gas turbine" physics.log
           grep -E "All [1-9][0-9]* required tests passed" physics.log
       - name: GameTest log
         if: failure()

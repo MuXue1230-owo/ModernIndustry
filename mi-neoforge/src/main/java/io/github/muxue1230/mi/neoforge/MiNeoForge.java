@@ -4,6 +4,7 @@ import io.github.muxue1230.mi.api.MiConstants;
 import io.github.muxue1230.mi.machines.MiCommon;
 import io.github.muxue1230.mi.machines.logic.PressQuality;
 import io.github.muxue1230.mi.machines.logic.ProductionQuality;
+import io.github.muxue1230.mi.machines.power.ServiceProfile;
 import io.github.muxue1230.mi.material.MaterialCatalogue;
 import io.github.muxue1230.mi.platform.MiPlatform;
 import io.github.muxue1230.mi.platform.PlatformEvents;
@@ -37,13 +38,15 @@ public final class MiNeoForge {
         MiCapabilities.register(modBus);
         modBus.addListener(InterModProcessEvent.class, event ->
                 InterModComms.getMessages(MiConstants.MOD_ID, key -> key.equals(PressQuality.CHANNEL)
-                                || key.equals(ProductionQuality.CHANNEL) || key.equals("mi_physics:bulk_density/v1"))
+                                || key.equals(ProductionQuality.CHANNEL) || key.equals(ServiceProfile.CHANNEL)
+                                || key.equals("mi_physics:bulk_density/v1"))
                         .filter(message -> PressQuality.ADDON.equals(message.senderModId()))
                         .forEach(message -> {
                             Object sender = message.messageSupplier().get();
                             switch (message.method()) {
                                 case PressQuality.CHANNEL -> PressQuality.install(sender);
                                 case ProductionQuality.CHANNEL -> ProductionQuality.install(sender);
+                                case ServiceProfile.CHANNEL -> ServiceProfile.install(sender);
                                 case "mi_physics:bulk_density/v1" -> shareDensities(sender);
                             }
                         }));

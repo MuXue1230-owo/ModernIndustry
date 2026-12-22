@@ -50,7 +50,13 @@ public final class EnergyEndpoints {
                 e.setCurrentMismatch(true);
                 continue;
             }
-            long n = e.accept(Math.min(have, e.demand()), source.rpm());
+            double rpm = source.rpm();
+            if (source.medium().equals(EnergyMedium.MECHANICAL)
+                    && level.getBlockEntity(pos) instanceof ServiceEntity be && be.service().rating() != null) {
+                rpm = LineNetworks.loadedRpm(rpm, source.ratedPower(), e.loadTorque(), source.maxTorque());
+                if (rpm <= 0) continue;
+            }
+            long n = e.accept(Math.min(have, e.demand()), rpm);
             if (n > 0) sent += source.extract(n);
         }
         return sent;

@@ -1,0 +1,14 @@
+{
+  "values": [
+    "mi:alloy_steel_gear",
+    "mi:aluminum_gear",
+    "mi:brass_gear",
+    "mi:bronze_gear",
+    "mi:copper_gear",
+    "mi:iron_gear",
+    "mi:stainless_steel_gear",
+    "mi:steel_gear",
+    "mi:tin_gear",
+    "mi:zinc_gear"
+  ]
+}

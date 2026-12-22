@@ -1,0 +1,31 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "mi_physics"
+    }
+  ],
+  "type": "mi:service_assembly",
+  "category": "misc",
+  "group": "mi:service/gears",
+  "pattern": [
+    "IPI",
+    "PBP",
+    "IPI"
+  ],
+  "key": {
+    "I": {
+      "tag": "c:ingots/iron"
+    },
+    "B": {
+      "item": "minecraft:iron_block"
+    },
+    "P": {
+      "tag": "mi:service/gears"
+    }
+  },
+  "result": {
+    "id": "mi:gearbox",
+    "count": 1
+  }
+}

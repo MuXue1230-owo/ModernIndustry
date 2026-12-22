@@ -2,6 +2,9 @@ package io.github.muxue1230.mi.neoforge.client;
 
 import io.github.muxue1230.mi.api.MiConstants;
 import io.github.muxue1230.mi.material.MiMaterials;
+import io.github.muxue1230.mi.machines.power.LineBlock;
+import io.github.muxue1230.mi.machines.power.ServiceProfile;
+import io.github.muxue1230.mi.machines.power.ServiceUnit;
 import io.github.muxue1230.mi.material.MaterialCatalogue;
 import io.github.muxue1230.mi.core.registry.MiDataComponents;
 import io.github.muxue1230.mi.material.item.MaterialItem;
@@ -24,6 +27,10 @@ import net.neoforged.neoforge.client.event.RegisterColorHandlersEvent;
 @EventBusSubscriber(modid = MiConstants.MOD_ID, value = Dist.CLIENT)
 public final class MiNeoForgeClient {
     private MiNeoForgeClient() {}
+
+    private static String number(String pattern, double value) {
+        return String.format(java.util.Locale.ROOT, pattern, value);
+    }
 
     /** Local chat only. Respawns and dimension changes do not fire LoggingIn. */
     @SubscribeEvent
@@ -72,6 +79,40 @@ public final class MiNeoForgeClient {
             }
             return;
         }
+        double ratedHours = 0;
+        if (ServiceProfile.enabled() && stack.getItem() instanceof net.minecraft.world.item.BlockItem item) {
+            var design = ServiceProfile.design(item.getBlock());
+            if (design != null) {
+                var unit = new ServiceUnit(design);
+                unit.place(stack);
+                var part = MaterialCatalogue.lookup(unit.stock());
+                if (part != null && unit.rating() != null) {
+                    sheet = part.effective(unit.grade(), unit.treatment());
+                    if (unit.fitted()) ratedHours = unit.ratedHours();
+                    lines.add(Component.translatable("mi.service.part_tooltip", unit.label()).withStyle(ChatFormatting.GOLD));
+                    long tick = event.getEntity() == null ? 0 : event.getEntity().level().getGameTime();
+                    if (item.getBlock() instanceof LineBlock line && line.tier() != null) {
+                        lines.add(Component.translatable("mi.service.cable_tooltip",
+                                number("%.4f", unit.resistance(line.ohmPerBlock(), tick) * 1000)).withStyle(ChatFormatting.YELLOW));
+                    } else {
+                        var percent = number("%.2f", unit.efficiency(1, tick) * 100);
+                        boolean torque = design.role() == ServiceProfile.Role.GEARBOX || design.role() == ServiceProfile.Role.SHAFT;
+                        lines.add((torque ? Component.translatable("mi.service.eff_tooltip", percent)
+                                : Component.translatable("mi.service.rating_tooltip", percent,
+                                number("%.1f", design.watts() * unit.throughput(tick) / 1000))).withStyle(ChatFormatting.YELLOW));
+                        if (torque || design.role() == ServiceProfile.Role.MOTOR) {
+                            lines.add(Component.translatable("mi.service.torque_tooltip",
+                                    number("%.0f", unit.torque(0, tick))).withStyle(ChatFormatting.YELLOW));
+                        }
+                    }
+                    if (unit.fitted()) lines.add(Component.translatable("mi.service.residual",
+                            number("%.2f", unit.remaining() * 100), number("%.1f", unit.temperature(tick)))
+                            .withStyle(unit.unavailable(tick) ? ChatFormatting.RED : ChatFormatting.GRAY));
+                }
+                lines.add(Component.translatable("mi.service.use." + design.role().name().toLowerCase(java.util.Locale.ROOT))
+                        .withStyle(ChatFormatting.DARK_GRAY));
+            }
+        }
         lines.add(Component.translatable("mi.quality.body", Component.translatable(sheet.translation()),
                 sheet.density()).withStyle(ChatFormatting.AQUA));
         lines.add(Component.translatable("mi.quality.specific_heat", sheet.heatCapacity()).withStyle(ChatFormatting.GRAY));
@@ -87,7 +128,9 @@ public final class MiNeoForgeClient {
                 .withStyle(ChatFormatting.GRAY));
         if (sheet.boilingC() != 0) lines.add(Component.translatable("mi.quality.boil", sheet.boilingC())
                 .withStyle(ChatFormatting.GRAY));
-        if (band < 8) lines.add(Component.translatable("mi.quality.life",
+        if (ratedHours > 0) lines.add(Component.translatable("mi.service.hours_tooltip",
+                number("%.2f", ratedHours)).withStyle(ChatFormatting.YELLOW));
+        else if (band < 8) lines.add(Component.translatable("mi.quality.life",
                 Math.round(100 * MiDataComponents.serviceFactor(band))).withStyle(ChatFormatting.YELLOW));
     }
 

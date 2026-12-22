@@ -1027,11 +1027,16 @@ public final class MvpGameTests {
         ((ProcessMachineLogic) be.logic()).setTemperature(Temperature.ofCelsius(870));
         water.tank().fill(new TemperedFluid(Fluids.WATER, 1000, Temperature.AMBIENT), false);
         var fs = io.github.muxue1230.mi.machines.logic.FacilityStorage.of(h.getLevel(), h.absolutePos(ctrl));
-        fs.itemIn().setItem(0, new ItemStack(MiItems.HSS_TOOL.get(), 1));
+        // Use a clean, nominal tool so the 1.5× heat-treatment check also holds when lot grading is installed.
+        var blank = new ItemStack(MiItems.HSS_TOOL.get(), 1);
+        blank.set(MiDataComponents.PURITY.get(), PurityGrade.HIGH);
+        fs.itemIn().setItem(0, blank);
         h.succeedWhen(() -> {
             ItemStack[] tool = {ItemStack.EMPTY};
             fs.itemOut().count(s -> { if (s.is(MiItems.HSS_TOOL.get())) tool[0] = s; return true; });
             check(h, !tool[0].isEmpty(), "应出热处理过的刀具，状态 " + reason(be));
+            check(h, MiDataComponents.treatment(tool[0]) == MiDataComponents.QUENCHED_TEMPERED
+                    && MiDataComponents.workmanship(tool[0]) == 8, "高纯刀具应保留标称等级并完成淬火回火");
             check(h, MiDataComponents.lifeFactor(tool[0]) == 1.5, "热处理过的刀具寿命应 ×1.5");
             var state = new io.github.muxue1230.mi.core.machine.WearState("tool", 100);
             state.repair(MiDataComponents.lifeFactor(tool[0]));
