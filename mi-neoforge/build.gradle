@@ -95,6 +95,12 @@ neoForge {
             if (soak != null && plcTicks != null) throw new GradleException('Run factory and PLC samples separately')
             def quality = project.hasProperty('mi_test_physics_jar')
             if (quality && (soak != null || plcTicks != null)) throw new GradleException('Run MI-P checks separately')
+            if (project.hasProperty('mi_test_storage_jar') || project.hasProperty('mi_test_icebox_jar')) {
+                if (quality || soak != null || plcTicks != null)
+                    throw new GradleException('Run storage consumers in the default GameTest suite')
+                if (project.hasProperty('mi_test_storage_jar'))
+                    systemProperty 'mi.storageTestJar', rootProject.file(project.property('mi_test_storage_jar')).canonicalPath
+            }
             if (quality) gameDirectory = layout.buildDirectory.dir('quality-server')
             systemProperty 'neoforge.enabledGameTestNamespaces', quality ? 'mi_quality' :
                     (soak != null || plcTicks != null) ? 'mi_soak' : project.mod_id
@@ -228,6 +234,12 @@ dependencies {
         def addon = rootProject.file(project.property('mi_test_icebox_jar'))
         if (!addon.isFile()) throw new GradleException("Missing Icebox test jar: $addon")
         runtimeOnly files(addon)
+    }
+    if (project.hasProperty('mi_test_storage_jar')) {
+        def storage = rootProject.file(project.property('mi_test_storage_jar'))
+        if (!storage.isFile() || !storage.name.endsWith('.jar'))
+            throw new GradleException("Missing Storage test JAR: $storage")
+        runtimeOnly files(storage)
     }
     if (project.hasProperty('mi_test_physics_jar')) {
         def physics = rootProject.file(project.property('mi_test_physics_jar'))

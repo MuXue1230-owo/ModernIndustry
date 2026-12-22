@@ -34,7 +34,7 @@ dependencies {
 [[dependencies.your_mod]]
 modId = "mi"
 type = "required"
-versionRange = "[0.6.0,0.7.0)"
+versionRange = "[0.6.0,0.8.0)"
 ordering = "AFTER"
 side = "BOTH"
 ```
@@ -85,3 +85,16 @@ CI 固定使用 [Physics b9aa2040](https://github.com/MuXue1230-owo/ModernIndust
 ```
 
 检查日志出现 `mi_physics:production/v2`，并确认 `mi_quality` 的必需测试全部通过。这个入口会加载真正的 Physics，验证包括品位、磨损、压力和分级出料在内的工况。蓝冰示例则验证仓储条件注册、环境判断和 PLC 读数。它不覆盖独立 Storage 模组的库房、持久化或跨区块物流。
+
+### 和 Storage 联测
+
+在独立开发实例中准备好与 Minecraft 1.21.1 匹配的 Storage JAR。在 Core 根目录加入它的路径，可同时带上蓝冰示例。
+
+```sh
+./gradlew -p mi-api/examples/icebox jar
+./gradlew :mi-neoforge:runGameTestServer "-Pmi_test_storage_jar=/absolute/path/to/storage.jar" -Pmi_test_icebox_jar=mi-api/examples/icebox/build/libs/mi-icebox-1.0.0.jar
+```
+
+检查日志中的 `[MI-COMPAT-RUN] Storage provider` 和两条 `[MI-COMPAT-RUN] IceboxGameTests`。前者只在 NeoForge 加载了指定文件且仓储提供者向 Core 报到时出现。仅有消费方注册条件无法通过这项检查。没有 Storage 文件时可单独运行[蓝冰示例](examples/icebox/README.md)，检查条件、库存预留与 PLC 回执。两种运行都不会凭空建一座库房。
+
+做端到端验收时，用 Storage 的真实入库口分别投入带自定义名的蓝冰与普通蓝冰，核对封闭、温度达标与超温三种情况。再按原物品组件预留和提取，确认入出库事件各对应一次实际转移。对未提取的批次保存、卸载区块、重读后再查数量。只通过注册检查仍需完成这些验证。Physics 使用专用测试世界，请单独运行。

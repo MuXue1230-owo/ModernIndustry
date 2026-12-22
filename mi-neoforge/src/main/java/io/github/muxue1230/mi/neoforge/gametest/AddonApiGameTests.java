@@ -22,6 +22,8 @@ import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -67,6 +69,33 @@ public final class AddonApiGameTests {
                     "Expired reservation retained stock");
             h.succeed();
         });
+    }
+
+    @GameTest(template = TEMPLATE)
+    public static void storageRegistryMatchesLoadedProvider(GameTestHelper h) {
+        var storage = MiApi.storage();
+        var conditions = storage.conditions();
+        for (var rule : conditions) {
+            check(h, storage.condition(rule.id()).orElseThrow() == rule, "Storage condition lookup " + rule.id());
+        }
+        check(h, conditions.stream().map(rule -> rule.id()).distinct().count() == conditions.size(),
+                "Duplicate storage condition");
+        String expected = System.getProperty("mi.storageTestJar");
+        if (expected != null) {
+            // Do not infer a provider from a condition registered by a consumer such as Icebox.
+            var ids = net.neoforged.fml.ModList.get().getMods().stream().filter(mod -> {
+                try {
+                    return Files.isSameFile(Path.of(expected), mod.getOwningFile().getFile().getFilePath());
+                } catch (java.io.IOException ignored) {
+                    return false;
+                }
+            }).map(mod -> mod.getModId()).sorted().toList();
+            check(h, !ids.isEmpty(), "NeoForge did not load the requested Storage JAR");
+            check(h, storage.installed(), "Requested " + ids + " loaded but no Storage provider announced itself");
+            io.github.muxue1230.mi.core.MiCore.LOGGER.info(
+                    "[MI-COMPAT-RUN] Storage provider {} registered with {} conditions", ids, conditions.size());
+        }
+        h.succeed();
     }
 
     @GameTest(template = TEMPLATE)

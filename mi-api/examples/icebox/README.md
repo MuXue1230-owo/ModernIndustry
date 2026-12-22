@@ -16,7 +16,7 @@
 复制整个 `icebox` 目录也能在其他工程中使用。独立构建可用 Gradle 9.2.1。要用示例工程启动开发客户端，传入本体游戏 JAR 的绝对路径，再运行 `runClient`。路径包含空格时为整个参数加引号。
 
 ```sh
-./gradlew -p mi-api/examples/icebox runClient "-Pmi_core_jar=/absolute/path/to/modern-industry-neoforge-0.6.0.jar"
+./gradlew -p mi-api/examples/icebox runClient "-Pmi_core_jar=/absolute/path/to/modern-industry-neoforge-0.7.0.jar"
 ```
 
 ## 在游戏里验证
