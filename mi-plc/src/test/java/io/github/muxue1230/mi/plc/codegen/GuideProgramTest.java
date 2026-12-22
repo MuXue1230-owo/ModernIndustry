@@ -31,6 +31,20 @@ class GuideProgramTest {
     }
 
     @TestFactory
+    List<DynamicTest> stationLabel() throws IOException {
+        String text = example("station.st");
+        return List.of(CpuModel.CISC_3, CpuModel.RISC_3).stream().map(model -> DynamicTest.dynamicTest(model.id, () -> {
+            var profiles = CpuProfiles.defaults();
+            var build = PlcToolchain.compile(model.hardware, SourceLanguage.ST, text);
+            var plc = new PlcMachine(PlcToolchainTest.boot(model, build.image()), profiles, false);
+            assertNull(plc.scan(4, Map.of(), profiles).fault());
+            assertEquals("A-水泵", plc.inspectText("name"));
+            assertEquals(4, plc.inspect("n"));
+            assertEquals(4, plc.inspect("pos"));
+        })).toList();
+    }
+
+    @TestFactory
     List<DynamicTest> biosAndScrollingExercises() throws IOException {
         String policy = example("boot.c"), letters = example("scroll.c");
         var profiles = CpuProfiles.defaults();

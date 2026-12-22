@@ -63,6 +63,7 @@ abstract class AssemblyBackend {
     abstract void address(Address address);
     abstract void indirect(Indirect memory);
     abstract void bounds(Bounds bounds);
+    abstract void textCopy(TextCopy copy);
     boolean nativeBlock(Block block, Slot descriptor) { return false; }
     void publish(Block block, Array staged) { throw new AssertionError("No staged COPY backend"); }
 
@@ -253,6 +254,7 @@ abstract class AssemblyBackend {
                 case Label l -> mark(label(l.id()));
                 case Boundary boundary -> gate(boundary.reason());
                 case Block block -> block(block);
+                case TextCopy copy -> textCopy(copy);
             }
         }
         leave(r);

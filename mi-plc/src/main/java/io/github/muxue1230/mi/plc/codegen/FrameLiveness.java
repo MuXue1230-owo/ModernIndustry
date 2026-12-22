@@ -143,7 +143,7 @@ final class FrameLiveness {
         for (int i = 0; i < n; i++) {
             var op = code.get(i).instruction();
             if (op instanceof Label l) labels.put(l.id(), i);
-            if (op instanceof Address || op instanceof Indirect
+            if (op instanceof Address || op instanceof Indirect || op instanceof TextCopy
                     || op instanceof Store st && word(st.array().first()) >= 0
                     || op instanceof Load ld && word(ld.array().first()) >= 0
                     || op instanceof Block b && (word(b.array().first()) >= 0
@@ -203,6 +203,7 @@ final class FrameLiveness {
                         for (var arg : call.arguments()) read(live, arg);
                     }
                     case Address ignored -> throw new AssertionError();
+                    case TextCopy ignored -> throw new AssertionError();
                     case Indirect ignored -> throw new AssertionError();
                     case Industrial ignored -> {} // Industrial blocks access fixed data addresses.
                     case Label ignored -> {}

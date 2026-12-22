@@ -2,7 +2,7 @@
   "name": "混合源码",
   "icon": "mi:program_card",
   "category": "mi:text",
-  "sortnum": 1,
+  "sortnum": 2,
   "pages": [
     {
       "type": "patchouli:text",

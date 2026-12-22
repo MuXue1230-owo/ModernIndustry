@@ -26,6 +26,9 @@ public record MiIr(int scanTicks, List<Routine> routines, List<Task> tasks, List
         warnings = List.copyOf(warnings);
     }
 
+    /** Debug layout array 0 is the length, 1..N hold Unicode code points. */
+    public static final String TEXT_PREFIX = "$str:";
+
     public enum Space { RAM, RETAIN, INPUT, OUTPUT, FRAME }
     public enum Kind { SCAN, FUNCTION, INSTANCE, BACKGROUND }
 
@@ -91,7 +94,7 @@ public record MiIr(int scanTicks, List<Routine> routines, List<Task> tasks, List
         UDIV, UMOD, SHL, SHR, SAR
     }
 
-    public sealed interface Instruction permits Compute, Load, Store, Block, Industrial, Invoke,
+    public sealed interface Instruction permits Compute, Load, Store, Block, TextCopy, Industrial, Invoke,
             Label, Jump, Branch, Boundary, Address, Indirect, Bounds, BiosCall {}
 
     /** For unary operations b is null. Slots holding a predicate contain canonical 0 or 1. */
@@ -107,6 +110,10 @@ public record MiIr(int scanTicks, List<Routine> routines, List<Task> tasks, List
     }
     public record Bounds(Value index, int count) implements Instruction {}
     public record Store(Array array, Value index, Value value) implements Instruction {}
+
+    /** Compiler-proved disjoint string slices. Both offsets exclude the length word.
+     * The producer bounds the offsets and count to their buffers before entering this loop. */
+    public record TextCopy(Array destination, Value to, Array source, Value from, Value count) implements Instruction {}
 
     public enum BlockOp { SUM, FIND, COPY }
     public record Block(BlockOp op, Slot dst, Array array, Value start, Value count, Array destination,

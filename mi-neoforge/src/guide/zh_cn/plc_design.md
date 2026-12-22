@@ -101,6 +101,24 @@ END_IF
 
 在机组涌水时切换拉杆。每次切换后单步一次，先看 permit，再看 RUN。拉杆收起时 permit 应变为 0。若泵还在运转，核对 ELSE 分支是否写了关泵指令，并检查输出有没有被强制。
 
+### strings mi:rom_1 函数、字符串与复用
+
+用一台 CISC III 或 RISC III 做练习。先输入下页的程序，烧录后单步。观察 name、n 和 pos。name 应是 A-水泵，n 是 4，泵的位置也是 4。位置从 1 开始。
+
+@example station.st
+
+把 Tag('水泵') 改成 Tag()。省略输入后函数采用默认值 '01'，所以看到 A-01。换成 Tag('')，空串触发提前返回，结果是 ---，FIND 找不到泵时返回 0。
+
+**控制内存用量**
+
+STRING[8] 存 8 个 Unicode 码点。长度占 4 字节，每个码点再占 4 字节，共 36 字节。局部变量和传入副本还占用栈。若只要前两字，试 LEFT(name, 2)。先截短再写入较小变量，越界会停机。
+
+**把函数移到库里**
+
+将函数段剪切到数据包的 data/plant/mi/plc_library/tag.mipl。在开头另写三行，分别是 #!MI-PLC 2、#@kind library、#@license 和你选择的许可名称。重载数据包，在主程序头部增加 #@use plant:tag。重新烧录，重复上面的三次测试。
+
+库也能用 #@use 引入别的库。试在程序头加 #@use mi:st/percent，正文加 pct := PercentOf(15, 20);。观察 75。它还会导入 mi:st/interval，提供 ClampInt。循环引用时按提示检查库名与行号。
+
 ### mixed - 混合源码
 
 一条梯级先把涌水存进本地线圈 `wet`，下一行结构化文本再用它驱动泵。把 `.mipl` 程序粘贴到混合语言页。

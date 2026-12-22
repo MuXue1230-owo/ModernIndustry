@@ -21,7 +21,18 @@ public final class SourceInfo {
 
     /** Empty owner denotes program scope. Names and type spellings are kept for diagnostics. */
     public record Declaration(String owner, Role role, String name, String type, ParsedProgram.ArrayDecl bounds,
-                              double initial, boolean retain, Span span) {}
+                              double initial, boolean retain, Span span, Text text) {
+        public Declaration(String owner, Role role, String name, String type, ParsedProgram.ArrayDecl bounds,
+                           double initial, boolean retain, Span span) {
+            this(owner, role, name, type, bounds, initial, retain, span, null);
+        }
+    }
+
+    /** One length word followed by at most capacity Unicode scalar values. */
+    public record Text(int capacity, String initial) {
+        public static final int DEFAULT = 32, MAX = 255;
+        public int bytes() { return 4 * (capacity + 1); }
+    }
 
     static final SourceInfo EMPTY = new SourceInfo(List.of(), new IdentityHashMap<>());
     private final List<Declaration> declarations;

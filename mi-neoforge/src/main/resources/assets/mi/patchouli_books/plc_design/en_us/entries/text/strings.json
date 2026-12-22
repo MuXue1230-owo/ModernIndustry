@@ -1,0 +1,30 @@
+{
+  "name": "Functions and strings",
+  "icon": "mi:rom_1",
+  "category": "mi:text",
+  "sortnum": 1,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Use a CISC III or RISC III. Flash the program on the next page and step once. Look for A-水泵 in name. Both n and pos should be 4. The first character is at position 1."
+    },
+    {
+      "type": "mi:plc_code",
+      "language": "st",
+      "source": "#!MI-PLC 2\n#@language st\n#@name Station label\n#@license CC0-1.0\nFUNCTION Tag : STRING[8]\n  VAR_INPUT id : STRING[5] := '01'; END_VAR\n  IF LEN(id) = 0 THEN RETURN '---'; END_IF\n  RETURN CONCAT('A-', id);\nEND_FUNCTION\nVAR\n  name : STRING[8];\n  n, pos : INT;\nEND_VAR\nname := Tag('水泵');\nn := LEN(name);\npos := FIND(name, '泵');\n",
+      "trace": ""
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Replace Tag('水泵') with Tag(). The default input '01' gives A-01. Try Tag('') to pass an empty string. RETURN exits the function early with ---. FIND now returns 0.$(br2)$(l)Budget memory$()$(br2)STRING[8] reserves 36 bytes. The length and each of the eight Unicode code points take four bytes each. Local copies use the stack. Try LEFT(name, 2) "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "before writing to a shorter variable. An overflow stops the scan.$(br2)$(l)Share the function$()$(br2)Move the function to data/plant/mi/plc_library/tag.mipl in a data pack. Put #!MI-PLC 2, #@kind library and #@license followed by your license name on separate lines at the top. Reload the pack and add #@use plant:tag to the main header. "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Flash again and repeat all three tests.$(br2)Libraries can import libraries too. Try #@use mi:st/percent and put pct := PercentOf(15, 20); in the body. Look for 75. This imports ClampInt from mi:st/interval. For a circular import, check the module and line in the diagnostic."
+    }
+  ]
+}

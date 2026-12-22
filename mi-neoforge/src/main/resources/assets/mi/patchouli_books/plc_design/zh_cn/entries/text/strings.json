@@ -1,0 +1,30 @@
+{
+  "name": "函数、字符串与复用",
+  "icon": "mi:rom_1",
+  "category": "mi:text",
+  "sortnum": 1,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "用一台 CISC III 或 RISC III 做练习。先输入下页的程序，烧录后单步。观察 name、n 和 pos。name 应是 A-水泵，n 是 4，泵的位置也是 4。位置从 1 开始。"
+    },
+    {
+      "type": "mi:plc_code",
+      "language": "st",
+      "source": "#!MI-PLC 2\n#@language st\n#@name Station label\n#@license CC0-1.0\nFUNCTION Tag : STRING[8]\n  VAR_INPUT id : STRING[5] := '01'; END_VAR\n  IF LEN(id) = 0 THEN RETURN '---'; END_IF\n  RETURN CONCAT('A-', id);\nEND_FUNCTION\nVAR\n  name : STRING[8];\n  n, pos : INT;\nEND_VAR\nname := Tag('水泵');\nn := LEN(name);\npos := FIND(name, '泵');\n",
+      "trace": ""
+    },
+    {
+      "type": "patchouli:text",
+      "text": "把 Tag('水泵') 改成 Tag()。省略输入后函数采用默认值 '01'，所以看到 A-01。换成 Tag('')，空串触发提前返回，结果是 ---，FIND 找不到泵时返回 0。$(br2)$(l)控制内存用量$()$(br2)STRING[8] 存 8 个 Unicode 码点。长度占 4 字节，每个码点再占 4 字节，共 36 字节。局部变量和传入副本还占用栈。若只要前两字，试 LEFT(name, 2)。先截短再写入较小变量，"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "越界会停机。$(br2)$(l)把函数移到库里$()$(br2)将函数段剪切到数据包的 data/plant/mi/plc_library/tag.mipl。在开头另写三行，分别是 #!MI-PLC 2、#@kind library、#@license 和你选择的许可名称。重载数据包，在主程序头部增加 #@use plant:tag。重新烧录，重复上面的三次测试。$(br2)库也能用 #@use 引入别的库。"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "试在程序头加 #@use mi:st/percent，正文加 pct := PercentOf(15, 20);。观察 75。它还会导入 mi:st/interval，提供 ClampInt。循环引用时按提示检查库名与行号。"
+    }
+  ]
+}

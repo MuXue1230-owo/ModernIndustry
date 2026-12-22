@@ -1335,6 +1335,9 @@ public class PlcBlock extends Block implements EntityBlock {
         }
         public int activeTaskCount() { return runtime == null ? 0 : runtime.activeTaskCount(); }
         public Map<String, Double> variables() { return runtime == null ? Map.of() : runtime.memory(); }
+        public Map<String, String> textVariables(int limit) {
+            return runtime == null ? Map.of() : runtime.machine().textPreview(limit);
+        }
         private Map<String, Double> forced() { return runtime == null ? Map.of() : runtime.forced(); }
         public List<String> missing() { return missing; }
         public boolean running() { return running; }
@@ -2091,6 +2094,12 @@ public class PlcBlock extends Block implements EntityBlock {
             }
             int shown = 0;
             int maxShown = central() ? 4 : 8;
+            for (var e : textVariables(maxShown / 2).entrySet()) {
+                String text = e.getValue().replaceAll("[\\p{Cc}§]", "�");
+                if (text.codePointCount(0, text.length()) > 24) text = text.substring(0, text.offsetByCodePoints(0, 23)) + "…";
+                out.value(Component.literal(e.getKey()), "“" + text + "”");
+                shown++;
+            }
             for (Map.Entry<String, Double> e : variables().entrySet()) {
                 if (e.getKey().contains("$") || shown >= maxShown || isCallFlag(e.getKey()) || forced().containsKey(e.getKey())) continue;
                 shown++;

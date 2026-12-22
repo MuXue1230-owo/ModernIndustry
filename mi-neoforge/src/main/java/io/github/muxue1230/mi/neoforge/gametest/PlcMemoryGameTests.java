@@ -42,6 +42,47 @@ public final class PlcMemoryGameTests {
         return plc.variables().getOrDefault("n", -1d);
     }
 
+    @GameTest(template = TEMPLATE, timeoutTicks = 80)
+    public static void stTextSurvivesOnlyOnTheRetainChip(GameTestHelper h) {
+        var level = h.getLevel();
+        var regs = level.registryAccess();
+        var plc = PlcGameTests.plc(h, new BlockPos(2, 1, 2), "test := 1;");
+        plc.setRunning(false);
+        plc.setItem(plc.cpuSlot(), new ItemStack(MiItems.CISC_CPU_3.get()));
+        check(h, plc.insertHardware(new ItemStack(MiItems.PLC_BACKPLANE.get()))
+                && plc.insertHardware(new ItemStack(MiItems.FRAM_1.get())), "FRAM installation");
+        check(h, plc.writeProgramToRom("""
+                #!MI-PLC 2
+                #@language st
+                FUNCTION Label : STRING[8]
+                  VAR_INPUT name : STRING[3]; END_VAR
+                  RETURN CONCAT('A-', name);
+                END_FUNCTION
+                VAR RETAIN saved : STRING[8] := 'old'; END_VAR
+                VAR live : STRING[8]; n : INT; END_VAR
+                live := Label('水泵');
+                saved := live;
+                n := LEN(live);
+                """), "STRING flash " + plc.buildError());
+        check(h, plc.step(level) && plc.variables().getOrDefault("n", 0.0) == 4, "run the native ST image");
+        check(h, "A-水泵".equals(plc.textVariables(2).get("saved")), "FRAM write " + plc.textVariables(2));
+        var warm = plc.saveWithFullMetadata(regs);
+        plc.loadWithComponents(warm, regs);
+        check(h, "A-水泵".equals(plc.textVariables(2).get("live")), "restore SRAM");
+        warm.putLong("energy", 0);
+        plc.loadWithComponents(warm, regs);
+        h.runAfterDelay(4, () -> {
+            check(h, plc.runtime() == null && plc.textVariables(2).isEmpty(), "clear live text previews on power loss");
+            plc.accept(20_000, 0);
+        });
+        h.runAfterDelay(9, () -> {
+            var text = plc.textVariables(2);
+            check(h, "A-水泵".equals(text.get("saved")) && "".equals(text.get("live")),
+                    "only FRAM should persist " + text);
+            h.succeed();
+        });
+    }
+
     @GameTest(template = TEMPLATE)
     public static void powerLossDropsOnlyUncommittedValues(GameTestHelper h) {
         var level = h.getLevel();

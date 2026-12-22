@@ -44,6 +44,8 @@ public final class PlcCli {
               verify FILE.mirm | disasm FILE.mirm  Check firmware or list active TEXT
               analyze FILE | simulate FILE         Execute with the selected scan budget
               test FILE --expect NAME=VALUE        Assert final symbol or output values
+                      --expect-text NAME=TEXT    Compare a complete ST string (empty text allowed)
+                      --expect-text-file NAME=PATH  Compare exact UTF-8 text including whitespace
               world-check WORLD [--cpu MODEL]      Preview conversion of a closed world
               migrate WORLD -o NEW_WORLD           Upgrade a separate copy, never overwrite
             CPUs    risc_1  cisc_2  risc_2  cisc_3  risc_3
@@ -259,6 +261,7 @@ public final class PlcCli {
             return true;
         }
         if (post.machine().layout().contract().target().equals("bios")) {
+            if (!options.expectedText.isEmpty()) throw new IllegalArgumentException("No ST string table on BIOS chips");
             return BiosPreview.run(action, model, image, post.machine(), options, profiles, out, err,
                     active != null && active.ir() != null);
         }
@@ -349,7 +352,8 @@ public final class PlcCli {
     }
 
     private boolean simulate(String action, PlcMachine plc) {
-        if (action.equals("test") && options.expected.isEmpty()) throw new IllegalArgumentException("Missing --expect");
+        if (action.equals("test") && options.expected.isEmpty() && options.expectedText.isEmpty())
+            throw new IllegalArgumentException("Missing --expect or --expect-text");
         var cpu = plc.bios().cpu();
         if (active != null && active.ir() != null) plc.traceFaults();
         var inputs = new LinkedHashMap<String, Double>();
@@ -396,6 +400,15 @@ public final class PlcCli {
         out.printf(Locale.ROOT, "scans=%d cycles=%d peakStack=%d B energy=%.3f J %s=%d%n",
                 options.scans, total, plc.stackPeak(), joules,
                 cpu.boot().target().isa() == Target.Isa.RISC ? "R0" : "EAX", cpu.register(0));
+        for (var pair : options.expectedText.entrySet()) {
+            String actual = plc.inspectText(pair.getKey());
+            String preview = actual.replaceAll("\\p{Cc}", "�");
+            if (!actual.equals(pair.getValue())) {
+                err.println(pair.getKey() + " text mismatch, got " + preview);
+                return false;
+            }
+            out.println(pair.getKey() + "=" + preview);
+        }
         for (var pair : options.expected.entrySet()) {
             String key = pair.getKey();
             var slot = assertions.get(key);

@@ -101,6 +101,24 @@ END_IF
 
 Flip the lever while the pit is flooded. Step after each change. Check permit first, then RUN. With the lever off, permit should read 0. If the pump stays on, check the ELSE assignment and any output forces.
 
+### strings mi:rom_1 Functions and strings
+
+Use a CISC III or RISC III. Flash the program on the next page and step once. Look for A-水泵 in name. Both n and pos should be 4. The first character is at position 1.
+
+@example station.st
+
+Replace Tag('水泵') with Tag(). The default input '01' gives A-01. Try Tag('') to pass an empty string. RETURN exits the function early with ---. FIND now returns 0.
+
+**Budget memory**
+
+STRING[8] reserves 36 bytes. The length and each of the eight Unicode code points take four bytes each. Local copies use the stack. Try LEFT(name, 2) before writing to a shorter variable. An overflow stops the scan.
+
+**Share the function**
+
+Move the function to data/plant/mi/plc_library/tag.mipl in a data pack. Put #!MI-PLC 2, #@kind library and #@license followed by your license name on separate lines at the top. Reload the pack and add #@use plant:tag to the main header. Flash again and repeat all three tests.
+
+Libraries can import libraries too. Try #@use mi:st/percent and put pct := PercentOf(15, 20); in the body. Look for 75. This imports ClampInt from mi:st/interval. For a circular import, check the module and line in the diagnostic.
+
 ### mixed - Mixed Programs
 
 A rung stores the flood signal in coil `wet`. Structured Text reads that coil to drive the pump. Paste the `.mipl` file in mixed mode.

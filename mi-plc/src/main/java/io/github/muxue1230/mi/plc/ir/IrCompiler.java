@@ -73,6 +73,7 @@ public final class IrCompiler {
     final SourceInfo source;
     final Map<String, Slot> symbols = new LinkedHashMap<>();
     final Map<String, Array> arrays = new LinkedHashMap<>();
+    final Map<String, Array> texts = new LinkedHashMap<>();
     final Map<String, Literal> constants = new LinkedHashMap<>();
     final Map<String, Map<String, Declaration>> definitions = new LinkedHashMap<>();
     final Map<String, BlockLayout> builtins = new LinkedHashMap<>();
@@ -137,6 +138,8 @@ public final class IrCompiler {
             if (c.name == null) throw error(Span.UNKNOWN, "command", c.instance);
             calls.add(c.finish(bases.get(c.instance).offset()));
         }
+        // Reserve a non-identifier prefix for the debugger. Older layouts remain byte-for-byte readable.
+        texts.forEach((name, array) -> arrays.put(MiIr.TEXT_PREFIX + name, array));
         return new MiIr(p.scanTicks(), routines, List.copyOf(tasks.values()), calls, symbols, arrays, initial,
                 aligned(ram), aligned(nvram), new Metadata(io, boxes, fields, List.of()), warnings);
     }
@@ -165,11 +168,15 @@ public final class IrCompiler {
                 recordBuiltin(name, declared, d.span());
             } else {
                 if (builtins.containsKey(name)) throw error(d.span(), "duplicate", name);
-                if (d.bounds() != null) array(name, type(d), d.bounds(), d.span());
+                if (d.text() != null) {
+                    var slot = allocate(name, INT, d.text().bytes(), textLayout(d), d.span());
+                    text(name, d, slot);
+                } else if (d.bounds() != null) array(name, type(d), d.bounds(), d.span());
                 else global(name, type(d), d.initial(), d.span());
             }
         }
         p.arrays().forEach((name, bounds) -> {
+            if (texts.containsKey(name)) throw error(definitions.get("").get(name).span(), "string_index", name);
             if (!arrays.containsKey(name)) array(name, REAL, bounds, Span.UNKNOWN);
         });
         instances.forEach(this::userInstance);
@@ -188,7 +195,7 @@ public final class IrCompiler {
                     status(name + ".FAULT", BOOL, 0, at)));
         }
         for (String name : p.written()) {
-            if (symbols.containsKey(name) || arrays.containsKey(name) || bases.containsKey(name)
+            if (symbols.containsKey(name) || arrays.containsKey(name) || texts.containsKey(name) || bases.containsKey(name)
                     || tasks.containsKey(upper(name)) || constants.containsKey(name)) continue;
             global(name, loopIndices.contains(name) ? INDEX : REAL, 0, Span.UNKNOWN);
         }
@@ -281,23 +288,42 @@ public final class IrCompiler {
         arrays.put(name, new Array(first, bounds.lo(), bounds.size()));
     }
 
+    private static String textLayout(Declaration d) { return "STRING[" + d.text().capacity() + "]"; }
+
+    private void text(String name, Declaration d, Slot base) {
+        texts.put(name, new Array(base, 0, 1 + d.text().capacity()));
+        int[] initial = d.text().initial().codePoints().toArray();
+        init(base, initial.length, d.span());
+        for (int i = 0; i < initial.length; i++) init(base.plus(4 + i * 4), initial[i], d.span());
+    }
+
     private void userInstance(String name, String key) {
         var def = p.functionBlocks().get(key);
         if (def == null) throw error(Span.UNKNOWN, "instance", name, key);
         var members = definitions.getOrDefault(key, Map.of());
         StringBuilder layout = new StringBuilder("FB:").append(key);
-        for (var e : members.entrySet()) layout.append('/').append(e.getKey()).append(':').append(type(e.getValue()));
-        var base = allocate(name, INT, Math.max(1, members.size()) * 4, layout.toString(), Span.UNKNOWN);
+        int bytes = 0;
+        for (var e : members.entrySet()) {
+            var d = e.getValue();
+            layout.append('/').append(e.getKey()).append(':').append(d.text() == null ? type(d).name() : textLayout(d));
+            bytes += d.text() == null ? 4 : d.text().bytes();
+        }
+        var base = allocate(name, INT, Math.max(4, bytes), layout.toString(), Span.UNKNOWN);
         bases.put(name, base);
         int offset = 0;
         for (var e : members.entrySet()) {
             var d = e.getValue();
-            var slot = new Slot(base.space(), base.offset() + offset, type(d), 4);
             String field = name + "." + e.getKey();
-            define(field, slot, d.span());
-            init(slot, d.initial(), d.span());
+            if (d.text() != null) {
+                text(field, d, base.plus(offset));
+                offset += d.text().bytes();
+            } else {
+                var slot = new Slot(base.space(), base.offset() + offset, type(d), 4);
+                define(field, slot, d.span());
+                init(slot, d.initial(), d.span());
+                offset += 4;
+            }
             readOnly.add(field);
-            offset += 4;
         }
     }
 

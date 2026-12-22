@@ -18,6 +18,7 @@ import static io.github.muxue1230.mi.plc.ir.Scalar.Type.*;
 /** Expressions lower into three-address operations. Branches preserve the lazy arms of IF, SEL and MUX. */
 class Expressions {
     final IrCompiler c;
+    final StStrings strings = new StStrings(this);
     final ParsedProgram p;
     final List<Line> code = new ArrayList<>();
     final Map<String, Slot> locals = new LinkedHashMap<>();
@@ -104,6 +105,7 @@ class Expressions {
 
     final Slot resolve(Ref r, boolean write) {
         String key = r.key();
+        if (strings.lookup(r, false) != null) throw error(origin(r), "string_value", key);
         if (r.field() == null) {
             var local = locals.get(upper(r.name()));
             if (local != null) return local;
@@ -147,7 +149,7 @@ class Expressions {
         at = origin(expr);
         Value v = switch (expr) {
             case Num n -> literal(n.value(), expected);
-            case Str s -> throw error(at, "string", s.value());
+            case Str ignored -> throw error(at, "string_value", "STRING");
             case Ref r -> read(r);
             case Unary u -> unary(u, expected);
             case Binary b -> binary(b, expected);
@@ -165,6 +167,7 @@ class Expressions {
 
     private Value read(Ref r) {
         if (r.index() != null) {
+            strings.checkIndex(r);
             var array = c.arrays.get(r.name());
             Slot result = temp(array.first().type());
             emit(new Load(result, array, index(r.index())));
@@ -203,6 +206,7 @@ class Expressions {
         };
         boolean logic = op == AND || op == OR || op == XOR;
         boolean comparison = switch (op) { case EQ, NE, LT, LE, GT, GE -> true; default -> false; };
+        if (comparison && (strings.isText(b.a()) || strings.isText(b.b()))) return strings.compare(b, op);
         Type hint = logic ? BOOL : comparison || expected == BOOL ? null : expected;
         // Delay choosing the type of an integer literal on the left, especially near 2^24.
         boolean literalFirst = integralLiteral(b.a()) && !integralLiteral(b.b());
@@ -219,7 +223,7 @@ class Expressions {
         return op(op, comparison ? BOOL : type, cast(a, type), cast(right, type));
     }
 
-    private boolean mayCall(Expr e) {
+    final boolean mayCall(Expr e) {
         return switch (e) {
             case UserCallExpr ignored -> true;
             case Fn f -> f.name().equals("ARR_COPY") || f.args().stream().anyMatch(this::mayCall);
@@ -261,6 +265,8 @@ class Expressions {
                 place(end);
                 yield result;
             }
+            case "LEN", "FIND", "CODE_AT" -> strings.scalar(fn);
+            case "CHR", "MID", "CONCAT", "LEFT", "RIGHT" -> throw error(at, "string_value", fn.name());
             case "INT_TO_REAL" -> cast(value(args.getFirst(), INT), REAL);
             case "REAL_TO_INT" -> op(TO_INT, INT, op(ROUND, REAL, cast(value(args.getFirst(), REAL), REAL), null), null);
             case "ABS" -> {
@@ -348,18 +354,30 @@ class Expressions {
     }
 
     private Value invoke(UserCallExpr call) {
+        if (strings.isText(call)) throw error(at, "string_value", call.name());
+        return invoke(call, null);
+    }
+
+    final Slot invoke(UserCallExpr call, Array destination) {
         var function = p.functions().get(call.name());
         if (function == null) throw error(at, "function", call.name());
         var types = c.definitions.get(call.name());
         var args = new ArrayList<Value>();
         checkArguments(function.inputs(), call.positionalArgs(), call.namedArgs());
+        if (destination != null) args.add(strings.address(destination));
         for (int i = 0; i < function.inputs().size(); i++) {
             String key = upper(function.inputs().get(i));
-            Type t = type(types.get(key));
+            var input = types.get(key);
             var actual = argument(key, i, call.positionalArgs(), call.namedArgs());
-            args.add(actual == null ? number(types.get(key).initial(), t) : freeze(cast(value(actual, t), t)));
+            if (input.text() != null) {
+                var text = actual == null ? new Str(input.text().initial()) : actual;
+                args.add(strings.address(strings.snapshot(text, input.text().capacity())));
+            } else {
+                Type t = type(input);
+                args.add(actual == null ? number(input.initial(), t) : freeze(cast(value(actual, t), t)));
+            }
         }
-        Slot result = temp(type(types.get(call.name())));
+        Slot result = destination == null ? temp(type(types.get(call.name()))) : null;
         call("fn:" + call.name(), args, result);
         return result;
     }

@@ -6,6 +6,7 @@ import io.github.muxue1230.mi.plc.cpu.CpuFault;
 import io.github.muxue1230.mi.plc.cpu.Processor;
 import io.github.muxue1230.mi.plc.cpu.Processor.Request;
 import io.github.muxue1230.mi.plc.image.*;
+import io.github.muxue1230.mi.plc.ir.MiIr;
 import io.github.muxue1230.mi.plc.ir.MiIr.Command;
 import io.github.muxue1230.mi.plc.ir.MiIr.Slot;
 import io.github.muxue1230.mi.plc.ir.Scalar;
@@ -181,6 +182,41 @@ public final class PlcMachine {
         } catch (NumberFormatException | IndexOutOfBoundsException ignored) {
             return null;
         }
+    }
+
+    /** Read the exact live contents of a named ST string, including embedded zeroes. */
+    public String inspectText(String name) {
+        var a = layout.arrays().get(MiIr.TEXT_PREFIX + name);
+        if (a == null || a.first().type() != Scalar.Type.INT || a.first().bytes() != 4
+                || a.lower() != 0 || a.count() < 2 || a.count() > 256) {
+            throw new IllegalArgumentException("Unknown STRING " + name);
+        }
+        int n = bus.inspect(a.first().offset(), 4);
+        if (n < 0 || n >= a.count()) throw new IllegalArgumentException("Corrupt STRING length " + name);
+        var value = new StringBuilder(n);
+        for (int i = 1; i <= n; i++) {
+            int ch = bus.inspect(a.element(i).offset(), 4);
+            if (!Character.isValidCodePoint(ch) || ch >= 0xd800 && ch <= 0xdfff)
+                throw new IllegalArgumentException("Corrupt STRING code point " + name);
+            value.appendCodePoint(ch);
+        }
+        return value.toString();
+    }
+
+    /** Bounded preview for the chassis. Never let corrupt guest data break the UI. */
+    public Map<String, String> textPreview(int limit) {
+        var result = new LinkedHashMap<String, String>();
+        for (String key : layout.arrays().keySet()) {
+            if (result.size() >= limit) break;
+            if (!key.startsWith(MiIr.TEXT_PREFIX)) continue;
+            String name = key.substring(MiIr.TEXT_PREFIX.length());
+            try {
+                result.put(name, inspectText(name));
+            } catch (IllegalArgumentException damaged) {
+                result.put(name, "�");
+            }
+        }
+        return result;
     }
 
     public boolean preset(String name, double value) {

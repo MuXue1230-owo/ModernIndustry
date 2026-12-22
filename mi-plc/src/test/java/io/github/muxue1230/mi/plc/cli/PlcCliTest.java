@@ -235,6 +235,18 @@ class PlcCliTest {
         assertFalse(Files.exists(dir.resolve("broken.mirm")));
     }
 
+    @Test void stTextAssertionsRunOnSourcesAndOnTheSavedBinary() throws IOException {
+        Path source = Files.writeString(dir.resolve("label.st"),
+                "VAR name, blank : STRING[6]; END_VAR\nname := 'A-水🚂';");
+        Path expected = Files.writeString(dir.resolve("label.txt"), "A-水🚂");
+        run(0, "test", source.toString(), "--expect-text", "name=A-水🚂", "--expect-text", "blank=");
+        run(0, "build", source.toString());
+        String binary = dir.resolve("label.mirm").toString();
+        run(0, "test", binary, "--expect-text-file", "name=" + expected);
+        assertTrue(run(2, "test", binary, "--expect-text", "name=wrong").contains("text mismatch"));
+        assertTrue(run(1, "test", binary, "--expect-text", "missing=").contains("Unknown STRING"));
+    }
+
     @Test void stLibrariesMatchGamePackNamesAndDoNotExtractZipEntries() throws IOException {
         Path pack = dir.resolve("factory"), zip = dir.resolve("factory.zip");
         String root = "data/demo/mi/plc_library/st/";

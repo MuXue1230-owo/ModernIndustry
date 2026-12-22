@@ -449,6 +449,39 @@ final class CiscBackend extends AssemblyBackend {
         return "[" + base + (delta == 0 ? "" : delta > 0 ? "+" + delta : delta) + "]";
     }
 
+    private void textBase(String register, Array a, Value skip) {
+        if (skip == null) line("MOV " + ax + ", 0");
+        else load(skip);
+        scalePointer(a);
+        line("ADD " + ax + ", 4");
+        line("MOV " + register + ", " + ax);
+    }
+
+    @Override void textCopy(TextCopy copy) {
+        String head = fresh(), done = fresh();
+        line("PUSH " + si);
+        textBase(si, copy.source(), copy.from());
+        textBase(cx, copy.destination(), copy.to());
+        load(copy.count());
+        line("MOV " + dx + ", " + ax);
+        line("CMP " + dx + ", 0");
+        line("JE " + done);
+        mark(head);
+        gate(Reason.LOOP);
+        line("MOV " + ax + ", [" + si + "]");
+        line("MOV [" + cx + "], " + ax);
+        if (narrow) {
+            line("MOV AX, [SI+2]");
+            line("MOV [CX+2], AX");
+        }
+        line("ADD " + si + ", 4");
+        line("ADD " + cx + ", 4");
+        line("SUB " + dx + ", 1");
+        line("JNE " + head);
+        mark(done);
+        line("POP " + si);
+    }
+
     @Override void indexed(Array array, Value index, Slot destination, Value source) {
         // Validate both halves and the declared lower bound before combining
         // the base, index, scale and displacement in a CISC memory operand.

@@ -36,27 +36,43 @@ final class Lowering extends Expressions {
 
     Routine function(String name, FuncDef def) {
         List<Slot> args = new ArrayList<>();
+        Slot destination = null;
         for (var entry : c.definitions.get(name).entrySet()) {
             var d = entry.getValue();
             at = d.span();
             if (d.role() == Role.OUTPUT) throw error(at, "function_output", d.name());
+            if (d.text() != null) {
+                var buf = strings.buffer(d.text().capacity());
+                strings.locals.put(entry.getKey(), buf);
+                if (d.role() == Role.INPUT || d.role() == Role.RESULT) {
+                    var pointer = temp(ADDRESS);
+                    args.add(pointer);
+                    if (d.role() == Role.RESULT) destination = pointer;
+                    else strings.transfer(pointer, buf, true);
+                }
+                if (d.role() != Role.INPUT) strings.initialize(buf, d.text().initial());
+                continue;
+            }
             Slot field = temp(type(d));
             locals.put(entry.getKey(), field);
             if (d.role() == Role.INPUT) args.add(field);
             else assign(field, number(d.initial(), field.type()));
         }
         for (String key : def.locals()) {
-            if (!locals.containsKey(upper(key))) locals.put(upper(key), temp(INDEX));
+            if (!locals.containsKey(upper(key)) && !strings.locals.containsKey(upper(key))) locals.put(upper(key), temp(INDEX));
         }
         function = name;
         statements(def.body());
         if (epilogue != 0) place(epilogue);
+        if (destination != null) strings.transfer(destination, strings.locals.get(name), false);
         return new Routine("fn:" + name, Kind.FUNCTION, args, locals.get(name), peak, code, def.externalRom());
     }
 
     Routine instance(String name, FbDef fb) {
         for (String field : c.definitions.getOrDefault(upper(fb.name()), Map.of()).keySet()) {
-            locals.put(field, c.symbols.get(name + "." + field));
+            String key = name + "." + field;
+            if (c.texts.containsKey(key)) strings.locals.put(field, c.texts.get(key));
+            else locals.put(field, c.symbols.get(key));
         }
         statements(fb.body());
         if (epilogue != 0) place(epilogue);
@@ -128,9 +144,15 @@ final class Lowering extends Expressions {
 
     private void write(Ref r, Expr e) {
         if (r.index() == null) {
+            var text = strings.lookup(r, true);
+            if (text != null) {
+                strings.write(text, e);
+                return;
+            }
             Slot target = resolve(r, true);
             assign(target, value(e, target.type()));
         } else {
+            strings.checkIndex(r);
             Array a = c.arrays.get(r.name());
             Value v = cast(value(e, a.first().type()), a.first().type());
             emit(new Store(a, index(r.index()), v));
@@ -348,14 +370,20 @@ final class Lowering extends Expressions {
         if (power != null && !def.inputs().contains("EN")) branch(power, false, skip);
         // Evaluate all actuals before updating formal inputs, including swapped input pairs.
         Map<Slot, Value> pending = new LinkedHashMap<>();
+        Map<Array, Array> pendingText = new LinkedHashMap<>();
         for (int i = 0; i < def.inputs().size(); i++) {
             String key = def.inputs().get(i);
-            Slot slot = c.symbols.get(call.instance() + "." + key);
+            String field = call.instance() + "." + key;
+            Slot slot = c.symbols.get(field);
             Expr supplied = argument(key, i, call.positionalArgs(), call.namedArgs());
-            if (power != null && key.equals("EN")) pending.put(slot, power);
+            if (c.texts.containsKey(field)) {
+                var dst = c.texts.get(field);
+                if (supplied != null) pendingText.put(dst, strings.snapshot(supplied, dst.count() - 1));
+            } else if (power != null && key.equals("EN")) pending.put(slot, power);
             else if (supplied != null) pending.put(slot, freeze(value(supplied, slot.type())));
         }
         pending.forEach(this::assign);
+        pendingText.forEach(strings::copy);
         call("fb:" + call.instance(), List.of(), null);
         place(skip);
     }

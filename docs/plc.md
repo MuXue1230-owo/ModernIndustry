@@ -116,6 +116,27 @@ ok := Enough(pct);
 
 同一依赖通过两条路径引入只编译一次。重复定义、循环引用或缺库时按报错中的模块名和行号排查。一次编译最多 64 个库、16 层依赖、256 条引用，库源码总计不超过 256000 个 UTF-16 代码单元。导入时仍要满足机型的 ROM、栈和扫描预算。
 
+### 把站号写成字符串
+
+在 CISC III 或 RISC III 上烧录 [station.st](../mi-plc/examples/station.st)。单步后查看机箱，name 应为 A-水泵，n 与 pos 都是 4。把 Tag('水泵') 改成 Tag()，得到 A-01。改成 Tag('')，得到 ---，pos 变为 0。函数输入按值传递，函数内改写副本不会改动调用方的变量。
+
+| 操作 | 读数或行为 |
+|---|---|
+| `LEN(s)、FIND(s, part)` | 长度、第一次出现的位置。位置从 1 数，找不到返回 0，空串出现在 1。 |
+| `LEFT(s, n)、RIGHT(s, n)、MID(s, n, p)` | 取左、右或从位置 p 起最多 n 个码点。长度小于等于 0 或起点越界返回空串。 |
+| `CONCAT(a, b)、a + b` | 拼接文本。用 `=、<>、<、<=、>、>=` 按码点比较，区分大小写。 |
+| `CHR(n)、CODE_AT(s, p)` | 用 Unicode 码点生成单个字符，或读指定位置的码点。越界读取返回 0。 |
+
+STRING 默认容量为 32，STRING[8] 和 STRING(8) 都保留 8 个码点。容量可选 1 至 255，长度和每个码点各占 4 字节。引号成对转义，例如 'it''s'。字面量放不下时编译报错，运行时溢出会触发下标故障。先用 LEFT 截短再赋值。普通变量占 SRAM，VAR RETAIN 使用保持芯片，局部变量、实参副本和返回值占栈。文本不能用来动态拼接 CALL 指令名。
+
+离线可用下列命令核对编译结果。Windows 上含中文的参数可改用 `--expect-text-file name=expected.txt`。文件按 UTF-8 原样比较，换行也算字符。
+
+```sh
+java -jar mi-plc-cli.jar test station.st --cpu cisc_3,risc_3 --expect n=4 --expect pos=4
+java -jar mi-plc-cli.jar build station.st --cpu cisc_3,risc_3
+java -jar mi-plc-cli.jar test station.mirm --cpu cisc_3,risc_3 --expect-text-file name=expected.txt
+```
+
 ## 保存和搬运程序
 
 | 想做什么 | 在编辑器里怎么做 |

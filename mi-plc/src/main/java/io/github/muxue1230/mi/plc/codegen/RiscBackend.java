@@ -253,6 +253,39 @@ final class RiscBackend extends AssemblyBackend {
 
     @Override void faultIndex() { line("SVC #243"); }
 
+    private void textBase(String reg, Array a, Value skip) {
+        Slot first = a.first();
+        line("MOV " + reg + ", #" + (first.offset() + 4));
+        if (first.space() == Space.FRAME) line("ADDA " + reg + ", R11, " + reg);
+        if (skip != null) {
+            load("R0", skip);
+            line("MOV R0, R0, LSL #2");
+            line("ADDA " + reg + ", " + reg + ", R0");
+        }
+    }
+
+    @Override void textCopy(TextCopy copy) {
+        // At most 255 characters. The count fits the narrowest ALU.
+        String head = fresh(), done = fresh();
+        load("R4", copy.count());
+        line("MOV.S R0, R4");
+        line("BEQ " + done);
+        textBase("R2", copy.source(), copy.from());
+        textBase("R3", copy.destination(), copy.to());
+        line("MOV R1, #4");
+        line("MOV R0, #1");
+        mark(head);
+        gate(Reason.LOOP);
+        line("LDR R12, [R2]");
+        line("STR R12, [R3]");
+        line("SUB.S R4, R4, R0");
+        line("BEQ " + done);
+        line("ADDA R2, R2, R1");
+        line("ADDA R3, R3, R1");
+        line("B " + head);
+        mark(done);
+    }
+
     @Override void indexed(Array a, Value index, Slot destination, Value source) {
         load("R0", index);
         if (a.lower() != 0) {

@@ -75,10 +75,18 @@ public final class PlcLexer {
                 continue;
             }
             if (c == '"' || c == '\'') {
-                int j = line.indexOf(c, i + 1);
-                if (j < 0) throw input.error(start, n, "mi.error.unclosed_string");
-                out.add(new Token(Kind.STR, line.substring(i + 1, j), 0, start, j + 1));
-                i = j + 1;
+                StringBuilder value = new StringBuilder();
+                i++;
+                while (true) {
+                    if (i == n) throw input.error(start, n, "mi.error.unclosed_string");
+                    char ch = line.charAt(i++);
+                    if (ch == c) {
+                        if (i == n || line.charAt(i) != c) break;
+                        i++; // doubled matching delimiter
+                    }
+                    value.append(ch);
+                }
+                out.add(new Token(Kind.STR, value.toString(), 0, start, i));
                 continue;
             }
             if (c == '-') {

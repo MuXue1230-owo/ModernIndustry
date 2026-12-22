@@ -15,6 +15,7 @@ final class Options {
     final HeaderFiles headers = new HeaderFiles();
     final List<CpuModel> models = new ArrayList<>();
     final Map<String, ParsedProgram.LibrarySource> libraries = new LinkedHashMap<>();
+    final Map<String, String> expectedText = new LinkedHashMap<>();
     final Map<String, Path> libraryFiles = new LinkedHashMap<>();
     private int packCharacters;
     final Map<String, Double> parameters = new LinkedHashMap<>(), readings = new LinkedHashMap<>(), expected = new LinkedHashMap<>();
@@ -72,6 +73,19 @@ final class Options {
                     if (option.equals("--main-rom")) mainRom = Path.of(value);
                     else if (option.equals("--lib-rom")) libRom = Path.of(value);
                     else rescueRom = Path.of(value);
+                }
+                case "--expect-text", "--expect-text-file" -> {
+                    int eq = value.indexOf('=');
+                    if (!Set.of("test", "simulate", "analyze").contains(args[0]) || eq <= 0
+                            || expectedText.containsKey(value.substring(0, eq)))
+                        throw new IllegalArgumentException("Expected one --expect-text NAME=VALUE per string");
+                    String text = value.substring(eq + 1);
+                    if (option.equals("--expect-text-file")) {
+                        if (editor != null) throw new IllegalArgumentException("Use --expect-text in the editor preview");
+                        text = StandardCharsets.UTF_8.newDecoder().decode(java.nio.ByteBuffer.wrap(
+                                bytes(Path.of(text), 4 * 255))).toString();
+                    }
+                    expectedText.put(value.substring(0, eq), text);
                 }
                 case "--ram" -> ram = Integer.parseInt(value);
                 case "--nvram" -> nvram = Integer.parseInt(value);

@@ -318,6 +318,8 @@ public class ParsedProgram {
             Map.entry("MIN", -1), Map.entry("MAX", -1), Map.entry("LIMIT", 3), Map.entry("ABS", 1), Map.entry("SQRT", 1),
             Map.entry("SEL", 3), Map.entry("MUX", -1), Map.entry("ROUND", 1), Map.entry("FLOOR", 1), Map.entry("CEIL", 1),
             Map.entry("IF", 3), Map.entry("SCALE", 5),
+            Map.entry("LEN", 1), Map.entry("CONCAT", -1), Map.entry("LEFT", 2), Map.entry("RIGHT", 2),
+            Map.entry("MID", 3), Map.entry("FIND", 2), Map.entry("CODE_AT", 2), Map.entry("CHR", 1),
             Map.entry("REAL_TO_INT", 1), Map.entry("INT_TO_REAL", 1),
             Map.entry("ARR_SUM", 3), Map.entry("ARR_FIND", 4), Map.entry("ARR_COPY", 5));
 
@@ -403,11 +405,14 @@ public class ParsedProgram {
     }
 
     public static String stripComment(String line) {
-        boolean quote = false;
+        char quote = 0;
         for (int i = 0; i < line.length(); i++) {
             char c = line.charAt(i);
-            if (c == '"' || c == '\'') quote = !quote;
-            if (quote) continue;
+            if (quote != 0) {
+                if (c == quote) quote = 0;
+                continue;
+            }
+            if (c == '"' || c == '\'') quote = c;
             if (c == '#' || (c == '/' && i + 1 < line.length() && line.charAt(i + 1) == '/')) return line.substring(0, i);
         }
         return line;
@@ -529,13 +534,17 @@ public class ParsedProgram {
         }
 
         private void declare(Token name, String type, ArrayDecl bounds, double initial) {
+            declare(name, type, bounds, initial, null);
+        }
+
+        private void declare(Token name, String type, ArrayDecl bounds, double initial, SourceInfo.Text text) {
             SourceInfo.Role role = activeDef == null ? SourceInfo.Role.GLOBAL : switch (varSection) {
                 case "VAR_INPUT" -> SourceInfo.Role.INPUT;
                 case "VAR_OUTPUT" -> SourceInfo.Role.OUTPUT;
                 default -> SourceInfo.Role.LOCAL;
             };
             declarations.add(new SourceInfo.Declaration(activeDef == null ? "" : activeDef.key, role,
-                    name.text(), type, bounds, initial, retain, span(name, name)));
+                    name.text(), type, bounds, initial, retain, span(name, name), text));
         }
 
         private void varHeader(Parser p) {
@@ -602,11 +611,12 @@ public class ParsedProgram {
                 p.next();
                 String name = p.ident();
                 String returns = p.accept(":") ? p.ident() : "REAL";
+                SourceInfo.Text text = p.textType(returns, false);
                 p.accept(";");
                 p.end();
                 activeDef = new DefBuilder(false, name, no, cost, currentExternalRom);
                 declarations.add(new SourceInfo.Declaration(activeDef.key, SourceInfo.Role.RESULT, name,
-                        returns, null, 0, false, span(p.t.get(1), p.t.get(1))));
+                        returns, null, 0, false, span(p.t.get(1), p.t.get(1)), text));
                 knownFunctions.add(activeDef.key);
                 return;
             }
@@ -1099,10 +1109,11 @@ public class ParsedProgram {
                 } else {
                     String typeName = p.ident();
                     String typeKey = typeName.toUpperCase(Locale.ROOT);
+                    SourceInfo.Text text = p.textType(typeName, true);
                     if (activeDef != null) {
-                        double init = p.accept(":=") ? p.signedNumber() : 0.0;
+                        double init = text == null && p.accept(":=") ? p.signedNumber() : 0.0;
                         for (Token id : names) {
-                            declare(id, typeName, null, init);
+                            declare(id, typeName, null, init, text);
                             String nm = id.text();
                             String fieldKey = activeDef.isFb ? nm.toUpperCase(Locale.ROOT) : nm;
                             switch (varSection) {
@@ -1120,9 +1131,9 @@ public class ParsedProgram {
                             written.add(nm);
                         }
                     } else {
-                        double init = p.accept(":=") ? p.signedNumber() : 0.0;
+                        double init = text == null && p.accept(":=") ? p.signedNumber() : 0.0;
                         for (Token id : names) {
-                            declare(id, typeName, null, init);
+                            declare(id, typeName, null, init, text);
                             String nm = id.text();
                             initial.put(nm, init);
                             written.add(nm);
@@ -1225,6 +1236,28 @@ public class ParsedProgram {
             Token k = next();
             if (k.kind() != Kind.NUM) throw b.error(k, "mi.error.expected_number", k);
             return k.num();
+        }
+
+        SourceInfo.Text textType(String name, boolean initializer) {
+            if (!name.equalsIgnoreCase("STRING")) return null;
+            int capacity = SourceInfo.Text.DEFAULT;
+            if (peek().sym("[") || peek().sym("(")) {
+                String close = next().sym("[") ? "]" : ")";
+                Token size = next();
+                if (size.kind() != Kind.NUM || !size.text().matches("[0-9_]+") || size.num() < 1
+                        || size.num() > SourceInfo.Text.MAX) throw b.error(size, "mi.error.st_string_capacity");
+                capacity = (int) size.num();
+                expect(close);
+            }
+            String value = "";
+            if (initializer && accept(":=")) {
+                Token initial = next();
+                if (initial.kind() != Kind.STR) throw b.error(initial, "mi.error.st_string_literal");
+                value = initial.text();
+                if (value.codePointCount(0, value.length()) > capacity)
+                    throw b.error(initial, "mi.error.ir.string_overflow", capacity);
+            }
+            return new SourceInfo.Text(capacity, value);
         }
 
         double signedNumber() {

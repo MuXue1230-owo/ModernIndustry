@@ -2,7 +2,7 @@
   "name": "Mixed Programs",
   "icon": "mi:program_card",
   "category": "mi:text",
-  "sortnum": 1,
+  "sortnum": 2,
   "pages": [
     {
       "type": "patchouli:text",
