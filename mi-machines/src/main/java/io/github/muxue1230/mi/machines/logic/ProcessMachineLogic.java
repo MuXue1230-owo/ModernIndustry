@@ -665,9 +665,7 @@ public final class ProcessMachineLogic implements StructureLogic, io.github.muxu
         for (ProcessRecipe.FluidOutput o : r.fluidOutputs()) {
             (o.byproduct() ? fBy : fMain).add(new TemperedFluid(o.fluid(), o.amount() * batches, o.temperature(), o.pressure(), r.fluidPurity(o)));
         }
-        if (!main.isEmpty()) quality.grade(lot, main);
-        else if (r.outputPurity().isEmpty() && r.fluidOutputs().stream()
-                .noneMatch(o -> !o.byproduct() && o.purity().isPresent())) quality.melt(lot, fMain);
+        quality.outputs(lot, r, main, fMain);
         // 主产物与副产物可能共用出料口：合并后一起模拟
         if (!ports.outputsFit(main, by)) return false;
         boolean sharedFluids = ports.fluidTargets(true) == ports.fluidTargets(false);
@@ -769,7 +767,10 @@ public final class ProcessMachineLogic implements StructureLogic, io.github.muxu
         int clean = (int) Math.min(10, caps.getOrZero(CLEANLINESS)
                 + (long) io.github.muxue1230.mi.api.MiApi.rooms().property(ctx.level(), ctx.controllerPos(),
                         io.github.muxue1230.mi.api.room.RoomApi.CLEANLINESS));
-        PurityGrade purity = r.conditions().minInputPurity().isPresent() ? inputPurity(r, ports) : PurityGrade.CRUDE;
+        PurityGrade purity = PurityGrade.CRUDE;
+        if (r.conditions().minInputPurity().isPresent()) {
+            purity = lot == null ? inputPurity(r, ports) : lot.admittedPurity();
+        }
         return new Env(thermal != null ? temperature() : Temperature.AMBIENT, caps, power,
                 Math.max(ports.inputPressure(), batches > 0 && progress.recipeId() != null ? batchPressure : 0), clean, purity);
     }

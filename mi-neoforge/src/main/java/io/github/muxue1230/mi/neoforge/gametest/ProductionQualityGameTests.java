@@ -22,12 +22,15 @@ import io.github.muxue1230.mi.machines.logic.ProductionLot;
 import io.github.muxue1230.mi.machines.logic.ProductionQuality;
 import io.github.muxue1230.mi.machines.power.EnergyPortBlockEntity;
 import io.github.muxue1230.mi.machines.transport.AssemblyBenchBlock;
+import io.github.muxue1230.mi.machines.world.GradedOreBlock;
 import io.github.muxue1230.mi.material.MaterialCatalogue;
 import io.github.muxue1230.mi.multiblock.block.ControllerBlockEntity;
+import io.github.muxue1230.mi.process.ProcessRecipe;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -37,6 +40,7 @@ import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 
 import static io.github.muxue1230.mi.neoforge.gametest.MultiblockGameTests.build;
@@ -51,6 +55,39 @@ import static io.github.muxue1230.mi.neoforge.gametest.ProcessGameTests.put;
 @PrefixGameTestTemplate(false)
 public final class ProductionQualityGameTests {
     private ProductionQualityGameTests() {}
+
+    /** Probe primary outputs of all loaded MI declarations, including the guide recipes for the rolling line.
+     * Machine operation is checked separately below. Do not count guaranteed returns or by-products. */
+    @GameTest(template = TEMPLATE, timeoutTicks = 100)
+    public static void productionRecipeCoverage(GameTestHelper h) {
+        int recipes = 0, solid = 0, melt = 0;
+        var routes = new HashSet<ResourceLocation>();
+        for (var holder : h.getLevel().getRecipeManager().getRecipes()) {
+            if (!holder.id().getNamespace().equals("mi") || !(holder.value() instanceof ProcessRecipe r)) continue;
+            recipes++;
+            var lot = ProductionLot.begin(r.process());
+            if (lot == null) continue;
+            var products = new ArrayList<ItemStack>();
+            for (var o : r.itemOutputs()) if (!o.byproduct()) products.add(o.stack().copy());
+            var fluids = new ArrayList<TemperedFluid>();
+            for (var o : r.fluidOutputs()) {
+                if (!o.byproduct()) fluids.add(new TemperedFluid(o.fluid(), o.amount(), o.temperature(), o.pressure(), r.fluidPurity(o)));
+            }
+            var inspector = new ProductionQuality();
+            inspector.outputs(lot, r, products, fluids);
+            inspector.commit(lot);
+            var tag = new CompoundTag();
+            inspector.save(tag);
+            if (tag.getCompound("production_quality").getLong("checked") == 0) continue;
+            routes.add(r.process());
+            if (products.isEmpty()) melt++;
+            else solid++;
+        }
+        MiCore.LOGGER.info("QUALITY CHECK recipe coverage: {} declarations, {} processes, {} solid, {} melt",
+                recipes, routes.size(), solid, melt);
+        check(h, routes.size() >= 27 && solid >= 361 && melt >= 29, "工艺覆盖回退，见 QUALITY CHECK recipe coverage");
+        h.succeed();
+    }
 
     private static ItemStack feed(Item item, int count, PurityGrade purity, int band) {
         var s = new ItemStack(item, count);
@@ -425,6 +462,169 @@ public final class ProductionQualityGameTests {
             check(h, out.count(s -> s.is(MiItems.POLYMERIZATION_CATALYST.get()) && MiDataComponents.workmanship(s) != 8) == 0,
                     "回收的催化剂不能变成成品");
             inspect(h, be, out, MiItems.POLYETHYLENE.get(), 8, 8, 8, "cracking + polymerization");
+        });
+    }
+    private static void mine(GameTestHelper h, int depositGrade, boolean worn, int expected) {
+        var ctrl = new BlockPos(4, 3, 3);
+        var rig = MiningGameTests.buildRig(h, ctrl, 2);
+        var logic = rig.logic();
+        if (worn) {
+            var pick = logic.wearParts().getFirst();
+            pick.applyNormal(pick.capacity() * 4 / 5);
+        }
+        var base = h.absolutePos(ctrl).below(2);
+        for (int x = -1; x <= 1; x++) for (int z = -1; z <= 1; z++) {
+            put(h, base.offset(x, 0, z), x == 0 && z == 0 ? Blocks.IRON_ORE.defaultBlockState()
+                    : MiBlocks.MAGNETITE_ORE.get().defaultBlockState().setValue(GradedOreBlock.GRADE, depositGrade));
+        }
+        logic.writeControl("X0", -1);
+        logic.writeControl("X1", 1);
+        logic.writeControl("Z0", -1);
+        logic.writeControl("Z1", 1);
+        logic.writeControl("YMIN", base.getY());
+        logic.writeControl("YMAX", base.getY());
+        var out = rig.mainOut().getBlockPos().compareTo(rig.wasteOut().getBlockPos()) < 0 ? rig.mainOut() : rig.wasteOut();
+        h.succeedWhen(() -> {
+            check(h, logic.mined() == 9, "应采掘 8 格磁铁矿和 1 格原版铁矿 " + reason(rig.be()));
+            int total = out.count(s -> s.is(MiItems.MAGNETITE.get()));
+            check(h, total >= 8 && total <= (depositGrade == 2 ? 8 : 16), "应保留实际掉落量 " + total);
+            check(h, out.count(s -> s.is(Items.RAW_IRON) && !s.has(MiDataComponents.WORKMANSHIP.get())) == 1,
+                    "保留原版采掘掉落");
+            int good = out.count(s -> s.is(MiItems.MAGNETITE.get()) && MiDataComponents.workmanship(s) == expected);
+            int second = out.count(s -> s.is(MiItems.MAGNETITE.get()) && MiDataComponents.workmanship(s) == 0);
+            check(h, good + second == total && good >= expected && second >= 8 - expected, "矿物分级有误 " + good + "/" + total);
+            check(h, out.count(s -> s.is(MiItems.MAGNETITE.get()) && !s.has(MiDataComponents.PURITY.get())
+                    && s.has(MiDataComponents.WORKMANSHIP.get())) == total, "原矿品位不能替代精炼纯度");
+            var saved = snapshot(h, rig.be()).getCompound("production_quality");
+            check(h, saved.getLong("checked") == 8 && saved.getLong("accepted") == expected, "每份掉落应验收一次 " + saved);
+            MiCore.LOGGER.info("QUALITY CHECK mining grade {} pick {}% worn: {}/8 cuts, {} pieces",
+                    depositGrade, worn ? 80 : 0, expected, total);
+        });
+    }
+
+    @GameTest(template = TEMPLATE, timeoutTicks = 480)
+    public static void newPickOnAverageSeam(GameTestHelper h) { mine(h, 2, false, 8); }
+
+    @GameTest(template = TEMPLATE, timeoutTicks = 480)
+    public static void wornPickOnAverageSeam(GameTestHelper h) { mine(h, 2, true, 2); }
+
+    @GameTest(template = TEMPLATE, timeoutTicks = 480)
+    public static void wornPickOnRichSeam(GameTestHelper h) { mine(h, 3, true, 5); }
+
+    private static void wafers(GameTestHelper h, int filters, int expected) {
+        var ctrl = new BlockPos(4, 1, 1);
+        var be = build(h, "wafer_fab", ctrl, F, new int[]{filters});
+        var in = itemIn(h, ctrl, -2, 0, 0);
+        var out = itemOut(h, ctrl, -1, 0, 0);
+        power(h, ctrl, MiPower.LV_ENERGY_PORT.get(), 2, 0, 0, 2, 0, -1);
+        for (int i = 0; i < filters; i++) put(h, at(h, ctrl, F, 0, 1, 2 + i), MiBlocks.HEPA_FILTER.get().defaultBlockState());
+        form(h, be, "晶圆线");
+        in.setItem(0, feed(MiItems.SILICON_BOULE.get(), 1, PurityGrade.ELECTRONIC, 8));
+        in.setItem(1, new ItemStack(MiItems.DIAMOND_WIRE.get()));
+        // The next, crude boule may arrive during slicing. It must not poison the admitted charge.
+        h.runAfterDelay(95, () -> {
+            check(h, in.getItem(0).isEmpty() && out.count(s -> !s.isEmpty()) == 0, "切片应已开始且尚未结束");
+            in.setItem(0, new ItemStack(MiItems.SILICON_BOULE.get()));
+        });
+        h.succeedWhen(() -> {
+            check(h, in.getItem(0).is(MiItems.SILICON_BOULE.get()) &&
+                    !in.getItem(0).has(MiDataComponents.PURITY.get()), "下一批低纯度料应留在进料口");
+            check(h, out.count(s -> s.is(MiItems.SILICON_WAFER.get()) &&
+                    s.get(MiDataComponents.PURITY.get()) == PurityGrade.ELECTRONIC) == 8, "切片应保持电子级 " + reason(be));
+            inspect(h, be, out, MiItems.SILICON_WAFER.get(), 8, expected, expected, "wafer filters=" + filters);
+        });
+    }
+
+    @GameTest(template = TEMPLATE, timeoutTicks = 920)
+    public static void waferAtMinimumCleanliness(GameTestHelper h) { wafers(h, 2, 4); }
+
+    @GameTest(template = TEMPLATE, timeoutTicks = 920)
+    public static void waferWithFilterReserve(GameTestHelper h) { wafers(h, 3, 8); }
+
+    @GameTest(template = TEMPLATE, timeoutTicks = 800)
+    public static void precisionBlades(GameTestHelper h) {
+        var ctrl = new BlockPos(4, 1, 2);
+        var be = build(h, "precision_casting", ctrl, F, new int[0]);
+        var in = itemIn(h, ctrl, -1, 0, 0);
+        var out = itemOut(h, ctrl, 1, 0, 0);
+        var melt = fluidIn(h, ctrl, 0, 0, 2);
+        power(h, ctrl, MiPower.LV_ENERGY_PORT.get(), 0, 1, 2, 0, 1, 3);
+        form(h, be, "精密铸造炉");
+        in.setItem(0, new ItemStack(MiItems.CERAMIC_SHELL.get()));
+        melt.tank().fill(new TemperedFluid(molten("superalloy"), 288, Temperature.ofCelsius(1450)), false);
+        h.succeedWhen(() -> {
+            check(h, melt.tank().isEmpty(), "单锅需消耗 288 mB");
+            inspect(h, be, out, MiItems.SUPERALLOY_TURBINE_BLADE.get(), 2, 2, 2, "precision blades 1450C");
+        });
+    }
+
+    private static void smelt(GameTestHelper h, boolean worn) {
+        var ctrl = new BlockPos(4, 1, 1);
+        var be = build(h, "electric_arc_furnace", ctrl, F, new int[0]);
+        var in = itemIn(h, ctrl, -2, 0, 0);
+        var slag = itemOut(h, ctrl, -1, 0, 0);
+        var out = fluidOut(h, ctrl, 1, 0, 0);
+        power(h, ctrl, MiPower.MV_ENERGY_PORT.get(), 2, 0, 0, 2, 0, -1);
+        form(h, be, "电弧炉");
+        if (worn) ((ProcessMachineLogic) be.logic()).wear("electrodes").damageFraction(.9);
+        in.setItem(0, new ItemStack(part("steel", "scrap"), 9));
+        h.succeedWhen(() -> {
+            var heat = out.tank().content();
+            check(h, heat.fluid() == molten("steel") && heat.amount() == 1296, "九份废钢应全部出炉 " + reason(be));
+            var stats = snapshot(h, be).getCompound("production_quality");
+            check(h, stats.getLong("checked") == 1 && stats.getBoolean("melt") && stats.getLong("accepted") == (worn ? 0 : 1),
+                    "单炉只允许一次熔体检验 " + stats);
+            check(h, heat.purity() == (worn ? PurityGrade.CRUDE : PurityGrade.INDUSTRIAL), "电极状态未影响熔体");
+            check(h, slag.count(s -> s.has(MiDataComponents.WORKMANSHIP.get())) == 0, "副产物应单独处理");
+            MiCore.LOGGER.info("QUALITY CHECK electric furnace: {} mB, electrode wear {}%, {}",
+                    heat.amount(), worn ? 90 : 0, heat.purity());
+        });
+    }
+
+    @GameTest(template = TEMPLATE, timeoutTicks = 1600)
+    public static void newElectrodes(GameTestHelper h) { smelt(h, false); }
+
+    @GameTest(template = TEMPLATE, timeoutTicks = 1600)
+    public static void wornElectrodes(GameTestHelper h) { smelt(h, true); }
+
+    @GameTest(template = TEMPLATE, timeoutTicks = 900)
+    public static void jawCrusherDoesNotSampleIdleTime(GameTestHelper h) {
+        var ctrl = new BlockPos(4, 2, 2);
+        var be = build(h, "jaw_crusher", ctrl, F, new int[0]);
+        var in = itemIn(h, ctrl, 0, 2, 1);
+        var out = itemOut(h, ctrl, 0, -1, 0);
+        place(h, at(h, ctrl, F, -1, -1, 1), MiPower.SHAFT_PORT.get(), EnergyPortBlockEntity.class);
+        form(h, be, "颚式破碎机");
+        in.setItem(0, new ItemStack(Items.RAW_IRON, 8));
+        h.runAfterDelay(90, () -> {
+            check(h, snapshot(h, be).getCompound("workpiece").getDouble("work") == 0, "停机不能累计低功率缺陷");
+            put(h, at(h, ctrl, F, -2, -1, 1), MiPower.CREATIVE_MOTOR.get().defaultBlockState());
+        });
+        h.succeedWhen(() -> {
+            check(h, ((ProcessMachineLogic) be.logic()).wear("jaw_plate").damage() == 8, "颚板应磨损 8");
+            inspect(h, be, out, MiItems.CRUSHED_IRON_ORE.get(), 16, 1, 16, "jaw crusher after 90 idle ticks");
+        });
+    }
+
+    @GameTest(template = TEMPLATE, timeoutTicks = 1200)
+    public static void wornRollIsNotRepairedByRetempering(GameTestHelper h) {
+        var ctrl = new BlockPos(4, 2, 2);
+        var be = build(h, "heat_treatment_furnace", ctrl, F, new int[0]);
+        var water = fluidIn(h, ctrl, -1, 0, 0);
+        fluidOut(h, ctrl, 1, 0, 0);
+        power(h, ctrl, MiPower.LV_ENERGY_PORT.get(), 0, 1, 1, 0, 2, 1);
+        form(h, be, "热处理炉");
+        ((ProcessMachineLogic) be.logic()).setTemperature(Temperature.ofCelsius(870));
+        water.tank().fill(new TemperedFluid(Fluids.WATER, 1000, Temperature.AMBIENT), false);
+        var fs = FacilityStorage.of(h.getLevel(), h.absolutePos(ctrl));
+        var stock = feed(MiLine.FLAT_ROLL.get(), 1, PurityGrade.CRUDE, 0);
+        stock.setDamageValue(stock.getMaxDamage() / 2);
+        fs.itemIn().setItem(0, stock);
+        h.succeedWhen(() -> {
+            var roll = fs.itemOut().getItem(0);
+            check(h, roll.is(MiLine.FLAT_ROLL.get()) && roll.getMaxDamage() == 1500
+                    && roll.getDamageValue() == 750, "等级与磨损应独立保留 " + roll);
+            inspect(h, be, fs.itemOut(), MiLine.FLAT_ROLL.get(), 1, 0, 0, "worn roll 750/1500");
         });
     }
 }

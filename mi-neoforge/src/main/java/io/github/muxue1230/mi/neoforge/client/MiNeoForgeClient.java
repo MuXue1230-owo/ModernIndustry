@@ -73,14 +73,16 @@ public final class MiNeoForgeClient {
             return;
         }
         lines.add(Component.translatable("mi.quality.body", Component.translatable(sheet.translation()),
-                sheet.density(), sheet.heatCapacity()).withStyle(ChatFormatting.AQUA));
+                sheet.density()).withStyle(ChatFormatting.AQUA));
+        lines.add(Component.translatable("mi.quality.specific_heat", sheet.heatCapacity()).withStyle(ChatFormatting.GRAY));
         if (sheet.strength() > 0) {
             lines.add(Component.translatable("mi.quality.solid", sheet.strength(), sheet.toughness(),
                     sheet.hardness()).withStyle(ChatFormatting.GRAY));
         }
-        lines.add(Component.translatable("mi.quality.transport",
-                java.math.BigDecimal.valueOf(sheet.thermal()).stripTrailingZeros().toPlainString(),
-                sheet.conductivity()).withStyle(ChatFormatting.GRAY));
+        lines.add(Component.translatable("mi.quality.thermal",
+                java.math.BigDecimal.valueOf(sheet.thermal()).setScale(4, java.math.RoundingMode.HALF_UP)
+                        .stripTrailingZeros().toPlainString()).withStyle(ChatFormatting.GRAY));
+        lines.add(Component.translatable("mi.quality.electrical", sheet.conductivity()).withStyle(ChatFormatting.GRAY));
         if (sheet.solidusC() != 0) lines.add(Component.translatable("mi.quality.melt", sheet.solidusC())
                 .withStyle(ChatFormatting.GRAY));
         if (sheet.boilingC() != 0) lines.add(Component.translatable("mi.quality.boil", sheet.boilingC())

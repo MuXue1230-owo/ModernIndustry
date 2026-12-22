@@ -14,6 +14,7 @@ import io.github.muxue1230.mi.api.multiblock.StructureLogic;
 import io.github.muxue1230.mi.core.machine.WearState;
 import io.github.muxue1230.mi.logistics.port.ItemPortBlockEntity;
 import io.github.muxue1230.mi.machines.world.GradedOreBlock;
+import io.github.muxue1230.mi.material.MaterialCatalogue;
 import io.github.muxue1230.mi.multiblock.world.StructureInstance;
 import io.github.muxue1230.mi.multiblock.world.StructureWorlds;
 import io.github.muxue1230.mi.platform.MiPlatform;
@@ -70,6 +71,7 @@ public final class MiningRigLogic implements StructureLogic, ControlWritable, We
     private final int maxRadius;
     private final long baseEnergy;
     private final List<WearPart> wear = new ArrayList<>();
+    private final ProductionQuality quality = new ProductionQuality();
     private final MaintenanceSession maint = new MaintenanceSession();
 
     // 可配置范围（x0/x1/z0/z1 相对控制器，ymin/ymax 世界绝对 Y）
@@ -165,6 +167,18 @@ public final class MiningRigLogic implements StructureLogic, ControlWritable, We
         oreScanAcc = 0;
         flooded = false;
         floodPosLong = Long.MIN_VALUE;
+    }
+
+    /** Keep the actual loot roll and one slot per cut, even when a rich seam drops two pieces. */
+    private @Nullable ProductionLot oreCut(ItemStack drop) {
+        if (lastGrade == 0 || !ProductionQuality.enabled()) return null;
+        var id = BuiltInRegistries.ITEM.getKey(drop.getItem());
+        var sheet = MaterialCatalogue.lookup(id);
+        if (!id.getNamespace().equals(MiConstants.MOD_ID) || sheet == null
+                || sheet.family() != MaterialCatalogue.Family.MINERAL) return null;
+        var lot = ProductionLot.begin(TYPE);
+        if (lot != null) lot.ore(lastGrade, ProductionLot.wear(wear));
+        return lot;
     }
 
     private GameProfile profile(StructureContext ctx) {
@@ -350,9 +364,11 @@ public final class MiningRigLogic implements StructureLogic, ControlWritable, We
             }
 
             ports.drawEnergy(medium, energyNeed);
+            lastGrade = state.getBlock() instanceof GradedOreBlock ? state.getValue(GradedOreBlock.GRADE) : 0;
             for (ItemStack drop : res.drops()) {
                 if (drop.isEmpty()) continue;
-                ItemStack rem = drop;
+                var lot = oreCut(drop);
+                ItemStack rem = quality.single(lot, drop);
                 for (ItemPortBlockEntity p : outTargets) {
                     if (rem.isEmpty()) break;
                     rem = p.insertInternal(rem, false);
@@ -361,9 +377,9 @@ public final class MiningRigLogic implements StructureLogic, ControlWritable, We
                     Containers.dropItemStack(level, ctx.controllerPos().getX() + 0.5,
                             ctx.controllerPos().getY() + 1.0, ctx.controllerPos().getZ() + 0.5, rem);
                 }
+                quality.commit(lot);
             }
 
-            lastGrade = state.getBlock() instanceof GradedOreBlock ? state.getValue(GradedOreBlock.GRADE) : 0;
             mined++;
             if (isTarget && !oreScanNeeded && oreLeft > 0) oreLeft--;
             cursor++;
@@ -599,6 +615,7 @@ public final class MiningRigLogic implements StructureLogic, ControlWritable, We
         sink.put("last_grade", lastGrade);
         sink.put("flooded", flooded ? 1 : 0);
         sink.put("mined", mined);
+        quality.data(sink);
         sink.put("skipped", skipped);
         sink.put("denied", denied);
         sink.put("mode", mode);
@@ -614,6 +631,7 @@ public final class MiningRigLogic implements StructureLogic, ControlWritable, We
 
     @Override
     public void save(CompoundTag tag, HolderLookup.Provider registries) {
+        quality.save(tag);
         tag.putInt("x0", x0);
         tag.putInt("z0", z0);
         tag.putInt("x1", x1);
@@ -644,6 +662,7 @@ public final class MiningRigLogic implements StructureLogic, ControlWritable, We
 
     @Override
     public void load(CompoundTag tag, HolderLookup.Provider registries) {
+        quality.load(tag);
         if (tag.contains("x0")) x0 = tag.getInt("x0");
         if (tag.contains("z0")) z0 = tag.getInt("z0");
         if (tag.contains("x1")) x1 = tag.getInt("x1");

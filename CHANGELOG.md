@@ -1,5 +1,10 @@
 # 更新记录 / Changelog
 
+## 未发布 / Unreleased
+
+- [工程材料与生产质检](docs/mi-p.md)覆盖 Core 的全部物品、方块和流体。按住 Shift 可查看有效性能。装有配套 MI-P 时，采掘、冶金、加工、装配和化工等生产设备会依据原料与工况验收，等级影响后续加工和备件寿命。
+- [Engineering properties and inspection](docs/mi-p.md) cover all Core items, blocks and fluids. Hold Shift to inspect effective properties. With MI-P installed, process conditions and feed quality affect output grades, downstream production and service life.
+
 ## 0.6.0（2026-12-22）
 
 **Minecraft Java 1.21.1 · NeoForge 21.1.268+ (1.21.1) · Java 21**

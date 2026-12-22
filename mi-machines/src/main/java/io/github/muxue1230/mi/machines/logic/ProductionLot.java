@@ -49,14 +49,34 @@ public final class ProductionLot {
 
     private void add(String key, double value) { state.putDouble(key, state.getDouble(key) + value); }
 
+    /** One successful ore cut. Geological grade is independent of refined product purity. */
+    void ore(int depositGrade, double wear) {
+        state.putInt("ore_grade", depositGrade);
+        measure(1, 1, 1, wear, 1);
+    }
+
     public void sample(ItemStack stack, int count) {
         if (stack.isEmpty() || count <= 0 || stack.is(EXEMPT)) return;
         var grade = stack.getOrDefault(MiDataComponents.PURITY.get(), PurityGrade.CRUDE);
+        if (!state.contains("item_purity") || grade.ordinal() < state.getInt("item_purity")) {
+            state.putInt("item_purity", grade.ordinal());
+        }
+        if (stack.isDamageableItem() && state.getString("process").equals("heat_treatment")) {
+            double worn = stack.getDamageValue() / (double) Math.max(1, stack.getMaxDamage());
+            state.putDouble("tool_wear", Math.max(worn, state.getDouble("tool_wear")));
+        }
         int band = MiDataComponents.workmanship(stack);
         accumulate(count, grade, band);
         if (stack.is(MiItems.POLYMERIZATION_CATALYST.get()) && stack.has(MiDataComponents.WORKMANSHIP.get())) {
             state.putInt("catalyst", state.contains("catalyst") ? Math.min(state.getInt("catalyst"), band) : band);
         }
+    }
+
+    /** Admission already checked the charge. Refilled input ports belong to the next batch. */
+    PurityGrade admittedPurity() {
+        if (!state.contains("item_purity")) return PurityGrade.ELECTRONIC;
+        int ordinal = state.getInt("item_purity");
+        return ordinal >= 0 && ordinal < PurityGrade.values().length ? PurityGrade.values()[ordinal] : PurityGrade.CRUDE;
     }
 
     private void accumulate(double units, PurityGrade grade, int band) {
@@ -165,6 +185,7 @@ public final class ProductionLot {
     CompoundTag request(MaterialCatalogue.Sheet sheet) {
         var data = new CompoundTag();
         data.putString("process", state.getString("process"));
+        if (state.contains("ore_grade")) data.putInt("ore_grade", state.getInt("ore_grade"));
         data.putInt("hardness", sheet.hardness());
         data.putInt("toughness", sheet.toughness());
         data.putDouble("thermal", sheet.thermal());

@@ -4,7 +4,7 @@
 
 > **关于名称区分**：本模组为 **Modern Industry（MI Core，模组 ID `mi`）**，与 Fabric/NeoForge 上另一个同名简称模组 **Modern Industrialization（`modern_industrialization`）** 是完全不同的两个项目，命名空间互不冲突。
 
-[MI-P 材料学联动](mi-p.md)介绍锻压机可选质检、原料纯度与良品率数据点。
+[MI-P 材料学联动](mi-p.md)介绍工程材料表、采掘与多工序质检、成品属性、锻压模芯及良品率数据点。
 
 ---
 

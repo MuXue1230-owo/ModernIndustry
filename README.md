@@ -70,6 +70,7 @@ IntelliJ IDEA：直接打开根目录，Gradle JVM 选 JDK 21。
 | 数据 | 路径 | 何时加载 |
 |---|---|---|
 | 材料 | `data/<ns>/mi/material/*.json`（模组 jar）或 `config/mi/material/<ns>/*.json` | 启动时（要生成物品，必须早于注册表冻结） |
+| [工程材料与质检](docs/mi-p.md) | `data/<ns>/mi/engineering/*.json`（模组 jar） | 启动时。绑定物品、方块及流体，安装配套 MI-P 后自动启用生产分级 |
 | 合金 | `data/<ns>/mi/alloy/*.json` | 数据包，可 /reload |
 | 多方块结构 | `data/<ns>/mi/structure/*.json` | 数据包，可 /reload；已成型结构会按新定义重验 |
 | 流体热物性 | `data/<ns>/mi/fluid/<流体>.json` | 数据包 |

@@ -142,13 +142,20 @@ public class FacilityScreen extends AbstractContainerScreen<FacilityMenu> {
         Component label = internal && sel == n - 1
                 ? Component.translatable("mi.gui.internal_storage")
                 : Component.literal((sel + 1) + "/" + n);
+        if (internal && n > 1 && sel == n - 1) label = Component.translatable("mi.gui.local_storage");
         g.drawCenteredString(font, label, cx, cy, 0xFFFFFFFF);
     }
 
     @Override
     protected void renderLabels(GuiGraphics g, int mouseX, int mouseY) {
         g.drawString(font, font.plainSubstrByWidth(title.getString(), compact() ? 116 : 150), 8, 6, GuiDraw.TEXT, false);
-        g.drawString(font, playerInventoryTitle, inventoryLabelX, inventoryLabelY, GuiDraw.TEXT, false);
+        // The internal-storage marker and the player inventory title share the same narrow gap.
+        if (formed() && !compact()) {
+            String title = font.plainSubstrByWidth(playerInventoryTitle.getString(), 50);
+            g.drawString(font, title, (imageWidth - font.width(title)) / 2, inventoryLabelY, GuiDraw.TEXT, false);
+        } else {
+            g.drawString(font, playerInventoryTitle, inventoryLabelX, inventoryLabelY, GuiDraw.TEXT, false);
+        }
         CompoundTag d = data();
         if (!d.contains("state")) return;
         String status = d.getString("status");
@@ -270,7 +277,10 @@ public class FacilityScreen extends AbstractContainerScreen<FacilityMenu> {
                 boolean inspected = t.contains("inspection");
                 int color = !inspected ? GuiDraw.TEXT : t.getDouble("n") >= 75 ? 0xFF24642D : 0xFF983C16;
                 g.drawString(font, value, x + SIDE_W - 8 - vw, cy, color, false);
-                if (inspected) hovers.add(new Hover(x + 6, cy - 1, SIDE_W - 12, 10, inspectionTip(name, t)));
+                if (inspected) {
+                    g.fill(x + 4, cy, x + 5, cy + 8, color);
+                    hovers.add(new Hover(x + 6, cy - 1, SIDE_W - 12, 10, inspectionTip(name, t)));
+                }
                 cy += 10;
             }
         }

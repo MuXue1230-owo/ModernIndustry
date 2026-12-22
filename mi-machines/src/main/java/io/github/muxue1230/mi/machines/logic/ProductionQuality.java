@@ -6,6 +6,7 @@ import io.github.muxue1230.mi.api.material.PurityGrade;
 import io.github.muxue1230.mi.core.MiCore;
 import io.github.muxue1230.mi.core.registry.MiDataComponents;
 import io.github.muxue1230.mi.material.MaterialCatalogue;
+import io.github.muxue1230.mi.process.ProcessRecipe;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
@@ -85,7 +86,9 @@ public final class ProductionQuality {
         if (product.isDamageableItem() && BuiltInRegistries.ITEM.getKey(product.getItem()).getPath().endsWith("_roll")) {
             int limit = Math.max(1, (int) Math.round(product.getMaxDamage() * MiDataComponents.serviceFactor(band)));
             product.set(DataComponents.MAX_DAMAGE, limit);
-            product.setDamageValue(Math.min(product.getDamageValue(), limit - 1));
+            // Tempering changes capacity, but it must not repair a used roll for free.
+            int worn = (int) Math.round(limit * Math.clamp(lot.state().getDouble("tool_wear"), 0, 1));
+            product.setDamageValue(Math.min(Math.max(product.getDamageValue(), worn), limit - 1));
         }
         return product;
     }
@@ -102,6 +105,14 @@ public final class ProductionQuality {
         state.putInt("count", total);
         state.putInt("good", good);
         state.putInt("band", band);
+    }
+
+    /** The primary recipe output determines the inspection unit. An explicit assay always wins. */
+    public void outputs(@Nullable ProductionLot lot, ProcessRecipe recipe, List<ItemStack> items, List<TemperedFluid> fluids) {
+        if (lot == null) return;
+        if (!items.isEmpty()) grade(lot, items);
+        else if (recipe.outputPurity().isEmpty() && recipe.fluidOutputs().stream()
+                .noneMatch(o -> !o.byproduct() && o.purity().isPresent())) melt(lot, fluids);
     }
 
     /** Project all real primary outputs as good or second grade, preserving IDs and existing components. */

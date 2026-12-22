@@ -532,7 +532,8 @@ public final class LineStationLogic implements StructureLogic, io.github.muxue12
         if (kind != Kind.STAND) return false;
         String type = rollTypeOf(stack);
         if (type == null) return false;
-        if (type.equals(roll) && rollStack.getDamageValue() <= stack.getDamageValue()) return false;
+        if (type.equals(roll) && rollStack.getMaxDamage() - rollStack.getDamageValue()
+                >= stack.getMaxDamage() - stack.getDamageValue()) return false;
         String deny = canStartMaintenance(ctx, "roll");
         if (deny != null) {
             player.displayClientMessage(Component.translatable("mi.maint.denied." + deny), true);

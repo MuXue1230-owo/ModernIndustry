@@ -52,10 +52,10 @@ import static io.github.muxue1230.mi.neoforge.gametest.ProcessGameTests.put;
 public final class MiningGameTests {
     private MiningGameTests() {}
 
-    private record Rig(ControllerBlockEntity be, MiningRigLogic logic, ItemPortBlockEntity mainOut,
+    record Rig(ControllerBlockEntity be, MiningRigLogic logic, ItemPortBlockEntity mainOut,
                        ItemPortBlockEntity wasteOut, MaintenancePortBlockEntity maint) {}
 
-    private static Rig buildRig(GameTestHelper h, BlockPos ctrl, int segments) {
+    static Rig buildRig(GameTestHelper h, BlockPos ctrl, int segments) {
         ControllerBlockEntity be = build(h, "mining_rig", ctrl, F, new int[]{segments});
         ItemPortBlockEntity mainOut = place(h, at(h, ctrl, F, -1, 0, 0), MiLogistics.ITEM_OUTPUT_PORT.get(), ItemPortBlockEntity.class);
         ItemPortBlockEntity wasteOut = place(h, at(h, ctrl, F, 1, 0, 0), MiLogistics.ITEM_OUTPUT_PORT.get(), ItemPortBlockEntity.class);
