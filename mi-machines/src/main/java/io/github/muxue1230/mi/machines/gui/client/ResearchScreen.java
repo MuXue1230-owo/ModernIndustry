@@ -201,10 +201,12 @@ public final class ResearchScreen extends Screen {
 
     private void header() {
         int top = y + 5;
-        c.text(tr("title"), x + 6, top + 4, INK);
         int slot = Math.clamp((w - 90) / 7, 32, 44);
         int left = x + w - 6 - slot * 7;
-        int treeWidth = Math.clamp(left - x - 58, 26, 54);
+        int treeWidth = Math.min(54, Math.max(left - x - 58, font.width(tr("tree")) + 6));
+        String title = tr("title");
+        if (font.width(title) > left - x - treeWidth - 13) title = tr("tree.back");
+        c.label(title, x + 6, top + 4, left - x - treeWidth - 11, INK);
         c.button(left - treeWidth - 2, top, treeWidth, 15, tr("tree"), tr("tree.tip"), 0xFF365569, this::toggleRoutes);
         if (left - treeWidth - x >= 132)
             c.label(tr("clean", data().getInt("clean")), x + 74, top + 4, left - treeWidth - x - 80, MUTED);
