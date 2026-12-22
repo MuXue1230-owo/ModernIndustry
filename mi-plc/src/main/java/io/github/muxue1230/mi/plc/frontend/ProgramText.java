@@ -115,6 +115,11 @@ public class ProgramText {
 
     /** 解析程序文本前导注释区中的程序包头；普通无头程序返回空元数据。 */
     public static ProgramText parse(String source) {
+        return parse(source, null);
+    }
+
+    /** Dependency locations come from the same header parser as the package metadata. */
+    static ProgramText parse(String source, List<Integer> useLines) {
         if (source == null || source.isEmpty()) return EMPTY;
         int version = 0;
         String name = "", author = "", license = "", target = "", requires = "", kind = "program";
@@ -124,7 +129,9 @@ public class ProgramText {
         List<String> uses = new ArrayList<>();
 
         String[] lines = source.split("\r?\n");
+        int lineNumber = 0;
         for (String raw : lines) {
+            lineNumber++;
             String line = raw.strip();
             if (line.isEmpty()) continue;
             if (!line.startsWith("#")) break; // 头信息只在文件顶部注释区
@@ -149,7 +156,10 @@ public class ProgramText {
                 case "kind" -> kind = unquote(val).toLowerCase(Locale.ROOT);
                 case "use" -> {
                     String u = unquote(val);
-                    if (!u.isEmpty()) uses.add(u);
+                    if (!u.isEmpty()) {
+                        uses.add(u);
+                        if (useLines != null) useLines.add(lineNumber);
+                    }
                 }
                 case "bind" -> {
                     Matcher bm = BIND_PATTERN.matcher(val);

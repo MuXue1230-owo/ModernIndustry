@@ -87,6 +87,35 @@ void scan(void) {
 
 单份头文件上限 32 KiB，服务器和本地各最多 64 个文件、合计各 128 KiB。游戏内的源码和编码后的本地附件合用 32,000 字符。更多用法见[离线编译和 C 接口](../mi-plc/README.md#编译-c-程序)。
 
+## 写一个可以复用的 ST 函数
+
+先装好 CPU、RAM 和一片空 ROM。在编辑器选择 ST，烧录下例后启动，观察 `pct` 和 `ok`。把 `15` 改成 `8` 再烧录，`pct` 应从 75 变为 40，`ok` 由 1 变为 0。
+
+```st
+#!MI-PLC 2
+#@language st
+#@use mi:st/percent
+SCAN 4
+FUNCTION Enough : BOOL
+  VAR_INPUT n : INT; threshold : INT := 60; END_VAR
+  IF n < threshold THEN RETURN FALSE; END_IF
+  RETURN TRUE;
+END_FUNCTION
+VAR pct : INT; ok : BOOL; END_VAR
+pct := PercentOf(15, full := 20);
+ok := Enough(pct);
+```
+
+`PercentOf` 从 `mi:st/interval` 引入 `ClampInt`。分母不大于 0 时返回 0，结果取整并限制在 0 到 100。满量程在 2000 万以内用整数四舍五入。超过这个范围时会转为单精度浮点数，建议先在所用 CPU 上测量扫描开销。试试 `Enough(pct, threshold := 80)`。位置参数写在命名参数前，省略的函数输入采用声明初值。原来的 `Enough := TRUE;` 仍可用，单写 `RETURN;` 会保留已经赋给函数名的值。功能块的输入和状态属于各自的实例，省略输入时沿用实例上的值，提前退出用 `RETURN;`。
+
+### 把函数交给另一台 PLC
+
+1. 在服务器数据包中建 `data/plant/mi/plc_library/level.mipl`。写上 `#!MI-PLC 2`、`#@kind library` 和你选择的 `#@license` 声明，各占一行，再放入上面的 `FUNCTION Enough` 到 `END_FUNCTION`。需要别的库时，把 `#@use` 也写在文件头。
+2. 重载数据包，在主程序的 `SCAN` 前加 `#@use plant:level`，移除主程序原来的函数定义。库只导入函数和功能块。重新编译并核对结果。数据包里的源码更新后，已烧录的镜像仍运行旧代码，主动重编译才会更新。
+3. 离线运行同一程序时，把工程数据包和含内置库的模组 JAR 分别传给 `--pack`，也可以用 `--lib plant:level=level.mipl` 单独指定文件。库 ROM 用 `--external`，运行时仍需对应的实体库片。
+
+同一依赖通过两条路径引入只编译一次。重复定义、循环引用或缺库时按报错中的模块名和行号排查。一次编译最多 64 个库、16 层依赖、256 条引用，库源码总计不超过 256000 个 UTF-16 代码单元。导入时仍要满足机型的 ROM、栈和扫描预算。
+
 ## 保存和搬运程序
 
 | 想做什么 | 在编辑器里怎么做 |

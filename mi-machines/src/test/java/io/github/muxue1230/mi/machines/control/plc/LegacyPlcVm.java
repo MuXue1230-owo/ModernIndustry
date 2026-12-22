@@ -287,6 +287,7 @@ final class LegacyPlcVm {
                     if (!loopBody(r.body())) return;
                 } while (!truth(eval(r.until())));
             }
+            case Return ignored -> throw new UnsupportedOperationException("RETURN requires native ST");
             case Exit e -> throw EXIT;
             case Yield ignored -> {}
             case TaskCtrl ignored -> {}

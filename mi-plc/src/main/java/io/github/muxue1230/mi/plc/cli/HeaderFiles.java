@@ -55,17 +55,20 @@ final class HeaderFiles {
         }
     }
 
-    void pack(Path pack) throws IOException {
+    void pack(Path pack, Options options, EditorBridge editor) throws IOException {
         if (Files.isRegularFile(pack)) {
-            try (var fs = FileSystems.newFileSystem(pack)) { data(fs.getPath("/data")); }
-        } else data(pack.toAbsolutePath().normalize().resolve("data"));
+            try (var fs = FileSystems.newFileSystem(pack)) { data(fs.getPath("/data"), options, editor); }
+        } else data(pack.toAbsolutePath().normalize().resolve("data"), options, editor);
     }
 
-    private void data(Path data) throws IOException {
+    private void data(Path data, Options options, EditorBridge editor) throws IOException {
+        if (!Files.isDirectory(data, NOFOLLOW_LINKS)) throw new IOException("Missing pack data directory " + data);
         try (var namespaces = Files.list(data)) {
             var it = namespaces.filter(n -> Files.isDirectory(n, NOFOLLOW_LINKS)).iterator();
             while (it.hasNext()) {
                 Path ns = it.next();
+                if (Files.isSymbolicLink(ns.resolve("mi"))) continue;
+                options.packLibraries(ns, editor);
                 Path dir = ns.resolve(CHeaders.DIRECTORY);
                 if (Files.isDirectory(dir, NOFOLLOW_LINKS) && !Files.isSymbolicLink(dir.getParent()))
                     visit(dir, ns.getFileName() + ":");

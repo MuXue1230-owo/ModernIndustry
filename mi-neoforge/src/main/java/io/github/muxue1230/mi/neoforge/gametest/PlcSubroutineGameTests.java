@@ -24,6 +24,32 @@ import static io.github.muxue1230.mi.neoforge.gametest.ProcessGameTests.put;
 public final class PlcSubroutineGameTests {
     private PlcSubroutineGameTests() {}
 
+    @GameTest(template = TEMPLATE, timeoutTicks = 80)
+    public static void transitiveDataPackLibrariesCompileOnTheController(GameTestHelper h) {
+        var pos = h.absolutePos(new BlockPos(1, 2, 1));
+        put(h, pos, MiControl.PLC.get().defaultBlockState());
+        var plc = (PlcBlock.PlcBlockEntity) h.getLevel().getBlockEntity(pos);
+        PlcGameTests.equipStandard(plc);
+        plc.setItem(plc.cpuSlot(), new ItemStack(MiItems.CISC_CPU_3.get()));
+        check(h, plc.writeProgramToRom("""
+                #!MI-PLC 2
+                #@language st
+                #@use mi:st/percent
+                SCAN 4
+                VAR pct, clipped, empty : INT; END_VAR
+                pct := PercentOf(15, full := 20);
+                clipped := ClampInt(111);
+                empty := PercentOf(1, 0);
+                """), "ST module build " + plc.buildError());
+        plc.setRunning(true);
+        h.succeedWhen(() -> {
+            check(h, plc.fault() == null, "ST module fault " + plc.fault());
+            check(h, plc.variables().getOrDefault("pct", -1.0) == 75
+                    && plc.variables().getOrDefault("clipped", -1.0) == 100
+                    && plc.variables().getOrDefault("empty", -1.0) == 0, "ST module results " + plc.variables());
+        });
+    }
+
     /** 递归使用物理栈，16 KiB SRAM 也能算出 10!。 */
     @GameTest(template = TEMPLATE, timeoutTicks = 120)
     public static void customFunctionBlockAndRecursiveCalls(GameTestHelper h) {

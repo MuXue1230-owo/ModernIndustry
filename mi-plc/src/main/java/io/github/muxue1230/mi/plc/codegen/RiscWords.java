@@ -88,6 +88,51 @@ final class RiscWords extends WordAssembly {
         emit("SUB " + reg(dst) + ", " + reg(lhs) + ", " + reg(rhs));
     }
 
+    /** Two unsigned 12-bit factors have a product below 2^24. */
+    void smallProduct(String done) {
+        String wide = label(), loop = label(), skip = label();
+        branch(Word.A, HS, 4096, wide);
+        branch(Word.B, HS, 4096, wide);
+        set(Word.M, 0);
+        mark(loop);
+        odd(Word.B, false, skip);
+        emit("ADDA R10, R10, R4");
+        mark(skip);
+        shift(Word.A, Word.A, 1);
+        shift(Word.B, Word.B, -1);
+        branch(Word.B, NE, 0, loop);
+        copy(Word.A, Word.M);
+        jump(done);
+        mark(wide);
+    }
+
+    /**
+     * RISC I, A >>> 8 = M < B < 2^23. Each partial remainder is below 2B,
+     * so the 24-bit address adder is exact. Only the quotient uses the byte
+     * ALU. Keep S and T intact for the signed epilogue.
+     */
+    void divideByteQuotient(boolean remainder) {
+        String loop = label(), zero = label(), skip = label();
+        set(Word.N, 0);
+        set(Word.P, 8);
+        mark(loop);
+        shift(Word.M, Word.M, 1);
+        bitClear(Word.A, 7, zero);
+        emit("MOV R1, #1");
+        emit("ADDA R10, R10, R1");
+        mark(zero);
+        shift(Word.A, Word.A, 1);
+        shift(Word.N, Word.N, 1);
+        unsignedPair(Word.M, Word.B);
+        emit("BCC " + skip);
+        emit("SUBA R10, R10, R5");
+        emit("MOV R1, #1");
+        emit("ADD R11, R11, R1");
+        mark(skip);
+        countDown(Word.P, loop);
+        copy(Word.A, remainder ? Word.M : Word.N);
+    }
+
     @Override void divideLow(boolean remainder) {
         if (remainder) {
             emit("UDIV R0, R4, R5");

@@ -49,6 +49,31 @@ class NativeScanTest {
         return s;
     }
 
+    @Test
+    void narrowDivisionSkipsOnlyLeadingZeroQuotientBits() {
+        int[] values = {0, 1, 2, 15, 20, 127, 128, 255, 256, 257, 1510, 4095, 4096, 65535, 65536, 65537,
+                8388607, 8388608, Integer.MAX_VALUE, -1, -20, -255, -65536, Integer.MIN_VALUE};
+        for (var model : List.of(RISC_1, CISC_2, RISC_2)) {
+            var machine = build(model, "VAR a, b, q, r, product : INT; END_VAR\nq := a / b; r := a MOD b; product := a * b;");
+            long tick = 0;
+            for (int a : values) for (int b : values) {
+                if (b == 0) continue;
+                assertTrue(machine.preset("a", a));
+                assertTrue(machine.preset("b", b));
+                // Measure correctness independently of the installed board's production watchdog.
+                var scan = machine.scan(++tick, Map.of(), PROFILES, 100_000, List.of());
+                String where = model + " " + a + " / " + b;
+                assertNull(scan.fault(), where);
+                assertEquals(a / b, machine.inspect("q"), where);
+                assertEquals(a % b, machine.inspect("r"), where);
+                assertEquals(a * b, machine.inspect("product"), where);
+            }
+        }
+        var small = build(RISC_1, "VAR v : INT := 15; full : INT := 20; n : INT; END_VAR\nn := (v * 100 + full / 2) / full;");
+        scan(small, Map.of());
+        assertEquals(75, small.inspect("n"));
+    }
+
     @TestFactory
     List<DynamicTest> debuggerPinsSurviveNarrowStoresUntilReleased() {
         var tests = new ArrayList<DynamicTest>();

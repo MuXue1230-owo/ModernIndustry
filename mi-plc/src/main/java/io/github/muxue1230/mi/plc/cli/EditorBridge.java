@@ -76,7 +76,7 @@ final class EditorBridge {
                 return error("Invalid header overlay");
         }
         String[] args = Arrays.copyOfRange(fields, pos, fields.length);
-        if (!Set.of("check", "simulate", "analyze", "headers").contains(args[0])) return error("Read-only editor request");
+        if (!Set.of("check", "simulate", "analyze", "headers", "libraries").contains(args[0])) return error("Read-only editor request");
         var stdout = new ByteArrayOutputStream();
         var stderr = new ByteArrayOutputStream();
         int code = PlcCli.run(args, new PrintStream(stdout, true, UTF_8), new PrintStream(stderr, true, UTF_8), this);
@@ -108,6 +108,13 @@ final class EditorBridge {
         options.headers.paths.forEach((name, path) -> {
             boolean physical = path.getFileSystem() == java.nio.file.FileSystems.getDefault();
             header(out, name, physical ? "file" : "pack", path.toString(), options.headers.sources.get(name));
+        });
+    }
+
+    void libraries(PrintStream out, Options options) {
+        options.libraryFiles.forEach((name, path) -> {
+            boolean physical = path.getFileSystem() == java.nio.file.FileSystems.getDefault();
+            header(out, name, physical ? "file" : "pack", path.toString(), options.libraries.get(name).source());
         });
     }
 

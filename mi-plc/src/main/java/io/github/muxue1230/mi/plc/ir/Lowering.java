@@ -18,6 +18,8 @@ import static io.github.muxue1230.mi.plc.ir.Scalar.Type.*;
 
 final class Lowering extends Expressions {
     private final ArrayDeque<Integer> exits = new ArrayDeque<>();
+    private int epilogue;
+    private String function;
 
     Lowering(IrCompiler compiler) { super(compiler); }
 
@@ -46,7 +48,9 @@ final class Lowering extends Expressions {
         for (String key : def.locals()) {
             if (!locals.containsKey(upper(key))) locals.put(upper(key), temp(INDEX));
         }
+        function = name;
         statements(def.body());
+        if (epilogue != 0) place(epilogue);
         return new Routine("fn:" + name, Kind.FUNCTION, args, locals.get(name), peak, code, def.externalRom());
     }
 
@@ -55,6 +59,7 @@ final class Lowering extends Expressions {
             locals.put(field, c.symbols.get(name + "." + field));
         }
         statements(fb.body());
+        if (epilogue != 0) place(epilogue);
         return new Routine("fb:" + name, Kind.INSTANCE, List.of(), null, peak, code, fb.externalRom());
     }
 
@@ -103,6 +108,11 @@ final class Lowering extends Expressions {
                 place(end);
             }
             case Exit ignored -> jump(exits.getFirst());
+            case Return r -> {
+                if (r.value() != null) write(new Ref(function, null), r.value());
+                if (epilogue == 0) epilogue = label();
+                jump(epilogue);
+            }
             case Yield ignored -> emit(new Boundary(Reason.YIELD));
             case FbCall fb -> industrial(fb, null);
             case UserFbCall fb -> userBlock(fb, null);

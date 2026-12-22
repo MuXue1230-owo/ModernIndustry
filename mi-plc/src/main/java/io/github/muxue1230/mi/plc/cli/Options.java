@@ -15,6 +15,8 @@ final class Options {
     final HeaderFiles headers = new HeaderFiles();
     final List<CpuModel> models = new ArrayList<>();
     final Map<String, ParsedProgram.LibrarySource> libraries = new LinkedHashMap<>();
+    final Map<String, Path> libraryFiles = new LinkedHashMap<>();
+    private int packCharacters;
     final Map<String, Double> parameters = new LinkedHashMap<>(), readings = new LinkedHashMap<>(), expected = new LinkedHashMap<>();
     Path output, map, listing, mainRom, rescueRom, libRom;
     final BiosPreview.Socket[] sockets = new BiosPreview.Socket[2];
@@ -43,7 +45,7 @@ final class Options {
             switch (option) {
                 case "-o", "--output" -> output = Path.of(value);
                 case "-I", "--include" -> headers.include(Path.of(value));
-                case "--pack" -> headers.pack(Path.of(value));
+                case "--pack" -> headers.pack(Path.of(value), this, editor);
                 case "--module" -> modules.add(Path.of(value));
                 case "--map" -> map = Path.of(value);
                 case "--asm" -> listing = Path.of(value);
@@ -82,7 +84,7 @@ final class Options {
                         Path path = Path.of(data);
                         var lib = new ParsedProgram.LibrarySource(editor == null ? source(path) : editor.read(path),
                                 option.equals("--external"));
-                        if (libraries.put(name, lib) != null) throw new IllegalArgumentException("Duplicate library " + name);
+                        register(name, lib, path);
                     } else {
                         var table = option.equals("--param") ? parameters : option.equals("--input") ? readings : expected;
                         double n = Double.parseDouble(data);
@@ -111,6 +113,40 @@ final class Options {
         if ((listing != null || map != null) && !args[0].equals("build")) {
             throw new IllegalArgumentException("Use build for a map or listing");
         }
+    }
+
+    private void register(String name, ParsedProgram.LibrarySource lib, Path path) {
+        if (libraries.putIfAbsent(name, lib) != null) throw new IllegalArgumentException("Duplicate library " + name);
+        libraryFiles.put(name, path);
+    }
+
+    /** Use the same IDs and license rule as the server's PlcLibrary loader. Never extract ZIP entries. */
+    void packLibraries(Path namespace, EditorBridge editor) throws IOException {
+        var dir = namespace.resolve("mi/plc_library");
+        if (!Files.isDirectory(dir, LinkOption.NOFOLLOW_LINKS)) return;
+        try (var files = Files.walk(dir, 16)) {
+            var it = files.filter(p -> p.getFileName().toString().endsWith(".mipl")
+                    && Files.isRegularFile(p, LinkOption.NOFOLLOW_LINKS)).iterator();
+            while (it.hasNext()) {
+                var path = it.next();
+                String rel = dir.relativize(path).toString().replace('\\', '/');
+                String name = namespace.getFileName() + ":" + rel.substring(0, rel.length() - 5);
+                if (!name.matches("[a-z0-9_.-]+:[a-z0-9_./-]+")) continue;
+                String text = editor != null && path.getFileSystem() == FileSystems.getDefault()
+                        ? editor.read(path) : source(path);
+                packCharacters += text.length();
+                if (packCharacters > 32 * ProgramText.MAX_LENGTH || libraryFiles.size() >= 256)
+                    throw new IllegalArgumentException("Too many PLC library sources");
+                if (ProgramText.parse(text).hasLicense()) register(name, new ParsedProgram.LibrarySource(text, false), path);
+            }
+        }
+    }
+
+    ParsedProgram.LibrarySource library(String name) {
+        var lib = libraries.get(name);
+        int slash = name.lastIndexOf('/');
+        if (lib == null && slash > 0) lib = libraries.get(name.substring(0, slash));
+        return lib;
     }
 
     Path input() { return inputs.getFirst(); }
@@ -144,6 +180,7 @@ final class Options {
         }
         var sources = new ArrayList<>(inputs);
         sources.addAll(modules);
+        for (Path path : libraryFiles.values()) if (path.getFileSystem() == FileSystems.getDefault()) sources.add(path);
         if (mainRom != null) sources.add(mainRom);
         if (rescueRom != null) sources.add(rescueRom);
         if (libRom != null) sources.add(libRom);

@@ -1,0 +1,17 @@
+#!MI-PLC 2
+#@name ST · PercentOf
+#@language st
+#@kind library
+#@author Modern Industry
+#@license CC0-1.0
+#@use mi:st/interval
+
+FUNCTION PercentOf : INT
+  VAR_INPUT value : INT; full : INT := 100; END_VAR
+  IF full <= 0 THEN RETURN 0; END_IF
+  IF value >= full THEN RETURN 100; END_IF
+  IF value <= 0 THEN RETURN 0; END_IF
+  # Keep the common sensor range in INT, with room for rounding before division.
+  IF full <= 20000000 THEN RETURN ClampInt((value * 100 + full / 2) / full); END_IF
+  RETURN ClampInt(REAL_TO_INT(INT_TO_REAL(value) / full * 100));
+END_FUNCTION

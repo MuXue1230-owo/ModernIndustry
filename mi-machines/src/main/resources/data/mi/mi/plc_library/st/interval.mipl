@@ -1,0 +1,13 @@
+#!MI-PLC 2
+#@name ST · ClampInt
+#@language st
+#@kind library
+#@author Modern Industry
+#@license CC0-1.0
+
+FUNCTION ClampInt : INT
+  VAR_INPUT v : INT; lo : INT := 0; hi : INT := 100; END_VAR
+  IF v < lo THEN RETURN lo; END_IF
+  IF v > hi THEN RETURN hi; END_IF
+  RETURN v;
+END_FUNCTION

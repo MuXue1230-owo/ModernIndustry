@@ -303,6 +303,7 @@ public final class PlcCompiler {
             case For f -> compileFor(f);
             case While w -> compileWhile(w);
             case Repeat r -> compileRepeat(r);
+            case Return ignored -> throw new UnsupportedOperationException("RETURN requires native ST");
             case Exit ignored -> {
                 if (!exitPatches.isEmpty()) {
                     exitPatches.peek().add(emit(OP_JMP, 0, 0));

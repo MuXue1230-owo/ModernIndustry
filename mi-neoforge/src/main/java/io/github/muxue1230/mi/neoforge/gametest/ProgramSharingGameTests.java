@@ -186,7 +186,12 @@ public final class ProgramSharingGameTests {
         check(h, pack != null && !pack.getPackSource().shouldAddAutomatically(),
                 "mi_examples 必须默认关闭（PackSource.FEATURE，shouldAddAutomatically=false）");
         for (var entry : PlcLibrary.INSTANCE.all()) {
-            var parsed = io.github.muxue1230.mi.machines.control.plc.PlcProgram.parse(entry.source());
+            var parsed = io.github.muxue1230.mi.machines.control.plc.PlcProgram.parse(entry.source(), name -> {
+                var id = net.minecraft.resources.ResourceLocation.tryParse(name);
+                var dependency = id == null ? null : PlcLibrary.INSTANCE.get(id);
+                return dependency == null ? null : new io.github.muxue1230.mi.plc.frontend.ParsedProgram.LibrarySource(
+                        dependency.source(), false);
+            });
             check(h, parsed.errors().isEmpty(), "示例程序 " + entry.id() + " 应无语法错：" + parsed.errors());
         }
         CompoundTag meta = PlcLibrary.INSTANCE.serializeMetadata();

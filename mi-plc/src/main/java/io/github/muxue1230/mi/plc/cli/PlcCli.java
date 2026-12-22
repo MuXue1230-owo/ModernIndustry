@@ -49,7 +49,8 @@ public final class PlcCli {
             CPUs    risc_1  cisc_2  risc_2  cisc_3  risc_3
             Inputs  --lang mixed|ld|fbd|sfc|st|c|basic|risc_asm|cisc_asm  --param NAME=VALUE
                     --lib NAME=PATH  --external NAME=PATH  --input NAME=VALUE  --scans N
-            C       -I INCLUDE_DIR  --header NAME=PATH  --pack DIR_OR_ZIP  --module FILE.mrasm|FILE.mcasm
+            Pack    --pack DIR_OR_ZIP (ST libraries and C headers)
+            C       -I INCLUDE_DIR  --header NAME=PATH  --module FILE.mrasm|FILE.mcasm
             Machine --central  --rom BYTES  --ram BYTES  --nvram BYTES  --rescue-rom FILE
             B chip  #@target bios runs one POST. --main-rom FILE  --main-capacity BYTES
                     --lib-rom FILE or --rescue-rom FILE
@@ -101,6 +102,10 @@ public final class PlcCli {
             cli.options.parse(args, bridge);
             if (bridge != null && (cli.options.scans > 16 || extension(cli.options.input()).equals("mirm")))
                 throw new IllegalArgumentException("The editor accepts source and up to 16 preview scans");
+            if (bridge != null && args[0].equals("libraries")) {
+                bridge.libraries(out, cli.options);
+                return 0;
+            }
             if (bridge != null && args[0].equals("headers")) {
                 bridge.headers(out, cli.options);
                 return 0;
@@ -134,6 +139,10 @@ public final class PlcCli {
     private void diagnostic(PlcDiagnostic d, boolean warning) {
         String file = d.source().isEmpty() || d.source().startsWith("program.") ? options.input().toString() : d.source();
         if (options.headers.paths.containsKey(file)) file = options.headers.paths.get(file).toString();
+        else if (options.libraryFiles.containsKey(file)) {
+            var library = options.libraryFiles.get(file);
+            if (library.getFileSystem() == java.nio.file.FileSystems.getDefault()) file = library.toString();
+        }
         if (editor != null) editor.diagnostic(d, file, warning);
         err.printf("%s:%d:%d: %s %s%n", file, d.line(), d.column(), d.code(), String.join(" ", d.arguments()));
     }
@@ -201,7 +210,7 @@ public final class PlcCli {
                         editor == null ? Options.source(path) : editor.read(path)));
             }
             var build = PlcToolchain.compile(model.hardware, language, source,
-                    IoCatalog.offline(), options.parameters, options.libraries::get, options.headers.sources, modules);
+                    IoCatalog.offline(), options.parameters, options::library, options.headers.sources, modules);
             if (build.ir() != null) build.ir().warnings().forEach(d -> diagnostic(d, true));
             programs.put(model.hardware.isa(), build);
             if (action.equals("ir")) {
@@ -258,7 +267,7 @@ public final class PlcCli {
             throw new IllegalArgumentException("Use B-chip media and socket options with #@target bios");
         }
         for (var lib : post.machine().layout().libraries().entrySet()) {
-            var actual = options.libraries.get(lib.getKey());
+            var actual = options.library(lib.getKey());
             if (actual == null || !actual.externalRom() || !Binary.digest(actual.source().getBytes(UTF_8)).equals(lib.getValue())) {
                 throw new ImageException(ImageException.Code.MISSING_LIBRARY, lib.getKey());
             }

@@ -35,7 +35,8 @@ final class WideInteger {
     }
 
     private static void product(WordAssembly w) {
-        String loop = w.label(), next = w.label();
+        String loop = w.label(), next = w.label(), done = w.label();
+        if (w.target.bits() == 8 && w instanceof RiscWords risc) risc.smallProduct(done);
         w.set(M, 0);
         w.mark(loop);
         w.odd(B, false, next);
@@ -46,6 +47,7 @@ final class WideInteger {
         // A logical shift clears even a negative multiplier within 32 iterations.
         w.branch(B, NE, 0, loop);
         w.copy(A, M);
+        w.mark(done);
     }
 
     private static void magnitude(WordAssembly w, WordAssembly.Word x, WordAssembly.Word sign) {
@@ -97,6 +99,25 @@ final class WideInteger {
         w.jump(sign);
         w.mark(wide);
         w.branch(A, LO, B, smaller);
+        // Skip leading zero quotient digits. If A >>> n < B then the high
+        // 32-n bits of A are already the partial remainder. Feed only the
+        // low n bits into the same restoring loop, even on an 8-bit ALU.
+        for (int n = w.target.bits(); n < 32; n *= 2) {
+            String next = w.label();
+            w.shift(M, A, -n);
+            w.branch(M, HS, B, next);
+            if (n == 8 && w instanceof RiscWords risc) {
+                String generic = w.label();
+                w.branch(B, HS, 1 << 23, generic);
+                risc.divideByteQuotient(mod);
+                w.jump(sign);
+                w.mark(generic);
+            }
+            w.shift(A, A, 32 - n);
+            w.set(P, n);
+            w.jump(loop);
+            w.mark(next);
+        }
         w.set(M, 0);
         w.set(P, 32);
         w.mark(loop);

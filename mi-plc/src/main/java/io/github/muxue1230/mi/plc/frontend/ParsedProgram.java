@@ -90,7 +90,7 @@ public class ParsedProgram {
 
     // ---------------- 语句 ----------------
 
-    public sealed interface Stmt permits Assign, Act, FbCall, UserFbCall, Rung, If, Case, For, While, Repeat, Exit, Yield, TaskCtrl {}
+    public sealed interface Stmt permits Assign, Act, FbCall, UserFbCall, Rung, If, Case, For, While, Repeat, Exit, Return, Yield, TaskCtrl {}
 
     /** 后台任务主动让出本扫描剩余预算（M5d）；周期任务中为空操作。 */
     public record Yield() implements Stmt {}
@@ -159,6 +159,8 @@ public class ParsedProgram {
 
     /** 跳出最内层循环。 */
     public record Exit() implements Stmt {}
+    /** A bare RETURN keeps the current result. Only functions may supply an expression. */
+    public record Return(Expr value) implements Stmt {}
 
     public enum AssignKind { NORMAL, SET, RESET }
 
@@ -316,6 +318,7 @@ public class ParsedProgram {
             Map.entry("MIN", -1), Map.entry("MAX", -1), Map.entry("LIMIT", 3), Map.entry("ABS", 1), Map.entry("SQRT", 1),
             Map.entry("SEL", 3), Map.entry("MUX", -1), Map.entry("ROUND", 1), Map.entry("FLOOR", 1), Map.entry("CEIL", 1),
             Map.entry("IF", 3), Map.entry("SCALE", 5),
+            Map.entry("REAL_TO_INT", 1), Map.entry("INT_TO_REAL", 1),
             Map.entry("ARR_SUM", 3), Map.entry("ARR_FIND", 4), Map.entry("ARR_COPY", 5));
 
     // ---------------- 解析 ----------------
@@ -333,21 +336,13 @@ public class ParsedProgram {
     public static ParsedProgram compile(String source, LibraryResolver resolver) {
         String raw = source == null ? "" : source;
         SourceUnit main = new SourceUnit("", raw, false);
-        ProgramText pkg = ProgramText.parse(raw);
-        List<SourceUnit> libraries = new ArrayList<>();
-        List<String> unresolved = new ArrayList<>();
-        Set<LibrarySource> loaded = new LinkedHashSet<>();
-        for (String use : pkg.uses()) {
-            LibrarySource lib = resolver.resolve(use);
-            if (lib == null || lib.source() == null || lib.source().isBlank()) {
-                unresolved.add(use);
-            } else if (loaded.add(lib)) {
-                libraries.add(new SourceUnit(use, lib.source(), lib.externalRom()));
-            }
-        }
-
+        var imports = new StLibraries(resolver);
+        imports.load(raw);
+        var libraries = imports.units;
         boolean external = libraries.stream().anyMatch(lib -> lib.external);
-        Builder b = new Builder(unresolved, external, hash64(main.stripped));
+        Builder b = new Builder(imports.missing, external, hash64(main.stripped));
+        b.diagnostics.addAll(imports.diagnostics);
+        b.locations.putAll(imports.missingLocations);
         // 预扫所有函数名，支持前向调用。库仅导入函数与功能块。
         libraries.forEach(b::prescanDefs);
         b.prescanDefs(main);
@@ -498,6 +493,8 @@ public class ParsedProgram {
             this.programHash = programHash;
         }
 
+        private final Set<String> declaredRoutines = new LinkedHashSet<>();
+
         void prescanDefs(SourceUnit unit) {
             for (SourceUnit.Line line : unit.lines) {
                 if (line.text().isEmpty()) continue;
@@ -506,6 +503,10 @@ public class ParsedProgram {
                     if (toks.size() >= 2 && toks.get(0).kind() == Kind.ID && toks.get(1).kind() == Kind.ID) {
                         String kw = toks.get(0).text().toUpperCase(Locale.ROOT);
                         String nm = toks.get(1).text().toUpperCase(Locale.ROOT);
+                        if ((kw.equals("FUNCTION") || kw.equals("FUNCTION_BLOCK")) && !declaredRoutines.add(nm)) {
+                            Token token = toks.get(1);
+                            diagnostics.add(line.diagnostic(token.col(), token.end(), "mi.error.st_duplicate_routine", token.text()));
+                        }
                         if (kw.equals("FUNCTION")) knownFunctions.add(nm);
                         else if (kw.equals("FUNCTION_BLOCK")) knownFbs.add(nm);
                     }
@@ -798,7 +799,7 @@ public class ParsedProgram {
         // ---- 结构化文本 ----
 
         static final Set<String> ST_OPENERS = Set.of("IF", "CASE", "FOR", "WHILE", "REPEAT",
-                "ELSIF", "ELSE", "END_IF", "END_CASE", "END_FOR", "END_WHILE", "UNTIL", "END_REPEAT", "EXIT", "YIELD");
+                "ELSIF", "ELSE", "END_IF", "END_CASE", "END_FOR", "END_WHILE", "UNTIL", "END_REPEAT", "EXIT", "RETURN", "YIELD");
 
         /** A block may start after an ordinary assignment on the same ST line. */
         private static boolean structuredLine(Parser p) {
@@ -1007,6 +1008,18 @@ public class ParsedProgram {
                         p.next();
                         if (blocks.stream().noneMatch(Frame::loop)) throw err("mi.error.st_exit");
                         emit(no, new Exit());
+                    }
+                    case "RETURN" -> {
+                        if (p.peek(1).sym(":=") || p.peek(1).sym(".") || p.peek(1).sym("[")) {
+                            emit(no, p.statement(false)); // 'return' was a legal variable before RETURN
+                            continue;
+                        }
+                        p.next();
+                        if (activeDef == null) throw err("mi.error.st_return");
+                        boolean bare = p.peek().kind() == Kind.END || p.peek().sym(";")
+                                || p.peek().is("ELSE") || p.peek().is("ELSIF") || p.peek().is("END_IF");
+                        if (!bare && activeDef.isFb) throw err("mi.error.st_return_value");
+                        emit(no, new Return(bare ? null : p.expr()));
                     }
                     case "YIELD" -> {
                         p.next();
@@ -1639,10 +1652,13 @@ public class ParsedProgram {
             if (!accept(")")) {
                 do {
                     if (peek().kind() == Kind.ID && peek(1).sym(":=")) {
-                        String nm = next().text().toUpperCase(Locale.ROOT);
+                        Token input = next();
+                        String nm = input.text().toUpperCase(Locale.ROOT);
+                        if (namedArgs.containsKey(nm)) throw b.error(input, "mi.error.st_duplicate_input", nm);
                         next();
                         namedArgs.put(nm, expr());
                     } else {
+                        if (!namedArgs.isEmpty()) throw b.error(peek(), "mi.error.st_positional_input");
                         posArgs.add(expr());
                     }
                 } while (accept(","));

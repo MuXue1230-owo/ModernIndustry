@@ -261,6 +261,8 @@ class Expressions {
                 place(end);
                 yield result;
             }
+            case "INT_TO_REAL" -> cast(value(args.getFirst(), INT), REAL);
+            case "REAL_TO_INT" -> op(TO_INT, INT, op(ROUND, REAL, cast(value(args.getFirst(), REAL), REAL), null), null);
             case "ABS" -> {
                 Value x = value(args.getFirst(), expected);
                 Type t = x.type() == REAL ? REAL : INT;
@@ -355,7 +357,7 @@ class Expressions {
             String key = upper(function.inputs().get(i));
             Type t = type(types.get(key));
             var actual = argument(key, i, call.positionalArgs(), call.namedArgs());
-            args.add(actual == null ? number(0, t) : freeze(cast(value(actual, t), t)));
+            args.add(actual == null ? number(types.get(key).initial(), t) : freeze(cast(value(actual, t), t)));
         }
         Slot result = temp(type(types.get(call.name())));
         call("fn:" + call.name(), args, result);

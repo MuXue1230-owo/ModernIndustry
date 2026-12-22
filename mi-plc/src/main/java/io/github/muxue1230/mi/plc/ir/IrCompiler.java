@@ -45,10 +45,11 @@ public final class IrCompiler {
     }
 
     public static MiIr compile(ParsedProgram program, IoCatalog catalog, Map<String, Double> parameters) {
-        if (!program.diagnostics().isEmpty()) throw new Failure(program.diagnostics());
         if (!program.unresolvedUses().isEmpty()) {
-            throw error(Span.UNKNOWN, "missing_library", program.unresolvedUses().getFirst());
+            String name = program.unresolvedUses().getFirst();
+            throw error(program.sourceInfo().at(name), "missing_library", name);
         }
+        if (!program.diagnostics().isEmpty()) throw new Failure(program.diagnostics());
         return new IrCompiler(program, catalog).lower(parameters);
     }
 

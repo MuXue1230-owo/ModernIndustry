@@ -235,6 +235,30 @@ class PlcCliTest {
         assertFalse(Files.exists(dir.resolve("broken.mirm")));
     }
 
+    @Test void stLibrariesMatchGamePackNamesAndDoNotExtractZipEntries() throws IOException {
+        Path pack = dir.resolve("factory"), zip = dir.resolve("factory.zip");
+        String root = "data/demo/mi/plc_library/st/";
+        Path st = Files.createDirectories(pack.resolve(root));
+        String base = "#@license CC0-1.0\nFUNCTION PlusOne : INT\nVAR_INPUT v : INT; END_VAR\nRETURN v+1;\nEND_FUNCTION";
+        String wrap = "#@license CC0-1.0\n#@use demo:st/base\nFUNCTION Three : INT\nRETURN PlusOne(2);\nEND_FUNCTION";
+        Path main = Files.writeString(dir.resolve("run.st"), "#@use demo:st/wrap\nn := Three();");
+        Files.writeString(st.resolve("base.mipl"), base);
+        Files.writeString(st.resolve("wrap.mipl"), wrap);
+        run(0, "test", main.toString(), "--pack", pack.toString(), "--expect", "n=3");
+        try (var archive = new java.util.zip.ZipOutputStream(Files.newOutputStream(zip))) {
+            for (String name : List.of("base.mipl", "wrap.mipl")) {
+                archive.putNextEntry(new java.util.zip.ZipEntry(root + name));
+                archive.write(Files.readAllBytes(st.resolve(name)));
+                archive.closeEntry();
+            }
+        }
+        run(0, "test", main.toString(), "--pack", zip.toString(), "--expect", "n=3");
+        assertFalse(Files.exists(dir.resolve("data")));
+        Files.writeString(st.resolve("base.mipl"), base.substring(base.indexOf("FUNCTION")));
+        String error = run(1, "check", main.toString(), "--pack", pack.toString());
+        assertTrue(error.contains("wrap.mipl:2:1: mi.error.ir.missing_library demo:st/base"), error);
+    }
+
     @Test void cProgramImportsLocalAndServerHeadersFromDirectoryOrZip() throws IOException {
         Path main = dir.resolve("controller.c");
         Files.writeString(main, """
