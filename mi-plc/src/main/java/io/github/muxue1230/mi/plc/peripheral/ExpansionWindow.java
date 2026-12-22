@@ -101,6 +101,12 @@ public final class ExpansionWindow {
         return java.util.Collections.unmodifiableMap(result);
     }
 
+    void copyFrom(ExpansionWindow src) {
+        System.arraycopy(src.values, 0, values, 0, values.length);
+        dirty.clear();
+        dirty.or(src.dirty);
+    }
+
     public State save() {
         return new State(card, java.util.Arrays.stream(values).boxed().toList(), dirty.stream().boxed().toList());
     }

@@ -149,7 +149,8 @@ public final class PlcRuntime {
                  List<PlcMachine.Receipt> receipts) {
         var next = machine.detached(spare, profiles);
         spare = null;
-        return new Work(next, tick, Map.copyOf(inputs), profiles, budget, List.copyOf(receipts), Map.copyOf(forces));
+        return new Work(next, tick, inputs.isEmpty() ? Map.of() : Map.copyOf(inputs), profiles, budget,
+                receipts.isEmpty() ? List.of() : List.copyOf(receipts), forces.isEmpty() ? Map.of() : Map.copyOf(forces));
     }
 
     /** The host accepts the scan and checks bindings before taking ownership of the FIFO. */

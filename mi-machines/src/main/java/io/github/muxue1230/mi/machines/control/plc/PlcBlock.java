@@ -1601,15 +1601,16 @@ public class PlcBlock extends Block implements EntityBlock {
             if (runtime == null) return null;
             // A purely local scan does not sample the cable graph. Menus, remote control
             // and the physical NIC still discover their own live endpoints independently.
-            if (usesDevices(runtime)) refreshDevices(level, now);
+            boolean devicesNeeded = usesDevices(runtime);
+            if (devicesNeeded) refreshDevices(level, now);
             else if (cachedVersion >= 0 && (cachedVersion != DataNetwork.version() || now - cachedAt > 100)) {
                 devices = List.of();
                 cachedVersion = -1;
             }
             if (fault() != null || quarantined()) return null;
             var io = new WorldIo(level, now);
-            var inputs = new java.util.LinkedHashMap<String, Double>();
-            var targets = new java.util.LinkedHashMap<String, DataLabeled>();
+            Map<String, Double> inputs = devicesNeeded ? new java.util.LinkedHashMap<>() : Map.of();
+            Map<String, DataLabeled> targets = devicesNeeded ? new java.util.LinkedHashMap<>() : Map.of();
             var active = runtime;
             try {
                 for (var point : active.points()) {
@@ -1691,14 +1692,17 @@ public class PlcBlock extends Block implements EntityBlock {
                     trip(frame.fault().code().name() + " PC=0x" + Integer.toHexString(frame.fault().pc()));
                     locateStop(active.identity(), active.machine().faultSourcePc());
                 } else {
-                    var unavailable = new java.util.LinkedHashSet<>(frame.missing());
-                    frame.outputs().forEach((key, value) -> {
-                        if (!io.publish(key, active.forced().getOrDefault(key, value))) unavailable.add(key);
-                    });
-                    missing = List.copyOf(unavailable);
+                    if (!frame.outputs().isEmpty()) {
+                        var unavailable = new java.util.LinkedHashSet<>(frame.missing());
+                        frame.outputs().forEach((key, value) -> {
+                            if (!io.publish(key, active.forced().getOrDefault(key, value))) unavailable.add(key);
+                        });
+                        missing = List.copyOf(unavailable);
+                    }
                     commitChips(true, false);
                     if (spi != null) spi.commit(active, io.now);
-                    requests.commit(active.machine(), frame.requests(), io::execute);
+                    if (requests.hasTickets() || !frame.requests().isEmpty())
+                        requests.commit(active.machine(), frame.requests(), io::execute);
                 }
                 var events = active.takeEvents();
                 if (panelSeen != Long.MIN_VALUE) {

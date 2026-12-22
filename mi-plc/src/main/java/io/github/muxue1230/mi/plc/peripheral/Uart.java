@@ -112,6 +112,22 @@ public final class Uart {
         }
     }
 
+    void copyFrom(Uart src) {
+        enabled = src.enabled;
+        divisor = src.divisor;
+        irqEnable = src.irqEnable;
+        events = src.events;
+        receiving = src.receiving;
+        rxRemaining = src.rxRemaining;
+        txRemaining = src.txRemaining;
+        rx.clear();
+        tx.clear();
+        sent.clear();
+        if (!src.rx.isEmpty()) rx.addAll(src.rx);
+        if (!src.tx.isEmpty()) tx.addAll(src.tx);
+        if (!src.sent.isEmpty()) sent.addAll(src.sent);
+    }
+
     public State save() {
         return new State(enabled, divisor, irqEnable, events, receiving, rxRemaining, txRemaining,
                 List.copyOf(rx), List.copyOf(tx), List.copyOf(sent));

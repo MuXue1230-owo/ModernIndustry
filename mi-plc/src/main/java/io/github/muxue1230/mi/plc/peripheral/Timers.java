@@ -31,6 +31,17 @@ public final class Timers {
         channels[1].tick(cycles);
     }
 
+    void copyFrom(Timers src) {
+        for (int i = 0; i < channels.length; i++) {
+            var from = src.channels[i];
+            var to = channels[i];
+            to.count = from.count;
+            to.reload = from.reload;
+            to.control = from.control;
+            to.expired = from.expired;
+        }
+    }
+
     public State save() { return new State(channels[0].save(), channels[1].save()); }
 
     public void restore(State state) {

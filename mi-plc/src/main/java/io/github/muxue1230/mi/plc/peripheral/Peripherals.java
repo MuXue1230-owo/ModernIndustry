@@ -49,6 +49,22 @@ public final class Peripherals implements java.util.function.LongConsumer {
         uart.advance(cycles);
     }
 
+    /** Copy an already validated live boundary without constructing a persistent save image.
+     * Check both cards before changing any device. Interrupt wiring always stays on this bus. */
+    public void copyBoundaryFrom(Peripherals src) {
+        if (this == src) throw new IllegalArgumentException("Same devices");
+        for (int i = 0; i < slots.length; i++) {
+            if (slots[i] == null ? src.slots[i] != null
+                    : src.slots[i] == null || !slots[i].card().equals(src.slots[i].card()))
+                throw new IllegalArgumentException("Expansion card changed");
+        }
+        irq.copyFrom(src.irq);
+        gpio.copyFrom(src.gpio);
+        timers.copyFrom(src.timers);
+        uart.copyFrom(src.uart);
+        for (int i = 0; i < slots.length; i++) if (slots[i] != null) slots[i].copyFrom(src.slots[i]);
+    }
+
     public State save() {
         return new State(irq.save(), gpio.save(), timers.save(), uart.save(),
                 slots[0] == null ? null : slots[0].save(), slots[1] == null ? null : slots[1].save());

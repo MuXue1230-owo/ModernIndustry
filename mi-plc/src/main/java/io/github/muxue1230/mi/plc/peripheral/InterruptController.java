@@ -38,6 +38,11 @@ public final class InterruptController {
 
     public record State(int mask, int pending) {}
 
+    void copyFrom(InterruptController src) {
+        mask = src.mask;
+        pending = src.pending;
+    }
+
     public State save() { return new State(mask, pending); }
     public void restore(State state) {
         if (((state.pending | state.mask) & ~ORDINARY) != 0) throw new IllegalArgumentException("Invalid IRQ bits");

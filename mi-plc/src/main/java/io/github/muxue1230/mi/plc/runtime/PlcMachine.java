@@ -60,7 +60,7 @@ public final class PlcMachine {
         background = new TaskScheduler(this);
         for (var command : layout.commands()) commands.put(command.address(), command);
         identity = Binary.digest(Mirm.write(cpu.boot().firmware()));
-        price(profiles.select(cpu.boot().hardware().cpu()).profile());
+        price(profiles.profile(cpu.boot().hardware().cpu()));
     }
 
     public void traceFaults() {
@@ -110,7 +110,7 @@ public final class PlcMachine {
         dst.maxFee = maxFee;
         dst.priced = priced;
         dst.plan = plan;
-        dst.price(profiles.select(cpu.boot().hardware().cpu()).profile());
+        dst.price(profiles.profile(cpu.boot().hardware().cpu()));
         return dst;
     }
 
@@ -197,6 +197,7 @@ public final class PlcMachine {
     /** Host sets the complete list before a scan. The list is separate from machine checkpoints. */
     public void forces(Map<String, Double> values) {
         io.clearPins();
+        if (values.isEmpty()) return;
         for (var entry : values.entrySet()) {
             var slot = variable(entry.getKey());
             if (slot != null) io.pin(slot.offset(), slot.bytes(), encode(slot, entry.getValue()));
@@ -220,7 +221,7 @@ public final class PlcMachine {
     public Scan scan(long tick, Map<String, Double> inputs, CpuProfiles profiles, int limit, List<Receipt> receipts) {
         if (fault != null) throw new IllegalStateException("Reset required");
         if (limit < 0) throw new IllegalArgumentException("Negative budget");
-        var profile = profiles.select(cpu.boot().hardware().cpu()).profile();
+        var profile = profiles.profile(cpu.boot().hardware().cpu());
         price(profile);
         int budget = limit > 0 ? limit : profile.budget(central);
         if (trace != null) trace.clear();
@@ -252,7 +253,7 @@ public final class PlcMachine {
         }
         long used = cpu.ticks() - start;
         return new Scan(cpu.scan(), profiles.version(), used, budget, stackPeak, profile.watts(used, budget),
-                outputs, io.reads(), io.missing(), List.copyOf(calls), fault);
+                outputs, io.reads(), io.missing(), calls.isEmpty() ? List.of() : List.copyOf(calls), fault);
     }
 
     boolean accept(List<Receipt> receipts) {

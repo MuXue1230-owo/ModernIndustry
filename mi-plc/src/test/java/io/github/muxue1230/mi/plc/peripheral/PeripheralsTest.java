@@ -23,6 +23,48 @@ class PeripheralsTest {
             new Register(1020, 4, 0, 0, W1C)));
 
     @Test
+    void recycledWorkersCopyBothCardsAndFifosWithoutSharingTheLiveBoard() {
+        var a = load(R2, "MOVW R0, #37\nSTR R0, [R1]\nHLT");
+        var b = load(R2, "MOVW R0, #37\nSTR R0, [R1]\nHLT");
+        var source = new Peripherals(a, CARD, CARD);
+        var worker = new Peripherals(b, CARD, CARD);
+        var cold = worker.save();
+        a.setRegister(1, 0x8000);
+        a.run(500);
+        source.gpio().sample(0x87654321);
+        a.interrupts().enable(ORDINARY);
+        a.interrupts().latch(2);
+        source.uart().restore(new Uart.State(true, 3, 3, 2, 44, 21, 23,
+                List.of(1, 255), List.of(75, 126), List.of(4)));
+        source.timers().restore(new Timers.State(new Timers.ChannelState(12, 70, 7, false),
+                new Timers.ChannelState(6, 0, 1, false)));
+        a.bus().write(0xf400, 4, 0x80000002);
+        a.bus().write(0xf806, 2, 18);
+        var frozen = source.save();
+        for (int i = 0; i < 3; i++) {
+            worker.copyBoundaryFrom(source);
+            b.copyBoundaryFrom(a);
+            assertEquals(frozen, worker.save());
+            assertArrayEquals(a.registers(), b.registers());
+            assertEquals(a.ticks(), b.ticks());
+            assertEquals(37, b.bus().inspect(0x8000, 4));
+            worker.advance(200);
+            b.setRegister(0, 0);
+            b.bus().supply(0x8000, 4, 0);
+            b.bus().write(0xf400, 4, 0);
+            b.bus().write(0xf806, 2, 0);
+            assertEquals(frozen, source.save());
+            assertEquals(37, a.register(0));
+            assertEquals(37, a.bus().inspect(0x8000, 4));
+            worker.restore(cold);
+        }
+        var incompatible = new Peripherals(load(R2, "HLT"), CARD, null);
+        var before = incompatible.save();
+        assertThrows(IllegalArgumentException.class, () -> incompatible.copyBoundaryFrom(source));
+        assertEquals(before, incompatible.save());
+    }
+
+    @Test
     void narrowCiscTransfersAll32PinsAndChargesTheActiveBusWidth() {
         for (var target : List.of(C1, C2, C3)) {
             var cpu = load(target, """

@@ -103,6 +103,7 @@ final class ScanIo implements MemoryBus.Observer {
     }
 
     Map<String, Double> finish() {
+        if (dirty.isEmpty()) return Map.of();
         var result = new LinkedHashMap<String, Double>();
         for (var point : dirty) {
             int bits = bus.inspect(point.address(), 4);
@@ -117,6 +118,6 @@ final class ScanIo implements MemoryBus.Observer {
         return safe;
     }
     Map<String, Double> safe() { return safe; }
-    Set<String> missing() { return Set.copyOf(missing); }
-    List<String> reads() { return List.copyOf(reads); }
+    Set<String> missing() { return missing.isEmpty() ? Set.of() : Set.copyOf(missing); }
+    List<String> reads() { return reads.isEmpty() ? List.of() : List.copyOf(reads); }
 }

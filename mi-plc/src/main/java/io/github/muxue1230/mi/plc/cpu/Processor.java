@@ -239,7 +239,21 @@ public final class Processor {
     public void copyBoundaryFrom(Processor source) {
         if (!compatible(source)) throw new IllegalArgumentException("Hardware or firmware changed");
         bus.copyBanksFrom(source.bus);
-        restoreRegisters(new Registers(source));
+        System.arraycopy(source.r, 0, r, 0, r.length);
+        pc = next = source.pc;
+        flags = source.flags;
+        depth = source.depth;
+        lowestSp = source.lowestSp;
+        dtMs = source.dtMs;
+        ticks = source.ticks;
+        scan = source.scan;
+        sequence = source.sequence;
+        frame = source.frame;
+        checkpoint = source.checkpoint;
+        request = source.request;
+        status = source.status;
+        fault = source.fault;
+        commandCosts = source.commandCosts;
         compiledInstructions = source.compiledInstructions;
     }
 

@@ -28,7 +28,7 @@ public record CpuProfiles(long version, Map<CpuModel, CpuProfile> models) {
         return new CpuProfiles(Math.incrementExact(version), replacement);
     }
 
-    public Selection select(Target hardware) {
-        return new Selection(version, models.get(CpuModel.installed(hardware)));
-    }
+    public CpuProfile profile(Target hardware) { return models.get(CpuModel.installed(hardware)); }
+
+    public Selection select(Target hardware) { return new Selection(version, profile(hardware)); }
 }

@@ -168,14 +168,14 @@ public final class Bios {
         if (source == this || !cpu.compatible(source.cpu) || !Arrays.equals(rescue, source.rescue)) {
             throw new IllegalArgumentException("Incompatible worker machine");
         }
-        devices.restore(source.devices.save());
+        devices.copyBoundaryFrom(source.devices);
         cpu.copyBoundaryFrom(source.cpu);
         restoreConsole(source.events, source.worldTick, source.video, source.selection);
     }
 
     private void restoreConsole(Collection<Event> queued, int tick, BiosDisplay.Plane plane, CpuProfiles.Selection profile) {
         events.clear();
-        events.addAll(queued);
+        if (!queued.isEmpty()) events.addAll(queued);
         worldTick = tick;
         video = plane;
         if (selection != null || profile != null) {
@@ -202,7 +202,10 @@ public final class Bios {
             if (worldTick != (int) tick || cpu.dtMs() != dtMs) throw new IllegalArgumentException("Scan clock changed");
             return selection;
         }
-        var next = profiles.select(cpu.boot().hardware().cpu());
+        var active = cpu.boot().hardware().cpu();
+        var next = selection;
+        if (next == null || next.version() != profiles.version() || next.profile() != profiles.profile(active))
+            next = profiles.select(active);
         beginScan(scan, tick, dtMs);
         selection = next;
         cpu.schedule(next.profile(), next.version());

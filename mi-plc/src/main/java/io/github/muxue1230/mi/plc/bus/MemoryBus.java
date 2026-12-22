@@ -50,6 +50,7 @@ public final class MemoryBus {
     private Target target;
     private final MemoryLayout layout;
     private final boolean service;
+    private final byte[][] workerBanks;
     // Ordinary CPUs always have the full low bank. A service view can bank-switch this
     // address range and must go through the segment lookup even for stack accesses.
     private final byte[] lowRam;
@@ -111,9 +112,9 @@ public final class MemoryBus {
     public void copyBanksFrom(MemoryBus source) {
         if (source == this || service || source.service || !configured.equals(source.configured)
                 || !layout.equals(source.layout)) throw new IllegalArgumentException("Incompatible worker memory");
-        for (var region : State.BANKS) {
-            var from = source.memory.get(region.base);
-            if (from != null) System.arraycopy(from.data, 0, memory.get(region.base).data, 0, from.length);
+        for (int i = 0; i < workerBanks.length; i++) {
+            var from = source.workerBanks[i];
+            if (from != null) System.arraycopy(from, 0, workerBanks[i], 0, from.length);
         }
         target = source.target;
         addressLimit = source.addressLimit;
@@ -136,6 +137,7 @@ public final class MemoryBus {
         this.layout = Objects.requireNonNull(layout);
         addressLimit = target.addressLimit();
         if (service) {
+            workerBanks = null;
             lowRam = null;
             memory.put(LOW_RAM.end - 256, new Segment(new byte[256], true, false));
             allocate(IO_IN, IO_IN.size(), false, false);
@@ -151,6 +153,13 @@ public final class MemoryBus {
         allocate(NVRAM, layout.nvramBytes(), true, false);
         allocate(IO_IN, IO_IN.size(), false, false);
         allocate(IO_OUT, IO_OUT.size(), true, false);
+        // Only the fixed physical data banks are copied for a worker. Executable ROM
+        // and the service aperture can be mapped later and are never part of this list.
+        workerBanks = new byte[State.BANKS.length][];
+        for (int i = 0; i < workerBanks.length; i++) {
+            var bank = memory.get(State.BANKS[i].base);
+            if (bank != null) workerBanks[i] = bank.data;
+        }
     }
 
     private void allocate(Region region, int size, boolean write, boolean execute) {

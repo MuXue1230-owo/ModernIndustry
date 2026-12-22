@@ -49,6 +49,9 @@ public final class ScanBatch<T> implements AutoCloseable {
 
     private static final BooleanSupplier DONE = () -> true;
     private final ThreadPoolExecutor executor;
+    private final Semaphore queueSlots, available;
+    private final ConcurrentLinkedQueue<Queued> backlog = new ConcurrentLinkedQueue<>();
+    private final Runnable drain = this::drain;
     private final int workers, capacity;
     private final long waitNanos;
 
@@ -61,8 +64,12 @@ public final class ScanBatch<T> implements AutoCloseable {
         this.workers = workers;
         this.waitNanos = waitNanos;
         capacity = Math.max(8, 4 * workers);
+        // Only wake-up requests are assigned to threads. Actual work stays in a
+        // shared bounded FIFO until a running worker is ready to execute it.
+        queueSlots = new Semaphore(capacity);
+        available = new Semaphore(workers);
         executor = new ThreadPoolExecutor(workers, workers, 0, TimeUnit.SECONDS,
-                new ArrayBlockingQueue<>(capacity), Thread.ofPlatform().daemon().name("mi-plc-worker-", 1).factory(),
+                new LinkedTransferQueue<>(), Thread.ofPlatform().daemon().name("mi-plc-worker-", 1).factory(),
                 new ThreadPoolExecutor.AbortPolicy());
         executor.prestartAllCoreThreads();
     }
@@ -70,19 +77,63 @@ public final class ScanBatch<T> implements AutoCloseable {
     public int workers() { return workers; }
     public int capacity() { return capacity; }
 
-    /** Pack short scans together. A packet is one bounded queue entry, each chassis still has its
-     * own cancellation flag, completion time and result. Full-size scans never share a packet. */
-    private final class Packet implements Runnable {
+    private void wake() {
+        if (!available.tryAcquire()) return;
+        try {
+            executor.execute(drain);
+        } catch (RejectedExecutionException stopped) {
+            available.release();
+            // close() drains pending work. Never run a rejected job on the caller.
+        }
+    }
+
+    private void drain() {
+        try {
+            Queued work;
+            while (!executor.isShutdown() && (work = backlog.poll()) != null) {
+                queueSlots.release();
+                work.run();
+            }
+        } finally {
+            available.release();
+            // Close the race between the last empty poll and a concurrent submission.
+            if (!backlog.isEmpty() && !executor.isShutdown()) wake();
+        }
+    }
+
+    private void enqueue(Queued work) {
+        if (!queueSlots.tryAcquire()) {
+            work.reject(Status.OVERLOAD);
+            return;
+        }
+        backlog.add(work);
+        if (executor.isShutdown()) remove(work);
+        else wake();
+    }
+
+    private void remove(Queued work) {
+        if (backlog.remove(work)) {
+            queueSlots.release();
+            work.reject(Status.TIMEOUT);
+        }
+    }
+
+    private interface Queued extends Runnable {
+        void reject(Status status);
+    }
+
+    /** A packet has one queue slot. Every chassis has its own cancellation flag, completion time and result. */
+    private final class Packet implements Queued {
         private final List<Ticket> tickets;
         Packet(List<Ticket> tickets) {
             this.tickets = tickets;
             for (var t : tickets) t.packet = this;
         }
         @Override public void run() { for (var t : tickets) t.run(); }
-        void reject(Status status) { for (var t : tickets) t.reject(status); }
+        @Override public void reject(Status status) { for (var t : tickets) t.reject(status); }
     }
 
-    private final class Ticket implements Runnable {
+    private final class Ticket implements Queued {
         Packet packet;
         final Job<T> job;
         final CountDownLatch ready;
@@ -99,7 +150,7 @@ public final class ScanBatch<T> implements AutoCloseable {
         Ticket(Job<T> job, CountDownLatch ready) {
             this.job = job;
             this.ready = ready;
-            queued = executor.getQueue().size();
+            queued = capacity - queueSlots.availablePermits();
         }
 
         @Override public void run() {
@@ -121,7 +172,7 @@ public final class ScanBatch<T> implements AutoCloseable {
             ready.countDown();
         }
 
-        void reject(Status reason) {
+        @Override public void reject(Status reason) {
             rejected = reason;
             finish();
         }
@@ -129,7 +180,7 @@ public final class ScanBatch<T> implements AutoCloseable {
         void abandon() {
             cancel.request();
             // A queued packet has not started any member. Its members share this deadline.
-            if (packet != null && executor.remove(packet)) packet.reject(Status.TIMEOUT);
+            remove(packet == null ? this : packet);
         }
 
         BooleanSupplier exitFlag() { return exited ? DONE : () -> exited; }
@@ -192,15 +243,21 @@ public final class ScanBatch<T> implements AutoCloseable {
                         && sorted.get(end).estimate() <= DIRECT_LIMIT / 2 - total) {
                     total += sorted.get(end++).estimate();
                 }
-                var members = new ArrayList<Ticket>(end - start);
-                while (start < end) members.add(new Ticket(sorted.get(start++), ready));
-                jobs.addAll(members);
-                var work = new Packet(members);
-                try {
-                    executor.execute(work);
-                } catch (RejectedExecutionException full) {
-                    work.reject(Status.OVERLOAD);
+                Queued work;
+                if (end == start + 1) {
+                    var ticket = new Ticket(sorted.get(start++), ready);
+                    jobs.add(ticket);
+                    work = ticket;
+                } else {
+                    var members = new ArrayList<Ticket>(end - start);
+                    while (start < end) {
+                        var ticket = new Ticket(sorted.get(start++), ready);
+                        members.add(ticket);
+                        jobs.add(ticket);
+                    }
+                    work = new Packet(members);
                 }
+                enqueue(work);
             }
         }
 
@@ -295,9 +352,11 @@ public final class ScanBatch<T> implements AutoCloseable {
     }
 
     @Override public void close() {
-        for (var task : executor.shutdownNow()) {
-            @SuppressWarnings("unchecked") var packet = (Packet) task;
-            packet.reject(Status.TIMEOUT);
+        executor.shutdownNow();
+        Queued task;
+        while ((task = backlog.poll()) != null) {
+            queueSlots.release();
+            task.reject(Status.TIMEOUT);
         }
     }
 }

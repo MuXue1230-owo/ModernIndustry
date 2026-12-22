@@ -37,6 +37,16 @@ public final class Gpio {
         }
     }
 
+    void copyFrom(Gpio src) {
+        direction = src.direction;
+        input = src.input;
+        output = src.output;
+        enable = src.enable;
+        rising = src.rising;
+        falling = src.falling;
+        pending = src.pending;
+    }
+
     public State save() { return new State(direction, input, output, enable, rising, falling, pending); }
 
     public void restore(State state) {

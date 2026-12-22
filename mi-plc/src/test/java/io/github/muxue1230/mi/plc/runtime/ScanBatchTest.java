@@ -180,6 +180,75 @@ class ScanBatchTest {
         }
     }
 
+    @Test void anotherWorkerCanFinishTheQueueWhileOneChassisIsBlocked() {
+        var entered = new CountDownLatch(1);
+        var release = new CountDownLatch(1);
+        try (var pool = new ScanBatch<Integer>(2, TimeUnit.SECONDS.toNanos(5))) {
+            var blocked = pool.pre(List.of(job(1, 4100, cancel -> {
+                entered.countDown();
+                await(release);
+                return -1;
+            })));
+            await(entered);
+            var caller = Thread.currentThread();
+            try {
+                for (int round = 0; round < 100; round++) {
+                    var work = new ArrayList<Job<Integer>>();
+                    var ran = new java.util.concurrent.atomic.AtomicIntegerArray(pool.capacity());
+                    for (int i = 0; i < pool.capacity(); i++) {
+                        int index = i;
+                        work.add(job(i + 2, 3300, cancel -> {
+                            if (Thread.currentThread() == caller) throw new IllegalStateException("Caller ran worker job");
+                            return ran.incrementAndGet(index);
+                        }));
+                    }
+                    var results = pool.pre(work).post();
+                    for (int i = 0; i < results.size(); i++) {
+                        var result = results.get(i);
+                        assertTrue(result.success(), result::toString);
+                        assertEquals(1, result.value());
+                        assertEquals(1, ran.get(i));
+                        assertEquals(work.get(i).id(), result.event().id());
+                        assertEquals(results.getFirst().event().waited(), result.event().waited());
+                    }
+                }
+            } finally {
+                release.countDown();
+            }
+            assertTrue(blocked.post().getFirst().success());
+        }
+    }
+
+    @Test void cancelledQueueSlotsReturnExactlyOnceForSingleAndGroupedJobs() {
+        var release = new CountDownLatch(1);
+        var started = new CountDownLatch(1);
+        try (var pool = new ScanBatch<Integer>(1, TimeUnit.SECONDS.toNanos(5))) {
+            var active = pool.pre(List.of(job(1, 4096, cancel -> {
+                started.countDown();
+                await(release);
+                return 0;
+            })));
+            try {
+                await(started);
+                for (int round = 0; round < 4; round++) {
+                    var work = new ArrayList<Job<Integer>>();
+                    for (int i = 0; i < pool.capacity() * 2; i++)
+                        work.add(job(i + 2, 1024, cancel -> fail("Queued work escaped")));
+                    var queued = pool.pre(work);
+                    var rejected = pool.pre(List.of(job(200, 4096, cancel -> fail("Capacity exceeded"))));
+                    var event = rejected.post().getFirst().event();
+                    assertEquals(Status.OVERLOAD, event.status());
+                    assertEquals(pool.capacity(), event.queueDepth());
+                    assertTrue(queued.cancelAndTrack().isEmpty());
+                }
+            } finally {
+                release.countDown();
+            }
+            assertTrue(active.post().getFirst().success());
+            assertTrue(pool.pre(List.of(job(2, 4096, cancel -> 1))).post().getFirst().success());
+        }
+    }
+
     @Test void exceptionIsolationAndReplayValidation() {
         try (var pool = new ScanBatch<Integer>()) {
             assertTrue(pool.workers() >= 1 && pool.workers() <= 4);
