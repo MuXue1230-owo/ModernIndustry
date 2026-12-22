@@ -63,7 +63,14 @@ public final class Processor {
     final int[] r;
     final boolean risc;
     final int sp;
-    private record Decoded(int pc, RiscWord word) {}
+    // Two ROM addresses may share the same direct index (e.g. user and soft-float code).
+    // Retain exactly the last two misses. No linked history or extra tables per processor.
+    private record Decoded(int pc, RiscWord word, int otherPc, RiscWord other) {
+        Decoded(int pc, RiscWord word, Decoded old) {
+            this(pc, word, old == null ? -1 : old.pc, old == null ? null : old.word);
+        }
+    }
+
     private final Decoded[] riscWords;
     private final Decoded[] firmwareWords;
     private long firmwareRevision;
@@ -530,7 +537,7 @@ public final class Processor {
         var block = blocks.at(pc);
         if (block == null || block.last.next() > fence || block.last.elapsed() > available
                 || block.last.next() - 1 > bus.addressLimit()) return false;
-        int count = block.execute(this);
+        int count = block.run(this, r);
         if (count == 0) return false;
         var exit = block.layout.symbols().get(count - 1);
         // Any failed memory guard or cancellation resumes at the first instruction
@@ -649,9 +656,12 @@ public final class Processor {
         }
         int index = (pc >>> 2) & (cache.length - 1);
         var hit = cache[index];
-        if (hit != null && hit.pc == pc) return hit.word;
+        if (hit != null) {
+            if (hit.pc == pc) return hit.word;
+            if (hit.otherPc == pc && hit.other != null) return hit.other;
+        }
         var word = new RiscWord(bus.fetchWord(pc));
-        if (cache == firmwareWords || MemoryLayout.inUserRom(pc, 4)) cache[index] = new Decoded(pc, word);
+        if (cache == firmwareWords || MemoryLayout.inUserRom(pc, 4)) cache[index] = new Decoded(pc, word, hit);
         return word;
     }
 

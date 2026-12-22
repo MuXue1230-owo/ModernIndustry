@@ -17,7 +17,17 @@ import static io.github.muxue1230.mi.plc.cpu.CpuFault.Code.*;
 final class CiscExecution {
     private final Processor cpu;
     private final IntUnaryOperator registers;
-    private record Decoded(int pc, CiscInstruction insn) {}
+    // As for RISC, keep two entries at each index. CISC also tags each decode by mode.
+    private record Decoded(int pc, CiscInstruction insn, int otherPc, CiscInstruction other) {
+        Decoded(int pc, CiscInstruction insn, Decoded old) {
+            this(pc, insn, old == null ? -1 : old.pc, old == null ? null : old.insn);
+        }
+
+        CiscInstruction lookup(int address, int bits) {
+            if (address == pc && insn.bits() == bits) return insn;
+            return address == otherPc && other != null && other.bits() == bits ? other : null;
+        }
+    }
     private final Decoded[] decoded = new Decoded[512];
     private CiscInstruction insn;
     private CiscForm form;
@@ -35,10 +45,12 @@ final class CiscExecution {
         var hit = decoded[index];
         // Only immutable executable ROM is cached. A narrower CR_LIMIT must still fault on
         // the first inaccessible byte, so the miss path performs the normal incremental fetch.
-        if (hit != null && hit.pc == pc && hit.insn.bits() == cpu.bits()
-                && pc + hit.insn.length() - 1 <= cpu.bus.addressLimit()) return hit.insn;
+        if (hit != null) {
+            var cached = hit.lookup(pc, cpu.bits());
+            if (cached != null && pc + cached.length() - 1 <= cpu.bus.addressLimit()) return cached;
+        }
         var result = CiscInstruction.fetch(cpu.bus, pc);
-        if (MemoryLayout.inUserRom(pc, result.length())) decoded[index] = new Decoded(pc, result);
+        if (MemoryLayout.inUserRom(pc, result.length())) decoded[index] = new Decoded(pc, result, hit);
         return result;
     }
 

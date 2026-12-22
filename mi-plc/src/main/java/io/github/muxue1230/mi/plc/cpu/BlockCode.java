@@ -14,15 +14,17 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
- * Writer for one forward-only static method. Class names, instruction templates and
- * descriptors all come from the host. Guest data can supply only integer constants.
+ * Writer for one stateless subclass with a forward-only run method.
+ * Class names, templates and descriptors come from the host. Guest data can supply only integer constants.
  * The standalone PLC toolchain requires Java 21 and has no bytecode library dependency.
  */
 final class BlockCode {
     static final int MAX_BYTES = 1200;
     private static final String PKG = Processor.class.getPackageName().replace('.', '/') + "/";
     private static final MethodType TYPE = MethodType.methodType(int.class, Processor.class, int[].class);
-    private static final int COUNT = 2, FLAGS = 3, ADDRESS = 5, FIRST = 6;
+    // this, Processor, int[], then the locals promoted by this block.
+    private static final int COUNT = 3, FLAGS = 4, ADDRESS = 6, FIRST = 7;
+    private static final int CONSTRUCTOR_BYTES = 6;
     private static final int LOCALS = FIRST + 16;
     private static final int MAX_STACK = 12;
     private final Map<Object, Integer> ids = new HashMap<>();
@@ -90,7 +92,7 @@ final class BlockCode {
         else { code.write(0x13); code.u2(entry(3, value >>> 16, value & 65535)); }
     }
 
-    void cpu() { code.write(0x2a); }
+    void cpu() { code.write(0x2b); }
     void call(String name, String descriptor) {
         code.write(0xb6);
         code.u2(method("Processor", name, descriptor));
@@ -210,19 +212,19 @@ final class BlockCode {
     // Same prologue and epilogue for every exit, including cancellation before
     // the first store. All promoted destinations therefore need their old values.
     int length() {
-        return 4 + 6 * Integer.bitCount(reads | writes) + 6 * Integer.bitCount(writes)
+        return CONSTRUCTOR_BYTES + 4 + 6 * Integer.bitCount(reads | writes) + 6 * Integer.bitCount(writes)
                 + (flags ? 10 + 12 : 0) + code.size();
     }
 
     private byte[] body() {
         var out = new Bytes();
-        out.emit(0x03, 0x3d); // completed = 0
+        out.emit(0x03, 0x3e); // completed = 0
         for (int r = 0; r < 16; r++) {
             if (((reads | writes) & (1 << r)) != 0)
-                out.emit(0x2b, 0x10, r, 0x2e, 0x36, FIRST + r);
+                out.emit(0x2c, 0x10, r, 0x2e, 0x36, FIRST + r);
         }
         if (flags) {
-            out.emit(0x2a, 0xb6);
+            out.emit(0x2b, 0xb6);
             out.u2(method("Processor", "flags", "()I"));
             out.emit(0x85, 0x10, 32, 0x79, 0x37, FLAGS);
         }
@@ -230,20 +232,23 @@ final class BlockCode {
         out.writeBytes(code.toByteArray());
         for (int r = 0; r < 16; r++) {
             if ((writes & (1 << r)) != 0)
-                out.emit(0x2b, 0x10, r, 0x15, FIRST + r, 0x4f);
+                out.emit(0x2c, 0x10, r, 0x15, FIRST + r, 0x4f);
         }
         if (flags) {
-            out.emit(0x2a, 0x10, mask, 0x16, FLAGS, 0x10, 32, 0x7d, 0x88, 0xb6);
+            out.emit(0x2b, 0x10, mask, 0x16, FLAGS, 0x10, 32, 0x7d, 0x88, 0xb6);
             out.u2(method("Processor", "flags", "(II)V"));
         }
-        out.emit(0x1c, 0xac);
-        if (out.size() != length() || out.size() > MAX_BYTES) throw new AssertionError("Block size " + out.size());
+        out.emit(0x1d, 0xac);
+        if (out.size() + CONSTRUCTOR_BYTES != length() || length() > MAX_BYTES) throw new AssertionError("Block size " + out.size());
         return out.toByteArray();
     }
 
     private byte[] file() {
         byte[] body = body();
-        int name = clazz(PKG + "PlcHotBlock"), parent = clazz("java/lang/Object");
+        int name = clazz(PKG + "PlcHotBlock"), parent = clazz(PKG + "HotBlock");
+        int init = utf("<init>");
+        String descriptor = MethodType.methodType(void.class, HotBlock.Layout.class).descriptorString();
+        int ctor = utf(descriptor), superCtor = method("HotBlock", "<init>", descriptor);
         int run = utf("run"), signature = utf(TYPE.descriptorString()), attribute = utf("Code");
         var file = new Bytes();
         file.u4(0xcafebabe);
@@ -257,26 +262,38 @@ final class BlockCode {
         file.u2(parent);
         file.u2(0);
         file.u2(0);
+        file.u2(2);
+        // <init>(Layout layout) { super(layout); }
+        var constructor = new Bytes();
+        constructor.emit(0x2a, 0x2b, 0xb7);
+        constructor.u2(superCtor);
+        constructor.write(0xb1);
+        if (constructor.size() != CONSTRUCTOR_BYTES) throw new AssertionError("Invalid block constructor");
+        writeMethod(file, init, ctor, attribute, 2, 2, constructor.toByteArray());
+        writeMethod(file, run, signature, attribute, MAX_STACK, LOCALS, body);
+        file.u2(0); // class attributes
+        return file.toByteArray();
+    }
+
+    private static void writeMethod(Bytes file, int name, int descriptor, int codeAttribute,
+                                    int stack, int locals, byte[] body) {
+        file.u2(0x0001); // public
+        file.u2(name);
+        file.u2(descriptor);
         file.u2(1);
-        file.u2(0x0009); // public static
-        file.u2(run);
-        file.u2(signature);
-        file.u2(1);
-        file.u2(attribute);
+        file.u2(codeAttribute);
         file.u4(body.length + 12);
-        file.u2(MAX_STACK);
-        file.u2(LOCALS);
+        file.u2(stack);
+        file.u2(locals);
         file.u4(body.length);
         file.writeBytes(body);
-        file.u2(0);
-        file.u2(0);
-        file.u2(0);
-        return file.toByteArray();
+        file.u2(0); // exception table
+        file.u2(0); // code attributes
     }
 
     HotBlock define(HotBlock.Layout layout) throws ReflectiveOperationException {
         var lookup = MethodHandles.lookup().defineHiddenClassWithClassData(file(), layout, true);
-        return new HotBlock(MethodHandles.classData(lookup, "_", HotBlock.Layout.class),
-                lookup.findStatic(lookup.lookupClass(), "run", TYPE));
+        return lookup.lookupClass().asSubclass(HotBlock.class).getDeclaredConstructor(HotBlock.Layout.class)
+                .newInstance(MethodHandles.classData(lookup, "_", HotBlock.Layout.class));
     }
 }

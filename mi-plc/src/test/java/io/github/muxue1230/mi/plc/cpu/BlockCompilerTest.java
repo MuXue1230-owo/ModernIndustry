@@ -2,6 +2,7 @@ package io.github.muxue1230.mi.plc.cpu;
 
 import io.github.muxue1230.mi.plc.bios.Bios;
 import io.github.muxue1230.mi.plc.bus.Region;
+import io.github.muxue1230.mi.plc.cisc.CiscAssembler;
 import io.github.muxue1230.mi.plc.cisc.CiscCondition;
 import io.github.muxue1230.mi.plc.cisc.CiscRegisters;
 import io.github.muxue1230.mi.plc.codegen.PlcToolchain;
@@ -345,6 +346,39 @@ class BlockCompilerTest {
             cpu.run(64);
             assertEquals(address == mask ? 2 : address == other ? 3 : 4, cpu.register(1));
         }
+    }
+
+    @Test
+    void collidingCiscEntriesTrackModeAndRecheckTheFetchLimitOnBothWays() {
+        byte[] code = new byte[1040];
+        for (int i = 0; i < 3; i++) {
+            var instruction = CiscAssembler.encode(C3, "MOV EAX, " + (0x12345670 + i)).bytes();
+            System.arraycopy(instruction, 0, code, i * 512, instruction.length);
+        }
+        var cpu = raw(C3, code);
+        cpu.acceleration(false);
+        int base = cpu.pc();
+        for (int i : new int[]{0, 1, 0, 2, 1, 2, 0}) {
+            cpu.startAt(base + 512 * i);
+            cpu.step(64);
+            assertEquals(0x12345670 + i, cpu.register(0));
+        }
+        // Reuse the same PC in two modes. Only the low word is written in 16-bit mode.
+        for (int width : new int[]{16, 32, 16, 32}) {
+            cpu.bus().setCiscBits(width);
+            cpu.startAt(base);
+            cpu.setRegister(0, 0);
+            cpu.step(64);
+            assertEquals(width == 16 ? 0x5670 : 0x12345670, cpu.register(0));
+        }
+        // The 32-bit decode is resident behind the 16-bit entry. The current
+        // address limit cuts through its immediate and must still fault.
+        cpu.startAt(base);
+        cpu.setRegister(0, 77);
+        cpu.bus().setAddressLimit(base + 3);
+        cpu.step(64);
+        assertEquals(CpuFault.Code.FAULT_SEGFAULT, cpu.fault().code());
+        assertEquals(77, cpu.register(0));
     }
 
     @Test
