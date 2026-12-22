@@ -6,7 +6,7 @@ import java.util.List;
 /** Immutable class data. No CPU, bus, device or world is retained by a generated class. */
 final class HotBlock {
     record Exit(int pc, int next, int opcode, int literal, int fetch, long execution, int transfer, long elapsed) {}
-    record Layout(int bytes, List<Exit> symbols) {
+    record Layout(int bytes, List<Exit> symbols, int backEdge) {
         Layout { symbols = List.copyOf(symbols); }
     }
 

@@ -1,5 +1,7 @@
 package io.github.muxue1230.mi.plc.cpu;
 
+import io.github.muxue1230.mi.plc.risc.RiscCondition;
+
 import java.io.ByteArrayOutputStream;
 import java.io.DataOutputStream;
 import java.io.IOException;
@@ -158,6 +160,20 @@ final class BlockCode {
         code.emit(opcode, 0, 0);
     }
     void guard() { exitIf(0x99); }
+
+    static boolean taken(long result, int instruction) {
+        int flags = Arithmetic.flags(result);
+        return RiscCondition.fromWord(instruction).test((flags & Arithmetic.N) != 0, (flags & Arithmetic.Z) != 0,
+                (flags & Arithmetic.C) != 0, (flags & Arithmetic.V) != 0);
+    }
+
+    void requireFallthrough(int instruction) {
+        previous();
+        number(instruction);
+        code.write(0xb8);
+        code.u2(method("BlockCode", "taken", "(JI)Z"));
+        exitIf(0x9a);
+    }
 
     record Mark(int offset, int reads, int writes, boolean flags, int guards) {}
 

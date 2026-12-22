@@ -527,8 +527,8 @@ public final class Processor {
         // Any failed memory guard or cancellation resumes at the first instruction
         // not retired. Budget exhaustion is resolved by Tier 0, including partial costs.
         if (exit.transfer() == 0) bus.beginInstruction(exit.pc());
-        checkpoint = false;
-        pc = next = exit.next();
+        checkpoint = exit == block.last && block.layout.backEdge() >= 0;
+        pc = next = checkpoint ? block.layout.backEdge() : exit.next();
         ticks += exit.elapsed();
         compiledInstructions += count;
         budget = available - exit.elapsed() + exit.fetch() + exit.execution() + exit.transfer();

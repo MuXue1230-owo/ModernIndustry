@@ -8,6 +8,7 @@ import io.github.muxue1230.mi.plc.image.Loader;
 import io.github.muxue1230.mi.plc.image.Mirm;
 import io.github.muxue1230.mi.plc.peripheral.Peripherals;
 import io.github.muxue1230.mi.plc.peripheral.Timers;
+import io.github.muxue1230.mi.plc.risc.RiscCondition;
 
 import java.lang.management.ManagementFactory;
 import java.lang.ref.WeakReference;
@@ -186,6 +187,46 @@ public final class JitDifferential {
         return result;
     }
 
+    /** Keep the original corpus and its unloading sample stable as the loop corpus grows. */
+    private static void verifyLoops(int each) throws ReflectiveOperationException {
+        var result = new JitDifferential();
+        long seed = SEED ^ 0x4c4f4f50L;
+        var r = new SplittableRandom(seed);
+        var targets = List.of(R1, R2, R3);
+        for (int i = 0; i < each; i++) {
+            for (var target : targets) {
+                var random = r.split();
+                String source = """
+                        loop:
+                        MOVW R11, #1
+                        MOVW R12, #%d
+                        %s R%d, R%d, R%d
+                        CMP R%d, R%d
+                        B.%s skip
+                        STR R%d, [R9, #%d]
+                        skip:
+                        LDR R4, [R9]
+                        ADD R8, R8, R11
+                        CMP R8, R12
+                        B.CS done
+                        B loop
+                        done:
+                        STR R4, [R10]
+                        HLT
+                        """.formatted(random.nextInt(2, 16), RALU[random.nextInt(RALU.length)], random.nextInt(8),
+                        random.nextInt(8), random.nextInt(8), random.nextInt(8), random.nextInt(8),
+                        RiscCondition.values()[random.nextInt(14)], random.nextInt(8), 4 * random.nextInt(8));
+                try {
+                    result.program(target, source, random, false);
+                } catch (Exception | AssertionError e) {
+                    throw new AssertionError("Seed " + seed + ", " + target + ", loop " + i + "\n" + source, e);
+                }
+            }
+        }
+        System.out.printf("loop_programs=%d loop_runs=%d loop_faults=%d loop_jit_instructions=%d%n",
+                each * targets.size(), result.runs, result.faults, result.retired);
+    }
+
     private static long metaspace() {
         return ManagementFactory.getMemoryPoolMXBeans().stream().filter(p -> p.getName().equals("Metaspace"))
                 .findFirst().orElseThrow().getUsage().getUsed();
@@ -194,6 +235,7 @@ public final class JitDifferential {
     public static void main(String... args) throws ReflectiveOperationException {
         int each = 2000;
         var result = run(each);
+        verifyLoops(400);
         long before = metaspace();
         var classes = ManagementFactory.getClassLoadingMXBean();
         long unloaded = classes.getUnloadedClassCount();

@@ -273,7 +273,8 @@ public final class PlcNetworkGameTests {
                             && vars.getOrDefault("radio", -1d) == 1 && vars.getOrDefault("rate", -1d) == DataNetwork.BASE
                             && vars.getOrDefault("bytes", -1d) == l.image.length
                             && vars.getOrDefault("ticks", -1d) == Math.ceilDiv(l.image.length, DataNetwork.BASE) + 1,
-                    "C firmware over radio " + l.hub.fault() + " " + vars + " " + l.row());
+                    "C firmware over radio " + l.hub.fault() + " " + l.hub.schedulingFault()
+                            + " " + vars + " " + l.row());
         });
     }
 

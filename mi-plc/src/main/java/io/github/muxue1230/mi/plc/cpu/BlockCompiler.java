@@ -23,7 +23,7 @@ final class BlockCompiler {
     private final BlockCode out;
     private final List<HotBlock.Exit> exits = new ArrayList<>();
     private long total;
-    private int pc;
+    private int pc, backEdge = -1;
 
     BlockCompiler(Target target, Processor.Schedule schedule) {
         this.target = target;
@@ -40,7 +40,7 @@ final class BlockCompiler {
             var mark = out.start();
             boolean emitted;
             try {
-                emitted = risc ? risc(RiscWord.decode(code, pc - base))
+                emitted = risc ? risc(RiscWord.decode(code, pc - base), base)
                         : cisc(CiscInstruction.decode(target, code, pc - base));
             } catch (EncodingException malformed) {
                 // Decode errors are visible only if execution reaches this PC.
@@ -48,18 +48,23 @@ final class BlockCompiler {
             }
             if (!emitted || !out.finishInstruction()) {
                 if (emitted) exits.removeLast();
+                backEdge = -1;
                 out.rollback(mark);
                 break;
             }
+            if (backEdge >= 0) break;
             pc = exits.getLast().next();
         }
         if (exits.size() < 2) return null;
-        return out.define(new HotBlock.Layout(out.length(), exits));
+        return out.define(new HotBlock.Layout(out.length(), exits, backEdge));
     }
 
     private void retire(InstructionSpec op, int length, int literal, int bytes) {
+        retire(op, length, literal, bytes, schedule.execute(op, bits, true, bytes != 0, 0));
+    }
+
+    private void retire(InstructionSpec op, int length, int literal, int bytes, long exec) {
         int fetch = Math.ceilDiv(length, target.busBytes());
-        long exec = schedule.execute(op, bits, true, bytes != 0, 0);
         int transfer = Math.ceilDiv(bytes, target.busBytes());
         total = Math.addExact(total, Math.addExact(exec, fetch + transfer));
         exits.add(new HotBlock.Exit(pc, pc + length, op.code(), literal, fetch, exec, transfer, total));
@@ -97,12 +102,28 @@ final class BlockCompiler {
         else out.read(register);
     }
 
-    private boolean risc(RiscWord w) {
-        if (w.condition() != RiscCondition.AL) return false;
+    private boolean risc(RiscWord w, int base) {
+        if (w.condition() != RiscCondition.AL) {
+            // An inactive B costs one execution cycle and never validates its target.
+            // For a taken branch exit before the instruction so Tier 0 owns the
+            // actual transfer, including any back-edge IRQ checkpoint or PC fault.
+            if (w.op() != RiscOp.B) return false;
+            out.requireFallthrough(w.word());
+            retire(w.op(), 4, w.word(), 0, 1);
+            return true;
+        }
         int rd = w.rd(), bytes = 0;
         var op = w.op();
         switch (op) {
             case NOP -> { }
+            case B -> {
+                // Only an aligned target in this same immutable executable mapping
+                // is known to pass checkPc. End the block at the branch and let
+                // the dispatcher check IRQ, cancellation and budget on re-entry.
+                long destination = w.branchAddress(pc);
+                if (destination < base || destination > pc || (destination & 3) != 0) return false;
+                backEdge = (int) destination;
+            }
             case MOVW, MOVT -> {
                 if (rd >= 13) return false;
                 out.read(rd);

@@ -11,6 +11,7 @@ import io.github.muxue1230.mi.plc.peripheral.Timers;
 import io.github.muxue1230.mi.plc.profile.CpuModel;
 import io.github.muxue1230.mi.plc.profile.CpuProfile;
 import io.github.muxue1230.mi.plc.profile.CpuProfiles;
+import io.github.muxue1230.mi.plc.risc.RiscCondition;
 import io.github.muxue1230.mi.plc.risc.RiscOp;
 import io.github.muxue1230.mi.plc.runtime.PlcMachine;
 import org.junit.jupiter.api.Test;
@@ -78,6 +79,74 @@ class BlockCompilerTest {
                 JitDifferential.compare(ref, jit);
             }
             assertTrue(jit.compiledInstructions() > 0);
+        }
+    }
+
+    @Test
+    void everyPredicateUsesLiveFlagsAndOnlyTheInactivePathFallsThrough() throws ReflectiveOperationException {
+        for (var condition : RiscCondition.values()) {
+            if (condition == RiscCondition.AL) continue;
+            String source = "NOP\nB." + condition + " done\nMOVW R3, #123\ndone:\nHLT";
+            var ref = load(R3, source);
+            var jit = load(R3, source);
+            ref.acceleration(false);
+            var initial = ref.save();
+            var block = prime(jit).at(jit.pc());
+            assertEquals(3, block.layout.symbols().size());
+            assertEquals(1, block.layout.symbols().get(1).execution());
+            for (int f = 0; f < 16; f++) {
+                ref.restore(initial);
+                jit.restore(initial);
+                ref.flags(15, f);
+                jit.flags(15, f);
+                assertEquals(ref.run(80), jit.run(80));
+                JitDifferential.compare(ref, jit);
+            }
+        }
+    }
+
+    @Test
+    void backEdgeHonoursExactBudgetsAndTakesTheTimerBeforeAnotherIteration() throws ReflectiveOperationException {
+        String source = """
+                loop:
+                ADD R0, R0, R1
+                CMP R0, R2
+                B.GE done
+                B loop
+                done:
+                HLT
+                timer:
+                MOV R8, R0
+                IRET
+                """;
+        for (var target : new io.github.muxue1230.mi.plc.Target[]{R1, R2, R3}) {
+            var ref = load(target, source);
+            var jit = load(target, source);
+            ref.setRegister(1, 1);
+            ref.setRegister(2, 3);
+            ref.acceleration(false);
+            var initial = ref.save();
+            var block = prime(jit).at(jit.pc());
+            assertEquals(jit.pc(), block.layout.backEdge());
+            assertEquals(jit.pc() + 16, block.last.next());
+            for (int budget = 0; budget <= 80; budget++) {
+                ref.restore(initial);
+                jit.restore(initial);
+                assertEquals(ref.run(budget), jit.run(budget));
+                JitDifferential.compare(ref, jit);
+            }
+            for (var cpu : new Processor[]{ref, jit}) {
+                cpu.restore(initial);
+                var peripherals = new Peripherals(cpu);
+                var timer = new Timers.ChannelState(2, 0, 5, false);
+                peripherals.timers().restore(new Timers.State(timer, timer));
+                cpu.installVector(7, cpu.pc() + 5 * 4);
+                cpu.interrupts().enable(1 << 7);
+            }
+            assertEquals(ref.run(500), jit.run(500));
+            assertEquals(1, jit.register(8));
+            assertEquals(3, jit.register(0));
+            JitDifferential.compare(ref, jit);
         }
     }
 
