@@ -2581,5 +2581,16 @@
   "mi.lab.recovery.tip5": "每拍每级少用 1 份新酸，增加 1 份浸出能力，也多带回 1 份杂质。",
   "mi.lab.clue.recovery0": "本拍进灰 %s，洗液 %s。反洗在进料前清理滤床。",
   "mi.lab.clue.recovery1": "漏过杂质 %s，压差 %s。压差看峰值，漏过的杂质会累加。",
-  "mi.lab.clue.recovery2": "收锌 %s，耗酸 %s / %s。回流省酸，也会把杂质带回滤床。"
+  "mi.lab.clue.recovery2": "收锌 %s，耗酸 %s / %s。回流省酸，也会把杂质带回滤床。",
+  "mi.lab.tree": "路线",
+  "mi.lab.tree.tip": "查看本机研发路线 [T]",
+  "mi.lab.tree.core": "部件研发",
+  "mi.lab.tree.plant": "工艺研发",
+  "mi.lab.tree.back": "实验台",
+  "mi.lab.tree.legend": "绿色为本机已验证。点击工况试验，量产时需放入资料。",
+  "mi.lab.tree.done": "本机已通过实体验证，可重复打样。",
+  "mi.lab.tree.galvanized_steel_plate": "粉末镀锌",
+  "mi.lab.tree.superconducting_cable": "超导电缆",
+  "mi.lab.tree.galvanized_steel_plate.tip": "反应釜装加热套，放薄壳共模精铸、快速回收两份资料。8 块钢板加 1 份锌粉得到 8 块镀锌钢板。资料保留。",
+  "mi.lab.tree.superconducting_cable.tip": "首台装配机器人放低耗聚合、快速稳线两份资料，另加 5 根超导线和 8 份保温层。第二台加 2 份合成橡胶，检测台出 8 根电缆。资料保留。"
 }

@@ -32,7 +32,7 @@ public final class ResearchScreen extends Screen {
     private int event, clock, quoted, sent = -100;
     private String message = "";
     private int messageEnd;
-    private boolean dragging, pending, moved;
+    private boolean dragging, pending, moved, routes, industrialPage;
     private int entryX = -1, entryY;
     private CompoundTag bill;
 
@@ -112,7 +112,9 @@ public final class ResearchScreen extends Screen {
 
     @Override
     public void onClose() {
-        if (bill != null) {
+        if (routes) {
+            routes = false;
+        } else if (bill != null) {
             bill = null;
             send(CANCEL, 0);
         } else goBack();
@@ -151,6 +153,11 @@ public final class ResearchScreen extends Screen {
         if (entryX != mx || entryY != my) moved = true;
         c = new LabCanvas(g, font, moved ? mx : -1, moved ? my : -1);
         GuiDraw.panel(g, x, y, w, h);
+        if (routes) {
+            routeMap();
+            c.finish();
+            return;
+        }
         header();
         int left = x + 7, lw = right - left - 6;
         int diagram = Math.clamp(bodyH * 54 / 100, 70, bodyH - 65);
@@ -168,20 +175,47 @@ public final class ResearchScreen extends Screen {
         c.finish();
     }
 
+    private void toggleRoutes() {
+        routes = !routes;
+        industrialPage = d.subject.industrial();
+        dragging = false;
+        d.playing = false;
+        scope = null;
+    }
+
+    private void routeMap() {
+        int tab = Math.min(85, (w - 82) / 3);
+        c.button(x + 6, y + 5, tab, 16, tr("tree.core"), tr("page.core.tip"),
+                industrialPage ? BUTTON : ACTIVE, () -> industrialPage = false);
+        c.button(x + 8 + tab, y + 5, tab, 16, tr("tree.plant"), tr("page.industry.tip"),
+                industrialPage ? ACTIVE : BUTTON, () -> industrialPage = true);
+        c.button(x + w - 64, y + 5, 58, 16, tr("tree.back"), "T / Esc", BUTTON, this::toggleRoutes);
+        new LabRoutes(c, data(), x + 6, y + 25, w - 12, h - 46, industrialPage, (s, m) -> {
+            select(s);
+            d.select(m);
+            messageEnd = 0;
+            routes = false;
+        }).draw();
+        c.label(tr("tree.legend"), x + 8, y + h - 15, w - 16, MUTED);
+    }
+
     private void header() {
         int top = y + 5;
-        c.text(tr("title"), x + 8, top + 4, INK);
-        int slot = Math.clamp((w - 83) / 7, 30, 44);
+        c.text(tr("title"), x + 6, top + 4, INK);
+        int slot = Math.clamp((w - 90) / 7, 32, 44);
         int left = x + w - 6 - slot * 7;
-        if (left - x > 140) c.label(tr("clean", data().getInt("clean")), x + 95, top + 4, left - x - 98, MUTED);
+        int treeWidth = Math.clamp(left - x - 58, 26, 54);
+        c.button(left - treeWidth - 2, top, treeWidth, 15, tr("tree"), tr("tree.tip"), 0xFF365569, this::toggleRoutes);
+        if (left - treeWidth - x >= 132)
+            c.label(tr("clean", data().getInt("clean")), x + 74, top + 4, left - treeWidth - x - 80, MUTED);
         boolean ready = started() && !pending;
         c.button(left, top, slot - 1, 15, tr("undo"), "Ctrl+Z", BUTTON, ready && d.canUndo() ? () -> d.history(false) : null);
         c.button(left + slot, top, slot - 1, 15, tr("redo"), "Ctrl+Y", BUTTON, ready && d.canRedo() ? () -> d.history(true) : null);
-        c.button(left + slot * 2, top, slot - 1, 15, tr("clone"), tr("clone.tip"), BUTTON, ready ? d::cloneWork : null);
-        c.button(left + slot * 3, top, slot - 1, 15, tr("original"), tr("original.tip"), BUTTON, ready ? () -> d.edit(d.subject.original()) : null);
+        c.button(left + slot * 2, top, slot, 15, tr("clone"), tr("clone.tip"), BUTTON, ready ? d::cloneWork : null);
+        c.button(left + slot * 3 + 1, top, slot - 2, 15, tr("original"), tr("original.tip"), BUTTON, ready ? () -> d.edit(d.subject.original()) : null);
         c.button(left + slot * 4, top, slot - 1, 15, tr("copy"), tr("copy.tip"), BUTTON, ready ? this::copy : null);
-        c.button(left + slot * 5, top, slot - 1, 15, tr("paste"), tr("paste.tip"), BUTTON, ready ? this::paste : null);
-        c.button(left + slot * 6, top, slot, 15, tr("back"), tr("back.tip"), BUTTON, this::goBack);
+        c.button(left + slot * 5, top, slot, 15, tr("paste"), tr("paste.tip"), BUTTON, ready ? this::paste : null);
+        c.button(left + slot * 6 + 1, top, slot - 1, 15, tr("back"), tr("back.tip"), BUTTON, this::goBack);
 
         // Keep room for the item, the caption and the progress lamp at minimum GUI size.
         boolean industry = d.subject.industrial();
@@ -200,18 +234,15 @@ public final class ResearchScreen extends Screen {
             boolean selected = s == d.subject;
             int color = c.over(at, ty, step - 1, 21) ? 0xFF616E96 : selected ? ACTIVE : BUTTON;
             c.bevel(at, ty, step - 1, 21, color, !selected);
-            c.g.renderItem(item(s.sample), at + 3, ty + 2);
             String caption = font.width(label) > step - 32 ? tr("tab." + id(s)) : label;
-            c.g.drawString(font, c.fit(caption, step - 32), at + 22, ty + 7, WHITE, true);
+            boolean icon = step >= 57;
+            if (icon) c.g.renderItem(item(s.sample), at + 3, ty + 2);
+            int offset = icon ? 22 : 6;
+            c.g.drawString(font, c.fit(caption, step - offset - 10), at + offset, ty + 7, WHITE, true);
             var state = data().getCompound(s.id);
             GuiDraw.lamp(c.g, at + step - 10, ty + 7, state.getInt("passed") != 0 ? GREEN : state.getBoolean("started") ? YELLOW : GRID);
             c.zone(at, ty, step - 1, 21, label + " " + Integer.bitCount(state.getInt("passed")) + "/" + s.modes().size(), b -> select(s));
         }
-    }
-
-    private String mode(Mode m) {
-        if (d.subject == Subject.NETWORK) return tr(m == Mode.STANDARD ? "network.wired" : "network.radio");
-        return tr("mode." + (d.subject == Subject.CPU && !m.pressure() ? "ii_" : "") + id(m));
     }
 
     private void modes() {
@@ -220,11 +251,11 @@ public final class ResearchScreen extends Screen {
         int size = (right - left - 4) / modes.size();
         for (int i = 0; i < modes.size(); i++) {
             Mode m = modes.get(i);
-            var name = Component.translatable("research.mi." + d.subject.id + m.suffix).getString();
             int tx = left + size * i;
-            String note = name + "\n" + Component.translatable("research.mi." + d.subject.id + m.suffix + ".desc").getString();
+            String note = LabRoutes.dossier(d.subject, m);
             if (d.subject.industrial() && m != Mode.STANDARD) note += "\n" + tr("industrial.branch", m.sets);
-            c.button(tx, top, size - 1, 15, mode(m), note, d.mode == m ? ACTIVE : BUTTON, () -> d.select(m));
+            c.button(tx, top, size - 1, 15, LabRoutes.label(d.subject, m), note,
+                    d.mode == m ? ACTIVE : BUTTON, () -> d.select(m));
             if (cleared(m)) c.box(tx + 2, top + 2, 3, 3, GREEN);
         }
         c.button(right - 1, top, sidebar + 2, 15, started() ? tr("probe", scope.probeName()) : tr("clean", data().getInt("clean")),
@@ -239,7 +270,12 @@ public final class ResearchScreen extends Screen {
         c.socket(mid - 30, top + 25, "minecraft:nether_star");
         c.center("+", mid, top + 29, MUTED);
         c.socket(mid + 14, top + 25, d.subject.sample);
-        c.center(c.fit(tr("inputs", sample.getHoverName().getString()), width - 10), mid, top + 48, INK);
+        String inputs = tr("inputs", sample.getHoverName().getString());
+        if (font.width(inputs) <= width - 10) {
+            c.center(inputs, mid, top + 48, INK);
+        } else {
+            c.wrap(inputs, left + 6, top + 42, width - 12, 20, INK);
+        }
         c.box(left + 8, top + 62, width - 16, 1, 0xFFAAA28D);
         c.wrap(tr("intro." + id(d.subject)), left + 9, top + 69, width - 18, height - 104, MUTED);
         c.wrap(tr("stage.tip"), left + 9, top + height - 33, width - 18, 30, GOOD);
@@ -269,7 +305,7 @@ public final class ResearchScreen extends Screen {
             var p = project();
             if (p.getInt("serial") > 0) {
                 at -= 38;
-                String detail = mode(Mode.values()[p.getInt("mode")]) + " " + tr(p.getBoolean("pass") ? "msg.passed" : "msg.failed");
+                String detail = LabRoutes.label(d.subject, Mode.values()[p.getInt("mode")]) + " " + tr(p.getBoolean("pass") ? "msg.passed" : "msg.failed");
                 c.button(at, top, 36, 16, "#" + p.getInt("serial"), detail + "\n" + tr("replay"), BUTTON, () -> {
                     d.select(Mode.values()[p.getInt("mode")]);
                     d.edit(new Prototype(d.subject, p.getInt("last")));
@@ -377,7 +413,7 @@ public final class ResearchScreen extends Screen {
     }
 
     @Override public boolean mouseScrolled(double a, double b, double dx, double dy) {
-        if (!started() || bill != null || pending) return false;
+        if (routes || !started() || bill != null || pending) return false;
         if (hasShiftDown()) d.probe = Math.floorMod(d.probe + (dy < 0 ? 1 : -1), d.subject.probes);
         else d.seek(d.step + (dy < 0 ? 1 : -1));
         return true;
@@ -386,11 +422,16 @@ public final class ResearchScreen extends Screen {
     @Override public boolean keyPressed(int key, int scan, int modifiers) {
         if (key == GLFW.GLFW_KEY_ESCAPE) { onClose(); return true; }
         if (pending || bill != null) return false;
+        if (key == GLFW.GLFW_KEY_T && !hasControlDown()) {
+            toggleRoutes();
+            return true;
+        }
         if (key >= GLFW.GLFW_KEY_1 && key < GLFW.GLFW_KEY_1 + Subject.values().length) {
+            routes = false;
             select(Subject.values()[key - GLFW.GLFW_KEY_1]);
             return true;
         }
-        if (!started()) return false;
+        if (routes || !started()) return false;
         if (hasControlDown()) {
             switch (key) {
                 case GLFW.GLFW_KEY_Z -> d.history(hasShiftDown());

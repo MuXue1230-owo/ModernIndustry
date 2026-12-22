@@ -4,6 +4,7 @@ import io.github.muxue1230.mi.api.MiConstants;
 import io.github.muxue1230.mi.core.registry.MiDataComponents;
 import io.github.muxue1230.mi.machines.logic.FacilityStorage;
 import io.github.muxue1230.mi.machines.research.Prototype;
+import io.github.muxue1230.mi.machines.research.Prototype.Mode;
 import io.github.muxue1230.mi.machines.research.ResearchTopics;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
@@ -23,9 +24,19 @@ import static io.github.muxue1230.mi.neoforge.client.DevGuiCheck.shot;
 final class DevGuiCheckLab {
     private static final Prototype[] DESIGNS = {
             CASTING.dials(3, 3, 5, 10, 2, 1), POLYMER.dials(4, 6, 5, 3, 10, 0),
-            WIRE.dials(3, 3, 5, 2, 4, 2), RECOVERY.dials(7, 2, 5, 0, 1, 0)
+            WIRE.dials(3, 3, 5, 2, 4, 2), RECOVERY.dials(7, 2, 5, 0, 1, 0),
+            CASTING.dials(3, 3, 5, 10, 2, 1), POLYMER.dials(4, 6, 5, 2, 9, 1),
+            WIRE.dials(3, 3, 8, 4, 4, 2), RECOVERY.dials(8, 2, 3, 1, 1, 0),
+            CASTING.dials(3, 3, 5, 13, 1, 1), POLYMER.dials(5, 7, 4, 3, 9, 2),
+            WIRE.dials(2, 2, 8, 4, 4, 2), RECOVERY.dials(7, 2, 3, 1, 1, 1)
     };
     private static final int PERIOD = 126;
+    private static final Mode[] MODES = {
+            Mode.STANDARD, Mode.STANDARD, Mode.STANDARD, Mode.STANDARD,
+            Mode.ECO, Mode.ECO, Mode.FAST, Mode.FAST,
+            Mode.FAST, Mode.FAST, Mode.ECO, Mode.ECO
+    };
+    private static final int[] ROUTE_ROWS = {0, 2, 3, 1};
     private static volatile int checked;
     private static volatile String error;
 
@@ -35,22 +46,37 @@ final class DevGuiCheckLab {
         server((level, player) -> {
             var ports = FacilityStorage.of(level, base);
             var in = ports.itemIn();
-            String expected = index == 0 ? CELL.id : DESIGNS[index - 1].subject().id;
+            String expected = index == 0 ? CELL.id : DESIGNS[index - 1].subject().id + MODES[index - 1].suffix;
             var id = MiConstants.id(expected);
             int matches = ports.itemOut().count(s -> id.equals(s.get(MiDataComponents.RESEARCH_TOPIC.get())));
             System.out.println("[mi-guicheck] Lab spent=" + in.isEmpty() + " dossier=" + id + " count=" + matches);
-            if (!in.isEmpty() || matches != 1 || ports.itemOut().count(s -> !s.isEmpty()) != index + 1) {
+            int stored = index + 1 - (index > 8 ? 4 : 0);
+            if (!in.isEmpty() || matches != 1 || ports.itemOut().count(s -> !s.isEmpty()) != stored) {
                 error = "Unexpected trial stock or dossier for " + expected;
                 return;
             }
+            // The ninth dossier fills the last output slot. Pick up four originals
+            // before testing the remaining specializations on the same prototypes.
+            if (index == 8) {
+                for (int slot = 0; slot < 4; slot++) {
+                    var dossier = ports.itemOut().removeItem(slot, 1);
+                    if (dossier.isEmpty() || !player.getInventory().add(dossier)) {
+                        error = "Failed to collect completed dossiers";
+                        return;
+                    }
+                }
+            }
             if (index < DESIGNS.length) {
                 var subject = DESIGNS[index].subject();
-                var topic = ResearchTopics.INSTANCE.get(MiConstants.id(subject.id)).orElseThrow();
-                in.setItem(0, new ItemStack(Items.NETHER_STAR));
-                in.setItem(1, new ItemStack(BuiltInRegistries.ITEM.get(topic.sample().orElseThrow())));
-                int slot = 2;
+                var mode = MODES[index];
+                var topic = ResearchTopics.INSTANCE.get(MiConstants.id(subject.id + mode.suffix)).orElseThrow();
+                int slot = 0;
+                if (mode == Mode.STANDARD) {
+                    in.setItem(slot++, new ItemStack(Items.NETHER_STAR));
+                    in.setItem(slot++, new ItemStack(BuiltInRegistries.ITEM.get(topic.sample().orElseThrow())));
+                }
                 for (var part : topic.trial()) {
-                    in.setItem(slot++, new ItemStack(BuiltInRegistries.ITEM.get(part.item()), part.count()));
+                    in.setItem(slot++, new ItemStack(BuiltInRegistries.ITEM.get(part.item()), part.count() * mode.sets));
                 }
             }
             checked = index + 1;
@@ -64,26 +90,46 @@ final class DevGuiCheckLab {
         if (step == 9 && checked != index + 1) throw new IllegalStateException("Lab verification timed out");
         var screen = mc.screen;
         if (index == DESIGNS.length) {
-            if (step == 10) screen.onClose();
-            if (step == 28) shot("lab_output");
-            if (step == 36) mc.stop();
+            if (step == 10) screen.keyPressed(84, 0, 0);
+            if (step == 17) shot("lab_tree_completed");
+            if (step == 20) screen.mouseClicked(x + 24, y + 12, 0);
+            if (step == 26) shot("lab_tree_parts");
+            if (step == 29) screen.onClose();
+            if (step == 34) screen.onClose();
+            if (step == 52) shot("lab_output");
+            if (step == 60) mc.stop();
             return;
         }
         var target = DESIGNS[index];
-        String name = "lab_" + target.subject().name().toLowerCase(Locale.ROOT);
+        boolean branch = MODES[index] != Mode.STANDARD;
+        String name = "lab_" + target.subject().name().toLowerCase(Locale.ROOT) + MODES[index].suffix;
         int page = Math.clamp(w / 7, 44, 70);
-        int tab = (w - 12 - page) / DESIGNS.length;
+        int tab = (w - 12 - page) / ROUTE_ROWS.length;
         switch (step) {
-            case 4 -> screen.mouseClicked(index == 0 ? x + w - 20 : x + 6 + tab * index + tab / 2, y + 33, 0);
-            case 14 -> shot(name + "_sample");
-            case 16, 83 -> screen.mouseClicked(x + w - 28, y + h - 14, 0);
+            case 4 -> {
+                if (branch) screen.keyPressed(84, 0, 0);
+                else screen.mouseClicked(index == 0 ? x + w - 20 : x + 6 + tab * index + tab / 2, y + 33, 0);
+            }
+            case 14 -> shot(branch ? name + "_tree" : name + "_sample");
+            case 16 -> {
+                if (branch) {
+                    int row = (h - 50) / 4;
+                    int dy = Math.min(18, row / 2 - 3) / 2 + 1;
+                    int mid = y + 27 + row * ROUTE_ROWS[index % 4] + row / 2;
+                    screen.mouseClicked(x + 6 + (w - 12) * 55 / 100, mid + (MODES[index] == Mode.ECO ? -dy : dy), 0);
+                } else screen.mouseClicked(x + w - 28, y + h - 14, 0);
+            }
+            case 83 -> screen.mouseClicked(x + w - 28, y + h - 14, 0);
             case 34, 101 -> {
+                if (branch && step == 34) return;
                 int ph = Math.min(h - 7, step == 34 ? 163 : 183);
                 screen.mouseClicked(x + w / 2 + 70, y + (h - ph) / 2 + ph - 15, 0);
             }
-            case 49 -> shot(name + "_fault");
+            case 49 -> shot(name + (branch ? "_baseline" : "_fault"));
             case 52 -> screen.keyPressed(66, 0, 0);
-            case 55, 58, 61, 64, 67, 70 -> adjust(screen, target, (step - 55) / 3, x, y, w, h);
+            case 55, 58, 61, 64, 67, 70 ->
+                    adjust(screen, target, branch ? DESIGNS[index - 4] : target.subject().original(),
+                            (step - 55) / 3, x, y, w, h);
             case 74 -> screen.mouseClicked(x + w - 42, y + 52, 0);
             case 80 -> shot(name);
             case 97 -> shot(name + "_confirm");
@@ -92,10 +138,10 @@ final class DevGuiCheckLab {
         }
     }
 
-    private static void adjust(Screen screen, Prototype target, int i, int x, int y, int w, int h) {
+    private static void adjust(Screen screen, Prototype target, Prototype initial, int i, int x, int y, int w, int h) {
         int slot = (w - Math.clamp(w / 3, 98, 153) - 28) / 3;
         int height = Math.clamp((h - 91) * 54 / 100, 70, h - 156);
-        int diff = target.dial(i) - target.subject().original().dial(i);
+        int diff = target.dial(i) - initial.dial(i);
         for (int j = 0; j < Math.abs(diff); j++) {
             screen.mouseClicked(x + 10 + i % 3 * (slot + 1) + slot / 2, y + 65 + (i < 3 ? 9 : height - 9),
                     diff < 0 ? 1 : 0);

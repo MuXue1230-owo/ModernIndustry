@@ -362,7 +362,7 @@ public final class DevGuiCheck {
                 level.setBlock(at, MiPower.HV_ENERGY_PORT.get().defaultBlockState(), 3);
                 var be = (ControllerBlockEntity) level.getBlockEntity(base);
                 if (!be.tryForm(null, true)) throw new IllegalStateException(be.lastErrors().toString());
-                ((io.github.muxue1230.mi.machines.power.EnergyPortBlockEntity) level.getBlockEntity(at)).buffer().insert(1_000_000, false);
+                ((io.github.muxue1230.mi.machines.power.EnergyPortBlockEntity) level.getBlockEntity(at)).buffer().insert(3_400_000, false);
                 var lab = (io.github.muxue1230.mi.machines.logic.ResearchLabLogic) be.logic();
                 for (var s : io.github.muxue1230.mi.machines.research.Prototype.Subject.values()) {
                     if (s.ordinal() != 0 && !s.industrial()) lab.project(s).start();
