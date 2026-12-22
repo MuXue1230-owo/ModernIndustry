@@ -24,6 +24,23 @@ java -jar build/libs/mi-plc-cli.jar build examples/drain.c --cpu cisc_2 -o pump-
 
 把单架构镜像插到另一架构的控制器，开机自检会报 `POST_04_ARCH_MISMATCH`。要比较两套程序的周期和功率，运行 `simulate examples/drain.c --cpu risc_2,cisc_2 --input rig.FLOODED=1`。
 
+## 编译一份中文站名，在两种 CPU 上单步核对
+
+从 [station.st](examples/station.st) 复制一份到当前目录。给它加上一个来自共享库的液位百分比。
+
+1. 在 `FUNCTION Tag` 前一行写 `#@use mi:st/percent`。
+2. 把 `n, pos : INT;` 改为 `n, pos, fill : INT;`。在程序末尾加一行 `fill := PercentOf(3, 4);`。
+3. 把 `A-水泵` 保存为 UTF-8 文本 `expected.txt`，不要加字节序标记、引号或换行。从下面的命令构建镜像，再直接测试这个文件。
+
+```sh
+java -jar build/libs/mi-plc-cli.jar build station.st --cpu "risc_3,cisc_3" --pack ../mi-machines/src/main/resources -o station.mirm
+java -jar build/libs/mi-plc-cli.jar test station.mirm --expect-text-file name=expected.txt --expect n=4 --expect pos=4 --expect fill=75
+```
+
+这里的 `--pack` 读取本体附带的两层 ST 库。只下载离线工具时，可以把 [percent.mipl](../mi-machines/src/main/resources/data/mi/mi/plc_library/st/percent.mipl) 和 [interval.mipl](../mi-machines/src/main/resources/data/mi/mi/plc_library/st/interval.mipl) 存到 `pack/data/mi/mi/plc_library/st/`，然后改用 `--pack pack`。也可以在项目目录用 `--expect-text name=A-01` 核对纯 ASCII 站名。某些 Windows 终端会在 Java 收到参数前替换中文字符，用文件可避免这个问题。
+
+在装有 RISC III 或 CISC III、64 KiB ROM 和 64 KiB RAM 的 PLC 上停机。打开编辑器，拖入同一个 `station.mirm` 并确认写入。退出编辑器，点一次「单步」，翻到变量页。两个架构的 `name` 都应为 `A-水泵`，共 4 个字符，「泵」在第 4 位，`fill` 为 75。运行结果一致，两段机器码和周期数分别计算。保留源码以便以后修改。
+
 ## 一次联调 64 台 PLC
 
 先在 `mi-plc` 目录运行下面的命令。示例 [rack.micluster](examples/rack.micluster) 会在本地启动 64 份独立的 CPU、RAM 和端口。它复用同目录的 [ST](examples/drain.st)、[C](examples/drain.c)、[CISC ASM](examples/drain.mcasm) 和 [RISC ASM](examples/drain.mrasm) 排水联锁。

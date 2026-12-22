@@ -120,7 +120,9 @@ public final class DevGuiCheck {
             return;
         }
         if ("plc_editor".equals(System.getenv("MI_GUICHECK_SCENE"))) {
-            editorScene(mc);
+            String station = System.getenv("MI_GUICHECK_STATION_ROM");
+            if (station != null) DevGuiCheckStation.run(mc, tick, java.nio.file.Path.of(station));
+            else editorScene(mc);
             return;
         }
         if ("matrix_input".equals(System.getenv("MI_GUICHECK_SCENE"))) {
@@ -807,7 +809,7 @@ public final class DevGuiCheck {
         }
     }
 
-    private static void press(Minecraft mc, String label) { press(mc, label, 0); }
+    static void press(Minecraft mc, String label) { press(mc, label, 0); }
 
     private static void press(Minecraft mc, String label, int skip) {
         if (mc.screen != null) {

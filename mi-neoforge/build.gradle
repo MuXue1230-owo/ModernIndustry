@@ -469,16 +469,18 @@ neoForge.ideSyncTask generateModMetadata
 // An early client exit is not a completed GUI test. Only the dedicated test
 // worlds opt in so these checks cannot touch a player's game directory.
 def guiScene = System.getenv('MI_GUICHECK_SCENE')
-if (guiScene == 'matrix_input') {
-    def log = layout.buildDirectory.file('matrix-input-client/logs/latest.log')
+if (guiScene == 'matrix_input' || (guiScene == 'plc_editor' && System.getenv('MI_GUICHECK_STATION_ROM') != null)) {
+    def station = guiScene == 'plc_editor'
+    def log = layout.buildDirectory.file((station ? 'editor' : 'matrix-input') + '-client/logs/latest.log')
+    def marker = station ? '[mi-station] PASS' : '[mi-matrix-input] PASS'
     tasks.named('runGuiCheck') {
         timeout = java.time.Duration.ofMinutes(5)
         long started = 0
         doFirst { started = System.currentTimeMillis() }
         doLast {
             def result = log.get().asFile
-            if (result.lastModified() < started || !result.getText('UTF-8').contains('[mi-matrix-input] PASS'))
-                throw new GradleException('Missing input round-trip acknowledgement')
+            if (result.lastModified() < started || !result.getText('UTF-8').contains(marker))
+                throw new GradleException("Missing GUI round-trip acknowledgement ${marker}")
         }
     }
 }
