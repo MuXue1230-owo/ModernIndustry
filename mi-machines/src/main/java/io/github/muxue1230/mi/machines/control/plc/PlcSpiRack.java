@@ -8,6 +8,7 @@ import io.github.muxue1230.mi.plc.peripheral.SpiNic;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
+import org.jetbrains.annotations.Nullable;
 
 /** Host-side pins. Pre samples redstone, Post latches a frame only after epoch/CPU validation. */
 final class PlcSpiRack {
@@ -16,6 +17,7 @@ final class PlcSpiRack {
     private final Spi.Pins[] pins = new Spi.Pins[2];
     private final boolean[] sent = new boolean[2], high = new boolean[2];
     private final int[] type = new int[2];
+    private final MatrixInput.Port keyboard;
 
     PlcSpiRack(PlcBlockEntity host) {
         this.host = host;
@@ -23,7 +25,11 @@ final class PlcSpiRack {
             if (host.getItem((slot == 0 ? PlcSocket.X0 : PlcSocket.X1).ordinal()).getItem() instanceof PlcSpiItem item)
                 type[slot] = item.type();
         }
+        int socket = type[0] == Spi.HID ? 0 : type[1] == Spi.HID ? 1 : -1;
+        keyboard = socket < 0 ? null : new MatrixInput.Port(cards[socket].hid());
     }
+
+    @Nullable MatrixInput.Port keyboard() { return keyboard; }
 
     boolean populated() { return type[0] != 0 || type[1] != 0; }
 
@@ -100,11 +106,13 @@ final class PlcSpiRack {
     }
 
     void reset() {
+        if (keyboard != null) keyboard.release();
         for (var card : cards) card.reset();
         if (host.getLevel() instanceof ServerLevel level) tick(level, 0, false);
     }
 
     void tick(ServerLevel level, long now, boolean running) {
+        if (keyboard != null) keyboard.tick(level);
         boolean changed = false;
         for (int i = 0; i < high.length; i++) {
             boolean on = running && type[i] == Spi.ADC_PWM && cards[i].output(now);

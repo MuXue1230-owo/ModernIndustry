@@ -1,0 +1,30 @@
+{
+  "name": "按一次 A，点亮状态位",
+  "icon": "mi:spi_hid_card",
+  "category": "mi:io",
+  "sortnum": 12,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "停机，在工厂中控 X0 插入 SPI 键鼠卡。安装 RISC II、64 KiB SRAM 和 32 KiB 主 ROM。接好低压电，点阵屏背面紧贴中控。把下面的程序写入主 ROM，启动。"
+    },
+    {
+      "type": "mi:plc_code",
+      "language": "st",
+      "source": "SCAN 1\nv := CALL(\"mi:spi\", SLOT := 0, FRAME := 4096);\nIF v.RX = 4161 THEN\n    seen := 1;\nEND_IF;",
+      "trace": ""
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(l)亲手试一次$()$(br2)右击亮起的屏幕，点「接入键鼠」。按 A，再按 Ctrl+Alt+Z 释放。按 Esc 关屏，查看变量 seen，应为 1。按下 A 为 4161，松开为 8257。每次读一个事件，等 v.BUSY 清零再看 v.RX。X1 插卡时改用 SLOT 1。$(br2)输入会发给服务器和中控程序，不要输入真实密码。接入时 Esc 也属于客机。切出游戏会释放键鼠。其他玩家可以看屏幕，"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "同一台中控只允许一人操作。$(br2)$(l)试一试鼠标$()$(br2)FRAME 改成 20480 读横坐标，24576 读纵坐标，范围为 0 到 639 和 0 到 359。16384 读取按键掩码，左键为 1，右键为 2。要记录一次左键按下，把条件改为 v.RX = 1。"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "有些系统组合键会切出游戏。点屏幕下方的 Win 保持模拟按下，再点一次松开。Alt+Tab 和 Ctrl+Alt+Del 按钮只向模拟 CPU 发送组合键。"
+    }
+  ]
+}

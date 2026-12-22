@@ -8,7 +8,9 @@
     "StructureTemplateMixin"
   ],
   "client": [
-    "BiomeColorsMixin"
+    "BiomeColorsMixin",
+    "MatrixKeysMixin",
+    "MatrixFocusMixin"
   ],
   "injectors": {
     "defaultRequire": 1

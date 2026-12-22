@@ -1,6 +1,7 @@
 package io.github.muxue1230.mi.machines.gui;
 
 import io.github.muxue1230.mi.api.MiConstants;
+import io.github.muxue1230.mi.machines.control.plc.MatrixInput;
 import io.github.muxue1230.mi.multiblock.block.ControllerBlockEntity;
 import io.github.muxue1230.mi.platform.MiPlatform;
 import io.github.muxue1230.mi.platform.Registrar;
@@ -23,6 +24,7 @@ public final class MiMenus {
     private MiMenus() {}
 
     public static void init() {
+        MatrixInput.register();
         MiPlatform.get().registerClientbound(FacilitySyncPayload.TYPE, FacilitySyncPayload.CODEC);
         MiPlatform.get().registerClientbound(FirmwareTransfer.Download.TYPE, FirmwareTransfer.Download.CODEC);
         MiPlatform.get().registerServerbound(FirmwareTransfer.Upload.TYPE, FirmwareTransfer.Upload.CODEC, (p, player) -> {

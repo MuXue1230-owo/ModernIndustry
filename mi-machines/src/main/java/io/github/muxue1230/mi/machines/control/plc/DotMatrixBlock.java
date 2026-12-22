@@ -92,6 +92,9 @@ public final class DotMatrixBlock extends Block implements EntityBlock {
     public static final class Panel extends BlockEntity {
         private DisplayFrame frame = DisplayFrame.DARK, previous = DisplayFrame.DARK;
         private long next;
+        private boolean input;
+
+        public boolean hasInput() { return input; }
 
         public Panel(BlockPos pos, BlockState state) {
             super(MiControl.DOT_MATRIX_BLOCK_ENTITY.get(), pos, state);
@@ -124,21 +127,33 @@ public final class DotMatrixBlock extends Block implements EntityBlock {
             long now = level.getGameTime();
             next = now + PERIOD;
             var scan = host == null ? DisplayFrame.DARK : host.scanout(now);
-            if (frame.same(scan)) return;
+            var rack = scan.connected() && host != null ? host.onlineRack(level) : null;
+            boolean available = rack != null && rack.keyboard() != null;
+            if (frame.same(scan) && input == available) return;
+            input = available;
             previous = frame;
             frame = scan;
             var state = getBlockState();
             level.sendBlockUpdated(worldPosition, state, state, Block.UPDATE_CLIENTS);
         }
 
-        @Override public CompoundTag getUpdateTag(HolderLookup.Provider registries) { return frame.packet(null); }
+        private CompoundTag packet(@Nullable DisplayFrame previous) {
+            var data = frame.packet(previous);
+            if (input) data.putBoolean("hid", true);
+            return data;
+        }
+
+        @Override public CompoundTag getUpdateTag(HolderLookup.Provider registries) { return packet(null); }
         @Override public ClientboundBlockEntityDataPacket getUpdatePacket() {
-            return ClientboundBlockEntityDataPacket.create(this, (entity, registries) -> frame.packet(previous));
+            return ClientboundBlockEntityDataPacket.create(this, (entity, registries) -> packet(previous));
         }
 
         @Override protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
             super.loadAdditional(tag, registries);
-            if (level != null && level.isClientSide) frame = frame.receive(tag);
+            if (level != null && level.isClientSide) {
+                frame = frame.receive(tag);
+                input = tag.getBoolean("hid");
+            }
         }
     }
 }

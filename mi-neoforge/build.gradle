@@ -41,6 +41,9 @@ neoForge {
             if (System.getenv('MI_GUICHECK_SCENE') == 'lab') {
                 gameDirectory = layout.buildDirectory.dir('lab-client')
             }
+            if (System.getenv('MI_GUICHECK_SCENE') == 'matrix_input') {
+                gameDirectory = layout.buildDirectory.dir('matrix-input-client')
+            }
             if (System.getenv('MI_GUICHECK_SCENE') == 'matrix') {
                 gameDirectory = layout.buildDirectory.dir('matrix-client')
             }
@@ -433,6 +436,19 @@ neoForge.ideSyncTask generateModMetadata
 // An early client exit is not a completed GUI test. Only the dedicated test
 // worlds opt in so these checks cannot touch a player's game directory.
 def guiScene = System.getenv('MI_GUICHECK_SCENE')
+if (guiScene == 'matrix_input') {
+    def log = layout.buildDirectory.file('matrix-input-client/logs/latest.log')
+    tasks.named('runGuiCheck') {
+        timeout = java.time.Duration.ofMinutes(5)
+        long started = 0
+        doFirst { started = System.currentTimeMillis() }
+        doLast {
+            def result = log.get().asFile
+            if (result.lastModified() < started || !result.getText('UTF-8').contains('[mi-matrix-input] PASS'))
+                throw new GradleException('Missing input round-trip acknowledgement')
+        }
+    }
+}
 def biosCheck = guiScene == 'matrix' && System.getenv('MI_GUICHECK_BIOS') == '1'
 if (guiScene in ['lab', 'plc_room'] || biosCheck) {
     def directory = guiScene == 'plc_room' ? 'room' : guiScene

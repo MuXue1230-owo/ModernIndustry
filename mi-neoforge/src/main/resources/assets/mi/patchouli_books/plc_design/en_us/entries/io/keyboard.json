@@ -1,0 +1,30 @@
+{
+  "name": "Latch a key press",
+  "icon": "mi:spi_hid_card",
+  "category": "mi:io",
+  "sortnum": 12,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Stop a factory controller and fit an SPI keyboard and mouse card in X0. Use RISC II, 64 KiB SRAM and a 32 KiB main ROM. Connect LV power and put the back of a display against the controller. Flash this program to MAIN and start it."
+    },
+    {
+      "type": "mi:plc_code",
+      "language": "st",
+      "source": "SCAN 1\nv := CALL(\"mi:spi\", SLOT := 0, FRAME := 4096);\nIF v.RX = 4161 THEN\n    seen := 1;\nEND_IF;",
+      "trace": ""
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(l)Try it$()$(br2)Right-click the live display and click Connect. Tap A, then press Ctrl+Alt+Z to release. Close with Esc. Inspect seen. It should be 1. Pressing A sends 4161. Releasing it sends 8257. Wait for v.BUSY to clear before reading v.RX. If you fitted X1, change SLOT to 1.$(br2)The server and program receive your input. Never type real passwords. "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "While connected, Esc goes to the guest. Switching windows releases input. Other players can watch, but only one can operate the controller at a time.$(br2)$(l)Try the mouse$()$(br2)Set FRAME to 20480 for X or 24576 for Y. X runs from 0 to 639 and Y from 0 to 359. Frame 16384 reads buttons. Left alone gives 1 and right alone gives 2. "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Change the condition to v.RX = 1 to latch a left click.$(br2)Some shortcuts switch windows. Click Win to hold the guest key, then click it again to release. The Alt+Tab and Ctrl+Alt+Del buttons send the chord only to the guest."
+    }
+  ]
+}

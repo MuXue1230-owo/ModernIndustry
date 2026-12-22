@@ -61,7 +61,7 @@ public final class DevGuiCheck {
         NeoForge.EVENT_BUS.addListener(ClientTickEvent.Post.class, e -> tick());
     }
 
-    private static void server(java.util.function.BiConsumer<ServerLevel, ServerPlayer> task) {
+    static void server(java.util.function.BiConsumer<ServerLevel, ServerPlayer> task) {
         var mc = Minecraft.getInstance();
         var server = mc.getSingleplayerServer();
         if (server == null || mc.player == null) return;
@@ -91,6 +91,7 @@ public final class DevGuiCheck {
         if (mc.getOverlay() != null && ("plc_editor".equals(System.getenv("MI_GUICHECK_SCENE"))
                 || "plc_room".equals(System.getenv("MI_GUICHECK_SCENE"))
                 || "manual".equals(System.getenv("MI_GUICHECK_SCENE"))
+                || "matrix_input".equals(System.getenv("MI_GUICHECK_SCENE"))
                 || "matrix".equals(System.getenv("MI_GUICHECK_SCENE"))
                 || "builder".equals(System.getenv("MI_GUICHECK_SCENE"))
                 || "lab".equals(System.getenv("MI_GUICHECK_SCENE")))) return;
@@ -120,6 +121,10 @@ public final class DevGuiCheck {
         }
         if ("plc_editor".equals(System.getenv("MI_GUICHECK_SCENE"))) {
             editorScene(mc);
+            return;
+        }
+        if ("matrix_input".equals(System.getenv("MI_GUICHECK_SCENE"))) {
+            DevGuiCheckInput.tick(mc, tick);
             return;
         }
         if ("matrix".equals(System.getenv("MI_GUICHECK_SCENE"))) {
@@ -1549,6 +1554,7 @@ public final class DevGuiCheck {
         // In a fresh test directory this screen precedes Quick Play. Use its normal Continue action
         // so the next launch can reopen the same test world without waiting for a click.
         if (("plc_editor".equals(System.getenv("MI_GUICHECK_SCENE")) || "plc_room".equals(System.getenv("MI_GUICHECK_SCENE"))
+                || "matrix_input".equals(System.getenv("MI_GUICHECK_SCENE"))
                 || "matrix".equals(System.getenv("MI_GUICHECK_SCENE")) || "lab".equals(System.getenv("MI_GUICHECK_SCENE")))
                 && mc.screen instanceof net.minecraft.client.gui.screens.AccessibilityOnboardingScreen welcome) {
             welcome.onClose();

@@ -1,0 +1,27 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    " R ",
+    "IBI",
+    " C "
+  ],
+  "key": {
+    "R": {
+      "item": "minecraft:stone_button"
+    },
+    "I": {
+      "item": "mi:integrated_circuit"
+    },
+    "B": {
+      "item": "mi:circuit_board"
+    },
+    "C": {
+      "item": "mi:data_cable"
+    }
+  },
+  "result": {
+    "id": "mi:spi_hid_card",
+    "count": 1
+  }
+}

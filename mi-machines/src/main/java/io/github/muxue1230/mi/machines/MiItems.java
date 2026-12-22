@@ -256,6 +256,7 @@ public final class MiItems {
     public static final RegistryRef<Item> RAM_32 = ram("ram_32", PlcHardware.RAM_32);
     public static final RegistryRef<Item> RAM_128 = ram("ram_128", PlcHardware.RAM_128);
     public static final RegistryRef<Item> SPI_ANALOG_CARD = register("spi_analog_card", () -> new PlcSpiItem("spi_analog_card", Spi.ADC_PWM));
+    public static final RegistryRef<Item> SPI_HID_CARD = register("spi_hid_card", () -> new PlcSpiItem("spi_hid_card", Spi.HID));
     public static final RegistryRef<Item> NETWORK_CARD = register("network_card", () -> new PlcSpiItem("network_card", Spi.NETWORK));
     public static final RegistryRef<Item> FAST_NETWORK_CARD = register("fast_network_card", () -> new PlcSpiItem("fast_network_card", Spi.FAST_NETWORK));
     public static final RegistryRef<Item> PLC_BACKPLANE = simple("plc_backplane");

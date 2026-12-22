@@ -757,3 +757,27 @@ END_IF;
 ```
 
 At stage 3, the station should be stopped. w.ACCEPTED confirms queue entry. s.CURRENT confirms the match. s.CONTROL permits start and stop. With a write-only grant the example stays at 0.
+
+### keyboard mi:spi_hid_card Latch a key press
+
+Stop a factory controller and fit an SPI keyboard and mouse card in X0. Use RISC II, 64 KiB SRAM and a 32 KiB main ROM. Connect LV power and put the back of a display against the controller. Flash this program to MAIN and start it.
+
+```st
+SCAN 1
+v := CALL("mi:spi", SLOT := 0, FRAME := 4096);
+IF v.RX = 4161 THEN
+    seen := 1;
+END_IF;
+```
+
+**Try it**
+
+Right-click the live display and click Connect. Tap A, then press Ctrl+Alt+Z to release. Close with Esc. Inspect seen. It should be 1. Pressing A sends 4161. Releasing it sends 8257. Wait for v.BUSY to clear before reading v.RX. If you fitted X1, change SLOT to 1.
+
+The server and program receive your input. Never type real passwords. While connected, Esc goes to the guest. Switching windows releases input. Other players can watch, but only one can operate the controller at a time.
+
+**Try the mouse**
+
+Set FRAME to 20480 for X or 24576 for Y. X runs from 0 to 639 and Y from 0 to 359. Frame 16384 reads buttons. Left alone gives 1 and right alone gives 2. Change the condition to v.RX = 1 to latch a left click.
+
+Some shortcuts switch windows. Click Win to hold the guest key, then click it again to release. The Alt+Tab and Ctrl+Alt+Del buttons send the chord only to the guest.

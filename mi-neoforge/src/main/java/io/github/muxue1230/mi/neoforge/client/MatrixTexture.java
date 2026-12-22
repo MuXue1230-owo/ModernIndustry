@@ -3,6 +3,8 @@ package io.github.muxue1230.mi.neoforge.client;
 import com.mojang.blaze3d.platform.GlStateManager;
 import com.mojang.blaze3d.platform.TextureUtil;
 import io.github.muxue1230.mi.machines.control.plc.DisplayFrame;
+import io.github.muxue1230.mi.machines.control.plc.MatrixInput;
+import io.github.muxue1230.mi.platform.MiPlatform;
 import io.github.muxue1230.mi.machines.control.plc.DotMatrixBlock;
 import io.github.muxue1230.mi.machines.control.plc.DotMatrixBlock.Panel;
 import net.minecraft.client.Minecraft;
@@ -52,6 +54,9 @@ final class MatrixTexture {
 
     static void init() {
         DotMatrixBlock.open = panel -> Minecraft.getInstance().setScreen(new MatrixScreen(panel));
+        MiPlatform.get().setClientHandler(MatrixInput.Reply.TYPE, reply -> {
+            if (Minecraft.getInstance().screen instanceof MatrixScreen screen) screen.reply(reply);
+        });
         NeoForge.EVENT_BUS.addListener(ClientTickEvent.Post.class, event -> clean());
     }
 
