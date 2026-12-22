@@ -23,10 +23,16 @@ public final class Binary {
 
     /** CRC covers the complete versioned payload, excluding the checksum itself. */
     public static byte[] checked(byte[] body) {
+        return finishChecked(ByteBuffer.allocate(body.length + 4).put(body));
+    }
+
+    /** Finish a privately owned, exactly sized record with space for its checksum. */
+    static byte[] finishChecked(ByteBuffer record) {
+        if (record.remaining() != 4 || record.arrayOffset() != 0 || record.limit() != record.array().length)
+            throw new IllegalArgumentException("Invalid checksum position");
         var crc = new java.util.zip.CRC32C();
-        crc.update(body);
-        return ByteBuffer.allocate(body.length + 4).order(ByteOrder.LITTLE_ENDIAN)
-                .put(body).putInt((int) crc.getValue()).array();
+        crc.update(record.array(), 0, record.position());
+        return record.order(ByteOrder.LITTLE_ENDIAN).putInt((int) crc.getValue()).array();
     }
 
     public static Reader verify(byte[] bytes, int max) {

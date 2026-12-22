@@ -3,6 +3,7 @@ package io.github.muxue1230.mi.plc.bus;
 import io.github.muxue1230.mi.plc.Target;
 import org.junit.jupiter.api.Test;
 
+import java.nio.ByteBuffer;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static io.github.muxue1230.mi.plc.Target.Isa.*;
@@ -224,6 +225,34 @@ class MemoryBusTest {
         assertThrows(MemoryBus.Fault.class, () -> window.write(0x4000, 4, 3));
         assertThrows(MemoryBus.Fault.class, () -> window.estimate(0x4000, 4, WRITE));
         assertThrows(MemoryBus.Fault.class, () -> window.fetchWord(0x4008));
+    }
+
+    @Test
+    void savedBankCopiesMatchIsolatedSnapshotsEvenOutsideTheActiveAddressLimit() {
+        var main = bus(CISC, 32);
+        var banks = new Region[]{IVT, LOW_RAM, EXT_RAM, NVRAM, IO_IN, IO_OUT};
+        for (var bank : banks) main.initialize(bank.base, new byte[]{(byte) (bank.ordinal() + 1)});
+        main.setCiscBits(16);
+        var reference = main.save();
+        main.observe((pc, access, address, width, value) -> fail("Physical save charged a guest access"));
+        for (var bank : banks) {
+            byte[] expected = reference.bank(bank);
+            var record = ByteBuffer.allocate(expected.length + 4).putInt(expected.length);
+            main.copySavedBank(bank, record);
+            main.initialize(bank.base, new byte[]{99});
+            assertEquals(0, record.remaining());
+            record.flip();
+            assertEquals(expected.length, record.getInt());
+            assertEquals(ByteBuffer.wrap(expected), record);
+        }
+        var empty = new MemoryBus(main.configured(), new MemoryLayout(16384, 0));
+        var out = ByteBuffer.allocate(0);
+        empty.copySavedBank(EXT_RAM, out);
+        empty.copySavedBank(NVRAM, out);
+        assertThrows(IllegalArgumentException.class, () -> main.copySavedBank(MASK_ROM, out));
+        assertThrows(IllegalArgumentException.class, () -> main.copySavedBank(SYS, out));
+        var service = MemoryBus.service(main.configured(), main.layout());
+        assertThrows(IllegalStateException.class, () -> service.copySavedBank(LOW_RAM, out));
     }
 
     @Test

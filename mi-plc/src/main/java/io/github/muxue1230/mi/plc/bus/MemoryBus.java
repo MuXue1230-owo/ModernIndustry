@@ -2,6 +2,7 @@ package io.github.muxue1230.mi.plc.bus;
 
 import io.github.muxue1230.mi.plc.Target;
 
+import java.nio.ByteBuffer;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.NavigableMap;
@@ -94,6 +95,19 @@ public final class MemoryBus {
     }
 
     public State save() { return new State(this); }
+
+    /** Copy a physical bank from a committed boundary into an owned save buffer.
+     * No guest addressing, device reads or references to the live arrays escape. */
+    public void copySavedBank(Region region, ByteBuffer destination) {
+        if (workerBanks == null) throw new IllegalStateException("Service bus has no physical banks");
+        for (int i = 0; i < State.BANKS.length; i++) {
+            if (State.BANKS[i] == region) {
+                if (workerBanks[i] != null) destination.put(workerBanks[i]);
+                return;
+            }
+        }
+        throw new IllegalArgumentException("Not a saved bank " + region);
+    }
 
     public void restore(State state) {
         if (!configured.equals(state.configured) || !layout.equals(state.layout)) {

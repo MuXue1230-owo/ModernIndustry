@@ -1,6 +1,7 @@
 package io.github.muxue1230.mi.plc.runtime;
 
 import io.github.muxue1230.mi.plc.bios.Bios;
+import io.github.muxue1230.mi.plc.bus.MemoryLayout;
 import io.github.muxue1230.mi.plc.bus.Region;
 import io.github.muxue1230.mi.plc.cpu.Processor;
 import io.github.muxue1230.mi.plc.cpu.Processor.Continuation;
@@ -10,6 +11,8 @@ import io.github.muxue1230.mi.plc.peripheral.*;
 import io.github.muxue1230.mi.plc.runtime.Binary.Reader;
 import io.github.muxue1230.mi.plc.runtime.Binary.Writer;
 
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -22,6 +25,14 @@ final class MachineSnapshot {
     private static final int VERSION = 1;
     static final int LIMIT = 1 << 20;
     private static final Region[] BANKS = {IVT, LOW_RAM, EXT_RAM, NVRAM, IO_IN, IO_OUT};
+
+    private static int size(MemoryLayout layout, Region bank) {
+        return switch (bank) {
+            case EXT_RAM -> layout.extendedRam();
+            case NVRAM -> layout.nvramBytes();
+            default -> bank.size();
+        };
+    }
 
     static void continuation(Writer w, Continuation state) {
         w.i32(state.pc());
@@ -176,8 +187,15 @@ final class MachineSnapshot {
         w.u8(machine.bus.target().bits());
         w.i32(machine.bus.addressLimit());
         continuation(w, cpu.suspend());
-        var ram = machine.bus.save();
-        for (var bank : BANKS) w.blob(ram.bank(bank));
+
+        // The version-1 record puts RAM between two variable-length sections. Size
+        // those first, then copy each physical bank directly into its final place.
+        byte[] header = w.finish();
+        var layout = machine.bus.layout();
+        int fixed = header.length + 4;
+        for (var bank : BANKS) fixed += 4 + size(layout, bank);
+        if (fixed > LIMIT) throw new IllegalArgumentException("Binary record too large");
+        w = new Writer(LIMIT - fixed);
         devices(w, bios.devices().save());
         w.i32(bios.worldTick());
         var pending = bios.events();
@@ -187,7 +205,14 @@ final class MachineSnapshot {
             w.u8(event.value());
         }
         tasks.save(w);
-        return Binary.checked(w.finish());
+        byte[] tail = w.finish();
+        var record = ByteBuffer.allocate(fixed + tail.length).order(ByteOrder.LITTLE_ENDIAN);
+        record.put(header);
+        for (var bank : BANKS) {
+            record.putInt(size(layout, bank));
+            machine.bus.copySavedBank(bank, record);
+        }
+        return Binary.finishChecked(record.put(tail));
     }
 
     static int read(PlcMachine machine, TaskScheduler tasks, boolean central, byte[] bytes) {
@@ -222,11 +247,7 @@ final class MachineSnapshot {
         }
         var layout = bus.layout();
         for (var bank : BANKS) {
-            int count = switch (bank) {
-                case EXT_RAM -> layout.extendedRam();
-                case NVRAM -> layout.nvramBytes();
-                default -> bank.size();
-            };
+            int count = size(layout, bank);
             if (r.i32() != count) throw new IllegalArgumentException("Bank size mismatch");
             if (count > 0) bus.initialize(bank.base, r.raw(count));
         }
