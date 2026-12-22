@@ -1087,6 +1087,7 @@
       "industrial_led_lamp",
       "inverter_cabinet",
       "motor_assembly",
+      "power_coupler",
       "power_valve",
       "rectifier_cabinet",
       "thermoelectric_generator"
