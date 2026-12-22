@@ -94,13 +94,26 @@ public final class SpiHid {
     }
 
     int transfer(int frame) {
+        int value = sample(frame);
+        if (value >= 0) acknowledge(frame);
+        return value;
+    }
+
+    /** A B-bank service may fault after a read. Delay the destructive edge until it returns. */
+    public int sample(int frame) {
+        if (frame < 0 || frame > 0xffff) return -1;
         return switch (frame) {
-            case 0x1000 -> poll();
+            case 0 -> Spi.HID;
+            case 0x1000 -> count == 0 ? 0 : queue[head];
             case 0x2000 -> (connected ? ACTIVE : 0) | (overflow ? OVERFLOW : 0) | count;
             case 0x4000 -> buttons;
             case 0x5000 -> x;
             case 0x6000 -> y;
             default -> (frame & 0xf000) == 0x3000 && key(frame & 4095) ? (held.get(frame & 4095) ? 1 : 0) : -1;
         };
+    }
+
+    public void acknowledge(int frame) {
+        if (frame == 0x1000) poll();
     }
 }

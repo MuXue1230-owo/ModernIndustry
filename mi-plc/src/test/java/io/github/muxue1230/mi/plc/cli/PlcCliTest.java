@@ -272,6 +272,15 @@ class PlcCliTest {
     }
 
     @Test
+    void previewOnlyEnablesInstalledDriverSockets() throws IOException {
+        String input = Path.of("examples", "boot-input.c").toString();
+        run(0, "test", input, "--cpu", "risc_2,cisc_2", "--x0", "hid", "--expect", "@INPUT_MASK=1");
+        run(0, "test", input, "--cpu", "risc_1,cisc_3", "--x0", "nic", "--x1", "hid",
+                "--expect", "@INPUT_MASK=2");
+        run(0, "test", input, "--cpu", "risc_3", "--expect", "@INPUT_MASK=0");
+    }
+
+    @Test
     void previewHidHasNoHostKeyboardOrPointer() throws IOException {
         var source = dir.resolve("input.c");
         Files.writeString(source, """

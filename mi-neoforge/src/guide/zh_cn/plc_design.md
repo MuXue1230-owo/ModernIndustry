@@ -758,21 +758,33 @@ END_IF;
 
 stage 到 3 时，副机应已停机。w.ACCEPTED 只表示排队成功。s.CURRENT 表示程序一致。s.CONTROL 才表示主程序可以启停。只给刷写权限时，示例会停在 0。
 
-### keyboard mi:spi_hid_card 按一次 A，点亮状态位
+### keyboard mi:spi_hid_card 用 BIOS 把 A 改成 B
 
-停机，在工厂中控 X0 插入 SPI 键鼠卡。安装 RISC II、64 KiB SRAM 和 32 KiB 主 ROM。接好低压电，点阵屏背面紧贴中控。把下面的程序写入主 ROM，启动。
+停机，在工厂中控 X0 插入 SPI 键鼠卡。装 RISC II、64 KiB SRAM，主槽和 B 槽各装 32 KiB ROM。接好低压电，点阵屏背面紧贴中控。
+
+**先写主片**
+
+原厂 BIOS 只显示，不接键鼠。把下面的 ST 写入主 ROM，先不启动。它只认 B 键的按下事件。
 
 ```st
 SCAN 1
 v := CALL("mi:spi", SLOT := 0, FRAME := 4096);
-IF v.RX = 4161 THEN
+IF v.OK AND NOT v.BUSY AND v.RX = 4162 THEN
     seen := 1;
 END_IF;
 ```
 
+**再写 B 片**
+
+点 BIOS，选 C，复制下页完整代码并烧录 B 槽。开机时登记键鼠卡。主片请求一帧时，BIOS 再进同一个入口，读卡，把 A 的按下和松开改成 B，最后交回应答。
+
+@example boot-input.c
+
 **亲手试一次**
 
-右击亮起的屏幕，点「接入键鼠」。按 A，再按 Ctrl+Alt+Z 释放。按 Esc 关屏，查看变量 seen，应为 1。按下 A 为 4161，松开为 8257。每次读一个事件，等 v.BUSY 清零再看 v.RX。X1 插卡时改用 SLOT 1。
+启动，右击亮起的屏幕，点「接入键鼠」。按 A，再按 Ctrl+Alt+Z 释放。按 Esc 关屏。变量 seen 应为 1。B 片已把 4161 改成 4162。换 X1 时把 ST 的 SLOT 改为 1。
+
+删去 B 片两行改键语句，重烧，重启。按 A 时 seen 应为 0，按 B 才变成 1。取下 B 片会恢复原厂显示，接入按钮消失。
 
 输入会发给服务器和中控程序，不要输入真实密码。接入时 Esc 也属于客机。切出游戏会释放键鼠。其他玩家可以看屏幕，同一台中控只允许一人操作。
 

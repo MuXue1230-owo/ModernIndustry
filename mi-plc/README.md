@@ -80,7 +80,7 @@ java -jar build/libs/mi-plc-cli.jar test tank.mirm --input tank.LEVEL=22 --expec
 
 ## 试启动一片 BIOS
 
-工厂中控的 B 槽可装自制固件。源码头写 `#@target bios`，入口在一次开机自检中运行。下面用 [boot.c](examples/boot.c) 生成双架构镜像，分两次给它不同的 SRAM。
+工厂中控的 B 槽可装自制固件。源码头写 `#@target bios`，入口在开机自检时运行。自制固件还可登记键鼠服务，在主片发起输入请求时再次运行入口。下面用 [boot.c](examples/boot.c) 生成双架构镜像，分两次给它不同的 SRAM。
 
 ```sh
 java -jar build/libs/mi-plc-cli.jar build examples/boot.c --cpu "risc_2,cisc_2" --rom 16384 -o boot.mirm
@@ -89,6 +89,12 @@ java -jar build/libs/mi-plc-cli.jar test boot.mirm --ram 65536 --expect "@HOLD=0
 ```
 
 第一轮应看到 `POST=HOLD`，第二轮应看到 `POST=HANDOFF`。这里的 `--rom` 指 B 片容量。要测试读取主片、恢复片，可以加上 `--main-rom drain.mirm` 和 `--rescue-rom backup.mirm`。主片默认用装得下文件的最小规格，也可用 `--main-capacity 65536` 指定容量。只指定容量可模拟一片空白主 ROM。所有容量以字节为单位。
+
+原厂 BIOS 不提供键鼠驱动。试一下 [B 片改键例程](examples/boot-input.c)，看它能否在 X0 登记输入服务。`@INPUT_MASK` 为 1 表示 X0，2 表示 X1，3 表示两槽，0 表示未登记。离线 `hid` 只模拟未接入的卡，不接触电脑键鼠。进游戏后请按[接线和烧录步骤](../docs/plc.md#用键鼠控制中控)测试实际按键。
+
+```sh
+java -jar build/libs/mi-plc-cli.jar test examples/boot-input.c --cpu "risc_2,cisc_2" --x0 hid --expect "@INPUT_MASK=1"
+```
 
 用 `bios-example` 取得与游戏中「诊断示例」相同的源码。把型号换成实际装配的 CPU，RISC 使用 `.mrasm`，CISC 使用 `.mcasm`。用 UTF-8 保存输出。
 
@@ -114,7 +120,7 @@ java -jar build/libs/mi-plc-cli.jar test link.mirm --cpu "risc_2,cisc_3" --main-
 
 构建检查遇到第一条实际发送时显示 `POST=WAIT_HARDWARE`。执行 `test` 或 `simulate` 才会给模拟卡时钟。这里没有另一台中控，甲的第 8 帧发送未交付，程序选择停在 2。把源码中的 `LOCAL 1` 改成 `LOCAL 2`，重新构建，改查 `@FRAMES=35` 和 `@HOLD=3`，就能验证乙轮询 32 次后的处理。真实互发请在游戏内接线。
 
-- `--x0` 和 `--x1` 可填 `nic`、`fast-nic` 或 `adc=0` 至 `adc=15`。省略表示空槽。模拟量卡按每级 273 采样，15 对应 4095。
+- `--x0` 和 `--x1` 可填 `hid`、`nic`、`fast-nic` 或 `adc=0` 至 `adc=15`。省略表示空槽。模拟量卡按每级 273 采样，15 对应 4095。
 - `@X0_PERIOD`、`@X0_DUTY` 检查 X0 模拟量卡的周期和占空值。检查另一槽时将 X0 换成 X1。
 - `--lib-rom` 指定普通 LIB 镜像，`--rescue-rom` 指定恢复片。两者占同一个插槽，每次只能用其一。所有输入镜像都只读。
 

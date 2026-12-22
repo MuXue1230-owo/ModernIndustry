@@ -145,6 +145,15 @@ public final class MemoryBus {
         return new MemoryBus(target, layout, true);
     }
 
+    /** The removable firmware can call the same immutable instruction helpers as at reset. */
+    public static MemoryBus serviceWithMaskRom(MemoryBus reset) {
+        if (reset.service) throw new IllegalArgumentException("Expected a board");
+        var bus = service(reset.configured, reset.layout);
+        var mask = reset.memory.get(MASK_ROM.base);
+        bus.memory.put(MASK_ROM.base, new Segment(mask.data.clone(), false, true));
+        return bus;
+    }
+
     private MemoryBus(Target target, MemoryLayout layout, boolean service) {
         this.service = service;
         this.configured = this.target = Objects.requireNonNull(target);
@@ -216,6 +225,13 @@ public final class MemoryBus {
      * Host replacement of a mask window invalidates every old copy at the next boundary. */
     public long codeRevision() { return codeRevision; }
     public boolean serviceWindow() { return service; }
+
+    /** Reset private service latches and stack, never an aperture onto the board's SRAM. */
+    public void clearServiceScratch() {
+        if (!service) throw new IllegalStateException("Not a firmware service");
+        java.util.Arrays.fill(memory.get(LOW_RAM.end - 256).data, (byte) 0);
+        java.util.Arrays.fill(memory.get(IO_OUT.base).data, (byte) 0);
+    }
 
     public byte[] executableCopy(int base) {
         var bank = memory.get(base);

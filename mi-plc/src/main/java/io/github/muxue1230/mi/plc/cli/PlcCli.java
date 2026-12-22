@@ -54,7 +54,7 @@ public final class PlcCli {
             B chip  #@target bios runs one POST. --main-rom FILE  --main-capacity BYTES
                     --lib-rom FILE or --rescue-rom FILE
                     --x0 hid|nic|fast-nic|adc=0..15  --x1 hid|nic|fast-nic|adc=0..15
-                    --expect @HOLD=0 --expect @VIDEO=1 --expect @TTY_BYTES=0 --expect @FRAMES=3
+                    --expect @HOLD=0 --expect @VIDEO=1 --expect @TTY_BYTES=0 --expect @FRAMES=3 --expect @INPUT_MASK=0
             """;
     private final Options options = new Options();
     private final CpuProfiles profiles = CpuProfiles.defaults();

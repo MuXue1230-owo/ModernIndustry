@@ -3,6 +3,7 @@ package io.github.muxue1230.mi.machines.control.plc;
 import io.github.muxue1230.mi.machines.control.DataNetwork;
 import io.github.muxue1230.mi.machines.control.plc.PlcBlock.PlcBlockEntity;
 import io.github.muxue1230.mi.plc.bios.Bios;
+import io.github.muxue1230.mi.plc.bios.BoardBios;
 import io.github.muxue1230.mi.plc.peripheral.Spi;
 import io.github.muxue1230.mi.plc.peripheral.SpiNic;
 import net.minecraft.core.Direction;
@@ -17,19 +18,30 @@ final class PlcSpiRack {
     private final Spi.Pins[] pins = new Spi.Pins[2];
     private final boolean[] sent = new boolean[2], high = new boolean[2];
     private final int[] type = new int[2];
-    private final MatrixInput.Port keyboard;
+    private final MatrixInput.Port[] keyboards = new MatrixInput.Port[2];
+    private final Spi.Input[] drivers = new Spi.Input[2];
 
     PlcSpiRack(PlcBlockEntity host) {
         this.host = host;
         for (int slot = 0; slot < 2; slot++) {
             if (host.getItem((slot == 0 ? PlcSocket.X0 : PlcSocket.X1).ordinal()).getItem() instanceof PlcSpiItem item)
                 type[slot] = item.type();
+            if (type[slot] == Spi.HID) keyboards[slot] = new MatrixInput.Port(cards[slot].hid());
         }
-        int socket = type[0] == Spi.HID ? 0 : type[1] == Spi.HID ? 1 : -1;
-        keyboard = socket < 0 ? null : new MatrixInput.Port(cards[socket].hid());
     }
 
-    @Nullable MatrixInput.Port keyboard() { return keyboard; }
+    void handoff(@Nullable BoardBios.Result boot) {
+        for (int i = 0; i < drivers.length; i++) {
+            drivers[i] = boot == null ? null : boot.input(i);
+            if (keyboards[i] != null && drivers[i] == null) keyboards[i].release();
+        }
+    }
+
+    @Nullable MatrixInput.Port keyboard() {
+        for (int i = 0; i < keyboards.length; i++)
+            if (keyboards[i] != null && (host.booting() || drivers[i] != null)) return keyboards[i];
+        return null;
+    }
 
     boolean populated() { return type[0] != 0 || type[1] != 0; }
 
@@ -77,14 +89,20 @@ final class PlcSpiRack {
     }
 
     void commit(PlcRuntime active, long now) {
-        commit(active.machine().bios(), now);
+        commit(active.machine().bios(), now, false);
     }
 
-    void commit(Bios bios, long now) {
+    void commitReset(Bios bios, long now) {
+        commit(bios, now, true);
+    }
+
+    private void commit(Bios bios, long now, boolean reset) {
         for (int i = 0; i < cards.length; i++) {
             if (type[i] == 0 || pins[i] == null) continue;
             var window = bios.devices().slot(i);
-            if (window != null) sent[i] = cards[i].commit(window, type[i], pins[i], now) != null;
+            if (window == null) continue;
+            sent[i] = reset ? cards[i].commit(window, type[i], pins[i], now) != null
+                    : cards[i].commit(window, type[i], pins[i], now, drivers[i]) != null;
         }
     }
 
@@ -95,7 +113,7 @@ final class PlcSpiRack {
         var window = host.runtime().machine().bios().devices().slot(slot);
         if (window == null) throw new IllegalArgumentException("SPI_NO_CARD");
         sent[slot] = true;
-        int rx = cards[slot].transfer(type[slot], frame, pins[slot], now);
+        int rx = cards[slot].transfer(type[slot], frame, pins[slot], now, drivers[slot]);
         cards[slot].reply(window, rx);
         if (rx < 0) throw new IllegalArgumentException("SPI_FRAME");
         var reply = new CompoundTag();
@@ -106,13 +124,13 @@ final class PlcSpiRack {
     }
 
     void reset() {
-        if (keyboard != null) keyboard.release();
+        for (var keyboard : keyboards) if (keyboard != null) keyboard.release();
         for (var card : cards) card.reset();
         if (host.getLevel() instanceof ServerLevel level) tick(level, 0, false);
     }
 
     void tick(ServerLevel level, long now, boolean running) {
-        if (keyboard != null) keyboard.tick(level);
+        for (var keyboard : keyboards) if (keyboard != null) keyboard.tick(level);
         boolean changed = false;
         for (int i = 0; i < high.length; i++) {
             boolean on = running && type[i] == Spi.ADC_PWM && cards[i].output(now);

@@ -44,6 +44,12 @@ public final class Spi {
         }
     }
 
+    /** The reset CPU has a direct wire. After handoff only the installed B-bank service drives it. */
+    @FunctionalInterface
+    public interface Input {
+        int exchange(SpiHid device, int frame);
+    }
+
     /** A negative return is an invalid opcode. The wire carries 0xffff and sets STATUS.ERROR. */
     public static final class Slave {
         private int period = 20, duty;
@@ -77,6 +83,10 @@ public final class Spi {
         }
 
         public int transfer(int type, int frame, Pins pins, long now) {
+            return transfer(type, frame, pins, now, SpiHid::transfer);
+        }
+
+        public int transfer(int type, int frame, Pins pins, long now, Input input) {
             if (frame < 0 || frame > 0xffff) return -1;
             int op = frame >>> 12, data = frame & 4095;
             if (op == 0 && data == 0) return type;
@@ -92,7 +102,7 @@ public final class Spi {
                     default -> -1;
                 };
             }
-            if (type == HID) return hid().transfer(frame);
+            if (type == HID) return input == null ? -1 : input.exchange(hid(), frame);
             if (type != ADC_PWM) return -1;
             return switch (op) {
                 case 1 -> data == 0 ? pins.signal * 273 : -1;
@@ -109,11 +119,15 @@ public final class Spi {
         }
 
         public Integer commit(ExpansionWindow window, int type, Pins pins, long now) {
+            return commit(window, type, pins, now, SpiHid::transfer);
+        }
+
+        public Integer commit(ExpansionWindow window, int type, Pins pins, long now, Input input) {
             var writes = window.drainOutputs();
             if (writes.containsKey(IRQ_ENABLE)) interrupt = (writes.get(IRQ_ENABLE) & 1) != 0;
             var tx = writes.get(TX);
             if (tx == null) return null;
-            int result = transfer(type, tx, pins, now);
+            int result = transfer(type, tx, pins, now, input);
             reply(window, result);
             return result;
         }

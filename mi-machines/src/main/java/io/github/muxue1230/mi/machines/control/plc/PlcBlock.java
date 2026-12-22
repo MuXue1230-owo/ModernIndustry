@@ -330,6 +330,7 @@ public class PlcBlock extends Block implements EntityBlock {
         /** The B bank can wait on a hardware clock or hold POST without changing either application chip. */
         private boolean handoff(@Nullable BoardBios.Result boot) {
             startup = boot;
+            if (spi != null && !booting()) spi.handoff(boot);
             if (boot == null) return true;
             if (boot.waiting()) return false;
             if (!boot.held()) return true;
@@ -350,7 +351,7 @@ public class PlcBlock extends Block implements EntityBlock {
             try {
                 if (spi == null) throw new IllegalStateException("BIOS_NO_CARD");
                 spi.capture(level);
-                spi.commit(startup.machine(), now);
+                spi.commitReset(startup.machine(), now);
                 var next = startup.resume(now);
                 if (next.waiting()) {
                     startup = next;
@@ -867,7 +868,8 @@ public class PlcBlock extends Block implements EntityBlock {
                         if (saved.getBoolean("bios_pending")) throw new IllegalArgumentException("BIOS_INTERRUPTED");
                         if (saved.contains("bios_frames") || saved.contains("plc_boundary")) {
                             boot = boot.completed(saved.getString("bios_digest"), saved.getInt("bios_frames"),
-                                    saved.getLong("bios_ticks"), saved.getInt("bios_peak"), saved.getInt("bios_video"));
+                                    saved.getLong("bios_ticks"), saved.getInt("bios_peak"), saved.getInt("bios_video"),
+                                    saved.getInt("bios_input"));
                         } else if (saved.contains("plc_fault") || saved.getBoolean("plc_review")) {
                             // A halted machine must not restart a live transaction when its chunk loads.
                             running = false;
@@ -2283,6 +2285,7 @@ public class PlcBlock extends Block implements EntityBlock {
                 tag.putLong("bios_ticks", startup.cycles());
                 tag.putInt("bios_peak", startup.stackPeak());
                 tag.putInt("bios_video", startup.videoEntry());
+                tag.putInt("bios_input", startup.inputMask());
             }
             if (debugOff) tag.putBoolean("debug_off", true);
             ContainerHelper.saveAllItems(tag, hw, registries);

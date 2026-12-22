@@ -1,30 +1,48 @@
 {
-  "name": "Latch a key press",
+  "name": "Remap A to B in the BIOS",
   "icon": "mi:spi_hid_card",
   "category": "mi:io",
   "sortnum": 12,
   "pages": [
     {
       "type": "patchouli:text",
-      "text": "Stop a factory controller and fit an SPI keyboard and mouse card in X0. Use RISC II, 64 KiB SRAM and a 32 KiB main ROM. Connect LV power and put the back of a display against the controller. Flash this program to MAIN and start it."
+      "text": "Stop a factory controller. Fit the SPI keyboard and mouse card in X0, a RISC II, 64 KiB of SRAM and a 32 KiB ROM in each of MAIN and B. Connect LV power. Put the back of a display against the controller."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(l)Flash MAIN first$()$(br2)The stock BIOS can display output but has no input driver. Flash this ST to MAIN and leave it stopped. It listens for B."
     },
     {
       "type": "mi:plc_code",
       "language": "st",
-      "source": "SCAN 1\nv := CALL(\"mi:spi\", SLOT := 0, FRAME := 4096);\nIF v.RX = 4161 THEN\n    seen := 1;\nEND_IF;",
+      "source": "SCAN 1\nv := CALL(\"mi:spi\", SLOT := 0, FRAME := 4096);\nIF v.OK AND NOT v.BUSY AND v.RX = 4162 THEN\n    seen := 1;\nEND_IF;",
       "trace": ""
     },
     {
       "type": "patchouli:text",
-      "text": "$(l)Try it$()$(br2)Right-click the live display and click Connect. Tap A, then press Ctrl+Alt+Z to release. Close with Esc. Inspect seen. It should be 1. Pressing A sends 4161. Releasing it sends 8257. Wait for v.BUSY to clear before reading v.RX. If you fitted X1, change SLOT to 1.$(br2)The server and program receive your input. Never type real passwords. "
+      "text": "$(l)Flash the B chip$()$(br2)Open BIOS and choose C. Copy the whole example and burn it to B. At boot it enables the card. On each request from MAIN it reads the card, changes A presses and releases into B events and returns the result."
+    },
+    {
+      "type": "mi:plc_code",
+      "language": "c",
+      "source": "#!MI-PLC 2\n#@target bios\n#@language c\n#include <miplcstd.h>\n\nvoid scan(void) {\n    int slot = mi_bios_info(MI_HW_INPUT_SLOT);\n    if (slot < 0) {\n        mi_bios_input_enable(MI_INPUT_X0 | MI_INPUT_X1);\n        return;\n    }\n\n    int frame = mi_bios_info(MI_HW_INPUT_FRAME);\n    int word = mi_bios_spi(slot, frame);\n    if (frame == MI_HID_POP) {\n        if (word == (MI_HID_DOWN | 65)) word = MI_HID_DOWN | 66;\n        if (word == (MI_HID_UP | 65)) word = MI_HID_UP | 66;\n    }\n    mi_bios_input_reply(word);\n}\n",
+      "trace": ""
     },
     {
       "type": "patchouli:text",
-      "text": "While connected, Esc goes to the guest. Switching windows releases input. Other players can watch, but only one can operate the controller at a time.$(br2)$(l)Try the mouse$()$(br2)Set FRAME to 20480 for X or 24576 for Y. X runs from 0 to 639 and Y from 0 to 359. Frame 16384 reads buttons. Left alone gives 1 and right alone gives 2. "
+      "text": "$(l)Try it$()$(br2)Start MAIN. Right-click the live display and click Connect. Tap A, press Ctrl+Alt+Z to release and close with Esc. Check that seen is 1. The B chip changed 4161 into 4162. For X1, change SLOT to 1 in ST.$(br2)Delete both lines that remap keys. Flash B again and restart. Tapping A should now leave seen at 0. Tap B to set it to 1. "
     },
     {
       "type": "patchouli:text",
-      "text": "Change the condition to v.RX = 1 to latch a left click.$(br2)Some shortcuts switch windows. Click Win to hold the guest key, then click it again to release. The Alt+Tab and Ctrl+Alt+Del buttons send the chord only to the guest."
+      "text": "Removing B restores the stock display and hides Connect.$(br2)The server and program receive your input. Never type real passwords. While connected, Esc goes to the guest. Switching windows releases input. Other players can watch, but only one can operate the controller at a time."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(l)Try the mouse$()$(br2)Set FRAME to 20480 for X or 24576 for Y. X runs from 0 to 639 and Y from 0 to 359. Frame 16384 reads buttons. Left alone gives 1 and right alone gives 2. Change the condition to v.RX = 1 to latch a left click."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Some shortcuts switch windows. Click Win to hold the guest key, then click it again to release. The Alt+Tab and Ctrl+Alt+Del buttons send the chord only to the guest."
     }
   ]
 }

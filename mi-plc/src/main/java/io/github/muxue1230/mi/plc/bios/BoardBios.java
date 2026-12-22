@@ -12,6 +12,7 @@ import io.github.muxue1230.mi.plc.image.Mirm;
 import io.github.muxue1230.mi.plc.image.Section;
 import io.github.muxue1230.mi.plc.peripheral.ExpansionWindow;
 import io.github.muxue1230.mi.plc.peripheral.Spi;
+import io.github.muxue1230.mi.plc.profile.CpuProfile;
 import io.github.muxue1230.mi.plc.profile.CpuProfiles;
 import io.github.muxue1230.mi.plc.runtime.Binary;
 import io.github.muxue1230.mi.plc.runtime.FaultTrace;
@@ -27,6 +28,8 @@ import java.util.List;
  */
 public final class BoardBios {
     public static final int READ_MAIN = 0x14, INFO = 0x15, DECISION = 0x17, VIDEO_VECTOR = 0x18;
+    public static final int INPUT_ENABLE = 0x16, INPUT_REPLY = 0x19;
+    public static final int INPUT_SLOT = 14, INPUT_FRAME = 15;
     public static final int READ_LIB = 0x1d, KEEP_ADDRESS = 0x1e, KEEP_BYTES = 0x1f;
     public static final int MAX_BOOT_CYCLES = 196608, MAX_FRAMES = 1024;
 
@@ -52,6 +55,7 @@ public final class BoardBios {
         private final int programBytes, stackPeak, hold, frames;
         private final List<Bios.Event> events;
         private final Video video;
+        private final BiosInput[] inputs;
         private final Session pending;
         private final int address;
         private byte[] carry;
@@ -68,6 +72,7 @@ public final class BoardBios {
             frames = run.frames;
             events = waiting ? bios.events() : bios.drainEvents();
             video = waiting || ctl.vector == 0 ? null : new Video(cpu, ctl.vector);
+            inputs = waiting || hold != 0 ? null : ctl.inputs(ctl.inputMask);
             pending = waiting ? run : null;
             address = ctl.address;
             if (!waiting && hold == 0 && ctl.length != 0) carry = cpu.bus().snapshot(address, ctl.length);
@@ -84,6 +89,8 @@ public final class BoardBios {
         public Video video() { return video; }
         public int videoEntry() { return video == null ? 0 : video.entry; }
         public boolean waiting() { return pending != null; }
+        public Spi.Input input(int slot) { return inputs == null ? null : inputs[slot]; }
+        public int inputMask() { return (input(0) == null ? 0 : 1) | (input(1) == null ? 0 : 2); }
 
         public Bios machine() {
             if (!waiting() || frames != pending.frames) throw new IllegalStateException("BIOS_NOT_WAITING");
@@ -110,20 +117,26 @@ public final class BoardBios {
 
         /** A restored MAIN boundary has already consumed its boot effects. Never replay TX or copy SRAM over it. */
         public Result completed(String digest, int count, long ticks, int peak, int entry) {
+            return completed(digest, count, ticks, peak, entry, 0);
+        }
+
+        public Result completed(String digest, int count, long ticks, int peak, int entry, int mask) {
             var cpu = machine().cpu();
             if (!identity.equals(digest) || count < 1 || count > MAX_FRAMES || ticks < cycles
                     || ticks > MAX_BOOT_CYCLES || peak < stackPeak || peak > Region.LOW_RAM.size())
                 throw new IllegalArgumentException("BIOS_BOUNDARY");
-            return new Result(this, count, ticks, peak, entry == 0 ? null : new Video(cpu, entry));
+            return new Result(this, count, ticks, peak, entry == 0 ? null : new Video(cpu, entry),
+                    pending.control.inputs(mask));
         }
 
-        private Result(Result first, int count, long ticks, int peak, Video restored) {
+        private Result(Result first, int count, long ticks, int peak, Video restored, BiosInput[] inputs) {
             identity = first.identity;
             programBytes = first.programBytes;
             frames = count;
             cycles = ticks;
             stackPeak = peak;
             video = restored;
+            this.inputs = inputs;
             hold = address = 0;
             events = List.of();
             pending = null;
@@ -215,9 +228,9 @@ public final class BoardBios {
                 || !program.commands().isEmpty() || !metadata.io().isEmpty() || !metadata.mailboxes().isEmpty()
                 || cpu.boot().firmware().retainBytes() != 0) throw new IllegalArgumentException("BIOS_BOOT_LAYOUT");
 
-        var control = new Control(bios, mainCapacity, main, library);
-        cpu.services(control::invoke);
         var profile = profiles.select(cpu.boot().hardware().cpu()).profile();
+        var control = new Control(bios, mainCapacity, main, library, profile);
+        cpu.services(control::invoke);
         cpu.schedule(profile);
         return new Session(control, profile.budget(true), traceFaults).run();
     }
@@ -271,20 +284,40 @@ public final class BoardBios {
     private static final class Control {
         private final Bios bios;
         private final int mainCapacity;
+        private final CpuProfile profile;
         private final byte[] main, library;
-        private int hold, vector, address, length;
+        private int hold, vector, address, length, inputMask;
 
-        Control(Bios bios, int mainCapacity, byte[] main, byte[] library) {
+        Control(Bios bios, int mainCapacity, byte[] main, byte[] library, CpuProfile profile) {
             this.bios = bios;
+            this.profile = profile;
             this.mainCapacity = mainCapacity;
             if (library.length > 262144) throw new IllegalArgumentException("BIOS_LIB_SIZE");
             this.main = main.clone();
             this.library = library.clone();
         }
 
+        private int inputSlots() {
+            int mask = 0;
+            for (int i = 0; i < 2; i++) {
+                var slot = Session.spi(bios.devices().slot(i));
+                if (slot != null && slot.card().registers().getFirst().resetValue() == Spi.HID) mask |= 1 << i;
+            }
+            return mask;
+        }
+
+        private BiosInput[] inputs(int mask) {
+            if (mask == 0) return null;
+            if ((mask & ~inputSlots()) != 0) throw new IllegalArgumentException("BIOS_INPUT_SLOT");
+            var services = new BiosInput[2];
+            for (int i = 0; i < services.length; i++)
+                if ((mask & (1 << i)) != 0) services[i] = new BiosInput(bios, i, main.length, profile);
+            return services;
+        }
+
         private void invoke(Processor cpu, int number) {
             int arg = Bios.argument(cpu, number == READ_MAIN || number == READ_LIB || number == DECISION
-                    || number == KEEP_ADDRESS || number == KEEP_BYTES);
+                    || number == KEEP_ADDRESS || number == KEEP_BYTES || number == INPUT_ENABLE);
             switch (number) {
                 case INFO -> {
                     if (arg == 10) Bios.result(cpu, mainCapacity);
@@ -292,6 +325,11 @@ public final class BoardBios {
                     else if (arg == 12) Bios.result(cpu, library.length);
                     else if (arg == 13) Bios.result(cpu, cpu.boot().target().bits());
                     else bios.service(cpu, number);
+                }
+                case INPUT_ENABLE -> {
+                    if ((arg & ~3) != 0) cpu.trap(CpuFault.Code.FAULT_CAPABILITY, number);
+                    inputMask = arg & inputSlots();
+                    Bios.result(cpu, inputMask);
                 }
                 case READ_MAIN -> Bios.result(cpu, arg < 0 || arg >= main.length ? -1 : main[arg] & 255);
                 case READ_LIB -> Bios.result(cpu, arg < 0 || arg >= library.length ? -1 : library[arg] & 255);

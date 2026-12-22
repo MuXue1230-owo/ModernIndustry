@@ -71,11 +71,12 @@ final class BiosPreview {
         }
         if (result.frames() > 0) out.println("SPI frames=" + result.frames() + " (isolated)");
         BoardBios.checkConsole(board, result);
-        out.printf(Locale.ROOT, "%s MIRM=%d B TEXT=%d B user=%d B BIOS cycles=%d/%d hold=%d video=%s main=%d/%d B peakStack=%d B%n",
+        out.printf(Locale.ROOT, "%s MIRM=%d B TEXT=%d B user=%d B BIOS cycles=%d/%d hold=%d video=%s main=%d/%d B peakStack=%d B inputMask=%d%n",
                 model.id, image.length, boot.firmware().text(model.hardware.isa()).size(), loaded.layout().programBytes(),
                 result.cycles(), result.frames() == 0 ? Math.min(model.defaults().budget(true), BoardBios.MAX_BOOT_CYCLES)
                         : BoardBios.MAX_BOOT_CYCLES,
-                result.hold(), result.video() == null ? "basic" : "custom", main.length, capacity, result.stackPeak());
+                result.hold(), result.video() == null ? "basic" : "custom", main.length, capacity, result.stackPeak(),
+                result.inputMask());
         if (action.equals("build") || action.equals("check") || action.equals("verify")) return true;
 
         // Never forward firmware control sequences to the user's terminal.
@@ -97,6 +98,7 @@ final class BiosPreview {
             }
             int actual = switch (e.getKey()) {
                 case "@HOLD" -> result.hold();
+                case "@INPUT_MASK" -> result.inputMask();
                 case "@FRAMES" -> result.frames();
                 case "@X0_DUTY" -> cards[0].duty();
                 case "@X1_DUTY" -> cards[1].duty();

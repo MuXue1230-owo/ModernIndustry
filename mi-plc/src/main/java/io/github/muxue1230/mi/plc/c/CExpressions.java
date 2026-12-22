@@ -350,12 +350,14 @@ abstract class CExpressions extends CEmitter {
                 case "mi_bios_keep_bytes" -> BoardBios.KEEP_BYTES;
                 case "mi_bios_rescue" -> 0x13;
                 case "mi_bios_hold" -> BoardBios.DECISION;
+                case "mi_bios_input_enable" -> BoardBios.INPUT_ENABLE;
+                case "mi_bios_input_reply" -> BoardBios.INPUT_REPLY;
                 default -> 0;
             };
             if (service != 0) {
                 var arg = call.args().getFirst();
                 var value = convert(arg.at(), eval(arg), I32).value();
-                Slot dst = service == BoardBios.DECISION ? null : temp(I32);
+                Slot dst = service == BoardBios.DECISION || service == BoardBios.INPUT_REPLY ? null : temp(I32);
                 emit(at, new BiosCall(service, java.util.List.of(value), dst));
                 return new RValue(dst == null ? VOID : I32, dst);
             }

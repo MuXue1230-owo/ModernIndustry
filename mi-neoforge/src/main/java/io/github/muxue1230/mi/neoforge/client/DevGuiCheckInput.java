@@ -1,5 +1,6 @@
 package io.github.muxue1230.mi.neoforge.client;
 
+import com.google.gson.JsonParser;
 import io.github.muxue1230.mi.machines.MiControl;
 import io.github.muxue1230.mi.machines.MiItems;
 import io.github.muxue1230.mi.machines.control.plc.DotMatrixBlock;
@@ -15,6 +16,10 @@ import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.HorizontalDirectionalBlock;
 
+import java.io.IOException;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
+
 import static org.lwjgl.glfw.GLFW.*;
 
 /** -Dmi.guiCheck=true only. A synthetic client and the real server codec use a dedicated
@@ -28,6 +33,23 @@ final class DevGuiCheckInput {
     private static volatile String failure;
 
     private DevGuiCheckInput() {}
+
+    /** Burn the exact listings players copy from the guide, including the cartridge header. */
+    private static String tutorial(String language) {
+        String path = "/assets/mi/patchouli_books/plc_design/zh_cn/entries/io/keyboard.json";
+        try (var stream = DevGuiCheckInput.class.getResourceAsStream(path)) {
+            if (stream == null) throw new IllegalStateException("Missing " + path);
+            var entry = JsonParser.parseReader(new InputStreamReader(stream, StandardCharsets.UTF_8)).getAsJsonObject();
+            for (var value : entry.getAsJsonArray("pages")) {
+                var page = value.getAsJsonObject();
+                if (page.has("language") && page.get("language").getAsString().equals(language))
+                    return page.get("source").getAsString();
+            }
+        } catch (IOException failure) {
+            throw new IllegalStateException("Reading " + path, failure);
+        }
+        throw new IllegalStateException("Missing tutorial listing " + language);
+    }
 
     static void tick(Minecraft mc, int tick) {
         if (failure != null || tick > 400) {
@@ -48,14 +70,10 @@ final class DevGuiCheckInput {
                 hub.setItem(PlcSocket.X0.ordinal(), new ItemStack(MiItems.SPI_HID_CARD.get()));
                 hub.accept(20000, 0);
                 hub.setRunning(false);
-                if (!hub.writeProgramToRom("""
-                        SCAN 1
-                        v := CALL("mi:spi", SLOT := 0, FRAME := 4096);
-                        IF v.RX = 4161 THEN
-                            seen := 1;
-                        END_IF;
-                        """))
-                    failure = "Program rejected " + hub.buildError();
+                if (!hub.writeProgramToRom(tutorial("st"))) failure = "Program rejected " + hub.buildError();
+                hub.setItem(hub.biosSlot(), new ItemStack(MiItems.ROM_2.get()));
+                String error = hub.installBios(tutorial("c"));
+                if (!error.isEmpty()) failure = "B driver rejected " + error;
                 player.teleportTo(world, BASE.getX() + 0.5, BASE.getY() - 1, BASE.getZ() - 3, 0, 0);
             });
         }
@@ -87,7 +105,7 @@ final class DevGuiCheckInput {
             stage = 3;
             DevGuiCheck.server((level, player) -> {
                 var hub = (PlcBlockEntity) level.getBlockEntity(BASE);
-                for (int word : new int[]{0x6000, 0x1157, 0x1041, 0x2041, 0x2157, 0x3001, 0x3000, 0x4fff, 0}) {
+                for (int word : new int[]{0x6000, 0x1157, 0x1042, 0x2042, 0x2157, 0x3001, 0x3000, 0x4fff, 0}) {
                     if (!hub.step(level) || !hub.step(level)
                             || hub.variables().getOrDefault("v.RX", -1d).intValue() != word) {
                         failure = "SPI receipt mismatch " + word;
@@ -111,7 +129,7 @@ final class DevGuiCheckInput {
             pad.release();
             stage = 6;
             if (!(mc.screen instanceof MatrixScreen)) throw new AssertionError("Panel closed");
-            com.mojang.logging.LogUtils.getLogger().info("[mi-matrix-input] PASS client=4 replies, SPI=9 receipts, chord and focus released");
+            com.mojang.logging.LogUtils.getLogger().info("[mi-matrix-input] PASS client=4 replies, SPI=9 receipts, BIOS remapped A to B, chord and focus released");
             mc.stop();
         }
     }

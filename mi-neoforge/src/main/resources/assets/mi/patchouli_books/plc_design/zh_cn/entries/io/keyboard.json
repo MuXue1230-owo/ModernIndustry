@@ -1,26 +1,40 @@
 {
-  "name": "按一次 A，点亮状态位",
+  "name": "用 BIOS 把 A 改成 B",
   "icon": "mi:spi_hid_card",
   "category": "mi:io",
   "sortnum": 12,
   "pages": [
     {
       "type": "patchouli:text",
-      "text": "停机，在工厂中控 X0 插入 SPI 键鼠卡。安装 RISC II、64 KiB SRAM 和 32 KiB 主 ROM。接好低压电，点阵屏背面紧贴中控。把下面的程序写入主 ROM，启动。"
+      "text": "停机，在工厂中控 X0 插入 SPI 键鼠卡。装 RISC II、64 KiB SRAM，主槽和 B 槽各装 32 KiB ROM。接好低压电，点阵屏背面紧贴中控。"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(l)先写主片$()$(br2)原厂 BIOS 只显示，不接键鼠。把下面的 ST 写入主 ROM，先不启动。它只认 B 键的按下事件。"
     },
     {
       "type": "mi:plc_code",
       "language": "st",
-      "source": "SCAN 1\nv := CALL(\"mi:spi\", SLOT := 0, FRAME := 4096);\nIF v.RX = 4161 THEN\n    seen := 1;\nEND_IF;",
+      "source": "SCAN 1\nv := CALL(\"mi:spi\", SLOT := 0, FRAME := 4096);\nIF v.OK AND NOT v.BUSY AND v.RX = 4162 THEN\n    seen := 1;\nEND_IF;",
       "trace": ""
     },
     {
       "type": "patchouli:text",
-      "text": "$(l)亲手试一次$()$(br2)右击亮起的屏幕，点「接入键鼠」。按 A，再按 Ctrl+Alt+Z 释放。按 Esc 关屏，查看变量 seen，应为 1。按下 A 为 4161，松开为 8257。每次读一个事件，等 v.BUSY 清零再看 v.RX。X1 插卡时改用 SLOT 1。$(br2)输入会发给服务器和中控程序，不要输入真实密码。接入时 Esc 也属于客机。切出游戏会释放键鼠。其他玩家可以看屏幕，"
+      "text": "$(l)再写 B 片$()$(br2)点 BIOS，选 C，复制下页完整代码并烧录 B 槽。开机时登记键鼠卡。主片请求一帧时，BIOS 再进同一个入口，读卡，把 A 的按下和松开改成 B，最后交回应答。"
+    },
+    {
+      "type": "mi:plc_code",
+      "language": "c",
+      "source": "#!MI-PLC 2\n#@target bios\n#@language c\n#include <miplcstd.h>\n\nvoid scan(void) {\n    int slot = mi_bios_info(MI_HW_INPUT_SLOT);\n    if (slot < 0) {\n        mi_bios_input_enable(MI_INPUT_X0 | MI_INPUT_X1);\n        return;\n    }\n\n    int frame = mi_bios_info(MI_HW_INPUT_FRAME);\n    int word = mi_bios_spi(slot, frame);\n    if (frame == MI_HID_POP) {\n        if (word == (MI_HID_DOWN | 65)) word = MI_HID_DOWN | 66;\n        if (word == (MI_HID_UP | 65)) word = MI_HID_UP | 66;\n    }\n    mi_bios_input_reply(word);\n}\n",
+      "trace": ""
     },
     {
       "type": "patchouli:text",
-      "text": "同一台中控只允许一人操作。$(br2)$(l)试一试鼠标$()$(br2)FRAME 改成 20480 读横坐标，24576 读纵坐标，范围为 0 到 639 和 0 到 359。16384 读取按键掩码，左键为 1，右键为 2。要记录一次左键按下，把条件改为 v.RX = 1。"
+      "text": "$(l)亲手试一次$()$(br2)启动，右击亮起的屏幕，点「接入键鼠」。按 A，再按 Ctrl+Alt+Z 释放。按 Esc 关屏。变量 seen 应为 1。B 片已把 4161 改成 4162。换 X1 时把 ST 的 SLOT 改为 1。$(br2)删去 B 片两行改键语句，重烧，重启。按 A 时 seen 应为 0，按 B 才变成 1。取下 B 片会恢复原厂显示，接入按钮消失。"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "输入会发给服务器和中控程序，不要输入真实密码。接入时 Esc 也属于客机。切出游戏会释放键鼠。其他玩家可以看屏幕，同一台中控只允许一人操作。$(br2)$(l)试一试鼠标$()$(br2)FRAME 改成 20480 读横坐标，24576 读纵坐标，范围为 0 到 639 和 0 到 359。16384 读取按键掩码，左键为 1，右键为 2。要记录一次左键按下，把条件改为 v.RX = 1。"
     },
     {
       "type": "patchouli:text",

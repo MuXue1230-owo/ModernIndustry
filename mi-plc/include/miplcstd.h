@@ -4,7 +4,8 @@
 #include <stdbool.h>
 
 /* A program has one void scan(void) or int main(void) entry. The controller
- * calls it once per scan, or once at reset for a #@target bios chip.
+ * calls it once per scan. A #@target bios chip runs on reset and can opt into
+ * additional calls for input requests after boot.
  * Only applications may use MI_RETAIN with a fitted EEPROM/FRAM. */
 #define MI_RETAIN __mi_retain
 #define MI_SCAN(ticks) __mi_scan(ticks)
@@ -103,6 +104,14 @@ mi_spi_reply mi_spi(int slot, int frame);
 #define MI_HW_MAIN_BYTES 11
 #define MI_HW_LIB_BYTES 12
 #define MI_HW_CODE_BITS 13
+/* At reset INPUT_SLOT is -1. An enabled service re-enters scan() with its own slot
+ * and the MAIN request. Only an explicit reply reaches MAIN. */
+#define MI_HW_INPUT_SLOT 14
+#define MI_HW_INPUT_FRAME 15
+#define MI_INPUT_X0 1
+#define MI_INPUT_X1 2
+int mi_bios_input_enable(int slots);
+void mi_bios_input_reply(int word);
 int mi_bios_info(int selector);
 int mi_bios_main(int offset);
 int mi_bios_lib(int offset);
@@ -118,7 +127,8 @@ static inline int mi_bios_keep(int address, int length) {
     return mi_bios_keep_bytes(length);
 }
 
-/* A B-bank TX waits for one powered board tick. The application uses mi_spi instead. */
+/* At reset a B-bank TX waits for a powered board tick. Inside the input service one
+ * transfer on the selected HID socket can complete within the current request. */
 static inline int mi_bios_spi(int slot, int frame) {
     if (slot < 0 || slot > 1 || frame < 0 || frame > 65535 || mi_bios_info(MI_HW_MAIN_BYTES) < 0) return -1;
     if ((mi_bios_info(MI_HW_EXPANSION_MASK) & (1 << slot)) == 0) return -1;

@@ -34,6 +34,22 @@ import static io.github.muxue1230.mi.neoforge.gametest.ProcessGameTests.put;
 public final class MatrixInputGameTests {
     private MatrixInputGameTests() {}
 
+    private static final String DRIVER = """
+            #!MI-PLC 2
+            #@target bios
+            #@language c
+            #include <miplcstd.h>
+            void scan(void) {
+                int slot = mi_bios_info(MI_HW_INPUT_SLOT);
+                if (slot < 0) {
+                    mi_bios_input_enable(MI_INPUT_X0 | MI_INPUT_X1);
+                    return;
+                }
+                int word = mi_bios_spi(slot, mi_bios_info(MI_HW_INPUT_FRAME));
+                mi_bios_input_reply(word);
+            }
+            """;
+
     private static final class Console {
         final GameTestHelper h;
         final PlcBlockEntity hub;
@@ -42,6 +58,10 @@ public final class MatrixInputGameTests {
         final int slot;
 
         Console(GameTestHelper h, int socket, int frame) {
+            this(h, socket, frame, DRIVER);
+        }
+
+        Console(GameTestHelper h, int socket, int frame, String driver) {
             this.h = h;
             hub = machine(h, 4, 4, true);
             hub.setItem(hub.cpuSlot(), new ItemStack(MiItems.RISC_CPU_2.get()));
@@ -51,6 +71,11 @@ public final class MatrixInputGameTests {
             hub.setItem(slot, input);
             check(h, hub.writeProgramToRom("SCAN 1\nv := CALL(\"mi:spi\", SLOT := " + socket
                     + ", FRAME := " + frame + ");\n"), hub.buildError());
+            if (!driver.isEmpty()) {
+                hub.setItem(hub.biosSlot(), new ItemStack(MiItems.ROM_2.get()));
+                String error = hub.installBios(driver);
+                check(h, error.isEmpty(), "Input firmware " + error);
+            }
             at = hub.getBlockPos().north();
             put(h, at, MiControl.DOT_MATRIX.get().defaultBlockState()
                     .setValue(BlockStateProperties.HORIZONTAL_FACING, Direction.NORTH));
@@ -76,6 +101,71 @@ public final class MatrixInputGameTests {
                     && hub.variables().getOrDefault("v.OK", 0d) == 1, "SPI receipt " + hub.variables());
             return hub.variables().getOrDefault("v.RX", -1d).intValue();
         }
+    }
+
+    @GameTest(template = TEMPLATE)
+    public static void theBasicBiosDoesNotAcceptKeyboardOrMouseInput(GameTestHelper h) {
+        var c = new Console(h, 0, 0x1000, "");
+        h.runAfterDelay(12, () -> {
+            var panel = (DotMatrixBlock.Panel) h.getLevel().getBlockEntity(c.at);
+            check(h, panel.frame().connected() && !panel.hasInput(), "Factory BIOS advertised input");
+            check(h, c.send(c.a, 10, OPEN) == DENIED, "No driver should mean no input session");
+            check(h, c.hub.step(h.getLevel()) && c.hub.step(h.getLevel())
+                    && c.hub.variables().getOrDefault("v.OK", 1d) == 0, "Raw MAIN read " + c.hub.variables());
+            h.succeed();
+        });
+    }
+
+    @GameTest(template = TEMPLATE)
+    public static void mainSeesThePlayerBiosResponseAndLosesAccessWhenTheChipIsRemoved(GameTestHelper h) {
+        var c = new Console(h, 0, 0x1000, DRIVER.replace("reply(word)", "reply(word == 4161 ? 4162 : word)"));
+        h.runAfterDelay(12, () -> {
+            c.ready();
+            check(h, c.send(c.a, 24, OPEN) == GRANTED && c.send(c.a, 24, 1, 0x1041) == GRANTED, "Input session");
+            check(h, c.receive() == SpiHid.RELEASE_ALL && c.receive() == 0x1042, "B did not remap A to B");
+            c.hub.removeItem(c.hub.biosSlot(), 1);
+            check(h, c.send(c.a, 24, 2, 0x1043) == DENIED && c.send(c.a, 25, OPEN) == DENIED,
+                    "B removal leaked the old lease or granted a new one");
+            h.succeed();
+        });
+    }
+
+    @GameTest(template = TEMPLATE, timeoutTicks = 90)
+    public static void aKeyCanFinishBiosBeforeMainAndReloadCannotReplayIt(GameTestHelper h) {
+        String firmware = DRIVER.replace("mi_bios_input_enable(MI_INPUT_X0 | MI_INPUT_X1);", """
+                for (int n = 0; n < 40; n++) {
+                    if (mi_bios_spi(0, MI_HID_POP) == (MI_HID_DOWN | 65)) {
+                        mi_bios_input_enable(MI_INPUT_X0);
+                        return;
+                    }
+                }
+                mi_bios_hold(9);
+                """);
+        var c = new Console(h, 0, 0x1000, firmware);
+        h.runAfterDelay(12, () -> {
+            c.ready();
+            check(h, c.hub.booting() && c.hub.runtime() == null && !c.hub.step(h.getLevel()), "Premature MAIN");
+            check(h, c.send(c.a, 40, OPEN) == GRANTED && c.send(c.a, 40, 1, 0x1041, 0x2041) == GRANTED,
+                    "B has no keyboard before MAIN");
+        });
+        h.runAfterDelay(23, () -> {
+            check(h, !c.hub.booting() && c.hub.runtime() != null && c.hub.scans() == 0 && !c.hub.running(),
+                    "B did not hand off after A " + c.hub.bootFault());
+            check(h, c.receive() == 0x2041, "Key press leaked through POST or key release was lost");
+            check(h, c.send(c.a, 40, 2, 0x1044) == GRANTED, "Lost operator after handoff");
+            var regs = h.getLevel().registryAccess();
+            var saved = c.hub.saveWithFullMetadata(regs);
+            check(h, saved.getInt("bios_input") == 1 && saved.getInt("bios_frames") > 0, "Missing service latch");
+            c.hub.loadWithComponents(saved, regs);
+        });
+        h.runAfterDelay(34, () -> {
+            c.ready();
+            check(h, !c.hub.booting() && c.hub.runtime() != null && c.hub.bootFault().isEmpty(),
+                    "Replayed the BIOS input wait " + c.hub.bootFault());
+            check(h, c.send(c.a, 40, 3, 0x1044) == DENIED && c.send(c.b, 42, OPEN) == GRANTED, "Restored lease");
+            check(h, c.receive() == SpiHid.RELEASE_ALL && c.receive() == 0, "Restored keystroke");
+            h.succeed();
+        });
     }
 
     @GameTest(template = TEMPLATE)

@@ -1,10 +1,15 @@
 package io.github.muxue1230.mi.plc.bios;
 
 import io.github.muxue1230.mi.plc.Target;
+import io.github.muxue1230.mi.plc.bus.MemoryBus;
+import io.github.muxue1230.mi.plc.bus.MemoryLayout;
+import io.github.muxue1230.mi.plc.bus.Region;
 import io.github.muxue1230.mi.plc.codegen.PlcToolchain;
 import io.github.muxue1230.mi.plc.frontend.ProgramText;
 import io.github.muxue1230.mi.plc.frontend.SourceLanguage;
 import io.github.muxue1230.mi.plc.image.Hardware;
+import io.github.muxue1230.mi.plc.peripheral.ExpansionWindow;
+import io.github.muxue1230.mi.plc.peripheral.InterruptController;
 import io.github.muxue1230.mi.plc.peripheral.Spi;
 import io.github.muxue1230.mi.plc.profile.CpuModel;
 import io.github.muxue1230.mi.plc.profile.CpuProfiles;
@@ -140,6 +145,105 @@ class BoardBiosTest {
             assertTrue(scan.success(), () -> String.valueOf(scan.fault()));
             assertEquals(List.of(new Bios.Event(16, 65)), plc.bios().drainEvents());
         }));
+    }
+
+    private static BoardBios.Result inputFirmware(CpuModel model, String body) {
+        var firmware = PlcToolchain.compile(model.hardware, SourceLanguage.C, """
+                #!MI-PLC 2
+                #@target bios
+                #@language c
+                #include <miplcstd.h>
+                void scan(void) {
+                    int slot = mi_bios_info(MI_HW_INPUT_SLOT);
+                    if (slot < 0) {
+                        mi_bios_input_enable(MI_INPUT_X0 | MI_INPUT_X1);
+                        return;
+                    }
+                    int frame = mi_bios_info(MI_HW_INPUT_FRAME);
+                    %s
+                }
+                """.formatted(body));
+        var options = new Bios.Options(f -> true, f -> true, null, Spi.card("mi:spi_adc_card", Spi.ADC_PWM),
+                Spi.card("mi:spi_hid_card", Spi.HID));
+        return BoardBios.reset(hardware(model), 32768, firmware.image(), new byte[0], new byte[0],
+                options, CpuProfiles.defaults(), true);
+    }
+
+    @TestFactory
+    Stream<DynamicTest> onlyTheGuestInputServiceChoosesThePhysicalFrameAndTheMainReply() {
+        return Arrays.stream(values()).map(model -> DynamicTest.dynamicTest(model.id, () -> {
+            var boot = inputFirmware(model, """
+                    if (frame == 7) { mi_bios_input_reply(0xbeef); return; }
+                    int word = mi_bios_spi(slot, frame == 8 ? MI_HID_POP : frame);
+                    if (word == (MI_HID_DOWN | 65)) word = MI_HID_DOWN | 66;
+                    mi_bios_input_reply(word);
+                    """);
+            assertFalse(boot.waiting());
+            assertEquals(2, boot.inputMask());
+            assertNull(boot.input(0));
+            var port = boot.input(1);
+            var card = new Spi.Slave();
+            var hid = card.hid();
+            hid.connect();
+            hid.offer(0x1041);
+            hid.move(550, 270);
+            var pins = new Spi.Pins(0, 0, 0, 0, 0);
+            assertEquals(-1, card.transfer(Spi.HID, 0x1000, pins, 0, null));
+            assertEquals(0xbeef, card.transfer(Spi.HID, 7, pins, 0, port),
+                    () -> "Input service fault " + ((BiosInput) port).fault());
+            assertEquals(0x8002, port.exchange(hid, 0x2000),
+                    () -> "Input service fault " + ((BiosInput) port).fault());
+            assertEquals(0x6000, port.exchange(hid, 0x1000));
+            assertEquals(0x1042, port.exchange(hid, 8));
+            assertEquals(0, port.exchange(hid, 8));
+            assertEquals(550, port.exchange(hid, 0x5000));
+            assertEquals(270, port.exchange(hid, 0x6000));
+            assertEquals(-1, port.exchange(hid, 0x7000));
+        }));
+    }
+
+    @Test
+    void narrowAndWideApplicationRegistersCannotBypassTheBChip() {
+        var boot = inputFirmware(RISC_2, "mi_bios_input_reply(mi_bios_spi(slot, MI_HID_POP) + 1);");
+        var bus = new MemoryBus(RISC_2.hardware, new MemoryLayout(65536, 0));
+        var irq = new InterruptController();
+        var window = new ExpansionWindow(bus, irq, 1, Spi.card("mi:spi_hid_card", Spi.HID));
+        var card = new Spi.Slave();
+        var pins = new Spi.Pins(0, 0, 0, 0, 0);
+        card.hid().connect();
+        card.hid().offer(0x1041);
+        int base = Region.EXT_1.base;
+        bus.write(base + Spi.IRQ_ENABLE, 2, 1);
+        bus.write(base + Spi.TX, 2, 0x1000);
+        assertEquals(-1, card.commit(window, Spi.HID, pins, 1, null));
+        assertEquals(0xffff, bus.read(base + Spi.RX, 2));
+        assertEquals(Spi.ERROR, bus.read(base + Spi.STATUS, 2));
+        assertEquals(0x8002, card.hid().sample(0x2000));
+        irq.clear(0xffff);
+        bus.write(base + Spi.STATUS, 2, Spi.ERROR);
+        bus.write(base + Spi.WIDE + Spi.TX * 2, 4, 0x1000);
+        assertEquals(0x6001, card.commit(window, Spi.HID, pins, 2, boot.input(1)));
+        assertEquals(Spi.READY, bus.read(base + Spi.WIDE + Spi.STATUS * 2, 4));
+        assertEquals(1 << 11, irq.pending());
+        bus.write(base + Spi.TX, 2, 0x1000);
+        assertEquals(0x1042, card.commit(window, Spi.HID, pins, 3, boot.input(1)));
+        assertEquals(0x1042, bus.read(base + Spi.RX, 2));
+        assertEquals(0x8000, card.hid().sample(0x2000));
+    }
+
+    @Test
+    void failedDriverCallsNeverReturnRawDataOrConsumeAnEvent() {
+        var card = new Spi.Slave();
+        var hid = card.hid();
+        hid.connect();
+        hid.offer(0x1041);
+        for (String body : List.of("", "mi_bios_input_reply(65536);", "mi_bios_input_reply(23); mi_bios_input_reply(42);",
+                "mi_bios_input_reply(mi_bios_spi(slot, frame));", "while (frame > 0) { frame = frame + 1; }",
+                "mi_bios_input_enable(1);", "mi_bios_input_reply(mi_bios_spi(0, 4096));")) {
+            var service = inputFirmware(RISC_2, "int word = mi_bios_spi(slot, MI_HID_POP); " + body).input(1);
+            assertEquals(-1, service.exchange(hid, 0x1000), body);
+            assertEquals(0x8002, hid.sample(0x2000));
+        }
     }
 
     @TestFactory

@@ -758,21 +758,33 @@ END_IF;
 
 At stage 3, the station should be stopped. w.ACCEPTED confirms queue entry. s.CURRENT confirms the match. s.CONTROL permits start and stop. With a write-only grant the example stays at 0.
 
-### keyboard mi:spi_hid_card Latch a key press
+### keyboard mi:spi_hid_card Remap A to B in the BIOS
 
-Stop a factory controller and fit an SPI keyboard and mouse card in X0. Use RISC II, 64 KiB SRAM and a 32 KiB main ROM. Connect LV power and put the back of a display against the controller. Flash this program to MAIN and start it.
+Stop a factory controller. Fit the SPI keyboard and mouse card in X0, a RISC II, 64 KiB of SRAM and a 32 KiB ROM in each of MAIN and B. Connect LV power. Put the back of a display against the controller.
+
+**Flash MAIN first**
+
+The stock BIOS can display output but has no input driver. Flash this ST to MAIN and leave it stopped. It listens for B.
 
 ```st
 SCAN 1
 v := CALL("mi:spi", SLOT := 0, FRAME := 4096);
-IF v.RX = 4161 THEN
+IF v.OK AND NOT v.BUSY AND v.RX = 4162 THEN
     seen := 1;
 END_IF;
 ```
 
+**Flash the B chip**
+
+Open BIOS and choose C. Copy the whole example and burn it to B. At boot it enables the card. On each request from MAIN it reads the card, changes A presses and releases into B events and returns the result.
+
+@example boot-input.c
+
 **Try it**
 
-Right-click the live display and click Connect. Tap A, then press Ctrl+Alt+Z to release. Close with Esc. Inspect seen. It should be 1. Pressing A sends 4161. Releasing it sends 8257. Wait for v.BUSY to clear before reading v.RX. If you fitted X1, change SLOT to 1.
+Start MAIN. Right-click the live display and click Connect. Tap A, press Ctrl+Alt+Z to release and close with Esc. Check that seen is 1. The B chip changed 4161 into 4162. For X1, change SLOT to 1 in ST.
+
+Delete both lines that remap keys. Flash B again and restart. Tapping A should now leave seen at 0. Tap B to set it to 1. Removing B restores the stock display and hides Connect.
 
 The server and program receive your input. Never type real passwords. While connected, Esc goes to the guest. Switching windows releases input. Other players can watch, but only one can operate the controller at a time.
 
