@@ -43,6 +43,7 @@ public final class PlcCli {
               link OBJECT... [-o FILE.mirm]        Link same-ISA objects with global main
               verify FILE.mirm | disasm FILE.mirm  Check firmware or list active TEXT
               analyze FILE | simulate FILE         Execute with the selected scan budget
+              cluster FILE.micluster               Run a bounded rack of 1..64 independent PLCs
               test FILE --expect NAME=VALUE        Assert final symbol or output values
                       --expect-text NAME=TEXT    Compare a complete ST string (empty text allowed)
                       --expect-text-file NAME=PATH  Compare exact UTF-8 text including whitespace
@@ -52,7 +53,8 @@ public final class PlcCli {
             Inputs  --lang mixed|ld|fbd|sfc|st|c|basic|risc_asm|cisc_asm  --param NAME=VALUE
                     --lib NAME=PATH  --external NAME=PATH  --input NAME=VALUE  --scans N
             Pack    --pack DIR_OR_ZIP (ST libraries and C headers)
-            C       -I INCLUDE_DIR  --header NAME=PATH  --module FILE.mrasm|FILE.mcasm
+            C       -I INCLUDE_DIR  --header NAME=PATH
+            C/ASM   --module FILE.mrasm|FILE.mcasm
             Machine --central  --rom BYTES  --ram BYTES  --nvram BYTES  --rescue-rom FILE
             B chip  #@target bios runs one POST. --main-rom FILE  --main-capacity BYTES
                     --lib-rom FILE or --rescue-rom FILE
@@ -64,6 +66,7 @@ public final class PlcCli {
     private final PrintStream out, err;
     private EditorBridge editor;
     private NativeProgram active;
+    private Path stationFile;
 
     private PlcCli(PrintStream out, PrintStream err) {
         this.out = out;
@@ -139,7 +142,7 @@ public final class PlcCli {
     private void diagnostic(PlcDiagnostic d) { diagnostic(d, false); }
 
     private void diagnostic(PlcDiagnostic d, boolean warning) {
-        String file = d.source().isEmpty() || d.source().startsWith("program.") ? options.input().toString() : d.source();
+        String file = d.source().isEmpty() || d.source().startsWith("program.") ? (stationFile == null ? options.input() : stationFile).toString() : d.source();
         if (options.headers.paths.containsKey(file)) file = options.headers.paths.get(file).toString();
         else if (options.libraryFiles.containsKey(file)) {
             var library = options.libraryFiles.get(file);
@@ -154,12 +157,12 @@ public final class PlcCli {
         return name.substring(name.lastIndexOf('.') + 1);
     }
 
-    private SourceLanguage language(String source) {
+    private SourceLanguage language(Path file, String source) {
         if (options.language != null) return options.language;
         var pkg = ProgramText.parse(source);
-        String ext = extension(options.input());
+        String ext = extension(file);
         if (ext.equals("txt") || ext.equals("mipl") || ext.equals("miplc")) return pkg.sourceLanguage();
-        return SourceLanguage.fromFile(options.input().toString());
+        return SourceLanguage.fromFile(file.toString());
     }
 
     private int execute(String action) throws IOException {
@@ -170,6 +173,10 @@ public final class PlcCli {
             return 0;
         }
         if (action.equals("link")) return link();
+        if (action.equals("cluster")) {
+            String plan = editor == null ? Options.source(options.input()) : editor.source(options);
+            return new ClusterBench(this, profiles, out, err).run(options.input(), plan, editor != null);
+        }
         if (extension(options.input()).equals("mirm")) {
             if (!Set.of("verify", "disasm", "simulate", "test", "analyze").contains(action)) {
                 throw new IllegalArgumentException("Operation requires source or an assembly object");
@@ -194,7 +201,7 @@ public final class PlcCli {
             throw new IllegalArgumentException("Expected build/check/ir/asm/assemble/simulate/analyze/test or a .mirm file");
         }
         String source = editor == null ? Options.source(options.input()) : editor.source(options);
-        var language = language(source);
+        var language = language(options.input(), source);
         if (options.models.isEmpty()) {
             boolean cisc = language == SourceLanguage.CISC_ASM || ProgramText.parse(source).isa().equals("cisc");
             options.models.add(cisc ? CISC_2 : RISC_2);
@@ -202,18 +209,7 @@ public final class PlcCli {
         if (action.equals("assemble")) return assemble(source, language);
         Map<Target.Isa, NativeProgram> programs = new EnumMap<>(Target.Isa.class);
         for (var model : options.models) {
-            List<ObjectFile> modules = new ArrayList<>();
-            for (Path path : options.modules) {
-                var asm = SourceLanguage.fromFile(path.toString());
-                if (!asm.assembly() || options.models.stream().noneMatch(m -> asm.accepts(m.hardware)))
-                    throw new IllegalArgumentException("Wrong assembly target " + path);
-                if (!asm.accepts(model.hardware)) continue;
-                modules.add(Assembler.assemble(model.hardware, path.getFileName().toString(),
-                        editor == null ? Options.source(path) : editor.read(path)));
-            }
-            var build = PlcToolchain.compile(model.hardware, language, source,
-                    IoCatalog.offline(), options.parameters, options::library, options.headers.sources, modules);
-            if (build.ir() != null) build.ir().warnings().forEach(d -> diagnostic(d, true));
+            var build = compile(model, language, source, options.models, options.modules);
             programs.put(model.hardware.isa(), build);
             if (action.equals("ir")) {
                 if (build.ir() == null) throw new IllegalArgumentException("Hand-written assembly has no MI-IR");
@@ -248,7 +244,24 @@ public final class PlcCli {
         return 0;
     }
 
-    private boolean inspect(String action, CpuModel model, byte[] image) throws IOException {
+    private NativeProgram compile(CpuModel model, SourceLanguage language, String source,
+                                  Collection<CpuModel> targets, List<Path> sources) throws IOException {
+        List<ObjectFile> modules = new ArrayList<>();
+        for (Path path : sources) {
+            var asm = SourceLanguage.fromFile(path.toString());
+            if (!asm.assembly() || targets.stream().noneMatch(m -> asm.accepts(m.hardware)))
+                throw new IllegalArgumentException("Wrong assembly target " + path);
+            if (!asm.accepts(model.hardware)) continue;
+            modules.add(Assembler.assemble(model.hardware, path.getFileName().toString(),
+                    editor == null ? Options.source(path) : editor.read(path)));
+        }
+        var build = PlcToolchain.compile(model.hardware, language, source,
+                IoCatalog.offline(), options.parameters, options::library, options.headers.sources, modules);
+        if (build.ir() != null) build.ir().warnings().forEach(d -> diagnostic(d, true));
+        return build;
+    }
+
+    private Bios post(CpuModel model, byte[] image) throws IOException {
         var hw = new Hardware(model.hardware, options.rom, List.of(options.ram),
                 options.nvram == 0 ? List.of() : List.of(options.nvram));
         var rescue = options.rescueRom == null ? null : Options.bytes(options.rescueRom, 262144);
@@ -256,26 +269,65 @@ public final class PlcCli {
                 options.sockets[0] == null ? null : options.sockets[0].card(),
                 options.sockets[1] == null ? null : options.sockets[1].card()));
         if (!post.ready()) throw post.failure();
+        return post.machine();
+    }
+
+    private PlcMachine machine(Bios bios) {
+        for (var lib : bios.layout().libraries().entrySet()) {
+            var actual = options.library(lib.getKey());
+            if (actual == null || !actual.externalRom() || !Binary.digest(actual.source().getBytes(UTF_8)).equals(lib.getValue())) {
+                throw new ImageException(ImageException.Code.MISSING_LIBRARY, lib.getKey());
+            }
+        }
+        return new PlcMachine(bios, profiles, options.central);
+    }
+
+    record StationImage(Path file, CpuModel cpu, byte[] image, NativeProgram program) {}
+
+    StationImage stationImage(Path file, CpuModel cpu, List<Path> modules) throws IOException {
+        stationFile = file;
+        if (extension(file).equals("mirm")) {
+            if (!modules.isEmpty()) throw new IllegalArgumentException("Cannot link modules into a compiled ROM");
+            return new StationImage(file, cpu, Options.bytes(file, 262144), null);
+        }
+        String text = editor == null ? Options.source(file) : editor.read(file);
+        var language = language(file, text);
+        var build = compile(cpu, language, text, List.of(cpu), modules);
+        return new StationImage(file, cpu, build.image(), build);
+    }
+
+    PlcMachine bootStation(StationImage image) throws IOException {
+        stationFile = image.file();
+        var bios = post(image.cpu(), image.image());
+        if (bios.layout().contract().target().equals("bios"))
+            throw new IllegalArgumentException("A station requires a program ROM");
+        var plc = machine(bios);
+        if (image.program() != null && image.program().ir() != null) plc.traceFaults();
+        return plc;
+    }
+
+    void stationFault(StationImage image, int sourcePc, int pc, String code) {
+        stationFile = image.file();
+        active = image.program();
+        faultDiagnostic(sourcePc, pc, code);
+    }
+
+    private boolean inspect(String action, CpuModel model, byte[] image) throws IOException {
+        var bios = post(model, image);
         if (action.equals("disasm")) {
-            disassemble(post.machine().cpu().boot().firmware().text(model.hardware.isa()));
+            disassemble(bios.cpu().boot().firmware().text(model.hardware.isa()));
             return true;
         }
-        if (post.machine().layout().contract().target().equals("bios")) {
+        if (bios.layout().contract().target().equals("bios")) {
             if (!options.expectedText.isEmpty()) throw new IllegalArgumentException("No ST string table on BIOS chips");
-            return BiosPreview.run(action, model, image, post.machine(), options, profiles, out, err,
+            return BiosPreview.run(action, model, image, bios, options, profiles, out, err,
                     active != null && active.ir() != null);
         }
         if (options.mainRom != null || options.mainCapacity != 0 || options.libRom != null
                 || options.sockets[0] != null || options.sockets[1] != null) {
             throw new IllegalArgumentException("Use B-chip media and socket options with #@target bios");
         }
-        for (var lib : post.machine().layout().libraries().entrySet()) {
-            var actual = options.library(lib.getKey());
-            if (actual == null || !actual.externalRom() || !Binary.digest(actual.source().getBytes(UTF_8)).equals(lib.getValue())) {
-                throw new ImageException(ImageException.Code.MISSING_LIBRARY, lib.getKey());
-            }
-        }
-        var plc = new PlcMachine(post.machine(), profiles, options.central);
+        var plc = machine(bios);
         summary(model, plc, image.length);
         return switch (action) {
             case "simulate", "test", "analyze" -> simulate(action, plc);
@@ -345,7 +397,7 @@ public final class PlcCli {
     }
 
     /** Keep literal assembly names and device labels intact. Only PLC fields use catalog spelling. */
-    private static String pointName(String name, Set<String> points) {
+    static String pointName(String name, Set<String> points) {
         int dot = name.indexOf('.');
         if (points.contains(name) || dot <= 0 || dot == name.length() - 1) return name;
         return IoCatalog.key(name.substring(0, dot), name.substring(dot + 1));

@@ -106,6 +106,7 @@ public final class PlcMachine {
         dst.background.copyFrom(background);
         dst.calls.clear();
         dst.io.clearPins();
+        dst.io.copySamples(io);
         dst.stackPeak = stackPeak;
         dst.fault = null;
         dst.maxFee = maxFee;
@@ -148,6 +149,7 @@ public final class PlcMachine {
         return declared + stackPeak + background.savedBytes();
     }
 
+    boolean inputOnline(int slot) { return io.online(slot); }
     public Map<String, Double> safeOutputs() { return io.safe(); }
 
     public double inspect(Slot s) {

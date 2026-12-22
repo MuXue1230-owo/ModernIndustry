@@ -30,7 +30,7 @@ final class EditorBridge {
         byte[] bytes = input.readNBytes(MAX_FRAME + 1);
         if (bytes.length > MAX_FRAME) throw new IOException("Editor command too large");
         String[] args = UTF_8.newDecoder().decode(ByteBuffer.wrap(bytes)).toString().split("\0", -1);
-        if (args.length < 2 || !Set.of("check", "build", "simulate", "test", "asm", "disasm", "bios-example").contains(args[0]))
+        if (args.length < 2 || !Set.of("check", "build", "simulate", "test", "asm", "disasm", "bios-example", "cluster").contains(args[0]))
             throw new IOException("Invalid editor command");
         return args;
     }
@@ -76,7 +76,7 @@ final class EditorBridge {
                 return error("Invalid header overlay");
         }
         String[] args = Arrays.copyOfRange(fields, pos, fields.length);
-        if (!Set.of("check", "simulate", "analyze", "headers", "libraries").contains(args[0])) return error("Read-only editor request");
+        if (!Set.of("check", "simulate", "analyze", "headers", "libraries", "cluster").contains(args[0])) return error("Read-only editor request");
         var stdout = new ByteArrayOutputStream();
         var stderr = new ByteArrayOutputStream();
         int code = PlcCli.run(args, new PrintStream(stdout, true, UTF_8), new PrintStream(stderr, true, UTF_8), this);

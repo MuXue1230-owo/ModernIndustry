@@ -772,7 +772,7 @@
   "mi.plc.probe.invalid": "Use up to four distinct, valid names.",
   "mi.plc.probe.line": "Line %s",
   "mi.plc.probe.hardware": "Stack %s B  Tasks %s  Missing %s",
-  "mi.plc.probe.legend": "%s units   %s changed   — absent   ! invalid",
+  "mi.plc.probe.legend": "%s units  %s changed  — absent  ∅ no input  ! invalid",
   "mi.plc.probe.before": "Pinned %s",
   "mi.plc.probe.empty": "Waiting for a sample or empty group",
   "mi.plc.probe.footer": "Hover for details    # scans    cycles / budget",

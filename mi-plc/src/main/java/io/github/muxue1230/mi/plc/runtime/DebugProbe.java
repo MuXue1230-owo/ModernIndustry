@@ -1,5 +1,6 @@
 package io.github.muxue1230.mi.plc.runtime;
 
+import io.github.muxue1230.mi.plc.ir.IoCatalog;
 import io.github.muxue1230.mi.plc.ir.MiIr;
 
 import java.util.LinkedHashSet;
@@ -27,7 +28,7 @@ public record DebugProbe(List<String> names) {
         return new DebugProbe(trimmed.isEmpty() ? List.of() : List.of(trimmed.split("[,，\\s]+", -1)));
     }
 
-    public enum Kind { NUMBER, TEXT, ABSENT, INVALID }
+    public enum Kind { NUMBER, TEXT, ABSENT, OFFLINE, INVALID }
 
     public record Reading(Kind kind, String value) {
         public boolean present() { return kind == Kind.NUMBER || kind == Kind.TEXT; }
@@ -59,10 +60,16 @@ public record DebugProbe(List<String> names) {
             String key = name.substring(in ? 3 : out ? 4 : 0);
             var cpu = plc.bios().cpu();
             Reading found = null;
-            for (var point : cpu.boot().metadata().io()) {
-                if (in && point.output() || out && !point.output() || !point.name().equalsIgnoreCase(key)) continue;
+            int dot = key.indexOf('.');
+            String alias = dot < 0 ? key : IoCatalog.key(key.substring(0, dot), key.substring(dot + 1));
+            var points = cpu.boot().metadata().io();
+            boolean literal = !alias.equals(key) && points.stream().anyMatch(p ->
+                    !(in && p.output() || out && !p.output()) && p.name().equals(key));
+            for (var point : points) {
+                if (in && point.output() || out && !point.output() || !point.name().equals(literal ? key : alias)) continue;
                 if (found != null) return new Reading(Kind.INVALID, "!");
-                found = number(ScanIo.number(point.type(), cpu.bus().inspect(point.address(), 4)));
+                found = !point.output() && !plc.inputOnline(point.slot()) ? new Reading(Kind.OFFLINE, "∅")
+                        : number(ScanIo.number(point.type(), cpu.bus().inspect(point.address(), 4)));
             }
             return found == null ? new Reading(Kind.ABSENT, "—") : found;
         } catch (IllegalArgumentException corrupt) {

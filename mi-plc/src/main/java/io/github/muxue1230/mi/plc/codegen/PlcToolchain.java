@@ -74,11 +74,11 @@ public final class PlcToolchain {
             var c = CCompiler.compile(target, source, points, pkg.resolveParams(parameters), headers, exported);
             return backend(target, c.ir()).build(c.ir(), Map.of(), contract(pkg), modules).withHeaders(c.headers());
         }
-        if (!modules.isEmpty()) throw new BuildException("c.module_language", language.id());
         if (language.assembly()) {
             String file = "program." + language.extension();
-            return assemble(target, file, source, AssemblyIo.parse(file, source, points));
+            return assemble(target, file, source, AssemblyIo.parse(file, source, points), modules);
         }
+        if (!modules.isEmpty()) throw new BuildException("c.module_language", language.id());
         if (language == SourceLanguage.BASIC) return generate(target, IrCompiler.basic(source, 10, points));
         Map<String, String> external = new LinkedHashMap<>();
         var parsed = ParsedProgram.compile(source, name -> {
@@ -119,10 +119,23 @@ public final class PlcToolchain {
     }
 
     public static NativeProgram assemble(Target target, String file, String source, Metadata metadata) {
+        return assemble(target, file, source, metadata, List.of());
+    }
+
+    private static NativeProgram assemble(Target target, String file, String source, Metadata metadata,
+                                          List<ObjectFile> modules) {
         String code = source.replaceAll("(?m)^[\\t ]*#[^\\r\\n]*", "");
         var object = Assembler.assemble(target, file, code);
         var script = new LinkScript(0, 0, 0, 0, 0, 16, 0, AssemblyBackend.runtime(target), metadata.sections());
-        var program = Linker.link(List.of(object), "main", script);
+        // I/O, scan and chassis declarations belong to the entry point. Link the same object files
+        // as the standalone linker without discarding the entry point's device metadata.
+        var objects = new java.util.ArrayList<ObjectFile>();
+        objects.add(object);
+        for (var module : modules) {
+            if (!module.target().runsOn(target)) throw new BuildException("asm.target", module.source());
+            objects.add(module);
+        }
+        var program = Linker.link(objects, "main", script);
         var layout = ProgramLayout.read(program.firmware(), target.isa(), metadata).withContract(contract(ProgramText.parse(source)));
         if (!layout.contract().equals(ProgramLayout.Contract.EMPTY)) {
             var fw = layout.attach(program.firmware(), target.isa());

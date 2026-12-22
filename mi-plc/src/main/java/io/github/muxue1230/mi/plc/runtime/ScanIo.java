@@ -14,6 +14,7 @@ final class ScanIo implements MemoryBus.Observer {
     private final MemoryBus bus;
     private final Metadata.Io[] inputs = new Metadata.Io[512], outputs = new Metadata.Io[512];
     private final BitSet offline = new BitSet(512);
+    private boolean sampled;
     private final Set<String> missing = new LinkedHashSet<>();
     private final List<String> reads = new ArrayList<>();
     private final Set<Metadata.Io> dirty = new LinkedHashSet<>();
@@ -60,7 +61,16 @@ final class ScanIo implements MemoryBus.Observer {
         return new Scalar(type, bits).bits();
     }
 
+    boolean online(int slot) { return sampled && !offline.get(slot); }
+
+    void copySamples(ScanIo from) {
+        sampled = from.sampled;
+        offline.clear();
+        offline.or(from.offline);
+    }
+
     void begin(Map<String, Double> values) {
+        sampled = false;
         reads.clear();
         offline.clear();
         missing.clear();
@@ -78,6 +88,7 @@ final class ScanIo implements MemoryBus.Observer {
             }
             bus.supply(point.address(), 4, bits);
         }
+        sampled = true;
     }
 
     @Override public void transferred(int pc, MemoryBus.Access access, int address, int width, int value) {

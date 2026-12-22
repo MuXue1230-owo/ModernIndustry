@@ -24,6 +24,53 @@ java -jar build/libs/mi-plc-cli.jar build examples/drain.c --cpu cisc_2 -o pump-
 
 把单架构镜像插到另一架构的控制器，开机自检会报 `POST_04_ARCH_MISMATCH`。要比较两套程序的周期和功率，运行 `simulate examples/drain.c --cpu risc_2,cisc_2 --input rig.FLOODED=1`。
 
+## 一次联调 64 台 PLC
+
+先在 `mi-plc` 目录运行下面的命令。示例 [rack.micluster](examples/rack.micluster) 会在本地启动 64 份独立的 CPU、RAM 和端口。它复用同目录的 [ST](examples/drain.st)、[C](examples/drain.c)、[CISC ASM](examples/drain.mcasm) 和 [RISC ASM](examples/drain.mrasm) 排水联锁。
+
+```sh
+java -jar build/libs/mi-plc-cli.jar cluster examples/rack.micluster
+```
+
+看输出中的 `tick` 和 `scan`。第 1 刻拉高传感器，ST 站每 4 刻扫一次，第 4 刻才写出 1。C 站每刻扫描，第 5 刻收到 1。两种汇编站等到第 8 刻才扫描到这个值。第 9 刻把输入改回 0，第 16 刻所有末端都应停止。末行应有 `stations=64 images=4 wires=63 ticks=16 scans=268 assertions=192`。
+
+试着把 `expect 7 rack*.out:drain.RUN 0` 里的 7 改成 8。工具会列出这一刻与预期不符的站名、观察项、期望值和实测值。改回去后直接重跑即可。加载源码时，运行故障还可定位到对应文件的行列。使用单独的 `.mirm` 只能保证报告机器码位置。
+
+### 缩成自己的测试
+
+在 `examples` 里新建 `my-line.micluster`，和 `drain.st`、`drain.c`、`station.st` 放在一起。
+
+```text
+ticks 8
+station pump risc_2 drain.st
+station fan[1..2] cisc_2 drain.c
+station label cisc_3 station.st
+wire pump.drain.RUN fan*.rig.FLOODED
+input 1 pump.rig.FLOODED 1
+input 5 pump.rig.FLOODED off
+expect 4 fan*.out:drain.RUN 0
+expect 5 fan*.out:drain.RUN 1
+expect 8 pump.in:rig.FLOODED off
+watch 8 pump.out:drain.RUN
+expect-text 8 label.name 'A-水泵'
+```
+
+运行 `java -jar build/libs/mi-plc-cli.jar cluster examples/my-line.micluster`。第 8 刻泵的输入应已断开，输出回到 0。末端要到第 9 刻才能收到这个 0。想试不同扫描周期，可以直接替换入口文件，或把已编译的 `.mirm` 放到同一目录。
+
+| 指令 | 用法 |
+| --- | --- |
+| `ticks N` | 世界刻从 1 开始，最多 4096 刻。总扫描数上限为 65536，编辑器预览为 4096。 |
+| `station 名称 CPU 文件` | 共 1 至 64 台。名称用英文字母、数字、下划线和连字符，首字符为字母或下划线。`fan[1..2]` 展开为 fan1 和 fan2。文件路径相对场景目录，用正斜线进入子目录。 |
+| `module 站名 文件` | 给指定的 C 或汇编入口追加同架构汇编模块。可重复，最多 16 个。I/O 声明放在入口，已链接的镜像不能再加模块。 |
+| `wire 发端.输出 收端.输入` | 每刻先采集所有上刻锁存的输出，再让本刻到期的 CPU 扫描。初值取安全输出。一个输入只有一个驱动源。 |
+| `input 刻 站名.输入 值` | 从本刻开始保持，直到下一次改值。`off` 表示移除该输入信号，数值 0 仍是有效信号。 |
+| `watch 刻 站名.观察项` | 在指定刻扫描结束后读变量、数组元素、字符串或端口。端口用 `in:` 或 `out:`。可用 `fan*` 选同前缀各站，`*` 选全部。 |
+| `expect`、`expect-text` | 在观察项后加期望数值、输入的 `off` 或单引号包围的字符串。字符串内的单引号写两次。检查完整字符串，包括空格。 |
+
+可用 `--pack` 加载数据包中的 ST 库和 C 头文件，用 `--lib`、`--external`、`--header` 和 `-I` 补充本地依赖。参数、内存配置和 `--central` 作用于全组。复用多个不同参数的镜像时，先分别构建，再从场景引用。
+
+离线接线只传递标量端口。场景不会进入存档，也不会模拟物流事务、网卡链路或签发设备回执。需要世界执行的请求会结束测试。回到游戏，用[机房联调](../docs/plc.md#对照多台副机的同一帧)检查真实设备和授权。退出码 0 表示通过，1 表示配置或构建出错，2 表示运行或断言失败。
+
 ## 看编译结果
 
 ```sh
@@ -69,6 +116,34 @@ java -jar build/libs/mi-plc-cli.jar test tank.mirm --input tank.LEVEL=22 --expec
 | `int`、`long`、枚举、`float`、指针 | 4 字节，浮点为 binary32，指针保存 24 位客户机总线地址 |
 
 小端存储。结构体成员按自然边界排列，末尾补齐到最大成员对齐。联合体成员共享起点。指针仅能解引用 RAM 与保持区，CPU 实际可达范围仍取决于型号。已知长度的数组会检查下标。退化为指针后，调用者负责传递和校验元素个数。
+
+### 复用汇编模块
+
+多个入口可以调用同一个纯汇编模块。比如把下面的 RISC 函数存为 `state.mrasm`。
+
+```asm
+.global enabled
+enabled:
+    PUSH {LR}
+    MOV R0, #1
+    POP {PC}
+```
+
+再把以下入口存为 `switch.mrasm`。模块只提供函数，入口保留设备绑定和输出槽。
+
+```asm
+#!MI-PLC 2
+#@bind drain : pump
+#@output 0 drain.RUN BOOL
+.global main
+main:
+    BL enabled
+    MOV R1, #59392
+    STR R0, [R1]
+    HLT
+```
+
+执行 `java -jar build/libs/mi-plc-cli.jar test switch.mrasm --module state.mrasm --expect drain.RUN=1`。将 `test` 换成 `build` 并去掉 `--expect drain.RUN=1` 得到已链接的 `switch.mirm`。把这片镜像拖到游戏里的编辑器就能使用，在游戏内重新编译主文件前请保留外部模块。
 
 ### 从 C 调用汇编
 

@@ -1,0 +1,26 @@
+# Every PLC starts with a separate CPU, RAM and I/O image.
+ticks 16
+station feed risc_2 drain.st
+station relay cisc_2 drain.c
+station rack1 cisc_2 drain.mcasm
+station rack[2..62] risc_1 drain.mrasm
+
+# A wire carries the last latched output to the next tick.
+wire feed.drain.RUN relay.rig.FLOODED
+wire relay.drain.RUN rack*.rig.FLOODED
+input 1 feed.rig.FLOODED 1
+input 9 feed.rig.FLOODED 0
+
+watch 4 feed.out:drain.RUN
+expect 4 feed.out:drain.RUN 1
+expect 4 relay.out:drain.RUN 0
+watch 5 relay.out:drain.RUN
+expect 5 relay.out:drain.RUN 1
+expect 7 rack*.out:drain.RUN 0
+watch 8 rack1.out:drain.RUN
+expect 8 rack*.out:drain.RUN 1
+expect 12 feed.out:drain.RUN 0
+expect 12 relay.out:drain.RUN 1
+expect 13 relay.out:drain.RUN 0
+watch 16 rack62.out:drain.RUN
+expect 16 rack*.out:drain.RUN 0

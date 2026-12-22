@@ -29,6 +29,10 @@ final class Options {
     void parse(String[] args, EditorBridge editor) throws IOException {
         for (int i = 1; i < args.length; i++) {
             String option = args[i];
+            if (args[0].equals("cluster") && option.startsWith("-")
+                    && !Set.of("-I", "--include", "--pack", "--lib", "--external", "--header", "--param",
+                    "--central", "--ram", "--rom", "--nvram").contains(option))
+                throw new IllegalArgumentException("Unsupported cluster option " + option);
             if ((args[0].equals("world-check") || args[0].equals("migrate")) && option.startsWith("-")
                     && !Set.of("--cpu", "--lib", "-o", "--output").contains(option)) {
                 throw new IllegalArgumentException("Unsupported world option " + option);

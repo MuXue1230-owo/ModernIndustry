@@ -54,9 +54,9 @@ class DebugProbeTest {
                 assertEquals("-3", DebugProbe.read(plc, "a[-1]").value());
                 assertEquals("-1.25", DebugProbe.read(plc, "realValue").value());
                 assertEquals("“P-泵”", DebugProbe.read(plc, "tag").preview());
-                assertEquals("1", DebugProbe.read(plc, "in:rig.FLOODED").value());
+                assertEquals("1", DebugProbe.read(plc, "in:rig.flooded").value());
                 assertEquals("1", DebugProbe.read(plc, "out:drain.RUN").value());
-                for (String bad : List.of("b", "a[3]", "a[9999999999]", "a[-2]", "in:drain.RUN"))
+                for (String bad : List.of("b", "a[3]", "a[9999999999]", "a[-2]", "in:drain.RUN", "out:Drain.RUN"))
                     assertEquals(ABSENT, DebugProbe.read(plc, bad).kind(), bad);
             }
             assertEquals(pc, plc.bios().cpu().pc());
@@ -64,6 +64,9 @@ class DebugProbeTest {
             assertEquals(0d, plc.scan(8, Map.of("rig.FLOODED", 0d), profiles).outputs().get("drain.RUN"));
             assertEquals("2", DebugProbe.read(plc, "n").value());
             assertEquals("0", DebugProbe.read(plc, "out:drain.RUN").value());
+            assertEquals("0", DebugProbe.read(plc, "in:rig.FLOODED").value());
+            assertTrue(plc.scan(12, Map.of(), profiles).success());
+            assertEquals(OFFLINE, DebugProbe.read(plc, "in:rig.FLOODED").kind());
         }
     }
 
