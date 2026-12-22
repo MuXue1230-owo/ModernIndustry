@@ -1,16 +1,16 @@
-# Modern Industry 0.5.0 · Modrinth
+# Modern Industry 0.6.0 · Modrinth
 
 [现有项目](https://modrinth.com/mod/modernindustry) 的 ID 为 `fB8IEdjj`。沿用原项目、版本历史和审核状态。
 
-- 版本为 `0.5.0`，频道为 Release。上传 [GitHub Release](https://github.com/MuXue1230-owo/ModernIndustry/releases/tag/v0.5.0) 中的 `modern-industry-neoforge-0.5.0.jar`。核对文件校验和，游戏端只装模组 JAR。
+- 版本为 `0.6.0`，频道为 Release。上传 [GitHub Release](https://github.com/MuXue1230-owo/ModernIndustry/releases/tag/v0.6.0) 中的 `modern-industry-neoforge-0.6.0.jar`。核对文件校验和，游戏端只装模组 JAR。
 - 游戏版本为 Minecraft Java 1.21.1，加载器为 NeoForge 21.1.268+，Java 21。客户端和服务端都需要安装。许可证沿用 LGPL-3.0-only。
 - [简介](summary.txt) 分中英两行，项目页按同一栏目并列展示[英文正文](description.en.md)和[中文正文](description.zh.md)，截图和链接各保留一份。升级、迁移、当版变化和已知限制放在[版本更新记录](version-changelog.md)及 GitHub 发行说明。
-- 项目链接包括[源码](https://github.com/MuXue1230-owo/ModernIndustry)、[问题反馈](https://github.com/MuXue1230-owo/ModernIndustry/issues)与[玩家手册](https://github.com/MuXue1230-owo/ModernIndustry/blob/main/docs/manual.en.md)。
+- 项目链接包括[源码](https://github.com/MuXue1230-owo/ModernIndustry)、[问题反馈](https://github.com/MuXue1230-owo/ModernIndustry/issues)与[玩家手册](https://github.com/MuXue1230-owo/ModernIndustry/blob/v0.6.0/docs/manual.en.md)。
 - 保留代码、资产和文本的 AI 内容披露。游戏内的控制器不依赖生成式 AI。图库使用游戏原始截图。
 
 ## 发布与校验
 
-在公开仓库的 `main` 提交通过 CI 后，从该分支运行 [Release 工作流](https://github.com/MuXue1230-owo/ModernIndustry/actions/workflows/release.yml)，版本填 `0.5.0`。工作流构建并验证模组、离线工具和清单，检查标签与提交一致，逐文件核对草稿下载后才公开。
+在公开仓库的 `main` 提交通过 CI 后，从该分支运行 [Release 工作流](https://github.com/MuXue1230-owo/ModernIndustry/actions/workflows/release.yml)，版本填 `0.6.0`。工作流构建并验证模组、离线工具和清单，检查标签与提交一致，逐文件核对草稿下载后才公开。
 
 依照[玩家验证步骤](../../README.md#下载与验证)检查发行版下载。Modrinth 只上传校验过的模组 JAR，使用版本更新记录作为该版的变更说明。上传后核对下载件与 GitHub 上的 JAR 一致。离线工具和清单留在 GitHub。
 

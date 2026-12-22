@@ -34,15 +34,27 @@
     },
     {
       "type": "patchouli:text",
-      "text": "$(li)$(l)CPU III · Reuse the II prototype$(): Handle bursts and blocked writes; 1 advanced control board, 3 silicon wafers, 4 integrated circuits, 2 superconducting wires$(br2)Fast production of battery modules, IGBT valves and spindles takes 20%% less time per operation at 25%% more power. Economy routes make four per batch and save one nickel plate, "
+      "text": "$(li)$(l)CPU III · Reuse the II prototype$(): Handle bursts and blocked writes; 1 advanced control board, 3 silicon wafers, 4 integrated circuits, 2 superconducting wires$(li)$(l)Wired · SPI Network Card$(): Deliver 64 KiB without loss in 12 steps despite output stalls at steps 5 and 10; 1 advanced control board, 2 integrated circuits, 2 gold bonding wires"
     },
     {
       "type": "patchouli:text",
-      "text": "copper plate or alloy steel gear respectively. CPU II saves one gold bonding wire and CPU III saves one superconducting wire. Each route has a separate dossier.$(br2)Both architectures share each tier. $(l)Existing worlds$() can use the old high-speed processor dossier in internal input with $(l)Load II$() to restore a working prototype. The dossier stays intact. "
+      "text": "$(li)$(l)Radio · Reuse the wired prototype$(): Finish in 18 steps through two periods of fading; Wired kit plus 1 Ender Frequency Reference per kit. A trial takes 3 kits.$(br2)Start with flow control. Watch the loss curve, then adjust the buffer and output until the last packet arrives on time. Use the wired dossier to build faster cards, ports, switches and fiber links. For radio, "
     },
     {
       "type": "patchouli:text",
-      "text": "Making new tier III processors requires a stress trial with no extra star or sample. Existing parts and hardware still work. A paid, unfinished job becomes an open project. Completed jobs awaiting output deliver once when an internal slot is free. Keep a backup before upgrading.$(br2)All four projects work without a PLC. A PLC can repeat virtual tests and log the readings."
+      "text": "compare the same trace with diversity enabled. A radio tops out at 4 KiB per step. Trim excess capacity to stay within the parts limit. After a successful trial you can upgrade both microwave relays to high-speed bridges.$(br2)Fast production of battery modules, IGBT valves and spindles takes 20%% less time per operation at 25%% more power. "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Economy routes make four per batch and save one nickel plate, copper plate or alloy steel gear respectively. CPU II saves one gold bonding wire and CPU III saves one superconducting wire. Each route has a separate dossier.$(br2)Both architectures share each tier. $(l)Existing worlds$() can use the old high-speed processor dossier in internal input with $(l)Load II$() to restore a working prototype. "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "The dossier stays intact. Making new tier III processors requires a stress trial with no extra star or sample. Existing parts and hardware still work. A paid, unfinished job becomes an open project. Completed jobs awaiting output deliver once when an internal slot is free. Keep a backup before upgrading."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "All four projects work without a PLC. A PLC can repeat virtual tests and log the readings."
     }
   ]
 }

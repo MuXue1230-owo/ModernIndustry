@@ -4,7 +4,7 @@
 
 客户端和服务端安装同一版本，无需其他前置模组。
 
-[Player manual](https://github.com/MuXue1230-owo/ModernIndustry/blob/main/docs/manual.en.md) · [中文玩家手册](https://github.com/MuXue1230-owo/ModernIndustry/blob/main/docs/manual.md) · [Facility reference](https://github.com/MuXue1230-owo/ModernIndustry/blob/main/docs/manual-reference.en.md) · [设施参考](https://github.com/MuXue1230-owo/ModernIndustry/blob/main/docs/manual-reference.md)
+[Player manual](https://github.com/MuXue1230-owo/ModernIndustry/blob/v0.6.0/docs/manual.en.md) · [中文玩家手册](https://github.com/MuXue1230-owo/ModernIndustry/blob/v0.6.0/docs/manual.md) · [Facility reference](https://github.com/MuXue1230-owo/ModernIndustry/blob/v0.6.0/docs/manual-reference.en.md) · [设施参考](https://github.com/MuXue1230-owo/ModernIndustry/blob/v0.6.0/docs/manual-reference.md)
 
 ## 首次游玩
 
@@ -22,7 +22,7 @@
 
 ## 供电与自动化
 
-让蒸汽推动汽轮机，看同期表核对电压、频率和相位，再合闸并网。自动化可以从一台按液位启停的水泵开始，之后再用 PLC 协调传送带、机械臂和整条产线。
+让蒸汽推动汽轮机，看同期表核对电压、频率和相位，再合闸并网。自动化可以从一台按液位启停的水泵开始，之后再用 PLC 协调传送带、机械臂和整条产线。厂区扩大后，把各条线的 PLC 与工厂中控配对。先在一条线上试车，再通过铜缆、光纤或无线网桥给其余产线更新程序。
 
 ![用同期表检查交流发电机的并网条件](https://cdn.modrinth.com/data/fB8IEdjj/images/a53210c96944f25c46846b81d9c84bbd7565e327.png)
 
@@ -34,4 +34,4 @@
 
 Patchouli 提供游戏内手册，JEI 或 EMI 可查配方和结构，Jade 显示设备读数，机械动力可接入轴功率。
 
-[兼容说明](https://github.com/MuXue1230-owo/ModernIndustry/blob/main/docs/compat.md) · [PLC 示例](https://github.com/MuXue1230-owo/ModernIndustry/tree/main/mi-plc/examples) · [图库](https://modrinth.com/mod/modernindustry/gallery) · [源码](https://github.com/MuXue1230-owo/ModernIndustry) · [问题反馈](https://github.com/MuXue1230-owo/ModernIndustry/issues)
+[兼容说明](https://github.com/MuXue1230-owo/ModernIndustry/blob/v0.6.0/docs/compat.md) · [PLC 示例](https://github.com/MuXue1230-owo/ModernIndustry/tree/v0.6.0/mi-plc/examples) · [图库](https://modrinth.com/mod/modernindustry/gallery) · [源码](https://github.com/MuXue1230-owo/ModernIndustry) · [问题反馈](https://github.com/MuXue1230-owo/ModernIndustry/issues)

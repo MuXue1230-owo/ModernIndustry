@@ -42,7 +42,19 @@
     },
     {
       "type": "patchouli:text",
-      "text": "$(li)$(l)Telemetry Board$(): a wall screen with one signal per line, $(#155A63)device.field [> high] [< low]$(), and $(#155A63)SAMPLE 1s$() to set the sample interval. It draws history curves, turns red when a limit is crossed and outputs a level-15 redstone signal; it only shows data and gives no advice."
+      "text": "$(li)$(l)Telemetry Board$(): a wall screen with one signal per line, $(#155A63)device.field [> high] [< low]$(), and $(#155A63)SAMPLE 1s$() to set the sample interval. It draws history curves, turns red when a limit is crossed and outputs a level-15 redstone signal; it only shows data and gives no advice.$(li)$(l)PLC room$(). Connect a Factory Controller and a PLC by data cable. "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Pair them at the PLC and grant manual access first. Back up the PLC source and ROM. Put a compatible program ROM in the controller's LIB slot. Stop the paired PLC, select it in the PLC room and flash it. Wait for the write receipt, check local bindings and single-step before starting it. The new image replaces the program and its source attachment. An interrupted transfer leaves the previous image in place. "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "A completed write cannot be undone by cancelling the batch.$(li)$(l)Network speed$(). A basic path carries 1 KiB per tick. A high-speed wired path carries up to 8 KiB per tick and a high-speed radio bridge up to 4. One copper segment slows the whole path. Compare the same ROM on the same route and read the transfer time in the PLC room."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)Keyboard and mouse$(). Install an SPI Keyboard and Mouse Card in X0 or X1. The stock BIOS only displays output. Install input firmware in B and connect from the display. Press $(l)Ctrl+Alt+Z$() to release input. The server and firmware receive input while connected. Never enter passwords."
     },
     {
       "type": "patchouli:text",

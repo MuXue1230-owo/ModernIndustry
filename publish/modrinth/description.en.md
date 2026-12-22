@@ -4,7 +4,7 @@
 
 Install the same version on the client and server. No other mods are required.
 
-[Player manual](https://github.com/MuXue1230-owo/ModernIndustry/blob/main/docs/manual.en.md) · [中文玩家手册](https://github.com/MuXue1230-owo/ModernIndustry/blob/main/docs/manual.md) · [Facility reference](https://github.com/MuXue1230-owo/ModernIndustry/blob/main/docs/manual-reference.en.md) · [设施参考](https://github.com/MuXue1230-owo/ModernIndustry/blob/main/docs/manual-reference.md)
+[Player manual](https://github.com/MuXue1230-owo/ModernIndustry/blob/v0.6.0/docs/manual.en.md) · [中文玩家手册](https://github.com/MuXue1230-owo/ModernIndustry/blob/v0.6.0/docs/manual.md) · [Facility reference](https://github.com/MuXue1230-owo/ModernIndustry/blob/v0.6.0/docs/manual-reference.en.md) · [设施参考](https://github.com/MuXue1230-owo/ModernIndustry/blob/v0.6.0/docs/manual-reference.md)
 
 ## Getting Started
 
@@ -22,7 +22,7 @@ A blast furnace gives you molten pig iron, slag and gas. Pipe the iron to a conv
 
 ## Power and automation
 
-Run a steam turbine, then match voltage, frequency and phase on the synchroscope before closing the breaker. For a first control circuit, let a level sensor switch a pump. Later, program a PLC to coordinate conveyors, robot arms and machines.
+Run a steam turbine, then match voltage, frequency and phase on the synchroscope before closing the breaker. For a first control circuit, let a level sensor switch a pump. Later, program a PLC to coordinate conveyors, robot arms and machines. In a larger factory, pair the controllers with a central station. Test a program on one line before sending it to the rest over copper, fiber or radio.
 
 ![Checking an AC generator on the synchroscope](https://cdn.modrinth.com/data/fB8IEdjj/images/a53210c96944f25c46846b81d9c84bbd7565e327.png)
 
@@ -34,4 +34,4 @@ Distill crude oil and turn it into plastics. Grow silicon crystals and process w
 
 Patchouli adds in-game guides. Use JEI or EMI for recipes and structure previews, Jade for live machine readings and Create for shaft power.
 
-[Compatibility](https://github.com/MuXue1230-owo/ModernIndustry/blob/main/docs/compat.md) · [PLC examples](https://github.com/MuXue1230-owo/ModernIndustry/tree/main/mi-plc/examples) · [Gallery](https://modrinth.com/mod/modernindustry/gallery) · [Source](https://github.com/MuXue1230-owo/ModernIndustry) · [Report an issue](https://github.com/MuXue1230-owo/ModernIndustry/issues)
+[Compatibility](https://github.com/MuXue1230-owo/ModernIndustry/blob/v0.6.0/docs/compat.md) · [PLC examples](https://github.com/MuXue1230-owo/ModernIndustry/tree/v0.6.0/mi-plc/examples) · [Gallery](https://modrinth.com/mod/modernindustry/gallery) · [Source](https://github.com/MuXue1230-owo/ModernIndustry) · [Report an issue](https://github.com/MuXue1230-owo/ModernIndustry/issues)
