@@ -6,15 +6,29 @@
   "pages": [
     {
       "type": "patchouli:text",
-      "text": "To watch program output, place the $(l)Dot Matrix Display$() with its back against a powered PLC or factory controller. Start with a 64 KiB SRAM chip. Right-click to zoom in. Sneak and right-click with an empty hand to release the 28,800 bytes of shared display memory. Extra panels mirror the same frame."
+      "text": "Fit a stopped PLC with a RISC III or CISC III chip, 64 KiB RAM and 64 KiB ROM. Copy station.st and click $(l)Paste$() in the ST editor. Compile, then step once. Look for the label $(#155A63)A-水泵$(), length $(#155A63)4$() and position $(#155A63)4$() on the variables page.$(br2)Change $(#155A63)Tag('水泵')$() to $(#155A63)Tag()$() to use its default. "
     },
     {
       "type": "patchouli:text",
-      "text": "The built-in BIOS shows boot status and 20 scrolling log rows. To see registers, memory use and fault addresses, fit a blank ROM in slot B on a factory controller. Choose BIOS, Diagnostics and Burn BIOS. Run scroll.c on the main chip. After Z, look for S through Z and a blank line. Stop the controller and remove B to return to the built-in console."
+      "text": "Recompile and step again. You should see $(#155A63)A-01$() and position $(#155A63)0$(). Each character in a bounded ST string takes four bytes, plus four bytes for the length. Local copies use stack space."
+    },
+    {
+      "type": "mi:plc_code",
+      "language": "st",
+      "source": "#!MI-PLC 2\n#@language st\n#@name Station label\n#@license CC0-1.0\nFUNCTION Tag : STRING[8]\n  VAR_INPUT id : STRING[5] := '01'; END_VAR\n  IF LEN(id) = 0 THEN RETURN '---'; END_IF\n  RETURN CONCAT('A-', id);\nEND_FUNCTION\nVAR\n  name : STRING[8];\n  n, pos : INT;\nEND_VAR\nname := Tag('水泵');\nn := LEN(name);\npos := FIND(name, '泵');\n",
+      "trace": ""
     },
     {
       "type": "patchouli:text",
-      "text": "To test the screen, choose C and step through this program twice. Watch for READY below the BIOS readout, then a horizontal line with one missing dot. Change $(#155A63)false$() to $(#155A63)true$() to fill the gap. The origin is at the top left. Both endpoints of the line are included."
+      "text": "To watch program output, place the $(l)Dot Matrix Display$() with its back against a powered PLC or factory controller. Start with a 64 KiB SRAM chip. Right-click to zoom in. Sneak and right-click with an empty hand to release the 28,800 bytes of shared display memory. Extra panels mirror the same frame.$(br2)The built-in BIOS shows boot status and 20 scrolling log rows. "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "To see registers, memory use and fault addresses, fit a blank ROM in slot B on a factory controller. Choose BIOS, Diagnostics and Burn BIOS. Run scroll.c on the main chip. After Z, look for S through Z and a blank line. Stop the controller and remove B to return to the built-in console.$(br2)To test the screen, choose C and step through this program twice. Watch for READY below the BIOS readout, "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "then a horizontal line with one missing dot. Change $(#155A63)false$() to $(#155A63)true$() to fill the gap. The origin is at the top left. Both endpoints of the line are included."
     },
     {
       "type": "mi:plc_code",

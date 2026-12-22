@@ -6,7 +6,19 @@
   "pages": [
     {
       "type": "patchouli:text",
-      "text": "Devices joined by data cable form a data domain, and every variable is addressed as \"label.field\" (named with a name tag or in the screen). Core only provides data and instructions: splitting orders, sorting them and assigning devices are written in your own PLC programs, and there is no built-in production scheduling."
+      "text": "To compare two PLCs, pair both with the same Factory Controller and grant manual access. Back up both ROMs. On two test units use $(#155A63)n := n + 1;$() and stop them. Open the room's probe view, watch $(#155A63)n$() and pin a sample. Return to the room, select just one unit and confirm one step. Go back to the probe. "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Only the selected unit should have advanced. The probe refreshes every 10 ticks. One shot can cover up to 64 stations, with up to 16 in a step command. A step can drive real outputs.$(br2)To test wiring offline, download the examples directory and the CLI from the same release. Run $(#155A63)java -jar mi-plc-cli.jar cluster examples/rack.micluster$() next to that directory. "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Look for 64 stations and 192 assertions. Change the relay's tick 4 expectation from 0 to 1. The new failure shows how the relay sees a latched signal one tick later. Restore the expectation before replacing a station with your program.$(br2)Devices joined by data cable form a data domain, and every variable is addressed as \"label.field\" (named with a name tag or in the screen). "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Core only provides data and instructions: splitting orders, sorting them and assigning devices are written in your own PLC programs, and there is no built-in production scheduling."
     },
     {
       "type": "patchouli:text",

@@ -6,15 +6,25 @@
   "pages": [
     {
       "type": "patchouli:text",
-      "text": "要边调试边看读数，把$(l)点阵显示器$()背面贴住机箱。先装 64 KiB SRAM，右击看开机状态和程序日志。内置 BIOS 会滚动显示最近 20 行输出。要看寄存器和内存读数，在工厂中控的 B 槽装空白 ROM，点「BIOS」，载入并烧录诊断示例。空手潜行右击可回收 28,800 字节的显存。参见接线与单步画线。"
+      "text": "想给不同产线的泵加站名，可以在停机的 PLC 上试用 station.st。装入 RISC III 或 CISC III、64 KiB RAM 和 64 KiB ROM。复制示例，在 ST 编辑器点「粘贴」，烧录后单步一次，翻到变量页。站名应为「A-水泵」，长度为 4，「泵」在第 4 位。"
     },
     {
       "type": "patchouli:text",
-      "text": "打开$(l)可编程控制器$()，先装上 CPU、程序存储器（ROM）和数据存储器（RAM）。在界面里输入程序，也可用书与笔右键写入。梯形图、功能块图、顺序功能图和结构化文本可混写。按 Ctrl+S 编译烧录。第一次编程可以先试一行排水联锁，也可以用 C 和共享头文件，或按 CPU 选择 RISC ASM 或 CISC ASM。"
+      "text": "将调用改为 $(#155A63)Tag()$() 后重新烧录、单步，站名变为「A-01」，找不到「泵」，位置为 0。字符串的长度和每个码点各占 4 字节，函数里的局部副本占用栈空间。接下来可以把通用函数放进共享库。"
+    },
+    {
+      "type": "mi:plc_code",
+      "language": "st",
+      "source": "#!MI-PLC 2\n#@language st\n#@name Station label\n#@license CC0-1.0\nFUNCTION Tag : STRING[8]\n  VAR_INPUT id : STRING[5] := '01'; END_VAR\n  IF LEN(id) = 0 THEN RETURN '---'; END_IF\n  RETURN CONCAT('A-', id);\nEND_FUNCTION\nVAR\n  name : STRING[8];\n  n, pos : INT;\nEND_VAR\nname := Tag('水泵');\nn := LEN(name);\npos := FIND(name, '泵');\n",
+      "trace": ""
     },
     {
       "type": "patchouli:text",
-      "text": "需要断电后继续计数时，先在 BP 槽安装背板，再把 FRAM 插进 N1。用 $(#155A63)VAR RETAIN$() 声明要保留的变量。参见断电试验与扩容。"
+      "text": "要边调试边看读数，把$(l)点阵显示器$()背面贴住机箱。先装 64 KiB SRAM，右击看开机状态和程序日志。内置 BIOS 会滚动显示最近 20 行输出。要看寄存器和内存读数，在工厂中控的 B 槽装空白 ROM，点「BIOS」，载入并烧录诊断示例。空手潜行右击可回收 28,800 字节的显存。参见接线与单步画线。$(br2)打开$(l)可编程控制器$()，先装上 CPU、程序存储器（ROM）和数据存储器（RAM）。"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "在界面里输入程序，也可用书与笔右键写入。梯形图、功能块图、顺序功能图和结构化文本可混写。按 Ctrl+S 编译烧录。第一次编程可以先试一行排水联锁，也可以用 C 和共享头文件，或按 CPU 选择 RISC ASM 或 CISC ASM。$(br2)需要断电后继续计数时，先在 BP 槽安装背板，再把 FRAM 插进 N1。用 $(#155A63)VAR RETAIN$() 声明要保留的变量。参见断电试验与扩容。"
     },
     {
       "type": "mi:plc_code",

@@ -248,9 +248,10 @@ def guide_pages(md):
             code = []
         elif line == "@page":
             flush()
-        elif line.startswith("@example "):
+        elif line.startswith(("@example ", "<!-- @example ")):
+            # Markdown readers follow the link. In the book the same file is a copyable listing.
             flush()
-            name = line.split()[1]
+            name = line.removeprefix("<!-- ").removesuffix(" -->").removeprefix("@example ")
             if not re.fullmatch(r"[\w-]+\.[a-z]+", name):
                 raise ValueError(f"Invalid example name: {name}")
             source = (EXAMPLES / name).read_text(encoding="utf8")

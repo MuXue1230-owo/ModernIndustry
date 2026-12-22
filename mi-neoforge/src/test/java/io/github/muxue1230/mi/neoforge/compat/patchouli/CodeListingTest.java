@@ -25,6 +25,18 @@ class CodeListingTest {
     }
 
     @Test
+    void stFunctionsAndQuotedTextRetainTokenBoundaries() {
+        String line = "FUNCTION Tag : STRING[8]";
+        String literal = "'it''s // 水泵'";
+        var code = new CodeListing(line + "\nRETURN " + literal + ";", "st");
+        var rows = code.rows(false, 145, String::length);
+        assertEquals(line, text(rows.getFirst()));
+        assertEquals(new CodeListing.Span("FUNCTION", CodeListing.KEYWORD), rows.getFirst().spans().getFirst());
+        assertTrue(rows.get(1).spans().contains(new CodeListing.Span(literal, CodeListing.VALUE)));
+        assertEquals("RETURN " + literal + ";", text(rows.get(1)));
+    }
+
+    @Test
     void wrapAtTokenBoundariesBeforeDividingLongLiteralByCodePoint() {
         var code = new CodeListing("a := rig.FLOODED\n\n\"水泵🟢水泵🟢水泵\"", "st");
         var rows = code.rows(false, 11, String::length);

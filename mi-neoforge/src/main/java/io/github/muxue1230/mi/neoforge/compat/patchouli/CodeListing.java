@@ -15,10 +15,12 @@ record CodeListing(String source, String language) {
     record Row(int line, List<Span> spans) {} // zero marks a wrapped line
 
     private static final Pattern TOKEN = Pattern.compile(
-            "//.*|#(?:!|@|include\\b).*|#(?![0-9+-]).*|\"(?:[^\"\\\\]|\\\\.)*\"|[\\p{L}_][\\p{L}_0-9.]*"
+            "//.*|#(?:!|@|include\\b).*|#(?![0-9+-]).*|\"(?:[^\"\\\\]|\\\\.)*\"|'(?:[^']++|'')*+'|[\\p{L}_][\\p{L}_0-9.]*"
             + "|#?[0-9]+(?:\\.[0-9]+)?(?:ms|s|m)?|\\s+|:=|->|<>|[<>!=]=|&&|\\|\\||.");
     private static final Set<String> KEYWORDS = Set.of(
             "VOID", "BOOL", "INT", "REAL", "FLOAT", "STATIC", "RETURN", "TRUE", "FALSE", "VAR",
+            "STRING", "FUNCTION", "VAR_INPUT", "END_FUNCTION", "LEN", "FIND", "CONCAT",
+            "LEFT", "RIGHT", "MID", "CHR", "CODE_AT",
             "RETAIN", "END_VAR", "SCAN", "IF", "THEN", "ELSIF", "ELSE", "END_IF", "AND", "OR", "NOT",
             "START", "STOP", "SIGNAL", "VALVE", "CALL", "STEP", "INITIAL", "TRANS",
             "TON", "TOF", "TP", "CTU", "CTD", "ALARM", "FOR", "TO", "DO", "END_FOR", "PID",
@@ -45,7 +47,7 @@ record CodeListing(String source, String language) {
         if (token.startsWith("#include")) return KEYWORD;
         if (token.startsWith("//") || token.startsWith("#@") || token.startsWith("#!")) return NOTE;
         if (token.startsWith("#") && !language.endsWith("_asm")) return NOTE;
-        if (token.startsWith("\"") || token.startsWith("#") || Character.isDigit(token.charAt(0))) return VALUE;
+        if (token.startsWith("\"") || token.startsWith("'") || token.startsWith("#") || Character.isDigit(token.charAt(0))) return VALUE;
         if (KEYWORDS.contains(token.toUpperCase(Locale.ROOT)) || token.startsWith("mi_")) return KEYWORD;
         if (token.contains(".") || token.equals(":=") || token.equals("->")) return POINT;
         return INK;

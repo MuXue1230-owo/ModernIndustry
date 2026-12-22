@@ -459,7 +459,11 @@ IF level >= 15000 THEN VALVE inlet 0 ELSE VALVE inlet 100
 
 ### Programmable Logic (T4)
 
-For a first text program, copy [station.st](../mi-plc/examples/station.st) into the ST editor on a stopped PLC. Fit a RISC III or CISC III chip, 64 KiB RAM and 64 KiB ROM. Compile, then step once. Look for the label `A-水泵`, length `4` and position `4` on the variables page. Change `Tag('水泵')` to `Tag()` to use its default. Recompile and step again. You should see `A-01` and position `0`. Each character in a bounded ST string takes four bytes, plus four bytes for the length. Local copies use stack space.
+Fit a stopped PLC with a RISC III or CISC III chip, 64 KiB RAM and 64 KiB ROM. Copy [station.st](../mi-plc/examples/station.st) and click **Paste** in the ST editor. Compile, then step once. Look for the label `A-水泵`, length `4` and position `4` on the variables page.
+
+Change `Tag('水泵')` to `Tag()` to use its default. Recompile and step again. You should see `A-01` and position `0`. Each character in a bounded ST string takes four bytes, plus four bytes for the length. Local copies use stack space.
+
+<!-- @example station.st -->
 
 To watch program output, place the **Dot Matrix Display** with its back against a powered PLC or factory controller. Start with a 64 KiB SRAM chip. Right-click to zoom in. Sneak and right-click with an empty hand to release the 28,800 bytes of shared display memory. Extra panels mirror the same frame.
 
