@@ -1,0 +1,20 @@
+{
+  "name": "Which Line to Improve",
+  "icon": "mi:technical_dossier",
+  "category": "mi:experiments",
+  "sortnum": 6,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Click $(l)Tree$() or press T in the lab and select $(l)Plant$(). Green nodes show trials passed here. Click any node to inspect its conditions. Hover for the production benefit. A dossier copied by another player works even if your lab has no record of the trial."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "All four samples come from ordinary production lines. Start with casting if you run short of shells, rubber if butadiene runs low, wire to save copper or dust recovery to save acid. Each project takes one whole sample and one Nether Star.$(br2)Pass the standard physical trial first. Economy and fast trials open independently. Each spends three kits, even on success. "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Change the condition and check the new limits before spending materials.$(br2)Leave the relevant dossier in the machine input. Auto selection tries a matching dossier first. It can fall back to the ordinary recipe if you are short of materials. Pin the desired recipe if you need to wait for a full batch."
+    }
+  ]
+}

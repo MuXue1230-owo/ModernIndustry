@@ -20,11 +20,15 @@
     },
     {
       "type": "patchouli:text",
-      "text": "$(l)Select a case$()$(li)Cells use 1, 2 and 3 for standard, material saving and high throughput.$(li)IGBT uses 4, 5 and 6. Spindles use 7, 8 and 9 in the same order.$(li)CPUs use 10 for tier II and 11 for tier III. Their material-saving cases are 12 and 13.$(li)Use 14 for wired networks and 15 for radio.$(br2)Virtual runs cost no materials. "
+      "text": "$(l)Select a case$()$(li)Cells use 1, 2 and 3 for standard, material saving and high throughput.$(li)IGBT uses 4, 5 and 6. Spindles use 7, 8 and 9 in the same order.$(li)CPUs use 10 for tier II and 11 for tier III. Their material-saving cases are 12 and 13.$(li)Use 14 for wired networks and 15 for radio."
     },
     {
       "type": "patchouli:text",
-      "text": "Confirm a physical run at the bench to obtain a dossier. The PLC cannot authorize that expenditure."
+      "text": "$(li)Use 16, 17, 18 for casting and 19, 20, 21 for polymer. Each group runs standard, economy and fast in that order.$(li)Use 22, 23, 24 for wire and 25, 26, 27 for dust recovery in the same order.$(br2)Save the original wire design and change the example to test 22. Wait for the run counter to advance. Check for a value of 20 at step 4 on probe 2. "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Replay the full trace. Heat A peaks at 67. The PLC reports the first violation.$(br2)Virtual runs cost no materials. Confirm a physical run at the bench to obtain a dossier. The PLC cannot authorize that expenditure."
     }
   ]
 }

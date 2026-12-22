@@ -61,7 +61,15 @@
     },
     {
       "type": "patchouli:text",
-      "text": "$(l)Recipes$()$(li)Molten Superalloy 144 mB (≥1350 °C) → Superalloy Ingot ×1 (10 s, 8 kW electric)$(li)Ceramic Shell Mould ×1 + Molten Superalloy 288 mB (≥1350 °C) → Superalloy Turbine Blade ×2 (20 s, 20 kW electric)"
+      "text": "$(l)Recipes$()$(li)Ceramic Shell Mould ×2 + Technical Dossier (Twin-cavity casting) (not consumed) ×1 + Molten Superalloy 576 mB (≥1350 °C) → Superalloy Turbine Blade ×4 (36 s, 22 kW electric)"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)Ceramic Shell Mould ×1 + Technical Dossier (Shared-shell casting) (not consumed) ×1 + Molten Superalloy 576 mB (≥1350 °C) → Superalloy Turbine Blade ×4 (40 s, 20 kW electric)$(li)Ceramic Shell Mould ×2 + Technical Dossier (Rapid blade casting) (not consumed) ×1 + Molten Superalloy 576 mB (≥1350 °C) → Superalloy Turbine Blade ×4 (28 s, 30 kW electric)"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)Molten Superalloy 144 mB (≥1350 °C) → Superalloy Ingot ×1 (10 s, 8 kW electric)$(li)Ceramic Shell Mould ×1 + Molten Superalloy 288 mB (≥1350 °C) → Superalloy Turbine Blade ×2 (20 s, 20 kW electric)"
     }
   ]
 }

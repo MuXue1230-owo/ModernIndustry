@@ -75,7 +75,7 @@ Start with a failed pulse test. Find the bottleneck, make one change and replay 
 
 ### first mi:sectioning_stage First Teardown
 
-Set aside two samples if possible. You will dismantle one and can use the other in a physical trial. For processors, start with an integrated circuit and check the trial bill for wafers and bonding wire.
+Set aside one whole sample for teardown. Check the separate bill for each physical trial. For processors, start with an integrated circuit and check the trial bill for wafers and bonding wire.
 
 Find the lab projection in the blue manual. Install the sectioning stage, microscope and composition analyzer. Supply MV power and check that cleanliness reaches 2. Inspect the roof filters or cleanroom seal if it falls short.
 
@@ -173,12 +173,78 @@ Reuse the same project. You have 10 parts and 18 steps. A radio can send at most
 
 Pass the physical wired trial first. Add one frequency reference to each wired kit and spend three kits on a radio trial. Take the new dossier to the assembly line to upgrade both microwave relays.
 
+### plant mi:technical_dossier Which Line to Improve
+
+Click **Tree** or press T in the lab and select **Plant**. Green nodes show trials passed here. Click any node to inspect its conditions. Hover for the production benefit. A dossier copied by another player works even if your lab has no record of the trial.
+
+All four samples come from ordinary production lines. Start with casting if you run short of shells, rubber if butadiene runs low, wire to save copper or dust recovery to save acid. Each project takes one whole sample and one Nether Star.
+
+Pass the standard physical trial first. Economy and fast trials open independently. Each spends three kits, even on success. Change the condition and check the new limits before spending materials.
+
+Leave the relevant dossier in the machine input. Auto selection tries a matching dossier first. It can fall back to the ordinary recipe if you are short of materials. Pin the desired recipe if you need to wait for a full batch.
+
+### casting mi:superalloy_turbine_blade Fill Both Cavities
+
+Press 6 and dismantle one Superalloy Turbine Blade. Clone the original. Use the sectioning stage to compare the two cavities. A holds 35 on step 7. Step forward. B keeps filling but A stops. Increasing flow now would spill more melt.
+
+**Keep the gates open**
+
+Set A heat to 2 so A stays open through step 9. Raise B heat to 1. Leave both splits at 3 and flow at 10. Check the final lower fill of 45. Compare spill with the original curve. It falls from 22 to 7. Each extra level on A costs 2 heat.
+
+Spend 2 superalloy ingots, 2 ceramic shell moulds and 1 alumina per kit. At the precision casting furnace, supply the standard dossier, 2 shells and 576 mB of molten superalloy at 1350 °C or above. Expect 4 blades in 720 ticks.
+
+**Reuse a shell or pour faster**
+
+Economy uses one shell for four blades. Watch heat cost and the largest gap between cavities. Fast ends after eight steps. Raise flow and divert a little away from B while it vents. A passing fast design produces 4 blades in 560 ticks at 30 kW.
+
+### polymer mi:synthetic_rubber Find the Hot Spot
+
+Press 7 and open one Synthetic Rubber. Click the red peak reading to jump to step 3. The first violation is only 20, but the peak is 169. Select the sectioning stage to compare feed with the amount reacted. Where does stock start building up?
+
+Reduce early feed and raise mixing. Check the stock trace after feed stops for the last two steps. Temporary buildup can still pass. The residue limit applies at shutdown. Watch duty on the spectrometer. Replace some steady cooling with boost, which only runs at a starting heat of 9 or more.
+
+One kit takes 2 synthetic rubber, 1 polymerization catalyst and 1 stainless steel plate. Equip a chemical reactor with an agitator and a cooling coil. Insert the dossier and a catalyst. The standard batch makes 12 rubber from 1000 mB of butadiene in 720 ticks. Production returns the catalyst 80% of the time.
+
+Economy takes 900 mB and 800 ticks. Fast needs 18 kW and finishes in 560 ticks. Check the pump and power supply before switching.
+
+### wire mi:superconducting_wire Cool Two Zones
+
+Press 8 and open one Ti-Sn Superconducting Wire. Click Heat A and find its first violation on step 4. Switch to Heat B and compare steps 8 through 10. The peaks occur at different times but the two zones share coolant.
+
+Set total flow and then the share going to A. B gets the rest. Move a short bypass window to cover a large pulse. Check the drop in heat. Each bypass step also loses 3 charge. Once both zones stay cool, reduce copper until the cost fits.
+
+Each kit uses 2 superconducting wires, 2 copper wires and 1 titanium sponge. Load the standard dossier into an arc furnace with 4 titanium sponge, 2 tin ingots and 2 copper ingots. Collect 8 wires in 1080 ticks.
+
+Economy makes 16 wires with 3 copper instead of 4. Fast makes 8 wires in 840 ticks. Allow 900 kW for the furnace.
+
+### recovery mi:eaf_dust Time a Backwash
+
+Press 9 and open one Arc Furnace Dust. Follow the feed changes and raise the acid dose by one. Increase mesh fineness. Replay dirt and pressure separately. Less dirt passes through, but the filter loads up faster.
+
+Change the period and phase to rinse before pressure reaches its limit. Phase 0 washes on the first step. Phase 1 waits for the end of the first period. Each wash loses one unit of zinc. If pressure passes but zinc is low, try removing one wash.
+
+Each kit takes 4 arc furnace dust, 1 limestone and 1 zinc dust. Fit a heating jacket to a chemical reactor. Load the standard dossier, 8 dust and 450 mB of sulfuric acid. After 360 ticks collect 4 zinc dust and 2 slag.
+
+Raise reuse to save acid. Check the dirt carried back into the filter. Economy uses 350 mB in 400 ticks. Fast uses 500 mB in 280 ticks.
+
+### joint mi:superconducting_cable Pair Two Dossiers
+
+**Powder coating**
+
+Leave the economy casting and fast recovery dossiers in a reactor fitted with a heating jacket. Supply 8 steel plates and 1 zinc dust. Collect 8 galvanized plates in 320 ticks at 10 kW. Feed dust directly from the recovery line to skip melting it into ingots.
+
+**Superconducting cable**
+
+Load the economy polymer and fast wire dossiers at the first assembly robot. Supply 5 superconducting wires and 8 insulation. Feed 2 synthetic rubber to the second robot. Connect a test bench at the end and collect 8 cables.
+
+If the line will not start, compare both route names. Splitting the dossiers between two stations will stop the first robot from starting. Both dossiers remain at the first robot after the batch.
+
 ### proof mi:technical_dossier Spend a Trial Batch
 
 After a virtual pass check the selected case. Fill the internal input slots and leave an internal output slot free. Open the physical trial preview. Check the predicted outcome, materials and power before committing.
 
 **The entire batch is spent on confirmation.** Neither a pass nor a failure returns materials or finished goods. Standard uses one set. Economy and high throughput each use three. Each set requires 100 kJ. Use the receipt number to replay the paid design.
 
-Take the resulting dossier to the matching wafer or assembly line. Load the visible production recipe. Leave the dossier at the head of the line. Check the first batch and make sure the dossier remains in place.
+Take the dossier to the machine or assembly line in the recipe. Load the listed materials. Leave the dossier in the machine input or at the first station. Check the first batch and make sure the dossier remains in place.
 
 For another line, copy it with eight sheets of paper, one ink sac and one advanced control board. Keep the original. Compare four-unit Economy batches if stock is scarce. Faster cell, IGBT and spindle routes cut time by 20% and raise power by 25%. Check spare capacity.

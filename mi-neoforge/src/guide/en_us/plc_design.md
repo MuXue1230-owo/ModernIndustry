@@ -511,6 +511,10 @@ Change one wire and rerun the same case. If the first breach moved, compare the 
 - IGBT uses 4, 5 and 6. Spindles use 7, 8 and 9 in the same order.
 - CPUs use 10 for tier II and 11 for tier III. Their material-saving cases are 12 and 13.
 - Use 14 for wired networks and 15 for radio.
+- Use 16, 17, 18 for casting and 19, 20, 21 for polymer. Each group runs standard, economy and fast in that order.
+- Use 22, 23, 24 for wire and 25, 26, 27 for dust recovery in the same order.
+
+Save the original wire design and change the example to test 22. Wait for the run counter to advance. Check for a value of 20 at step 4 on probe 2. Replay the full trace. Heat A peaks at 67. The PLC reports the first violation.
 
 Virtual runs cost no materials. Confirm a physical run at the bench to obtain a dossier. The PLC cannot authorize that expenditure.
 

@@ -68,15 +68,19 @@
     },
     {
       "type": "patchouli:text",
-      "text": "$(li)Arc Furnace Dust ×4 + Sulfuric Acid 250 mB → Zinc Dust ×2 + Slag ×1 (10 s, 6 kW electric, heating jacket)$(li)Diesel 100 mB + Sulfuric Acid 50 mB → Flotation Reagent 200 mB (5 s, 4 kW electric, agitator)$(li)Steel Plate ×2 + Molten Zinc 36 mB (≥420 °C) → Galvanized Steel Plate ×2 (5 s, 4 kW electric)"
+      "text": "$(li)Arc Furnace Dust ×8 + Technical Dossier (Recirculating leach) (not consumed) ×1 + Sulfuric Acid 450 mB → Zinc Dust ×4 + Slag ×2 (18 s, 7 kW electric, heating jacket)$(li)Arc Furnace Dust ×8 + Technical Dossier (Low-acid leach) (not consumed) ×1 + Sulfuric Acid 350 mB → Zinc Dust ×4 + Slag ×2 (20 s, 6 kW electric, heating jacket)"
     },
     {
       "type": "patchouli:text",
-      "text": "$(li)Steel Plate ×8 + Zinc Ingot ×1 → Galvanized Steel Plate ×8 (20 s, 8 kW electric, heating jacket)$(li)Platinum-Group Matte ×1 + Chlorine 250 mB → Platinum Dust ×2 + Rhodium Dust ×1 (25%%) + Iridium Dust ×1 (10%%) (20 s, 12 kW electric, heating jacket)$(li)Naphtha 500 mB + Sulfuric Acid 50 mB → Photoresist 250 mB (10 s, 6 kW electric, agitator)"
+      "text": "$(li)Arc Furnace Dust ×8 + Technical Dossier (Fast recovery) (not consumed) ×1 + Sulfuric Acid 500 mB → Zinc Dust ×4 + Slag ×2 (14 s, 9 kW electric, heating jacket)$(li)Arc Furnace Dust ×4 + Sulfuric Acid 250 mB → Zinc Dust ×2 + Slag ×1 (10 s, 6 kW electric, heating jacket)$(li)Diesel 100 mB + Sulfuric Acid 50 mB → Flotation Reagent 200 mB (5 s, 4 kW electric, agitator)"
     },
     {
       "type": "patchouli:text",
-      "text": "$(li)Polyethylene Pellets ×4 → Naphtha 400 mB + Fuel Gas 300 mB (15 s, 12 kW electric, heating jacket)$(li)Polymerization Catalyst ×1 + Ethylene 1000 mB → Polyethylene Pellets ×8 + Polymerization Catalyst ×1 (90%%) (20 s, 16 kW electric, ≥10 bar, agitator, cooling coil)"
+      "text": "$(li)Steel Plate ×2 + Molten Zinc 36 mB (≥420 °C) → Galvanized Steel Plate ×2 (5 s, 4 kW electric)$(li)Steel Plate ×8 + Zinc Ingot ×1 → Galvanized Steel Plate ×8 (20 s, 8 kW electric, heating jacket)$(li)Platinum-Group Matte ×1 + Chlorine 250 mB → Platinum Dust ×2 + Rhodium Dust ×1 (25%%) + Iridium Dust ×1 (10%%) (20 s, 12 kW electric, heating jacket)"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)Naphtha 500 mB + Sulfuric Acid 50 mB → Photoresist 250 mB (10 s, 6 kW electric, agitator)$(li)Polyethylene Pellets ×4 → Naphtha 400 mB + Fuel Gas 300 mB (15 s, 12 kW electric, heating jacket)$(li)Polymerization Catalyst ×1 + Ethylene 1000 mB → Polyethylene Pellets ×8 + Polymerization Catalyst ×1 (90%%) (20 s, 16 kW electric, ≥10 bar, agitator, cooling coil)"
     },
     {
       "type": "patchouli:text",
@@ -84,15 +88,27 @@
     },
     {
       "type": "patchouli:text",
-      "text": "$(li)Trichlorosilane 1000 mB + Hydrogen 500 mB → Polysilicon ×2 + Chlorine 250 mB (30 s, 30 kW electric, heating jacket)$(li)Seawater 2000 mB → Brine 500 mB (10 s, 8 kW electric, heating jacket)$(li)Polymerization Catalyst ×1 + Butadiene 500 mB → Synthetic Rubber ×6 + Polymerization Catalyst ×1 (90%%) (20 s, 12 kW electric, agitator, cooling coil)"
+      "text": "$(li)Trichlorosilane 1000 mB + Hydrogen 500 mB → Polysilicon ×2 + Chlorine 250 mB (30 s, 30 kW electric, heating jacket)$(li)Steel Plate ×8 + Zinc Dust ×1 + Technical Dossier (Shared-shell casting) (not consumed) ×1 + Technical Dossier (Fast recovery) (not consumed) ×1 → Galvanized Steel Plate ×8 (16 s, 10 kW electric, heating jacket)"
     },
     {
       "type": "patchouli:text",
-      "text": "$(li)Vanadium-Titanium Slag ×1 + Chlorine 250 mB → Vanadium Pentoxide ×1 + Titanium Tetrachloride 250 mB (10 s, 8 kW electric, heating jacket)$(li)Metallurgical Silicon ×1 + Chlorine 250 mB + Hydrogen 250 mB → Trichlorosilane 500 mB (10 s, 8 kW electric, heating jacket)"
+      "text": "$(li)Polymerization Catalyst ×1 + Technical Dossier (Staged polymerization) (not consumed) ×1 + Butadiene 1000 mB → Synthetic Rubber ×12 + Polymerization Catalyst ×1 (80%%) (36 s, 14 kW electric, agitator, cooling coil)"
     },
     {
       "type": "patchouli:text",
-      "text": "$(li)Vanadium Pentoxide ×1 + Sulfuric Acid 500 mB → Vanadium Electrolyte 500 mB (10 s, 6 kW electric, agitator)"
+      "text": "$(li)Polymerization Catalyst ×1 + Technical Dossier (Lean polymerization) (not consumed) ×1 + Butadiene 900 mB → Synthetic Rubber ×12 + Polymerization Catalyst ×1 (80%%) (40 s, 12 kW electric, agitator, cooling coil)"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)Polymerization Catalyst ×1 + Technical Dossier (Rapid polymerization) (not consumed) ×1 + Butadiene 1000 mB → Synthetic Rubber ×12 + Polymerization Catalyst ×1 (80%%) (28 s, 18 kW electric, agitator, cooling coil)$(li)Seawater 2000 mB → Brine 500 mB (10 s, 8 kW electric, heating jacket)"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)Polymerization Catalyst ×1 + Butadiene 500 mB → Synthetic Rubber ×6 + Polymerization Catalyst ×1 (90%%) (20 s, 12 kW electric, agitator, cooling coil)$(li)Vanadium-Titanium Slag ×1 + Chlorine 250 mB → Vanadium Pentoxide ×1 + Titanium Tetrachloride 250 mB (10 s, 8 kW electric, heating jacket)"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)Metallurgical Silicon ×1 + Chlorine 250 mB + Hydrogen 250 mB → Trichlorosilane 500 mB (10 s, 8 kW electric, heating jacket)$(li)Vanadium Pentoxide ×1 + Sulfuric Acid 500 mB → Vanadium Electrolyte 500 mB (10 s, 6 kW electric, agitator)"
     }
   ]
 }

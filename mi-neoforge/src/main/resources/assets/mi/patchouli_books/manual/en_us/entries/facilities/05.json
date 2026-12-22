@@ -107,15 +107,19 @@
     },
     {
       "type": "patchouli:text",
-      "text": "$(li)Tungsten Dust ×4 + Graphite ×1 → Tungsten Carbide Powder ×4 (20 s, 400 kW electric)$(li)Tungsten Dust ×4 → Tungsten Ingot ×4 (20 s, 500 kW electric)$(li)Worn Cutter Pick ×4 → Slag ×1 + Molten Steel 288 mB (20 s, 600 kW electric)$(li)Worn Drawing Die ×4 → Slag ×1 + Molten Steel 288 mB (20 s, 600 kW electric)"
+      "text": "$(li)Tungsten Dust ×4 + Graphite ×1 → Tungsten Carbide Powder ×4 (20 s, 400 kW electric)$(li)Tungsten Dust ×4 → Tungsten Ingot ×4 (20 s, 500 kW electric)$(li)Titanium Sponge ×4 + Tin Ingot ×2 + Copper Ingot ×2 + Technical Dossier (Zoned wire stabilization) (not consumed) ×1 → Ti-Sn Superconducting Wire ×8 (54 s, 650 kW electric)"
     },
     {
       "type": "patchouli:text",
-      "text": "$(li)Worn Jaw Plate ×2 → Slag ×1 + Molten Steel 576 mB (20 s, 600 kW electric)$(li)Worn Machining Tool ×4 → Slag ×1 + Molten Steel 288 mB (20 s, 600 kW electric)$(li)Worn Mill Roll ×2 → Slag ×1 + Molten Steel 576 mB (20 s, 600 kW electric)$(li)Worn Turbine Blade ×4 → Slag ×1 + Molten Steel 576 mB (20 s, 600 kW electric)"
+      "text": "$(li)Titanium Sponge ×8 + Tin Ingot ×4 + Copper Ingot ×3 + Technical Dossier (Copper-saving stabilization) (not consumed) ×1 → Ti-Sn Superconducting Wire ×16 (120 s, 600 kW electric)$(li)Titanium Sponge ×4 + Tin Ingot ×2 + Copper Ingot ×2 + Technical Dossier (Rapid wire stabilization) (not consumed) ×1 → Ti-Sn Superconducting Wire ×8 (42 s, 900 kW electric)"
     },
     {
       "type": "patchouli:text",
-      "text": "$(li)Zinc Scrap ×9 → Slag ×1 + Molten Zinc 1296 mB (40 s, 600 kW electric)"
+      "text": "$(li)Worn Cutter Pick ×4 → Slag ×1 + Molten Steel 288 mB (20 s, 600 kW electric)$(li)Worn Drawing Die ×4 → Slag ×1 + Molten Steel 288 mB (20 s, 600 kW electric)$(li)Worn Jaw Plate ×2 → Slag ×1 + Molten Steel 576 mB (20 s, 600 kW electric)$(li)Worn Machining Tool ×4 → Slag ×1 + Molten Steel 288 mB (20 s, 600 kW electric)"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)Worn Mill Roll ×2 → Slag ×1 + Molten Steel 576 mB (20 s, 600 kW electric)$(li)Worn Turbine Blade ×4 → Slag ×1 + Molten Steel 576 mB (20 s, 600 kW electric)$(li)Zinc Scrap ×9 → Slag ×1 + Molten Zinc 1296 mB (40 s, 600 kW electric)"
     }
   ]
 }

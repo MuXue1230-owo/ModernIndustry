@@ -270,7 +270,7 @@ Build the 5×3×3 lab with a precision sectioning stage, a microscopy station an
 1. Put one Nether Star and one intact sample in the controller's **internal input**. Open **Lab**, select a project and preview the cost. Confirm to dismantle the sample once for 100 kJ. The lab does not take materials from external ports.
 2. Click a red reading to jump to the first failure. Switch between the three instruments for clues. Left- and right-click parts to cycle in either direction. Select a probe, drag through the trace, use the arrow keys to step or press Space to play. **Clone** keeps an amber reference. Simulation, undo and imported designs are free.
 3. Place the trial materials in internal storage. Select **Test kit** to see the cost and prediction. A base trial requires one kit. Economy and fast trials require three each. Each kit costs 100 kJ. **All trial materials are destroyed on success or failure.** A pass delivers one matching dossier in the internal output. Click the receipt number to replay the last trial.
-4. Recipes stay visible. Leave the dossier in the wafer fab or the first assembly station. Collect finished goods from the production line. Copies cost 8 paper, 1 ink sac and 1 advanced control board. The original stays in place. Repeat the physical trial to replace a lost dossier.
+4. Recipes stay visible. Leave the dossier in the listed machine or at the first assembly station. Collect finished goods from the production line. Copies cost 8 paper, 1 ink sac and 1 advanced control board. The original stays in place. Repeat the physical trial to replace a lost dossier.
 
 | Project and sample | Challenge | Materials per kit |
 | --- | --- | --- |
@@ -288,7 +288,36 @@ Fast production of battery modules, IGBT valves and spindles takes 20% less time
 
 Both architectures share each tier. **Existing worlds** can use the old high-speed processor dossier in internal input with **Load II** to restore a working prototype. The dossier stays intact. Making new tier III processors requires a stress trial with no extra star or sample. Existing parts and hardware still work. A paid, unfinished job becomes an open project. Completed jobs awaiting output deliver once when an internal slot is free. Keep a backup before upgrading.
 
-All four projects work without a PLC. A PLC can repeat virtual tests and log the readings.
+All nine projects work without a PLC. A PLC can repeat virtual tests and log readings.
+
+#### Expanding an existing plant
+
+Start with whichever supply is tightest in your factory. **All four samples can still be made on the original lines.** These projects are independent and require no processor research. Press T in the lab, select **Plant** and click a trial on the tree. Green marks local passes. Borrowed dossiers work too. You can also use **Plant >** or keys 6 through 9. Opening a project consumes one Nether Star and one whole sample from the first column. Set aside the trial materials separately.
+
+| Key and sample | Finding the bottleneck | Materials per kit |
+| --- | --- | --- |
+| 6 Superalloy turbine blade | Clone the original. Watch A stop filling and check B for spill in the first two steps. Keep A open longer, then adjust the late split. | 2 superalloy ingots, 2 ceramic shell moulds, 1 alumina |
+| 7 Synthetic rubber | Click the peak temperature to find the first hot step. Reduce early feed, check the final two drain steps, then add boost cooling where needed. | 2 synthetic rubber, 1 polymerization catalyst, 1 stainless steel plate |
+| 8 Ti-Sn superconducting wire | Compare the two heat peaks. Rebalance coolant before bypassing the largest pulse. Check delivered charge again. | 2 superconducting wires, 2 copper wires, 1 titanium sponge |
+| 9 Arc furnace dust | Compare accumulated dirt with peak filter pressure. Try finer mesh, schedule a wash before the filter clogs, then recycle more liquor to save acid. | 4 arc furnace dust, 1 limestone, 1 zinc dust |
+
+**Try the casting bench first.** In the original design A reaches 35 on step 7 and stays there. Set A heat to 2 to keep it open through step 9. Raise B heat to 1 and leave the other settings alone. On step 10 the lower fill should read 45 and spill should fall to 7. Check all four limits before spending a kit. A fast pour ends after eight steps, so try increasing flow when you switch to that test.
+
+Pass the **standard physical trial** first. Economy and fast trials then open independently. Each costs three kits, with no extra star or sample. Keep the dossier for your chosen route in the machine. Times below are nominal recipe ticks at 20 ticks per second.
+
+| Line and batch | Standard | Economy | Fast |
+| --- | --- | --- | --- |
+| Precision casting, 576 mB molten superalloy for 4 blades | 2 shells, 720 ticks, 22 kW | 1 shell, 800 ticks, 20 kW | 2 shells, 560 ticks, 30 kW |
+| Reactor with agitator and cooling coil, 12 rubber | 1,000 mB butadiene, 720 ticks, 14 kW | 900 mB, 800 ticks, 12 kW | 1,000 mB, 560 ticks, 18 kW |
+| Arc furnace, Ti-Sn wire | 2 copper for 8 wires, 1,080 ticks, 650 kW | 3 copper for 16 wires, 2,400 ticks, 600 kW | 2 copper for 8 wires, 840 ticks, 900 kW |
+| Reactor with heating jacket, 8 dust for 4 zinc dust and 2 slag | 450 mB sulfuric acid, 360 ticks, 7 kW | 350 mB, 400 ticks, 6 kW | 500 mB, 280 ticks, 9 kW |
+
+Each rubber batch takes one catalyst with an 80% chance of returning it during production. Allow four titanium sponge and two tin ingots per eight wires. Auto selection tries recipes with a matching dossier first. It can fall back to the ordinary recipe if supplies run short. Pin the desired recipe to prevent this. Existing machine and PLC recipe numbers stay the same.
+
+**Using two dossiers together**
+
+- **Powder coating** uses the shared-shell casting and fast recovery dossiers. Put both in a reactor with a heating jacket. Eight steel plates and one zinc dust give eight galvanized plates in 320 ticks. Skip smelting the dust into an ingot.
+- **Superconducting cable** uses the rapid wire stabilization and lean polymerization dossiers. Feed both to the first assembly robot with five wires and eight insulation. Supply the second robot with two synthetic rubber. The test bench outputs eight cables. Both dossiers stay at the first station.
 
 ### Milestones (advancements)
 

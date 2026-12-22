@@ -6,7 +6,7 @@
   "pages": [
     {
       "type": "patchouli:text",
-      "text": "Set aside two samples if possible. You will dismantle one and can use the other in a physical trial. For processors, start with an integrated circuit and check the trial bill for wafers and bonding wire.$(br2)Find the lab projection in the blue manual. Install the sectioning stage, "
+      "text": "Set aside one whole sample for teardown. Check the separate bill for each physical trial. For processors, start with an integrated circuit and check the trial bill for wafers and bonding wire.$(br2)Find the lab projection in the blue manual. Install the sectioning stage, "
     },
     {
       "type": "patchouli:text",

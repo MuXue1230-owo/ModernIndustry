@@ -2,7 +2,7 @@
   "name": "Spend a Trial Batch",
   "icon": "mi:technical_dossier",
   "category": "mi:experiments",
-  "sortnum": 6,
+  "sortnum": 12,
   "pages": [
     {
       "type": "patchouli:text",
@@ -10,7 +10,7 @@
     },
     {
       "type": "patchouli:text",
-      "text": "Neither a pass nor a failure returns materials or finished goods. Standard uses one set. Economy and high throughput each use three. Each set requires 100 kJ. Use the receipt number to replay the paid design.$(br2)Take the resulting dossier to the matching wafer or assembly line. Load the visible production recipe. Leave the dossier at the head of the line. "
+      "text": "Neither a pass nor a failure returns materials or finished goods. Standard uses one set. Economy and high throughput each use three. Each set requires 100 kJ. Use the receipt number to replay the paid design.$(br2)Take the dossier to the machine or assembly line in the recipe. Load the listed materials. Leave the dossier in the machine input or at the first station. "
     },
     {
       "type": "patchouli:text",

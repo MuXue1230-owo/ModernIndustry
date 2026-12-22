@@ -2,7 +2,7 @@
   "name": "打样与量产",
   "icon": "mi:technical_dossier",
   "category": "mi:experiments",
-  "sortnum": 6,
+  "sortnum": 12,
   "pages": [
     {
       "type": "patchouli:text",
@@ -10,7 +10,7 @@
     },
     {
       "type": "patchouli:text",
-      "text": "失败时点回执编号，回看当时的设计。$(br2)成功后取出技术资料，带到对应的晶圆线或装配线。按可见配方投放量产原料，资料留在线头。做完第一批，检查成品数量和资料是否仍在。"
+      "text": "失败时点回执编号，回看当时的设计。$(br2)成功后取出技术资料，带到配方指定的机器或装配线。按可见配方投放量产原料，资料留在机器输入格或装配线首工位。做完第一批，检查成品数量和资料是否仍在。"
     },
     {
       "type": "patchouli:text",

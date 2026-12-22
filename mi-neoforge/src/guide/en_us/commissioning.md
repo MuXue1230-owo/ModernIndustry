@@ -308,7 +308,7 @@ Submerge all nine for up to 4,500 mB per second at 13.5 kW. For low flow inspect
 
 Install all three analysis devices and fit roof filters. Check cleanliness of at least 2 and connect MV or higher power. Open the controller with an empty hand. Enter the lab and read the sample requirement before loading anything.
 
-Use the internal input slots for the Nether Star, whole sample and physical trial materials. Check these slots if external ports are full but the preview reports a shortage. Leave room for a dossier internally. The green guide has four worked experiments.
+Use the internal input slots for the Nether Star, whole sample and physical trial materials. Check these slots if external ports are full but the preview reports a shortage. Leave room for a dossier internally. The green guide covers nine projects and two ways to combine dossiers.
 
 ## steam_engine
 

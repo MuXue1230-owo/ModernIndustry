@@ -121,6 +121,9 @@ Melts its charge with electricity. Three main jobs: remelting scrap, making stai
 | Aluminum Dust ×2 + Titanium Tetrachloride 500 mB | Titanium Sponge ×2 + Slag ×1 | 20 s | 400 kW electric | — |
 | Tungsten Dust ×4 + Graphite ×1 | Tungsten Carbide Powder ×4 | 20 s | 400 kW electric | — |
 | Tungsten Dust ×4 | Tungsten Ingot ×4 | 20 s | 500 kW electric | — |
+| Titanium Sponge ×4 + Tin Ingot ×2 + Copper Ingot ×2 + Technical Dossier (Zoned wire stabilization) (not consumed) ×1 | Ti-Sn Superconducting Wire ×8 | 54 s | 650 kW electric | — |
+| Titanium Sponge ×8 + Tin Ingot ×4 + Copper Ingot ×3 + Technical Dossier (Copper-saving stabilization) (not consumed) ×1 | Ti-Sn Superconducting Wire ×16 | 120 s | 600 kW electric | — |
+| Titanium Sponge ×4 + Tin Ingot ×2 + Copper Ingot ×2 + Technical Dossier (Rapid wire stabilization) (not consumed) ×1 | Ti-Sn Superconducting Wire ×8 | 42 s | 900 kW electric | — |
 | Worn Cutter Pick ×4 | Slag ×1 + Molten Steel 288 mB | 20 s | 600 kW electric | — |
 | Worn Drawing Die ×4 | Slag ×1 + Molten Steel 288 mB | 20 s | 600 kW electric | — |
 | Worn Jaw Plate ×2 | Slag ×1 + Molten Steel 576 mB | 20 s | 600 kW electric | — |
@@ -358,6 +361,12 @@ Puts parts and electronics together into control boards, motors, pumps and other
 | Control Board ×1 + Integrated Circuit ×2 | Advanced Control Board ×1 | 4 s | 4 kW electric | — |
 | Circuit Board ×1 + Electronic Component ×4 + Copper Wire ×2 | Control Board ×1 | 4 s | 4 kW electric | — |
 | Control Board ×1 + Integrated Circuit ×1 | CPU I (Generic Processor) ×1 | 4 s | 4 kW electric | — |
+| Paper ×8 + Ink Sac ×1 + Advanced Control Board ×1 + Technical Dossier (Twin-cavity casting) (not consumed) ×1 | Technical Dossier ×1 (Twin-cavity casting) | 4 s | 4 kW electric | — |
+| Paper ×8 + Ink Sac ×1 + Advanced Control Board ×1 + Technical Dossier (Shared-shell casting) (not consumed) ×1 | Technical Dossier ×1 (Shared-shell casting) | 4 s | 4 kW electric | — |
+| Paper ×8 + Ink Sac ×1 + Advanced Control Board ×1 + Technical Dossier (Rapid blade casting) (not consumed) ×1 | Technical Dossier ×1 (Rapid blade casting) | 4 s | 4 kW electric | — |
+| Paper ×8 + Ink Sac ×1 + Advanced Control Board ×1 + Technical Dossier (Recirculating leach) (not consumed) ×1 | Technical Dossier ×1 (Recirculating leach) | 4 s | 4 kW electric | — |
+| Paper ×8 + Ink Sac ×1 + Advanced Control Board ×1 + Technical Dossier (Low-acid leach) (not consumed) ×1 | Technical Dossier ×1 (Low-acid leach) | 4 s | 4 kW electric | — |
+| Paper ×8 + Ink Sac ×1 + Advanced Control Board ×1 + Technical Dossier (Fast recovery) (not consumed) ×1 | Technical Dossier ×1 (Fast recovery) | 4 s | 4 kW electric | — |
 | Paper ×8 + Ink Sac ×1 + Advanced Control Board ×1 + Technical Dossier (Five-Axis Machining) (not consumed) ×1 | Technical Dossier ×1 (Five-Axis Machining) | 4 s | 4 kW electric | — |
 | Paper ×8 + Ink Sac ×1 + Advanced Control Board ×1 + Technical Dossier (Five-axis spindle · Economy) (not consumed) ×1 | Technical Dossier ×1 (Five-axis spindle · Economy) | 4 s | 4 kW electric | — |
 | Paper ×8 + Ink Sac ×1 + Advanced Control Board ×1 + Technical Dossier (Five-axis spindle · High throughput) (not consumed) ×1 | Technical Dossier ×1 (Five-axis spindle · High throughput) | 4 s | 4 kW electric | — |
@@ -371,6 +380,18 @@ Puts parts and electronics together into control boards, motors, pumps and other
 | Paper ×8 + Ink Sac ×1 + Advanced Control Board ×1 + Technical Dossier (High-Power IGBT Module) (not consumed) ×1 | Technical Dossier ×1 (High-Power IGBT Module) | 4 s | 4 kW electric | — |
 | Paper ×8 + Ink Sac ×1 + Advanced Control Board ×1 + Technical Dossier (High-power IGBT · Economy) (not consumed) ×1 | Technical Dossier ×1 (High-power IGBT · Economy) | 4 s | 4 kW electric | — |
 | Paper ×8 + Ink Sac ×1 + Advanced Control Board ×1 + Technical Dossier (High-power IGBT · High throughput) (not consumed) ×1 | Technical Dossier ×1 (High-power IGBT · High throughput) | 4 s | 4 kW electric | — |
+| Paper ×8 + Ink Sac ×1 + Advanced Control Board ×1 + Technical Dossier (High-Speed Wired Network) (not consumed) ×1 | Technical Dossier ×1 (High-Speed Wired Network) | 4 s | 4 kW electric | — |
+| Paper ×8 + Ink Sac ×1 + Advanced Control Board ×1 + Technical Dossier (High-Speed Radio Bridge) (not consumed) ×1 | Technical Dossier ×1 (High-Speed Radio Bridge) | 4 s | 4 kW electric | — |
+| Paper ×8 + Ink Sac ×1 + Advanced Control Board ×1 + Technical Dossier (Staged polymerization) (not consumed) ×1 | Technical Dossier ×1 (Staged polymerization) | 4 s | 4 kW electric | — |
+| Paper ×8 + Ink Sac ×1 + Advanced Control Board ×1 + Technical Dossier (Lean polymerization) (not consumed) ×1 | Technical Dossier ×1 (Lean polymerization) | 4 s | 4 kW electric | — |
+| Paper ×8 + Ink Sac ×1 + Advanced Control Board ×1 + Technical Dossier (Rapid polymerization) (not consumed) ×1 | Technical Dossier ×1 (Rapid polymerization) | 4 s | 4 kW electric | — |
+| Paper ×8 + Ink Sac ×1 + Advanced Control Board ×1 + Technical Dossier (Zoned wire stabilization) (not consumed) ×1 | Technical Dossier ×1 (Zoned wire stabilization) | 4 s | 4 kW electric | — |
+| Paper ×8 + Ink Sac ×1 + Advanced Control Board ×1 + Technical Dossier (Copper-saving stabilization) (not consumed) ×1 | Technical Dossier ×1 (Copper-saving stabilization) | 4 s | 4 kW electric | — |
+| Paper ×8 + Ink Sac ×1 + Advanced Control Board ×1 + Technical Dossier (Rapid wire stabilization) (not consumed) ×1 | Technical Dossier ×1 (Rapid wire stabilization) | 4 s | 4 kW electric | — |
+| SPI Network Card ×1 + Gold Bonding Wire ×4 + Advanced Control Board ×1 + Technical Dossier (High-Speed Wired Network) (not consumed) ×1 | High-Speed SPI Network Card ×1 | 8 s | 4.8 kW electric | — |
+| Copper Network Port ×1 + High-Speed SPI Network Card ×1 + Technical Dossier (High-Speed Wired Network) (not consumed) ×1 | High-Speed Port ×1 | 5 s | 4.8 kW electric | — |
+| Copper Switch ×1 + Gold Bonding Wire ×4 + Advanced Control Board ×2 + Integrated Circuit ×4 + Technical Dossier (High-Speed Wired Network) (not consumed) ×1 | High-Speed Switch ×1 | 9 s | 4.8 kW electric | — |
+| Microwave Relay ×1 + High-Speed SPI Network Card ×1 + Ender Frequency Reference ×2 + Gold Bonding Wire ×4 + Technical Dossier (High-Speed Radio Bridge) (not consumed) ×1 | High-Speed Radio Bridge ×1 | 10 s | 4.8 kW electric | — |
 | Milling Machine ×1 + Bearing ×2 + Alloy Steel Gear ×2 + Advanced Control Board ×1 + Technical Dossier (Five-Axis Machining) (not consumed) ×1 | Five-Axis Spindle ×1 | 4 s | 4 kW electric | — |
 | Milling Machine ×4 + Bearing ×8 + Alloy Steel Gear ×7 + Advanced Control Board ×4 + Technical Dossier (Five-axis spindle · Economy) (not consumed) ×1 | Five-Axis Spindle ×4 | 16 s | 4 kW electric | — |
 | Milling Machine ×1 + Bearing ×2 + Alloy Steel Gear ×2 + Advanced Control Board ×1 + Technical Dossier (Five-axis spindle · High throughput) (not consumed) ×1 | Five-Axis Spindle ×1 | 3.2 s | 5 kW electric | — |
@@ -379,11 +400,13 @@ Puts parts and electronics together into control boards, motors, pumps and other
 | Battery Module ×1 + Nickel Plate ×2 + Graphite ×2 + Advanced Control Board ×1 + Technical Dossier (Energy cell · High throughput) (not consumed) ×1 | High-Density Battery Module ×1 | 3.2 s | 5 kW electric | — |
 | Motor Housing ×1 + Copper Coil ×2 + Machined Shaft ×1 + Bearing ×2 + Bolt ×4 | Motor Assembly ×1 | 4 s | 4 kW electric | — |
 | Motor Housing ×1 + Copper Coil ×2 + Machined Shaft ×1 + Bronze Bushing ×2 + Bolt ×4 | Motor Assembly ×1 | 4 s | 4 kW electric | — |
+| Copper Trunk ×8 + Glass ×4 + Nether Quartz ×2 + Technical Dossier (High-Speed Wired Network) (not consumed) ×1 | Optical Trunk ×8 | 5 s | 4.8 kW electric | — |
 | Advanced Control Board ×1 + Circuit Board ×2 + Gold Bonding Wire ×4 | PLC Expansion Backplane ×1 | 7 s | 4.8 kW electric | — |
 | Battery Module ×1 + Control Board ×1 + Electronic Component ×4 | PLC Backup Supply ×1 | 10 s | 7.2 kW electric | — |
 | Pump Casing ×1 + Steel Gear ×1 + Machined Shaft ×1 + Motor Assembly ×1 + Bolt ×4 | Centrifugal Pump Assembly ×1 | 4 s | 4 kW electric | — |
 | Circuit Board ×1 + Electronic Component ×3 | RAM I (Data Memory) ×1 | 3 s | 3 kW electric | — |
 | Circuit Board ×1 + Electronic Component ×2 | ROM I (Program Memory) ×1 | 3 s | 3 kW electric | — |
+| Ti-Sn Superconducting Wire ×5 + Insulation ×8 + Synthetic Rubber ×2 + Technical Dossier (Rapid wire stabilization) (not consumed) ×1 + Technical Dossier (Lean polymerization) (not consumed) ×1 | Superconducting Cable ×8 | 4 s | 4 kW electric | — |
 
 ## Small Coal Boiler
 
@@ -477,6 +500,9 @@ The general-purpose vessel of the chemical industry: ammonia, flotation reagent,
 | Naphtha 1000 mB + Low-Pressure Steam 500 mB | Butadiene 300 mB @12 bar + Fuel Gas 400 mB | 15 s | 12 kW electric | heating jacket |
 | Polyethylene Pellets ×2 + Copper Plate ×1 + Sulfuric Acid 50 mB | Circuit Board ×2 | 10 s | 4 kW electric | agitator |
 | Heavy Oil 100 mB + Water 900 mB | Cutting Fluid 1000 mB | 5 s | 4 kW electric | agitator |
+| Arc Furnace Dust ×8 + Technical Dossier (Recirculating leach) (not consumed) ×1 + Sulfuric Acid 450 mB | Zinc Dust ×4 + Slag ×2 | 18 s | 7 kW electric | heating jacket |
+| Arc Furnace Dust ×8 + Technical Dossier (Low-acid leach) (not consumed) ×1 + Sulfuric Acid 350 mB | Zinc Dust ×4 + Slag ×2 | 20 s | 6 kW electric | heating jacket |
+| Arc Furnace Dust ×8 + Technical Dossier (Fast recovery) (not consumed) ×1 + Sulfuric Acid 500 mB | Zinc Dust ×4 + Slag ×2 | 14 s | 9 kW electric | heating jacket |
 | Arc Furnace Dust ×4 + Sulfuric Acid 250 mB | Zinc Dust ×2 + Slag ×1 | 10 s | 6 kW electric | heating jacket |
 | Diesel 100 mB + Sulfuric Acid 50 mB | Flotation Reagent 200 mB | 5 s | 4 kW electric | agitator |
 | Steel Plate ×2 + Molten Zinc 36 mB (≥420 °C) | Galvanized Steel Plate ×2 | 5 s | 4 kW electric | — |
@@ -488,6 +514,10 @@ The general-purpose vessel of the chemical industry: ammonia, flotation reagent,
 | Aluminum Dust ×1 + Titanium Tetrachloride 100 mB | Polymerization Catalyst ×4 | 10 s | 4 kW electric | agitator |
 | Polymerization Catalyst ×1 + Propylene 1000 mB | Polypropylene Pellets ×8 + Polymerization Catalyst ×1 (90%) | 20 s | 16 kW electric | ≥10 bar, agitator, cooling coil |
 | Trichlorosilane 1000 mB + Hydrogen 500 mB | Polysilicon ×2 + Chlorine 250 mB | 30 s | 30 kW electric | heating jacket |
+| Steel Plate ×8 + Zinc Dust ×1 + Technical Dossier (Shared-shell casting) (not consumed) ×1 + Technical Dossier (Fast recovery) (not consumed) ×1 | Galvanized Steel Plate ×8 | 16 s | 10 kW electric | heating jacket |
+| Polymerization Catalyst ×1 + Technical Dossier (Staged polymerization) (not consumed) ×1 + Butadiene 1000 mB | Synthetic Rubber ×12 + Polymerization Catalyst ×1 (80%) | 36 s | 14 kW electric | agitator, cooling coil |
+| Polymerization Catalyst ×1 + Technical Dossier (Lean polymerization) (not consumed) ×1 + Butadiene 900 mB | Synthetic Rubber ×12 + Polymerization Catalyst ×1 (80%) | 40 s | 12 kW electric | agitator, cooling coil |
+| Polymerization Catalyst ×1 + Technical Dossier (Rapid polymerization) (not consumed) ×1 + Butadiene 1000 mB | Synthetic Rubber ×12 + Polymerization Catalyst ×1 (80%) | 28 s | 18 kW electric | agitator, cooling coil |
 | Seawater 2000 mB | Brine 500 mB | 10 s | 8 kW electric | heating jacket |
 | Polymerization Catalyst ×1 + Butadiene 500 mB | Synthetic Rubber ×6 + Polymerization Catalyst ×1 (90%) | 20 s | 12 kW electric | agitator, cooling coil |
 | Vanadium-Titanium Slag ×1 + Chlorine 250 mB | Vanadium Pentoxide ×1 + Titanium Tetrachloride 250 mB | 10 s | 8 kW electric | heating jacket |
@@ -601,6 +631,9 @@ Pours molten superalloy into ceramic shells to cast turbine blades, and can also
 
 | Input | Output | Time | Energy | Conditions |
 |---|---|---|---|---|
+| Ceramic Shell Mould ×2 + Technical Dossier (Twin-cavity casting) (not consumed) ×1 + Molten Superalloy 576 mB (≥1350 °C) | Superalloy Turbine Blade ×4 | 36 s | 22 kW electric | — |
+| Ceramic Shell Mould ×1 + Technical Dossier (Shared-shell casting) (not consumed) ×1 + Molten Superalloy 576 mB (≥1350 °C) | Superalloy Turbine Blade ×4 | 40 s | 20 kW electric | — |
+| Ceramic Shell Mould ×2 + Technical Dossier (Rapid blade casting) (not consumed) ×1 + Molten Superalloy 576 mB (≥1350 °C) | Superalloy Turbine Blade ×4 | 28 s | 30 kW electric | — |
 | Molten Superalloy 144 mB (≥1350 °C) | Superalloy Ingot ×1 | 10 s | 8 kW electric | — |
 | Ceramic Shell Mould ×1 + Molten Superalloy 288 mB (≥1350 °C) | Superalloy Turbine Blade ×2 | 20 s | 20 kW electric | — |
 

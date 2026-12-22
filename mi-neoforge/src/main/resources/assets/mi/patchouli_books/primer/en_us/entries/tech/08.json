@@ -22,7 +22,7 @@
     },
     {
       "type": "patchouli:text",
-      "text": "$(li)Recipes stay visible. Leave the dossier in the wafer fab or the first assembly station. Collect finished goods from the production line. Copies cost 8 paper, 1 ink sac and 1 advanced control board. The original stays in place. Repeat the physical trial to replace a lost dossier."
+      "text": "$(li)Recipes stay visible. Leave the dossier in the listed machine or at the first assembly station. Collect finished goods from the production line. Copies cost 8 paper, 1 ink sac and 1 advanced control board. The original stays in place. Repeat the physical trial to replace a lost dossier."
     },
     {
       "type": "patchouli:text",
@@ -50,11 +50,59 @@
     },
     {
       "type": "patchouli:text",
-      "text": "The dossier stays intact. Making new tier III processors requires a stress trial with no extra star or sample. Existing parts and hardware still work. A paid, unfinished job becomes an open project. Completed jobs awaiting output deliver once when an internal slot is free. Keep a backup before upgrading."
+      "text": "The dossier stays intact. Making new tier III processors requires a stress trial with no extra star or sample. Existing parts and hardware still work. A paid, unfinished job becomes an open project. Completed jobs awaiting output deliver once when an internal slot is free. Keep a backup before upgrading.$(br2)All nine projects work without a PLC. "
     },
     {
       "type": "patchouli:text",
-      "text": "All four projects work without a PLC. A PLC can repeat virtual tests and log the readings."
+      "text": "A PLC can repeat virtual tests and log readings.$(br2)#### Expanding an existing plant$(br2)Start with whichever supply is tightest in your factory. $(l)All four samples can still be made on the original lines.$() These projects are independent and require no processor research. Press T in the lab, select $(l)Plant$() and click a trial on the tree. "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Green marks local passes. Borrowed dossiers work too. You can also use $(l)Plant >$() or keys 6 through 9. Opening a project consumes one Nether Star and one whole sample from the first column. Set aside the trial materials separately."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)6 Superalloy turbine blade$(): Clone the original. Watch A stop filling and check B for spill in the first two steps. Keep A open longer, then adjust the late split.; 2 superalloy ingots, 2 ceramic shell moulds, 1 alumina"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)7 Synthetic rubber$(): Click the peak temperature to find the first hot step. Reduce early feed, check the final two drain steps, then add boost cooling where needed.; 2 synthetic rubber, 1 polymerization catalyst, 1 stainless steel plate"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)8 Ti-Sn superconducting wire$(): Compare the two heat peaks. Rebalance coolant before bypassing the largest pulse. Check delivered charge again.; 2 superconducting wires, 2 copper wires, 1 titanium sponge"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)9 Arc furnace dust$(): Compare accumulated dirt with peak filter pressure. Try finer mesh, schedule a wash before the filter clogs, then recycle more liquor to save acid.; 4 arc furnace dust, 1 limestone, 1 zinc dust$(br2)$(l)Try the casting bench first.$() In the original design A reaches 35 on step 7 and stays there. Set A heat to 2 to keep it open through step 9. "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Raise B heat to 1 and leave the other settings alone. On step 10 the lower fill should read 45 and spill should fall to 7. Check all four limits before spending a kit. A fast pour ends after eight steps, so try increasing flow when you switch to that test.$(br2)Pass the $(l)standard physical trial$() first. Economy and fast trials then open independently. Each costs three kits, "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "with no extra star or sample. Keep the dossier for your chosen route in the machine. Times below are nominal recipe ticks at 20 ticks per second.$(li)$(l)Precision casting, 576 mB molten superalloy for 4 blades$(): 2 shells, 720 ticks, 22 kW; 1 shell, 800 ticks, 20 kW; 2 shells, 560 ticks, 30 kW"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)Reactor with agitator and cooling coil, 12 rubber$(): 1,000 mB butadiene, 720 ticks, 14 kW; 900 mB, 800 ticks, 12 kW; 1,000 mB, 560 ticks, 18 kW$(li)$(l)Arc furnace, Ti-Sn wire$(): 2 copper for 8 wires, 1,080 ticks, 650 kW; 3 copper for 16 wires, 2,400 ticks, 600 kW; 2 copper for 8 wires, 840 ticks, 900 kW"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)Reactor with heating jacket, 8 dust for 4 zinc dust and 2 slag$(): 450 mB sulfuric acid, 360 ticks, 7 kW; 350 mB, 400 ticks, 6 kW; 500 mB, 280 ticks, 9 kW$(br2)Each rubber batch takes one catalyst with an 80%% chance of returning it during production. Allow four titanium sponge and two tin ingots per eight wires. "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Auto selection tries recipes with a matching dossier first. It can fall back to the ordinary recipe if supplies run short. Pin the desired recipe to prevent this. Existing machine and PLC recipe numbers stay the same."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(l)Using two dossiers together$()$(li)$(l)Powder coating$() uses the shared-shell casting and fast recovery dossiers. Put both in a reactor with a heating jacket. Eight steel plates and one zinc dust give eight galvanized plates in 320 ticks. Skip smelting the dust into an ingot."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)Superconducting cable$() uses the rapid wire stabilization and lean polymerization dossiers. Feed both to the first assembly robot with five wires and eight insulation. Supply the second robot with two synthetic rubber. The test bench outputs eight cables. Both dossiers stay at the first station."
     }
   ]
 }
