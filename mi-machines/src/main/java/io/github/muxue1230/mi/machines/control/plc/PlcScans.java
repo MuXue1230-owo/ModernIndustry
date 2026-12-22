@@ -40,31 +40,39 @@ public final class PlcScans {
         return () -> { if (world.observer == observer) world.observer = null; };
     }
 
-    // Resolve the two interpreters and their common scan paths once before the first
-    // level tick. No player ROM, data pack, device, world, or scheduler is used here.
+    // Exercise both instruction sets and the separate soft-float paths before the
+    // first level tick. No player ROM, data pack, device or world is used here.
     private static boolean primed;
 
     static synchronized void primeInterpreters() {
         if (primed) return;
         long start = System.nanoTime();
         var profiles = CpuProfiles.defaults();
-        for (var model : List.of(CpuModel.CISC_3, CpuModel.RISC_3)) {
-            var program = PlcToolchain.compile(model.hardware, """
+        for (var model : CpuModel.values()) {
+            // Small inputs keep the software multiply and add routines within
+            // the slowest part's normal budget. Check the final sum and scan count.
+            int terms = switch (model) {
+                case RISC_1 -> 2;
+                case CISC_2, RISC_2 -> 6;
+                case CISC_3, RISC_3 -> 192;
+            };
+            int scans = model.hardware.fpu() ? 64 : 16;
+            var program = PlcToolchain.compile(model.hardware, String.format(Locale.ROOT, """
                     SCAN 1
                     square := 0;
-                    FOR k := 1 TO 192 DO
+                    FOR k := 1 TO %d DO
                         square := square + k * 2 - 1;
                     END_FOR;
                     passes := passes + 1;
-                    """);
+                    """, terms));
             var vm = PlcRuntime.boot(Hardware.minimum(model.hardware), true, profiles, program.image(), null, "", null);
-            for (int tick = 1; tick <= 64; tick++) {
+            for (int tick = 1; tick <= scans; tick++) {
                 var work = vm.prepare(tick, Map.of(), profiles, 0, List.of());
                 var result = work.run(ScanCancellation.NONE);
                 if (!result.success()) throw new IllegalStateException("PLC self-test " + model + " " + result.fault());
                 vm.accept(work, result);
             }
-            if (vm.memory().get("square") != 192d * 192 || vm.memory().get("passes") != 64d)
+            if (vm.memory().get("square") != terms * terms || vm.memory().get("passes") != scans)
                 throw new IllegalStateException("PLC self-test failed for " + model);
         }
         primed = true;

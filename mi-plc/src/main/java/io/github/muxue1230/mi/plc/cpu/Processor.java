@@ -462,6 +462,15 @@ public final class Processor {
         if (budget < 0) throw new IllegalArgumentException("Negative budget");
         long start = ticks;
         if (warm < BlockCache.WARM_SCANS) warm++;
+        // A first scan can itself contain thousands of loop iterations. Cross
+        // the same hotness threshold at a control-flow checkpoint, then let
+        // the rest of this scan use any blocks already published by a peer.
+        if (warm < BlockCache.WARM_SCANS && budget >= BlockCache.WARM_CYCLES && accelerate && eligible()) {
+            while (runnable() && (ticks < BlockCache.WARM_CYCLES || !checkpoint))
+                perform(budget - (ticks - start), false);
+            if (!runnable()) return ticks - start;
+            warm = BlockCache.WARM_SCANS;
+        }
         if (accelerate && warm == BlockCache.WARM_SCANS && eligible()) {
             if (!currentBlocks()) prepareBlocks();
             while (runnable()) {

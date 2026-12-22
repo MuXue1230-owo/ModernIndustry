@@ -449,6 +449,32 @@ class BlockCompilerTest {
     }
 
     @Test
+    void firstLongScanCanUseASharedLoopWithoutChangingTheWatchdog() throws ReflectiveOperationException {
+        for (var target : new io.github.muxue1230.mi.plc.Target[]{C3, R3}) {
+            String source = target == C3
+                    ? "loop:\nINC EAX\nCMP EAX, ECX\nJGE.S done\nJMP.S loop\ndone:\nHLT"
+                    : "loop:\nADD R0, R0, R2\nCMP R0, R1\nB.GE done\nB loop\ndone:\nHLT";
+            var shared = prime(load(target, source));
+            for (int budget : new int[]{4095, 4096, 4097, 8123, 32000}) {
+                var ref = load(target, source);
+                var jit = load(target, source);
+                ref.acceleration(false);
+                jit.acceleration(true);
+                for (var cpu : new Processor[]{ref, jit}) {
+                    cpu.setRegister(1, 1800);
+                    cpu.setRegister(2, 1);
+                }
+                assertEquals(ref.run(budget), jit.run(budget));
+                JitDifferential.compare(ref, jit);
+                assertEquals(budget > 4097, jit.compiledInstructions() > 0);
+                if (budget == 32000) assertEquals(1800, jit.register(0));
+                else assertEquals(CpuFault.Code.FAULT_WATCHDOG, jit.fault().code());
+            }
+            java.lang.ref.Reference.reachabilityFence(shared);
+        }
+    }
+
+    @Test
     void hotImageCanRunOnTheFirstTurnOfTheAlternateSnapshot() throws ReflectiveOperationException {
         var profiles = CpuProfiles.defaults();
         var model = CpuModel.RISC_3;
