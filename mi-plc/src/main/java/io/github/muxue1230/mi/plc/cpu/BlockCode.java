@@ -1,0 +1,234 @@
+package io.github.muxue1230.mi.plc.cpu;
+
+import java.io.ByteArrayOutputStream;
+import java.io.DataOutputStream;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.lang.invoke.MethodHandles;
+import java.lang.invoke.MethodType;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.Map;
+
+/**
+ * Writer for one forward-only static method. Class names, instruction templates and
+ * descriptors all come from the host. Guest data can supply only integer constants.
+ * The standalone PLC toolchain requires Java 21 and has no bytecode library dependency.
+ */
+final class BlockCode {
+    static final int MAX_BYTES = 1200;
+    private static final String PKG = Processor.class.getPackageName().replace('.', '/') + "/";
+    private static final MethodType TYPE = MethodType.methodType(int.class, Processor.class, int[].class);
+    private static final int COUNT = 2, FLAGS = 3, ADDRESS = 5, FIRST = 6;
+    private static final int LOCALS = FIRST + 16;
+    private static final int MAX_STACK = 12;
+    private final Map<Object, Integer> ids = new HashMap<>();
+    private final Bytes pool = new Bytes();
+    private final Bytes code = new Bytes();
+    private final ArrayList<Integer> exits = new ArrayList<>();
+    private int reads, writes;
+    private boolean flags;
+    private final int mask;
+
+    BlockCode(boolean risc) {
+        mask = risc ? Arithmetic.NZCV : Arithmetic.SZPCO;
+    }
+
+    private static final class Bytes extends ByteArrayOutputStream {
+        void u2(int value) { write(value >>> 8); write(value); }
+        void u4(int value) { u2(value >>> 16); u2(value); }
+        void emit(int... bytes) { for (int b : bytes) write(b); }
+        void patch(int at, int offset) {
+            buf[at + 1] = (byte) (offset >>> 8);
+            buf[at + 2] = (byte) offset;
+        }
+        void truncate(int length) { count = length; }
+    }
+
+    private int utf(String s) {
+        Integer previous = ids.get(s);
+        if (previous != null) return previous;
+        int id = ids.size() + 1;
+        ids.put(s, id);
+        pool.write(1);
+        try {
+            new DataOutputStream(pool).writeUTF(s);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+        return id;
+    }
+
+    private record Entry(int tag, int left, int right) {}
+
+    private int entry(int tag, int left, int right) {
+        var key = new Entry(tag, left, right);
+        Integer previous = ids.get(key);
+        if (previous != null) return previous;
+        int id = ids.size() + 1;
+        ids.put(key, id);
+        pool.write(tag);
+        pool.u2(left);
+        if (tag != 7) pool.u2(right);
+        return id;
+    }
+
+    private int clazz(String name) { return entry(7, utf(name), 0); }
+    private int method(String owner, String name, String desc) {
+        return entry(10, clazz(PKG + owner), entry(12, utf(name), utf(desc)));
+    }
+
+    void number(int value) {
+        if (value >= -1 && value <= 5) code.write(3 + value);
+        else if (value == (byte) value) code.emit(0x10, value);
+        else if (value == (short) value) { code.write(0x11); code.u2(value); }
+        else { code.write(0x13); code.u2(entry(3, value >>> 16, value & 65535)); }
+    }
+
+    void cpu() { code.write(0x2a); }
+    void call(String name, String descriptor) {
+        code.write(0xb6);
+        code.u2(method("Processor", name, descriptor));
+    }
+    void arithmetic(String name, String descriptor) {
+        code.write(0xb8);
+        code.u2(method("Arithmetic", name, descriptor));
+    }
+
+    void read(int r) {
+        reads |= 1 << r;
+        code.emit(0x15, FIRST + r);
+    }
+    void write(int r) {
+        writes |= 1 << r;
+        code.emit(0x36, FIRST + r);
+    }
+    void address() { code.emit(0x15, ADDRESS); }
+    void saveAddress() { code.emit(0x36, ADDRESS); }
+    void add() { code.write(0x60); }
+    void sub() { code.write(0x64); }
+    void multiply() { code.write(0x68); }
+    void and() { code.write(0x7e); }
+    void or() { code.write(0x80); }
+    void xor() { code.write(0x82); }
+    void shl() { code.write(0x78); }
+    void shr() { code.write(0x7c); }
+    void narrow(int bits) { if (bits != 32) { number(Arithmetic.low(-1, bits)); and(); } }
+
+    // Hold the last ALU result and lazy condition codes together. Only materialize
+    // the carry on a dependent instruction and merge the flag field at the exit.
+    void previous() { flags = true; code.emit(0x16, FLAGS); }
+    void carry() {
+        previous();
+        number(34);
+        code.emit(0x7d, 0x88, 0x04, 0x7e);
+    }
+    void result(boolean keepValue) {
+        flags = true;
+        if (keepValue) code.write(0x5c);
+        code.emit(0x37, FLAGS);
+        if (keepValue) code.write(0x88);
+    }
+
+    private void exitIf(int opcode) {
+        exits.add(code.size());
+        code.emit(opcode, 0, 0);
+    }
+    void guard() { exitIf(0x99); }
+
+    record Mark(int offset, int reads, int writes, boolean flags, int guards) {}
+
+    Mark start() {
+        var m = new Mark(code.size(), reads, writes, flags, exits.size());
+        cpu();
+        call("jitCancelled", "()Z");
+        exitIf(0x9a);
+        return m;
+    }
+
+    void rollback(Mark m) {
+        code.truncate(m.offset);
+        reads = m.reads;
+        writes = m.writes;
+        flags = m.flags;
+        while (exits.size() > m.guards) exits.removeLast();
+    }
+
+    boolean finishInstruction() {
+        code.emit(0x84, COUNT, 1);
+        return length() <= MAX_BYTES;
+    }
+
+    // Same prologue and epilogue for every exit, including cancellation before
+    // the first store. All promoted destinations therefore need their old values.
+    int length() {
+        return 4 + 6 * Integer.bitCount(reads | writes) + 6 * Integer.bitCount(writes)
+                + (flags ? 10 + 12 : 0) + code.size();
+    }
+
+    private byte[] body() {
+        var out = new Bytes();
+        out.emit(0x03, 0x3d); // completed = 0
+        for (int r = 0; r < 16; r++) {
+            if (((reads | writes) & (1 << r)) != 0)
+                out.emit(0x2b, 0x10, r, 0x2e, 0x36, FIRST + r);
+        }
+        if (flags) {
+            out.emit(0x2a, 0xb6);
+            out.u2(method("Processor", "flags", "()I"));
+            out.emit(0x85, 0x10, 32, 0x79, 0x37, FLAGS);
+        }
+        for (int exit : exits) code.patch(exit, code.size() - exit);
+        out.writeBytes(code.toByteArray());
+        for (int r = 0; r < 16; r++) {
+            if ((writes & (1 << r)) != 0)
+                out.emit(0x2b, 0x10, r, 0x15, FIRST + r, 0x4f);
+        }
+        if (flags) {
+            out.emit(0x2a, 0x10, mask, 0x16, FLAGS, 0x10, 32, 0x7d, 0x88, 0xb6);
+            out.u2(method("Processor", "flags", "(II)V"));
+        }
+        out.emit(0x1c, 0xac);
+        if (out.size() != length() || out.size() > MAX_BYTES) throw new AssertionError("Block size " + out.size());
+        return out.toByteArray();
+    }
+
+    private byte[] file() {
+        byte[] body = body();
+        int name = clazz(PKG + "PlcHotBlock"), parent = clazz("java/lang/Object");
+        int run = utf("run"), signature = utf(TYPE.descriptorString()), attribute = utf("Code");
+        var file = new Bytes();
+        file.u4(0xcafebabe);
+        // Version 49 uses the JVM's type-inference verifier. No stack map attributes are needed.
+        file.u2(0);
+        file.u2(49);
+        file.u2(ids.size() + 1);
+        file.writeBytes(pool.toByteArray());
+        file.u2(0x0030); // final, super
+        file.u2(name);
+        file.u2(parent);
+        file.u2(0);
+        file.u2(0);
+        file.u2(1);
+        file.u2(0x0009); // public static
+        file.u2(run);
+        file.u2(signature);
+        file.u2(1);
+        file.u2(attribute);
+        file.u4(body.length + 12);
+        file.u2(MAX_STACK);
+        file.u2(LOCALS);
+        file.u4(body.length);
+        file.writeBytes(body);
+        file.u2(0);
+        file.u2(0);
+        file.u2(0);
+        return file.toByteArray();
+    }
+
+    HotBlock define(HotBlock.Layout layout) throws ReflectiveOperationException {
+        var lookup = MethodHandles.lookup().defineHiddenClassWithClassData(file(), layout, true);
+        return new HotBlock(MethodHandles.classData(lookup, "_", HotBlock.Layout.class),
+                lookup.findStatic(lookup.lookupClass(), "run", TYPE));
+    }
+}

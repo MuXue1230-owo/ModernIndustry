@@ -314,6 +314,7 @@ public final class PlcLoadGameTests {
                 String line = "plcs=" + boards.size() + " pos=" + board.getBlockPos().toShortString()
                         + (ROOM ? " startup=" + expected(i, 0) : "")
                         + " scans=" + board.scans() + " sum=" + memory.get("sum") + " frames=" + memory.get("frames")
+                        + " jit_instructions=" + board.compiledInstructions()
                         + " last=" + board.lastUsed() + "/" + board.instructionLimit() + " fault=" + board.fault();
                 checks.add(line);
                 if (board.scans() != expected || !board.running() || board.fault() != null

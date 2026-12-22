@@ -6,7 +6,7 @@ import io.github.muxue1230.mi.plc.cpu.Processor;
 import java.util.Objects;
 
 /** 一个处理器对应一个独立设备组。设备时间只随已消费的逻辑周期推进。 */
-public final class Peripherals {
+public final class Peripherals implements java.util.function.LongConsumer {
     public record State(InterruptController.State irq, Gpio.State gpio, Timers.State timers, Uart.State uart,
                         ExpansionWindow.State first, ExpansionWindow.State second) {
         public State {
@@ -34,13 +34,15 @@ public final class Peripherals {
         uart = new Uart(cpu.bus(), irq);
         if (first != null) slots[0] = new ExpansionWindow(cpu.bus(), irq, 0, first);
         if (second != null) slots[1] = new ExpansionWindow(cpu.bus(), irq, 1, second);
-        cpu.clock(this::advance);
+        cpu.clock(this);
     }
 
     public Gpio gpio() { return gpio; }
     public Timers timers() { return timers; }
     public Uart uart() { return uart; }
     public ExpansionWindow slot(int index) { return slots[index]; }
+
+    @Override public void accept(long cycles) { advance(cycles); }
 
     public void advance(long cycles) {
         timers.advance(cycles);

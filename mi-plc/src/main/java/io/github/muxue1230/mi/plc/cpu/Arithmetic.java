@@ -25,6 +25,16 @@ final class Arithmetic {
                 | ((Integer.bitCount(value & 255) & 1) == 0 ? P : 0);
     }
 
+    // Unshifted MOV.S uses the full register and preserves the old C and V.
+    static long moveFlags(int value, long previous) {
+        return result(value, (nzp(value, 32) & NZ) | (flags(previous) & (C | V)));
+    }
+
+    static long increment(int value, int bits, boolean add, long previous) {
+        long result = add ? add(value, 1, 0, bits) : subtract(value, 1, 0, bits, false);
+        return result(value(result), (flags(result) & ~C) | (flags(previous) & C));
+    }
+
     static long logic(int value, int bits) { return result(low(value, bits), nzp(value, bits)); }
 
     static long add(int a, int b, int carry, int bits) {

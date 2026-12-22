@@ -19,6 +19,9 @@ public final class MemoryBus {
     @FunctionalInterface
     public interface Observer {
         void transferred(int pc, Access access, int address, int width, int value);
+
+        /** Observers default to seeing every ordinary RAM transfer. */
+        default boolean observesRam() { return true; }
     }
 
     public static final class Fault extends RuntimeException {
@@ -57,6 +60,7 @@ public final class MemoryBus {
     private final Map<Integer, Register> registers = new HashMap<>();
     private int pc;
     private int addressLimit;
+    private long codeRevision;
     private long transferCycles;
     private long waitCycles;
     private Observer observer, scanIo;
@@ -184,6 +188,22 @@ public final class MemoryBus {
     public Target configured() { return configured; }
     public MemoryLayout layout() { return layout; }
     public int addressLimit() { return addressLimit; }
+
+    /** Only immutable guest mappings may be copied to the background block compiler.
+     * Host replacement of a mask window invalidates every old copy at the next boundary. */
+    public long codeRevision() { return codeRevision; }
+    public boolean serviceWindow() { return service; }
+
+    public byte[] executableCopy(int base) {
+        var bank = memory.get(base);
+        if (service || bank == null || !bank.executable || bank.writable) return new byte[0];
+        return java.util.Arrays.copyOfRange(bank.data, bank.offset, bank.offset + bank.length);
+    }
+
+    public boolean plainRam(int address, int bytes) {
+        return lowRam != null && LOW_RAM.contains(address, bytes) && address <= addressLimit - bytes + 1
+                && (address & (bytes - 1)) == 0 && observer == null && (scanIo == null || !scanIo.observesRam());
+    }
     public void observe(Observer observer) { this.observer = observer; }
 
     /** The runtime's shadow table and forced values are independent of debugger watchpoints. */
@@ -227,6 +247,7 @@ public final class MemoryBus {
             throw new IllegalArgumentException("Overlapping ROM mapping");
         }
         memory.put(base, new Segment(payload.clone(), false, executable));
+        if (executable) codeRevision++;
     }
 
     /** 主机提供的固件、启动数据或冻结输入。不允许借此修改已映射的用户 ROM。 */
@@ -241,6 +262,7 @@ public final class MemoryBus {
             throw new IllegalArgumentException("Initialization outside backing store");
         }
         System.arraycopy(data, 0, segment.data, address - region.base, data.length);
+        if (segment.executable) codeRevision++;
     }
 
     /** 仅声明的宽度可访问。空回调表示禁止对应方向，未实现的扩展卡不登记。 */

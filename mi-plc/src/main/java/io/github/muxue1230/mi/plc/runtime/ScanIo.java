@@ -23,6 +23,8 @@ final class ScanIo implements MemoryBus.Observer {
     // A force pins the bytes after each guest write, including split stores on narrow CPUs.
     private final Map<Integer, Integer> pins = new HashMap<>();
 
+    @Override public boolean observesRam() { return !pins.isEmpty(); }
+
     void pin(int address, int bytes, int value) {
         bus.supply(address, bytes, value);
         if (points.isEmpty() && pins.isEmpty()) bus.bindScanIo(this);

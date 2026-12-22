@@ -1,0 +1,280 @@
+package io.github.muxue1230.mi.plc.cpu;
+
+import io.github.muxue1230.mi.plc.Target;
+import io.github.muxue1230.mi.plc.cisc.CiscForm;
+import io.github.muxue1230.mi.plc.cisc.CiscInstruction;
+import io.github.muxue1230.mi.plc.isa.EncodingException;
+import io.github.muxue1230.mi.plc.isa.InstructionSpec;
+import io.github.muxue1230.mi.plc.risc.RiscCondition;
+import io.github.muxue1230.mi.plc.risc.RiscOp;
+import io.github.muxue1230.mi.plc.risc.RiscWord;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/** Lower a straight-line, fixed-cost prefix. All dynamic exits re-enter the interpreter
+ * at an instruction boundary with its original budget. No guest branches enter JVM code. */
+final class BlockCompiler {
+    static final int MAX_INSTRUCTIONS = 64;
+    private final Target target;
+    private final Processor.Schedule schedule;
+    private final int bits;
+    private final boolean risc;
+    private final BlockCode out;
+    private final List<HotBlock.Exit> exits = new ArrayList<>();
+    private long total;
+    private int pc;
+
+    BlockCompiler(Target target, Processor.Schedule schedule) {
+        this.target = target;
+        this.schedule = schedule;
+        bits = target.bits();
+        risc = target.isa() == Target.Isa.RISC;
+        out = new BlockCode(risc);
+    }
+
+    HotBlock compile(byte[] code, int base, int entry) throws ReflectiveOperationException {
+        if (entry < base || risc && (entry & 3) != 0) return null;
+        pc = entry;
+        while (pc - base < code.length && exits.size() < MAX_INSTRUCTIONS) {
+            var mark = out.start();
+            boolean emitted;
+            try {
+                emitted = risc ? risc(RiscWord.decode(code, pc - base))
+                        : cisc(CiscInstruction.decode(target, code, pc - base));
+            } catch (EncodingException malformed) {
+                // Decode errors are visible only if execution reaches this PC.
+                emitted = false;
+            }
+            if (!emitted || !out.finishInstruction()) {
+                if (emitted) exits.removeLast();
+                out.rollback(mark);
+                break;
+            }
+            pc = exits.getLast().next();
+        }
+        if (exits.size() < 2) return null;
+        return out.define(new HotBlock.Layout(out.length(), exits));
+    }
+
+    private void retire(InstructionSpec op, int length, int literal, int bytes) {
+        int fetch = Math.ceilDiv(length, target.busBytes());
+        long exec = schedule.execute(op, bits, true, bytes != 0, 0);
+        int transfer = Math.ceilDiv(bytes, target.busBytes());
+        total = Math.addExact(total, Math.addExact(exec, fetch + transfer));
+        exits.add(new HotBlock.Exit(pc, pc + length, op.code(), literal, fetch, exec, transfer, total));
+    }
+
+    // Aligned accesses to the ordinary low SRAM bank have a fixed cost. MMIO,
+    // aliases, unaligned addresses and address-limit failures exit before any effect.
+    private void ram(int bytes) {
+        out.saveAddress();
+        out.cpu();
+        out.number(pc);
+        out.address();
+        out.number(bytes);
+        out.call("jitRam", "(III)Z");
+        out.guard();
+    }
+
+    private void load(int bytes) {
+        out.cpu();
+        out.address();
+        out.number(bytes);
+        out.call("jitRead", "(II)I");
+    }
+
+    private void store(int register, int bytes) {
+        out.cpu();
+        out.address();
+        out.number(bytes);
+        out.read(register);
+        out.call("jitWrite", "(III)V");
+    }
+
+    private void readRisc(int register) {
+        if (register == 15) out.number(pc + 4);
+        else out.read(register);
+    }
+
+    private boolean risc(RiscWord w) {
+        if (w.condition() != RiscCondition.AL) return false;
+        int rd = w.rd(), bytes = 0;
+        var op = w.op();
+        switch (op) {
+            case NOP -> { }
+            case MOVW, MOVT -> {
+                if (rd >= 13) return false;
+                out.read(rd);
+                out.number(op == RiscOp.MOVW ? 0xffff0000 : 0xffff);
+                out.and();
+                out.number(op == RiscOp.MOVW ? w.immediate() : w.immediate() << 16);
+                out.or();
+                out.write(rd);
+            }
+            case LDR, LDRH, LDRB, STR, STRH, STRB -> {
+                if (rd >= 13) return false;
+                bytes = switch (op) {
+                    case LDR, STR -> 4;
+                    case LDRH, STRH -> 2;
+                    default -> 1;
+                };
+                // A 13-bit signed displacement cannot wrap an invalid base into LOW_RAM.
+                readRisc(w.rn());
+                out.number(w.immediate());
+                out.add();
+                ram(bytes);
+                if (op == RiscOp.STR || op == RiscOp.STRH || op == RiscOp.STRB) store(rd, bytes);
+                else { load(bytes); out.write(rd); }
+            }
+            case MOV -> {
+                if (rd >= 13 || w.setFlags() && w.shiftCount() != 0) return false;
+                readRisc(w.rm());
+                if (w.shiftCount() != 0) {
+                    out.number(w.shiftCount());
+                    switch (w.shift()) {
+                        case LSL -> out.shl();
+                        case LSR -> out.shr();
+                        default -> { return false; }
+                    }
+                }
+                if (w.setFlags()) {
+                    out.previous();
+                    out.arithmetic("moveFlags", "(IJ)J");
+                    out.result(true);
+                }
+                out.write(rd);
+            }
+            case ADD, SUB, ADC, SBC, CMP, CMN, AND, EOR, ORR, MUL -> {
+                boolean compare = op == RiscOp.CMP || op == RiscOp.CMN;
+                if (!compare && rd >= 13 || w.shiftCount() != 0) return false;
+                readRisc(w.rn());
+                readRisc(w.rm());
+                if (w.setFlags()) {
+                    switch (op) {
+                        case ADD, ADC, CMN -> add(op == RiscOp.ADC);
+                        case SUB, SBC, CMP -> subtract(op == RiscOp.SBC);
+                        default -> { return false; }
+                    }
+                    out.result(!compare);
+                } else {
+                    switch (op) {
+                        case ADD -> out.add();
+                        case SUB -> out.sub();
+                        case AND -> out.and();
+                        case EOR -> out.xor();
+                        case ORR -> out.or();
+                        case MUL -> out.multiply();
+                        default -> { return false; }
+                    }
+                    out.narrow(bits);
+                }
+                if (!compare) out.write(rd);
+            }
+            default -> { return false; }
+        }
+        retire(op, 4, w.word(), bytes);
+        return true;
+    }
+
+    private void add(boolean carry) {
+        if (carry) out.carry();
+        else out.number(0);
+        out.number(bits);
+        out.arithmetic("add", "(IIII)J");
+    }
+
+    private void subtract(boolean borrow) {
+        if (borrow) {
+            out.carry();
+            if (risc) { out.number(1); out.xor(); }
+        } else out.number(0);
+        out.number(bits);
+        out.number(risc ? 1 : 0);
+        out.arithmetic("subtract", "(IIIIZ)J");
+    }
+
+    private void writeCisc(int dest) {
+        if (bits < 32) {
+            out.narrow(bits);
+            out.read(dest);
+            out.number(-1 << bits);
+            out.and();
+            out.or();
+        }
+        out.write(dest);
+    }
+
+    private boolean cisc(CiscInstruction i) {
+        var op = i.op();
+        var form = op.form();
+        int code = op.code();
+        if (form.byteOperand() || i.index() >= 0) return false;
+        int bytes = i.memory() ? bits / 8 : 0;
+        if (i.memory()) {
+            if (!i.absolute()) {
+                out.read(i.base());
+                out.narrow(i.addressBits());
+                out.number(i.displacement());
+                out.add();
+            } else out.number(i.displacement());
+            ram(bytes);
+        }
+        if (code == 0x89 && i.memory()) {
+            store(i.reg(), bytes);
+        } else if (code == 0x89 || code == 0x8b || code == 0x8d) {
+            int dest = code == 0x8b ? i.reg() : i.rm();
+            if (dest == 4) return false;
+            if (code == 0x8d) out.number(i.immediate());
+            else if (i.memory()) load(bytes);
+            else out.read(code == 0x89 ? i.reg() : i.rm());
+            writeCisc(dest);
+        } else if (code >= 0x40 && code <= 0x4f) {
+            if (i.reg() == 4) return false;
+            out.read(i.reg());
+            out.number(bits);
+            out.number(code < 0x48 ? 1 : 0);
+            out.previous();
+            out.arithmetic("increment", "(IIZJ)J");
+            out.result(true);
+            writeCisc(i.reg());
+        } else if (code < 0x40 || code == 0x60) {
+            int group = code == 0x60 ? 1 : code >>> 3;
+            int dest = switch (form) {
+                case AW -> 0;
+                case MW, IW -> i.rm();
+                default -> i.reg();
+            };
+            // Keep read-modify-write, stack accounting and byte subregisters in Tier 0.
+            boolean leftMemory = form == CiscForm.MW && i.memory();
+            if (group != 7 && (leftMemory || dest == 4)) return false;
+            if (leftMemory) load(bytes);
+            else out.read(dest);
+            switch (form) {
+                case AW, IW -> out.number(i.immediate());
+                case MW -> out.read(i.reg());
+                case RW -> {
+                    if (i.memory()) load(bytes);
+                    else out.read(i.rm());
+                }
+                default -> { return false; }
+            }
+            switch (group) {
+                case 0, 1 -> add(group == 1);
+                case 2, 3, 7 -> subtract(group == 3);
+                case 4, 5, 6 -> {
+                    if (group == 4) out.and();
+                    if (group == 5) out.or();
+                    if (group == 6) out.xor();
+                    out.number(bits);
+                    out.arithmetic("logic", "(II)J");
+                }
+                default -> throw new AssertionError();
+            }
+            out.result(group != 7);
+            if (group != 7) writeCisc(dest);
+        } else return false;
+        retire(op, i.length(), i.immediate(), bytes);
+        return true;
+    }
+}

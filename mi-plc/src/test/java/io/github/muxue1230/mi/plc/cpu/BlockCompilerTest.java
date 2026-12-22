@@ -1,0 +1,211 @@
+package io.github.muxue1230.mi.plc.cpu;
+
+import io.github.muxue1230.mi.plc.bus.Region;
+import io.github.muxue1230.mi.plc.isa.Fee;
+import io.github.muxue1230.mi.plc.peripheral.Peripherals;
+import io.github.muxue1230.mi.plc.peripheral.Timers;
+import io.github.muxue1230.mi.plc.profile.CpuModel;
+import io.github.muxue1230.mi.plc.profile.CpuProfile;
+import io.github.muxue1230.mi.plc.risc.RiscOp;
+import org.junit.jupiter.api.Test;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.concurrent.atomic.AtomicInteger;
+
+import static io.github.muxue1230.mi.plc.cpu.ProcessorTest.*;
+import static org.junit.jupiter.api.Assertions.*;
+
+class BlockCompilerTest {
+    private static BlockCache prime(Processor cpu) throws ReflectiveOperationException {
+        cpu.acceleration(true);
+        var table = cpu.prepareBlocks();
+        table.populate(cpu.pc());
+        return table;
+    }
+
+    @Test
+    void smokeCorpusExercisesCompiledCodeAndPartialBudgets() throws ReflectiveOperationException {
+        JitDifferential.run(10);
+    }
+
+    @Test
+    void bothLimitsStopAtACompleteInstruction() throws ReflectiveOperationException {
+        var shortOps = load(R3, "NOP\n".repeat(100) + "HLT");
+        var shortBlock = prime(shortOps).at(shortOps.pc());
+        assertEquals(64, shortBlock.layout.symbols().size());
+        assertTrue(shortBlock.layout.bytes() <= 1200);
+        var longOps = load(C2, "ADC AX, [32768]\n".repeat(64) + "HLT");
+        var longBlock = prime(longOps).at(longOps.pc());
+        assertTrue(longBlock.layout.symbols().size() < 64);
+        assertTrue(longBlock.layout.bytes() > 1100 && longBlock.layout.bytes() <= 1200);
+        longOps.run(8192);
+        assertEquals(Processor.Status.HALTED, longOps.status());
+        assertTrue(longOps.compiledInstructions() > 0);
+    }
+
+    @Test
+    void budgetsAndSideExitsKeepExactlyTheCommittedPrefix() throws ReflectiveOperationException {
+        String source = """
+                MOVW R0, #65535
+                MOVW R1, #1
+                ADD.S R2, R0, R1
+                STR R2, [R8]
+                ADC.S R3, R1, R1
+                STR R3, [R9]
+                MOVW R3, #123
+                HLT
+                """;
+        for (int address : new int[]{0x8004, 0x8005, 0xe800, 0x1000, -1}) {
+            var ref = load(R2, source);
+            ref.acceleration(false);
+            var jit = load(R2, source);
+            ref.setRegister(8, 0x8000);
+            ref.setRegister(9, address);
+            var initial = ref.save();
+            prime(jit);
+            for (int budget = 0; budget <= 48; budget++) {
+                ref.restore(initial);
+                jit.restore(initial);
+                assertEquals(ref.run(budget), jit.run(budget));
+                JitDifferential.compare(ref, jit);
+            }
+            assertTrue(jit.compiledInstructions() > 0);
+        }
+    }
+
+    @Test
+    void pendingInterruptIsTakenAtTheCallWithTheSameRegistersAndClock() throws ReflectiveOperationException {
+        String source = """
+                MOVW R0, #5
+                ADD R1, R0, R0
+                MOVW R2, #11
+                BL body
+                HLT
+                body:
+                ADD R2, R2, R0
+                RET
+                timer:
+                MOV R8, R2
+                IRET
+                """;
+        var ref = load(R2, source);
+        var jit = load(R2, source);
+        for (var cpu : new Processor[]{ref, jit}) {
+            var peripherals = new Peripherals(cpu);
+            var timer = new Timers.ChannelState(4, 0, 5, false);
+            peripherals.timers().restore(new Timers.State(timer, timer));
+            cpu.installVector(7, cpu.pc() + 7 * 4);
+            cpu.interrupts().enable(1 << 7);
+        }
+        ref.acceleration(false);
+        prime(jit);
+        assertEquals(ref.run(500), jit.run(500));
+        assertEquals(11, ref.register(8));
+        assertTrue(jit.compiledInstructions() > 0);
+        JitDifferential.compare(ref, jit);
+    }
+
+    @Test
+    void priceReloadAndMutableMaskWindowInvalidateOldCode() throws ReflectiveOperationException {
+        String source = "MOVW R0, #9\nADD R1, R0, R0\nHLT";
+        var cpu = load(R2, source);
+        var other = load(R2, source);
+        var defaults = CpuModel.RISC_2.defaults();
+        cpu.schedule(defaults, 1);
+        other.schedule(defaults, 1);
+        var original = prime(cpu);
+        assertSame(original, prime(other));
+        long base = cpu.run(500);
+        var fees = new HashMap<>(defaults.prices());
+        fees.put(RiscOp.ADD.code(), new Fee.Price(19, 0));
+        var changed = new CpuProfile(defaults.model(), 4096, 16384, 10, 20, fees);
+        cpu.schedule(changed, 2);
+        cpu.startAt(cpu.boot().entry());
+        assertEquals(base + 18, cpu.run(500));
+        cpu.startAt(cpu.boot().entry());
+        var repriced = prime(cpu);
+        assertNotSame(original, repriced);
+        assertEquals(base + 18, cpu.run(500));
+        cpu.schedule(changed, 3);
+        assertNotSame(repriced, prime(cpu));
+
+        int mask = Region.MASK_ROM.base;
+        cpu.bus().initialize(mask, cpu.boot().firmware().text(R2.isa()).bytes());
+        cpu.startAt(mask);
+        prime(cpu);
+        long before = cpu.compiledInstructions();
+        cpu.run(500);
+        assertTrue(cpu.compiledInstructions() > before);
+        assertEquals(18, cpu.register(1));
+        var update = load(R2, source.replace("#9", "#17"));
+        cpu.bus().initialize(mask, update.boot().firmware().text(R2.isa()).bytes());
+        cpu.startAt(mask);
+        cpu.run(500);
+        assertEquals(34, cpu.register(1));
+    }
+
+    @Test
+    void ciscIncrementAndDecrementPreserveCarryAcrossARegisterPair() throws ReflectiveOperationException {
+        for (var target : new io.github.muxue1230.mi.plc.Target[]{C2, C3}) {
+            String source = """
+                    MOV AX, 0
+                    SUB AX, 1
+                    INC AX
+                    DEC AX
+                    ADC CX, 0
+                    HLT
+                    """;
+            if (target == C3) source = source.replace("AX", "EAX").replace("CX", "ECX");
+            var ref = load(target, source);
+            var jit = load(target, source);
+            ref.acceleration(false);
+            prime(jit);
+            assertEquals(ref.run(500), jit.run(500));
+            assertEquals(1, jit.register(1));
+            assertEquals(5, jit.compiledInstructions());
+            JitDifferential.compare(ref, jit);
+        }
+    }
+
+    @Test
+    void ciscNarrowedLimitStillFaultsOnTheFirstUnavailableByte() throws ReflectiveOperationException {
+        String source = "MOV EAX, 15\nADD EAX, 3\nMOV [32768], EAX\nHLT";
+        var ref = load(C3, source);
+        ref.acceleration(false);
+        var jit = load(C3, source);
+        var block = prime(jit).at(jit.pc());
+        int limit = block.layout.symbols().get(1).pc();
+        ref.bus().setAddressLimit(limit);
+        jit.bus().setAddressLimit(limit);
+        assertEquals(ref.run(200), jit.run(200));
+        assertEquals(CpuFault.Code.FAULT_SEGFAULT, ref.fault().code());
+        JitDifferential.compare(ref, jit);
+    }
+
+    @Test
+    void singleStepsObserversAndCustomClocksKeepOriginalTiming() throws ReflectiveOperationException {
+        var cpu = load(C2, "MOV AX, 1\nADD AX, 1\nADD AX, 1\nHLT");
+        prime(cpu);
+        var trace = new ArrayList<Processor.Step>();
+        cpu.observe(trace::add);
+        cpu.run(100);
+        cpu.observe(null);
+        assertEquals(4, trace.size());
+        cpu.startAt(cpu.boot().entry());
+        for (var s : trace) assertEquals(s, cpu.step(100));
+        cpu.startAt(cpu.boot().entry());
+        var clocks = new ArrayList<Long>();
+        cpu.clock(clocks::add);
+        cpu.run(100);
+        assertEquals(4, clocks.size());
+        assertEquals(0, cpu.compiledInstructions());
+        cpu.startAt(cpu.boot().entry());
+        var polls = new AtomicInteger();
+        cpu.cancellation(() -> polls.incrementAndGet() == 3);
+        cpu.run(100);
+        assertEquals(CpuFault.Code.FAULT_CANCELLED, cpu.fault().code());
+        assertEquals(2, cpu.register(0));
+        assertEquals(3, polls.get());
+    }
+}

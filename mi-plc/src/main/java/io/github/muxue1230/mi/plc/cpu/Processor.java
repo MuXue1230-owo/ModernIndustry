@@ -10,6 +10,8 @@ import io.github.muxue1230.mi.plc.image.Loader;
 import io.github.muxue1230.mi.plc.isa.EncodingException;
 import io.github.muxue1230.mi.plc.isa.InstructionSpec;
 import io.github.muxue1230.mi.plc.peripheral.InterruptController;
+import io.github.muxue1230.mi.plc.peripheral.Peripherals;
+import io.github.muxue1230.mi.plc.profile.CpuProfile;
 import io.github.muxue1230.mi.plc.risc.RiscOp;
 import io.github.muxue1230.mi.plc.risc.RiscWord;
 import io.github.muxue1230.mi.plc.runtime.ScanCancellation;
@@ -74,7 +76,16 @@ public final class Processor {
     private Schedule schedule = STANDARD;
     private Map<Integer, Integer> commandCosts = Map.of();
     private Services services = (cpu, number) -> { throw new CpuFault.Stop(FAULT_TRAP, -1, number); };
-    private LongConsumer advance = ignored -> {};
+    private static final LongConsumer IDLE = ignored -> {};
+    private static final boolean DEFAULT_JIT = !Boolean.getBoolean("mi.plc.disableJit");
+    private LongConsumer advance = IDLE;
+    private long profileVersion = -1;
+    private boolean accelerate = DEFAULT_JIT;
+    private int warm;
+    private BlockCache blocks;
+    private Schedule compiledPrices;
+    private long compiledVersion, compiledRevision, compiledInstructions;
+    private Target compiledMode;
     private IntConsumer probes = ignored -> {};
     private Consumer<Step> observer;
     private CallObserver callObserver;
@@ -98,6 +109,7 @@ public final class Processor {
         this.boot = Objects.requireNonNull(boot);
         bus = boot.bus();
         risc = boot.target().isa() == Target.Isa.RISC;
+        accelerate &= boot.firmware().text(boot.target().isa()) != null && !bus.serviceWindow();
         r = new int[risc ? 16 : 8];
         sp = risc ? 13 : 4;
         riscFetch = risc ? 4 / boot.target().busBytes() : 0;
@@ -228,6 +240,7 @@ public final class Processor {
         if (!compatible(source)) throw new IllegalArgumentException("Hardware or firmware changed");
         bus.copyBanksFrom(source.bus);
         restoreRegisters(new Registers(source));
+        compiledInstructions = source.compiledInstructions;
     }
 
     private void restoreRegisters(Registers state) {
@@ -325,7 +338,11 @@ public final class Processor {
         startAt(address);
     }
 
-    public void schedule(Schedule schedule) { this.schedule = Objects.requireNonNull(schedule); }
+    public void schedule(Schedule schedule) { schedule(schedule, -1); }
+    public void schedule(Schedule schedule, long version) {
+        this.schedule = Objects.requireNonNull(schedule);
+        this.profileVersion = version;
+    }
     public void commandCosts(Map<Integer, Integer> costs) {
         var snapshot = Map.copyOf(costs);
         snapshot.forEach((number, cost) -> {
@@ -429,9 +446,78 @@ public final class Processor {
     public long run(long budget) {
         if (budget < 0) throw new IllegalArgumentException("Negative budget");
         long start = ticks;
-        while (runnable()) perform(budget - (ticks - start), false);
+        if (warm < BlockCache.WARM_SCANS) warm++;
+        if (accelerate && warm == BlockCache.WARM_SCANS && eligible()) {
+            if (!currentBlocks()) prepareBlocks();
+            while (runnable()) {
+                long left = budget - (ticks - start);
+                if (!currentBlocks() || !eligible() || !runBlock(left)) perform(left, false);
+            }
+        } else {
+            while (runnable()) perform(budget - (ticks - start), false);
+        }
         return ticks - start;
     }
+
+    // A callback may inspect or mutate the processor at each instruction. Only
+    // the built-in additive clocks and monotonic cancellation token may be folded.
+    private boolean eligible() {
+        return observer == null && (advance == IDLE || advance instanceof Peripherals)
+                && cancelled instanceof ScanCancellation && (schedule == STANDARD || schedule instanceof CpuProfile);
+    }
+
+    private boolean currentBlocks() {
+        return blocks != null && compiledPrices == schedule && compiledVersion == profileVersion
+                && compiledMode == bus.target() && compiledRevision == bus.codeRevision();
+    }
+
+    BlockCache prepareBlocks() {
+        if (!eligible()) throw new IllegalStateException("Instruction observer or dynamic pricing");
+        compiledPrices = schedule;
+        compiledVersion = profileVersion;
+        compiledMode = bus.target();
+        compiledRevision = bus.codeRevision();
+        warm = BlockCache.WARM_SCANS;
+        return blocks = BlockCache.acquire(this, schedule, profileVersion);
+    }
+
+    void acceleration(boolean enabled) { accelerate = enabled; }
+    /** Host telemetry for accepted scans. Never part of saved guest state or its timing. */
+    public long compiledInstructions() { return compiledInstructions; }
+
+    private boolean runBlock(long available) {
+        if (status != Status.RUNNING || pending() >= 0) return false;
+        var block = blocks.at(pc);
+        if (block == null || block.last.elapsed() > available || block.last.next() - 1 > bus.addressLimit()) return false;
+        int count = block.execute(this);
+        if (count == 0) return false;
+        var exit = block.layout.symbols().get(count - 1);
+        // Any failed memory guard or cancellation resumes at the first instruction
+        // not retired. Budget exhaustion is resolved by Tier 0, including partial costs.
+        if (exit.transfer() == 0) bus.beginInstruction(exit.pc());
+        checkpoint = false;
+        pc = next = exit.next();
+        ticks += exit.elapsed();
+        compiledInstructions += count;
+        budget = available - exit.elapsed() + exit.fetch() + exit.execution() + exit.transfer();
+        fetch = exit.fetch();
+        execution = exit.execution();
+        extension = 0;
+        advance.accept(exit.elapsed());
+        return true;
+    }
+
+    // Entry points called only by the fixed templates in BlockCode.
+    boolean jitCancelled() { return cancelled.getAsBoolean(); }
+
+    boolean jitRam(int pc, int address, int width) {
+        if (!bus.plainRam(address, width)) return false;
+        bus.beginInstruction(pc);
+        return true;
+    }
+
+    int jitRead(int address, int width) { return bus.read(address, width); }
+    void jitWrite(int address, int width, int value) { bus.write(address, width, value); }
 
     public Step step(long available) {
         return executeOne(available, true);

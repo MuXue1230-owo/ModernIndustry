@@ -180,7 +180,8 @@ public final class Bios {
         video = plane;
         if (selection != null || profile != null) {
             selection = profile;
-            cpu.schedule(selection == null ? Processor.STANDARD : selection.profile());
+            cpu.schedule(selection == null ? Processor.STANDARD : selection.profile(),
+                    selection == null ? -1 : selection.version());
         }
     }
 
@@ -204,7 +205,7 @@ public final class Bios {
         var next = profiles.select(cpu.boot().hardware().cpu());
         beginScan(scan, tick, dtMs);
         selection = next;
-        cpu.schedule(next.profile());
+        cpu.schedule(next.profile(), next.version());
         return next;
     }
 

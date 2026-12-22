@@ -1316,6 +1316,9 @@ public class PlcBlock extends Block implements EntityBlock {
         public @Nullable PlcRuntime runtime() { return runtime; }
         public int scanTicks() { return runtime == null ? 4 : runtime.scanTicks(); }
         public int lastUsed() { return runtime == null ? 0 : runtime.lastUsed(); }
+        public long compiledInstructions() {
+            return runtime == null ? 0 : runtime.machine().bios().cpu().compiledInstructions();
+        }
         public int activeTaskCount() { return runtime == null ? 0 : runtime.activeTaskCount(); }
         public Map<String, Double> variables() { return runtime == null ? Map.of() : runtime.memory(); }
         private Map<String, Double> forced() { return runtime == null ? Map.of() : runtime.forced(); }

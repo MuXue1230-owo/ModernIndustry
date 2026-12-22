@@ -5,6 +5,41 @@ dependencies {
     api(project(':mi-api')) { transitive = false }
 }
 
+// JMH is a separate host-only tool. Neither the CLI nor the mod links a benchmark dependency.
+sourceSets {
+    jmh {
+        compileClasspath += sourceSets.main.output
+        runtimeClasspath += sourceSets.main.output
+    }
+}
+configurations.jmhImplementation.extendsFrom(configurations.implementation)
+dependencies {
+    jmhImplementation 'org.openjdk.jmh:jmh-core:1.37'
+    jmhAnnotationProcessor 'org.openjdk.jmh:jmh-generator-annprocess:1.37'
+}
+tasks.register('jitVerification', JavaExec) {
+    group = 'verification'
+    description = 'Replay 12,000 generated programs on both execution tiers and check class unloading.'
+    dependsOn 'testClasses', 'checkPlcClasspath'
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'io.github.muxue1230.mi.plc.cpu.JitDifferential'
+    maxHeapSize = '384m'
+    jvmArgs '-ea', '-Xverify:all', '-XX:+ClassUnloading'
+}
+tasks.register('jitBenchmark', JavaExec) {
+    group = 'verification'
+    description = 'Compare interpreter and hot block throughput and allocation on the same PLC scans.'
+    dependsOn 'jmhClasses', 'checkPlcClasspath'
+    classpath = sourceSets.jmh.runtimeClasspath
+    mainClass = 'org.openjdk.jmh.Main'
+    def report = layout.buildDirectory.file('reports/jit/scans.json')
+    doFirst { report.get().asFile.parentFile.mkdirs() }
+    args 'PlcScanBenchmark', '-foe', 'true', '-prof', 'gc', '-rf', 'json', '-rff', report.get().asFile.absolutePath
+    if (project.hasProperty('jitCompilationLog')) {
+        args '-jvmArgsAppend', '-XX:+UnlockDiagnosticVMOptions -XX:+LogCompilation -XX:LogFile=build/reports/jit/c2-%p.log'
+    }
+}
+
 // 同时检查编译和运行依赖，防止宿主模块或加载器经其他项目传入。
 tasks.register('checkPlcClasspath') {
     dependsOn ':mi-api:jar'
