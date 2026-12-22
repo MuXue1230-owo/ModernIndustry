@@ -1,0 +1,1362 @@
+{
+  "iron": {
+    "material": "mi:iron",
+    "strength_mpa": 250,
+    "toughness": 78,
+    "thermal_w_mk": 80,
+    "items": [
+      "iron_turbine_rotor"
+    ]
+  },
+  "steel": {
+    "material": "mi:steel",
+    "strength_mpa": 420,
+    "toughness": 75,
+    "thermal_w_mk": 48,
+    "items": [
+      "bolt",
+      "flywheel",
+      "machine_casing",
+      "machined_shaft",
+      "motor_housing",
+      "pump_casing",
+      "shaft",
+      "steel_ball",
+      "steel_fluid_pipe",
+      "steel_frame"
+    ]
+  },
+  "aluminum": {
+    "material": "mi:aluminum",
+    "strength_mpa": 110,
+    "toughness": 64,
+    "thermal_w_mk": 235
+  },
+  "bronze": {
+    "material": "mi:bronze",
+    "strength_mpa": 340,
+    "toughness": 60,
+    "thermal_w_mk": 71,
+    "items": [
+      "bronze_bushing"
+    ]
+  },
+  "copper": {
+    "material": "mi:copper",
+    "strength_mpa": 130,
+    "toughness": 87,
+    "thermal_w_mk": 390,
+    "items": [
+      "cooling_coil",
+      "copper_anode",
+      "copper_coil",
+      "copper_fluid_pipe",
+      "heat_pipe"
+    ]
+  },
+  "superalloy": {
+    "material": "mi:superalloy",
+    "strength_mpa": 860,
+    "toughness": 57,
+    "thermal_w_mk": 13,
+    "items": [
+      "superalloy_turbine_blade",
+      "turbine_blade"
+    ]
+  },
+  "stainless_steel": {
+    "material": "mi:stainless_steel",
+    "strength_mpa": 520,
+    "toughness": 90,
+    "thermal_w_mk": 16,
+    "items": [
+      "high_pressure_pipe",
+      "intake_screen",
+      "stainless_steel_fluid_pipe"
+    ]
+  },
+  "alloy_steel": {
+    "material": "mi:alloy_steel",
+    "strength_mpa": 740,
+    "toughness": 70,
+    "thermal_w_mk": 35,
+    "items": [
+      "bearing",
+      "cutter_pick",
+      "drawing_die",
+      "flat_roll",
+      "gearbox",
+      "groove_roll",
+      "jaw_plate",
+      "piercing_roll",
+      "safety_valve",
+      "turbine_rotor",
+      "valve",
+      "wrench"
+    ]
+  },
+  "brass": {
+    "material": "mi:brass",
+    "strength_mpa": 295,
+    "toughness": 68,
+    "thermal_w_mk": 113
+  },
+  "iridium": {
+    "material": "mi:iridium",
+    "strength_mpa": 650,
+    "toughness": 28,
+    "thermal_w_mk": 147
+  },
+  "nickel": {
+    "material": "mi:nickel",
+    "strength_mpa": 370,
+    "toughness": 83,
+    "thermal_w_mk": 91
+  },
+  "pig_iron": {
+    "material": "mi:pig_iron",
+    "strength_mpa": 170,
+    "toughness": 16,
+    "thermal_w_mk": 42
+  },
+  "platinum": {
+    "material": "mi:platinum",
+    "strength_mpa": 155,
+    "toughness": 88,
+    "thermal_w_mk": 72,
+    "items": [
+      "pt_rh_thermocouple"
+    ]
+  },
+  "rhodium": {
+    "material": "mi:rhodium",
+    "strength_mpa": 480,
+    "toughness": 40,
+    "thermal_w_mk": 150
+  },
+  "tin": {
+    "material": "mi:tin",
+    "strength_mpa": 33,
+    "toughness": 54,
+    "thermal_w_mk": 67
+  },
+  "tungsten": {
+    "material": "mi:tungsten",
+    "strength_mpa": 980,
+    "toughness": 25,
+    "thermal_w_mk": 173
+  },
+  "zinc": {
+    "material": "mi:zinc",
+    "strength_mpa": 104,
+    "toughness": 33,
+    "thermal_w_mk": 116
+  },
+  "gold": {
+    "family": "metal",
+    "density": 19300,
+    "solidus_c": 1064,
+    "specific_heat": 129,
+    "hardness": 2,
+    "conductivity": 45000,
+    "strength_mpa": 120,
+    "toughness": 94,
+    "thermal_w_mk": 315,
+    "items": [
+      "gold_bonding_wire"
+    ]
+  },
+  "lead": {
+    "family": "metal",
+    "density": 11340,
+    "solidus_c": 327,
+    "specific_heat": 129,
+    "hardness": 1,
+    "conductivity": 4800,
+    "strength_mpa": 22,
+    "toughness": 55,
+    "thermal_w_mk": 35,
+    "items": [
+      "lead_ingot"
+    ]
+  },
+  "titanium": {
+    "family": "metal",
+    "density": 4500,
+    "solidus_c": 1668,
+    "specific_heat": 525,
+    "hardness": 6,
+    "conductivity": 2400,
+    "strength_mpa": 490,
+    "toughness": 75,
+    "thermal_w_mk": 22,
+    "items": [
+      "titanium_sponge"
+    ]
+  },
+  "gallium": {
+    "family": "metal",
+    "density": 5900,
+    "solidus_c": 30,
+    "specific_heat": 370,
+    "hardness": 1,
+    "conductivity": 7300,
+    "strength_mpa": 20,
+    "toughness": 18,
+    "thermal_w_mk": 41,
+    "items": [
+      "gallium"
+    ]
+  },
+  "ferrochrome": {
+    "family": "metal",
+    "density": 7050,
+    "solidus_c": 1530,
+    "specific_heat": 450,
+    "hardness": 8,
+    "conductivity": 1200,
+    "strength_mpa": 500,
+    "toughness": 26,
+    "thermal_w_mk": 23,
+    "items": [
+      "ferrochrome"
+    ]
+  },
+  "tool_steel": {
+    "family": "metal",
+    "density": 7980,
+    "solidus_c": 1440,
+    "specific_heat": 470,
+    "hardness": 8,
+    "conductivity": 3200,
+    "strength_mpa": 805,
+    "toughness": 54,
+    "thermal_w_mk": 26,
+    "items": [
+      "carbon_tool_steel_tool",
+      "hss_tool"
+    ]
+  },
+  "carbide": {
+    "family": "ceramic",
+    "density": 14800,
+    "solidus_c": 2780,
+    "specific_heat": 207,
+    "hardness": 10,
+    "conductivity": 4100,
+    "strength_mpa": 920,
+    "toughness": 25,
+    "thermal_w_mk": 87,
+    "items": [
+      "carbide_cutter_pick",
+      "carbide_drawing_die",
+      "carbide_tool",
+      "tungsten_carbide_dust"
+    ]
+  },
+  "zinc_coating": {
+    "family": "metal",
+    "density": 7820,
+    "solidus_c": 1410,
+    "specific_heat": 490,
+    "hardness": 6,
+    "conductivity": 6750,
+    "strength_mpa": 400,
+    "toughness": 72,
+    "thermal_w_mk": 51,
+    "items": [
+      "galvanized_steel_plate"
+    ]
+  },
+  "porous_iron": {
+    "family": "metal",
+    "density": 4900,
+    "solidus_c": 1510,
+    "specific_heat": 480,
+    "hardness": 3,
+    "conductivity": 2400,
+    "strength_mpa": 88,
+    "toughness": 42,
+    "thermal_w_mk": 23,
+    "items": [
+      "sponge_iron"
+    ]
+  },
+  "recovered_steel": {
+    "family": "metal",
+    "density": 7400,
+    "solidus_c": 1420,
+    "specific_heat": 505,
+    "hardness": 5,
+    "conductivity": 3750,
+    "strength_mpa": 270,
+    "toughness": 37,
+    "thermal_w_mk": 27,
+    "items": [
+      "worn_cutter_pick",
+      "worn_drawing_die",
+      "worn_jaw_plate",
+      "worn_machining_tool",
+      "worn_roll",
+      "worn_turbine_blade"
+    ]
+  },
+  "mixed_metal": {
+    "family": "metal",
+    "density": 5940,
+    "solidus_c": 900,
+    "specific_heat": 512,
+    "hardness": 4,
+    "conductivity": 2700,
+    "strength_mpa": 160,
+    "toughness": 23,
+    "thermal_w_mk": 31,
+    "items": [
+      "mixed_scrap",
+      "nonferrous_scrap",
+      "off_spec_alloy"
+    ]
+  },
+  "sheet": {
+    "family": "organic",
+    "density": 850,
+    "solidus_c": 0,
+    "specific_heat": 1350,
+    "hardness": 1,
+    "conductivity": 0,
+    "strength_mpa": 34,
+    "toughness": 33,
+    "thermal_w_mk": 0.12,
+    "items": [
+      "deposit_survey_note",
+      "engineering_blueprint",
+      "factory_blueprint",
+      "legacy_placeholder",
+      "technical_dossier"
+    ]
+  },
+  "graphite": {
+    "family": "mineral",
+    "density": 2150,
+    "solidus_c": 0,
+    "specific_heat": 710,
+    "hardness": 2,
+    "conductivity": 100,
+    "strength_mpa": 54,
+    "toughness": 13,
+    "thermal_w_mk": 107,
+    "items": [
+      "carbon_anode",
+      "carbon_electrode",
+      "graphite"
+    ]
+  },
+  "diamond": {
+    "family": "mineral",
+    "density": 3510,
+    "solidus_c": 0,
+    "specific_heat": 514,
+    "hardness": 10,
+    "conductivity": 0,
+    "strength_mpa": 1120,
+    "toughness": 15,
+    "thermal_w_mk": 1900,
+    "items": [
+      "diamond_dust",
+      "diamond_wire",
+      "industrial_diamond"
+    ]
+  },
+  "concrete": {
+    "family": "mineral",
+    "density": 2380,
+    "solidus_c": 0,
+    "specific_heat": 820,
+    "hardness": 4,
+    "conductivity": 0,
+    "strength_mpa": 44,
+    "toughness": 23,
+    "thermal_w_mk": 1.4,
+    "items": [
+      "cement",
+      "clean_wall"
+    ]
+  },
+  "refractory": {
+    "family": "ceramic",
+    "density": 2900,
+    "solidus_c": 1710,
+    "specific_heat": 890,
+    "hardness": 8,
+    "conductivity": 0,
+    "strength_mpa": 185,
+    "toughness": 21,
+    "thermal_w_mk": 2.7,
+    "items": [
+      "ceramic_shell",
+      "chimney",
+      "coke_oven_bricks",
+      "combustion_heater",
+      "refractory_bricks"
+    ]
+  },
+  "silica": {
+    "family": "ceramic",
+    "density": 2650,
+    "solidus_c": 1713,
+    "specific_heat": 740,
+    "hardness": 7,
+    "conductivity": 0,
+    "strength_mpa": 77,
+    "toughness": 10,
+    "thermal_w_mk": 7.2,
+    "items": [
+      "quartz_crucible",
+      "quartz_lens",
+      "quartz_sand"
+    ]
+  },
+  "glass": {
+    "family": "ceramic",
+    "density": 2500,
+    "solidus_c": 1050,
+    "specific_heat": 820,
+    "hardness": 6,
+    "conductivity": 0,
+    "strength_mpa": 68,
+    "toughness": 9,
+    "thermal_w_mk": 1.1,
+    "items": [
+      "clean_glass",
+      "industrial_glass"
+    ]
+  },
+  "insulator": {
+    "family": "ceramic",
+    "density": 130,
+    "solidus_c": 1100,
+    "specific_heat": 840,
+    "hardness": 1,
+    "conductivity": 0,
+    "strength_mpa": 4,
+    "toughness": 34,
+    "thermal_w_mk": 0.05,
+    "items": [
+      "hepa_filter",
+      "insulation",
+      "rock_wool"
+    ]
+  },
+  "silicon": {
+    "family": "electronic",
+    "density": 2330,
+    "solidus_c": 1414,
+    "specific_heat": 700,
+    "hardness": 7,
+    "conductivity": 0,
+    "strength_mpa": 140,
+    "toughness": 12,
+    "thermal_w_mk": 149,
+    "items": [
+      "metallurgical_silicon",
+      "polysilicon",
+      "silicon_boule",
+      "silicon_wafer"
+    ]
+  },
+  "polyethylene": {
+    "family": "polymer",
+    "density": 950,
+    "solidus_c": 130,
+    "specific_heat": 2200,
+    "hardness": 2,
+    "conductivity": 0,
+    "strength_mpa": 29,
+    "toughness": 84,
+    "thermal_w_mk": 0.42,
+    "items": [
+      "polyethylene"
+    ]
+  },
+  "polypropylene": {
+    "family": "polymer",
+    "density": 910,
+    "solidus_c": 165,
+    "specific_heat": 1900,
+    "hardness": 3,
+    "conductivity": 0,
+    "strength_mpa": 35,
+    "toughness": 68,
+    "thermal_w_mk": 0.22,
+    "items": [
+      "polypropylene"
+    ]
+  },
+  "rubber": {
+    "family": "polymer",
+    "density": 1110,
+    "solidus_c": 0,
+    "specific_heat": 1800,
+    "hardness": 2,
+    "conductivity": 0,
+    "strength_mpa": 22,
+    "toughness": 97,
+    "thermal_w_mk": 0.16,
+    "items": [
+      "synthetic_rubber"
+    ]
+  },
+  "catalyst": {
+    "family": "ceramic",
+    "density": 2600,
+    "solidus_c": 1050,
+    "specific_heat": 780,
+    "hardness": 6,
+    "conductivity": 9,
+    "strength_mpa": 108,
+    "toughness": 18,
+    "thermal_w_mk": 11,
+    "items": [
+      "catalyst_bed",
+      "fe_ni_catalyst",
+      "polymerization_catalyst"
+    ]
+  },
+  "sulfide": {
+    "family": "mineral",
+    "density": 4300,
+    "solidus_c": 900,
+    "specific_heat": 560,
+    "hardness": 4,
+    "conductivity": 9,
+    "strength_mpa": 70,
+    "toughness": 19,
+    "thermal_w_mk": 3.9,
+    "items": [
+      "chalcopyrite",
+      "copper_concentrate",
+      "galena_concentrate",
+      "nickel_concentrate",
+      "pentlandite",
+      "pgm_matte",
+      "sperrylite",
+      "sphalerite",
+      "zinc_concentrate"
+    ]
+  },
+  "oxide": {
+    "family": "mineral",
+    "density": 5100,
+    "solidus_c": 1480,
+    "specific_heat": 650,
+    "hardness": 6,
+    "conductivity": 1,
+    "strength_mpa": 112,
+    "toughness": 12,
+    "thermal_w_mk": 6.5,
+    "items": [
+      "cassiterite",
+      "chromite",
+      "hematite",
+      "iron_concentrate",
+      "magnetite",
+      "tungsten_concentrate",
+      "tungsten_oxide",
+      "vanadium_pentoxide",
+      "zinc_calcine"
+    ]
+  },
+  "bauxite": {
+    "family": "mineral",
+    "density": 2550,
+    "solidus_c": 1460,
+    "specific_heat": 860,
+    "hardness": 3,
+    "conductivity": 0,
+    "strength_mpa": 56,
+    "toughness": 12,
+    "thermal_w_mk": 2.7,
+    "items": [
+      "bauxite",
+      "bauxite_concentrate"
+    ]
+  },
+  "alumina": {
+    "family": "ceramic",
+    "density": 3950,
+    "solidus_c": 2050,
+    "specific_heat": 880,
+    "hardness": 9,
+    "conductivity": 0,
+    "strength_mpa": 316,
+    "toughness": 15,
+    "thermal_w_mk": 31,
+    "items": [
+      "alumina"
+    ]
+  },
+  "coal": {
+    "family": "mineral",
+    "density": 1260,
+    "solidus_c": 0,
+    "specific_heat": 1230,
+    "hardness": 2,
+    "conductivity": 1,
+    "strength_mpa": 23,
+    "toughness": 14,
+    "thermal_w_mk": 0.4,
+    "items": [
+      "bituminous_coal",
+      "coke",
+      "coke_dust"
+    ]
+  },
+  "flux": {
+    "family": "mineral",
+    "density": 3030,
+    "solidus_c": 1010,
+    "specific_heat": 800,
+    "hardness": 4,
+    "conductivity": 0,
+    "strength_mpa": 54,
+    "toughness": 18,
+    "thermal_w_mk": 5.7,
+    "items": [
+      "cryolite",
+      "fluorite",
+      "limestone"
+    ]
+  },
+  "salt": {
+    "family": "mineral",
+    "density": 2160,
+    "solidus_c": 801,
+    "specific_heat": 850,
+    "hardness": 2,
+    "conductivity": 0,
+    "strength_mpa": 18,
+    "toughness": 10,
+    "thermal_w_mk": 6.5,
+    "items": [
+      "ammonium_paratungstate",
+      "gypsum",
+      "rock_salt"
+    ]
+  },
+  "sulfur": {
+    "family": "mineral",
+    "density": 2070,
+    "solidus_c": 115,
+    "specific_heat": 710,
+    "hardness": 2,
+    "conductivity": 0,
+    "strength_mpa": 17,
+    "toughness": 9,
+    "thermal_w_mk": 0.21,
+    "items": [
+      "native_sulfur",
+      "sulfur_concentrate"
+    ]
+  },
+  "slag": {
+    "family": "mineral",
+    "density": 2440,
+    "solidus_c": 1280,
+    "specific_heat": 785,
+    "hardness": 3,
+    "conductivity": 1,
+    "strength_mpa": 31,
+    "toughness": 12,
+    "thermal_w_mk": 1.3,
+    "items": [
+      "ash",
+      "eaf_dust",
+      "gallium_slag",
+      "red_mud",
+      "slag",
+      "slag_powder",
+      "soil_conditioner",
+      "steel_slag",
+      "tailings",
+      "vanadium_titanium_slag"
+    ]
+  },
+  "slurry": {
+    "family": "composite",
+    "density": 1590,
+    "solidus_c": 0,
+    "specific_heat": 2600,
+    "hardness": 1,
+    "conductivity": 0,
+    "strength_mpa": 1,
+    "toughness": 6,
+    "thermal_w_mk": 0.68,
+    "items": [
+      "iron_ore_slurry",
+      "sludge"
+    ]
+  },
+  "gangue": {
+    "family": "mineral",
+    "density": 3430,
+    "solidus_c": 1170,
+    "specific_heat": 790,
+    "hardness": 5,
+    "conductivity": 1,
+    "strength_mpa": 64,
+    "toughness": 24,
+    "thermal_w_mk": 3.4,
+    "items": [
+      "bauxite_ore",
+      "bituminous_coal_ore",
+      "cassiterite_ore",
+      "chalcopyrite_ore",
+      "chromite_ore",
+      "cryolite_ore",
+      "fluorite_ore",
+      "hematite_ore",
+      "magnetite_ore",
+      "native_sulfur_ore",
+      "pentlandite_ore",
+      "rock_salt_ore",
+      "sperrylite_ore",
+      "sphalerite_ore"
+    ]
+  },
+  "deep_ore": {
+    "family": "mineral",
+    "density": 4020,
+    "solidus_c": 1320,
+    "specific_heat": 750,
+    "hardness": 6,
+    "conductivity": 1,
+    "strength_mpa": 98,
+    "toughness": 29,
+    "thermal_w_mk": 4.8,
+    "items": [
+      "deepslate_bauxite_ore",
+      "deepslate_bituminous_coal_ore",
+      "deepslate_cassiterite_ore",
+      "deepslate_chalcopyrite_ore",
+      "deepslate_chromite_ore",
+      "deepslate_cryolite_ore",
+      "deepslate_fluorite_ore",
+      "deepslate_hematite_ore",
+      "deepslate_magnetite_ore",
+      "deepslate_pentlandite_ore",
+      "deepslate_rock_salt_ore",
+      "deepslate_sphalerite_ore"
+    ]
+  },
+  "fines": {
+    "family": "mineral",
+    "density": 2750,
+    "solidus_c": 1210,
+    "specific_heat": 770,
+    "hardness": 3,
+    "conductivity": 0,
+    "strength_mpa": 12,
+    "toughness": 6,
+    "thermal_w_mk": 1.6,
+    "items": [
+      "crushed_bauxite",
+      "crushed_chromite",
+      "crushed_copper_ore",
+      "crushed_iron_ore",
+      "crushed_nickel_ore",
+      "crushed_tin_ore",
+      "crushed_wolframite",
+      "crushed_zinc_ore"
+    ]
+  },
+  "composite_pipe": {
+    "family": "composite",
+    "density": 4700,
+    "solidus_c": 680,
+    "specific_heat": 670,
+    "hardness": 5,
+    "conductivity": 1220,
+    "strength_mpa": 312,
+    "toughness": 73,
+    "thermal_w_mk": 6,
+    "items": [
+      "heat_traced_fluid_pipe",
+      "insulated_steel_fluid_pipe",
+      "lined_fluid_pipe"
+    ]
+  },
+  "conductors": {
+    "family": "composite",
+    "density": 4250,
+    "solidus_c": 270,
+    "specific_heat": 710,
+    "hardness": 3,
+    "conductivity": 38200,
+    "strength_mpa": 210,
+    "toughness": 75,
+    "thermal_w_mk": 147,
+    "items": [
+      "arc_contact",
+      "data_cable",
+      "ehv_cable",
+      "hv_cable",
+      "lv_cable",
+      "mv_cable",
+      "uhv_cable"
+    ]
+  },
+  "superconductor": {
+    "family": "composite",
+    "density": 6240,
+    "solidus_c": 920,
+    "specific_heat": 470,
+    "hardness": 6,
+    "conductivity": 62000,
+    "strength_mpa": 302,
+    "toughness": 44,
+    "thermal_w_mk": 37,
+    "items": [
+      "superconducting_cable",
+      "superconducting_wire"
+    ]
+  },
+  "processor": {
+    "family": "electronic",
+    "density": 2560,
+    "solidus_c": 380,
+    "specific_heat": 780,
+    "hardness": 5,
+    "conductivity": 260,
+    "strength_mpa": 81,
+    "toughness": 25,
+    "thermal_w_mk": 52,
+    "items": [
+      "cisc_cpu_3",
+      "cpu_1",
+      "eeprom_1",
+      "eeprom_2",
+      "eeprom_4",
+      "eeprom_8",
+      "electronic_component",
+      "fram_1",
+      "fram_2",
+      "fram_4",
+      "fram_8",
+      "gan_led_chip",
+      "high_speed_processor",
+      "integrated_circuit",
+      "ram_1",
+      "ram_128",
+      "ram_2",
+      "ram_3",
+      "ram_32",
+      "risc_cpu_2",
+      "risc_cpu_3",
+      "rom_1",
+      "rom_2",
+      "rom_3",
+      "rom_4",
+      "rom_5",
+      "white_led"
+    ]
+  },
+  "circuit": {
+    "family": "electronic",
+    "density": 1840,
+    "solidus_c": 224,
+    "specific_heat": 960,
+    "hardness": 4,
+    "conductivity": 1850,
+    "strength_mpa": 195,
+    "toughness": 42,
+    "thermal_w_mk": 1.6,
+    "items": [
+      "advanced_control_board",
+      "circuit_board",
+      "control_board",
+      "fast_network_card",
+      "frequency_reference",
+      "igbt_valve",
+      "network_card",
+      "plc_backplane",
+      "program_card",
+      "spi_analog_card",
+      "spi_hid_card",
+      "telemetry_board",
+      "thermoelectric_leg"
+    ]
+  },
+  "instrument": {
+    "family": "electronic",
+    "density": 2820,
+    "solidus_c": 530,
+    "specific_heat": 615,
+    "hardness": 4,
+    "conductivity": 960,
+    "strength_mpa": 162,
+    "toughness": 51,
+    "thermal_w_mk": 14,
+    "items": [
+      "config_copier",
+      "counter_sensor",
+      "dot_matrix_display",
+      "energy_meter",
+      "environment_monitor",
+      "flow_sensor",
+      "generator_protection",
+      "high_temperature_sensor",
+      "inventory_sensor",
+      "level_sensor",
+      "microscopy_station",
+      "network_monitor",
+      "overvoltage_protector",
+      "phasor_measurement_unit",
+      "power_sensor",
+      "precise_vibration_sensor",
+      "pressure_sensor",
+      "programmable_controller",
+      "prospector",
+      "pyrometer_sensor",
+      "rpm_sensor",
+      "spectrometer",
+      "structure_sensor",
+      "sync_check_relay",
+      "synchroscope",
+      "temperature_sensor",
+      "test_bench",
+      "ultra_high_temperature_sensor",
+      "vibration_sensor"
+    ]
+  },
+  "automation": {
+    "family": "composite",
+    "density": 3050,
+    "solidus_c": 570,
+    "specific_heat": 610,
+    "hardness": 5,
+    "conductivity": 2450,
+    "strength_mpa": 281,
+    "toughness": 60,
+    "thermal_w_mk": 21,
+    "items": [
+      "acid_plant_controller",
+      "alumina_refinery_controller",
+      "aluminum_smelter_controller",
+      "assembly_station_controller",
+      "basic_controller",
+      "battery_bank_controller",
+      "blast_furnace_controller",
+      "brick_furnace_controller",
+      "caster_controller",
+      "chemical_reactor_controller",
+      "chunk_loader",
+      "cleanroom_controller",
+      "coiler_controller",
+      "coke_oven_controller",
+      "converter_controller",
+      "copper_zinc_plant_controller",
+      "crystal_puller_controller",
+      "cubic_press_controller",
+      "dcdc_converter_controller",
+      "direct_reduction_furnace_controller",
+      "drawing_bench_controller",
+      "ehv_substation_controller",
+      "electric_arc_furnace_controller",
+      "electrolysis_plant_controller",
+      "factory_controller",
+      "flotation_plant_controller",
+      "flow_battery_controller",
+      "flue_gas_scrubber_controller",
+      "fluid_tank_controller",
+      "flying_shear_controller",
+      "forge_press_controller",
+      "gas_turbine_controller",
+      "grid_forming_inverter_controller",
+      "heat_recovery_boiler_controller",
+      "heat_treatment_furnace_controller",
+      "hot_stove_controller",
+      "hv_substation_controller",
+      "hvdc_converter_station_controller",
+      "inverter_station_controller",
+      "jaw_crusher_controller",
+      "large_boiler_controller",
+      "machining_center_controller",
+      "mining_rig_controller",
+      "oil_pump_controller",
+      "petrochemical_plant_controller",
+      "precision_casting_controller",
+      "prototype_controller",
+      "rectifier_station_controller",
+      "reverse_engineering_lab_controller",
+      "rolling_stand_controller",
+      "seawater_intake_controller",
+      "small_boiler_controller",
+      "steam_engine_controller",
+      "steam_hammer_controller",
+      "steam_turbine_controller",
+      "substation_controller",
+      "tailings_pond_controller",
+      "uhv_substation_controller",
+      "wafer_fab_controller",
+      "water_treatment_plant_controller"
+    ]
+  },
+  "conduit": {
+    "family": "composite",
+    "density": 3880,
+    "solidus_c": 490,
+    "specific_heat": 670,
+    "hardness": 5,
+    "conductivity": 10900,
+    "strength_mpa": 256,
+    "toughness": 60,
+    "thermal_w_mk": 53,
+    "items": [
+      "ehv_breaker",
+      "ehv_dc_breaker",
+      "ehv_energy_output_port",
+      "ehv_energy_port",
+      "fast_network_port",
+      "fluid_input_port",
+      "fluid_output_port",
+      "heat_port",
+      "hv_breaker",
+      "hv_dc_breaker",
+      "hv_energy_output_port",
+      "hv_energy_port",
+      "item_input_port",
+      "item_output_port",
+      "link_input_port",
+      "link_output_port",
+      "lv_breaker",
+      "lv_dc_breaker",
+      "lv_energy_output_port",
+      "lv_energy_port",
+      "maintenance_port",
+      "mv_breaker",
+      "mv_dc_breaker",
+      "mv_energy_output_port",
+      "mv_energy_port",
+      "network_port",
+      "shaft_output_port",
+      "shaft_port",
+      "substation_breaker",
+      "uhv_breaker",
+      "uhv_dc_breaker",
+      "uhv_energy_output_port",
+      "uhv_energy_port"
+    ]
+  },
+  "battery": {
+    "family": "composite",
+    "density": 2740,
+    "solidus_c": 165,
+    "specific_heat": 1170,
+    "hardness": 3,
+    "conductivity": 1410,
+    "strength_mpa": 135,
+    "toughness": 49,
+    "thermal_w_mk": 3.3,
+    "items": [
+      "battery_module",
+      "cell_stack",
+      "high_density_battery_module",
+      "lv_supercapacitor",
+      "mv_supercapacitor",
+      "plc_ups"
+    ]
+  },
+  "power_unit": {
+    "family": "composite",
+    "density": 4680,
+    "solidus_c": 760,
+    "specific_heat": 645,
+    "hardness": 5,
+    "conductivity": 4200,
+    "strength_mpa": 310,
+    "toughness": 65,
+    "thermal_w_mk": 46,
+    "items": [
+      "creative_generator",
+      "creative_motor",
+      "dc_generator",
+      "electric_heater",
+      "electric_motor",
+      "grid_tie_converter",
+      "heating_jacket",
+      "industrial_led_lamp",
+      "inverter_cabinet",
+      "motor_assembly",
+      "power_valve",
+      "rectifier_cabinet",
+      "thermoelectric_generator"
+    ]
+  },
+  "transmission": {
+    "family": "electronic",
+    "density": 1970,
+    "solidus_c": 270,
+    "specific_heat": 920,
+    "hardness": 4,
+    "conductivity": 1140,
+    "strength_mpa": 110,
+    "toughness": 57,
+    "thermal_w_mk": 5.1,
+    "items": [
+      "fast_network_switch",
+      "fast_wireless_bridge",
+      "microwave_relay",
+      "network_switch",
+      "network_trunk",
+      "optical_trunk"
+    ]
+  },
+  "machine_bed": {
+    "family": "composite",
+    "density": 6270,
+    "solidus_c": 1180,
+    "specific_heat": 531,
+    "hardness": 6,
+    "conductivity": 2170,
+    "strength_mpa": 580,
+    "toughness": 71,
+    "thermal_w_mk": 28,
+    "items": [
+      "drill_press",
+      "five_axis_spindle",
+      "grinder",
+      "hand_crusher",
+      "lathe",
+      "milling_machine",
+      "mining_drill_module",
+      "sectioning_stage"
+    ]
+  },
+  "servo": {
+    "family": "composite",
+    "density": 3510,
+    "solidus_c": 530,
+    "specific_heat": 690,
+    "hardness": 5,
+    "conductivity": 3500,
+    "strength_mpa": 385,
+    "toughness": 73,
+    "thermal_w_mk": 39,
+    "items": [
+      "assembly_robot",
+      "auto_builder",
+      "factory_builder",
+      "hand_assembly_bench",
+      "robotic_arm",
+      "soldering_unit"
+    ]
+  },
+  "flow_machine": {
+    "family": "composite",
+    "density": 3910,
+    "solidus_c": 980,
+    "specific_heat": 628,
+    "hardness": 5,
+    "conductivity": 1290,
+    "strength_mpa": 335,
+    "toughness": 69,
+    "thermal_w_mk": 22,
+    "items": [
+      "agitator",
+      "air_blower",
+      "flotation_cell",
+      "gas_compressor",
+      "outfall",
+      "pump_assembly",
+      "seawater_pump",
+      "water_pump"
+    ]
+  },
+  "conveyor": {
+    "family": "composite",
+    "density": 2480,
+    "solidus_c": 310,
+    "specific_heat": 930,
+    "hardness": 4,
+    "conductivity": 1970,
+    "strength_mpa": 215,
+    "toughness": 72,
+    "thermal_w_mk": 9.1,
+    "items": [
+      "conveyor",
+      "eddy_current_separator",
+      "express_conveyor",
+      "fast_conveyor",
+      "item_funnel",
+      "magnetic_separator",
+      "sorter"
+    ]
+  },
+  "timber": {
+    "family": "organic",
+    "density": 780,
+    "solidus_c": 0,
+    "specific_heat": 1700,
+    "hardness": 2,
+    "conductivity": 0,
+    "strength_mpa": 64,
+    "toughness": 58,
+    "thermal_w_mk": 0.19,
+    "items": [
+      "large_water_wheel",
+      "water_wheel"
+    ]
+  },
+  "ammonia": {
+    "fluid": "mi:ammonia",
+    "thermal_w_mk": 0.025
+  },
+  "blast_furnace_gas": {
+    "fluid": "mi:blast_furnace_gas",
+    "thermal_w_mk": 0.023
+  },
+  "brine": {
+    "fluid": "mi:brine",
+    "thermal_w_mk": 0.56
+  },
+  "butadiene": {
+    "fluid": "mi:butadiene",
+    "thermal_w_mk": 0.023
+  },
+  "caustic_soda": {
+    "fluid": "mi:caustic_soda",
+    "thermal_w_mk": 0.52
+  },
+  "chlorine": {
+    "fluid": "mi:chlorine",
+    "thermal_w_mk": 0.023
+  },
+  "coal_tar": {
+    "fluid": "mi:coal_tar",
+    "thermal_w_mk": 0.16
+  },
+  "coke_oven_gas": {
+    "fluid": "mi:coke_oven_gas",
+    "thermal_w_mk": 0.023
+  },
+  "compressed_air": {
+    "fluid": "mi:compressed_air",
+    "thermal_w_mk": 0.026
+  },
+  "crude_oil": {
+    "fluid": "mi:crude_oil",
+    "thermal_w_mk": 0.134
+  },
+  "cutting_fluid": {
+    "fluid": "mi:cutting_fluid",
+    "thermal_w_mk": 0.51
+  },
+  "diesel": {
+    "fluid": "mi:diesel",
+    "thermal_w_mk": 0.13
+  },
+  "ethylene": {
+    "fluid": "mi:ethylene",
+    "thermal_w_mk": 0.023
+  },
+  "flotation_reagent": {
+    "fluid": "mi:flotation_reagent",
+    "thermal_w_mk": 0.16
+  },
+  "flue_gas": {
+    "fluid": "mi:flue_gas",
+    "thermal_w_mk": 0.023
+  },
+  "fuel_gas": {
+    "fluid": "mi:fuel_gas",
+    "thermal_w_mk": 0.023
+  },
+  "fuel_oil": {
+    "fluid": "mi:fuel_oil",
+    "thermal_w_mk": 0.12
+  },
+  "heavy_oil": {
+    "fluid": "mi:heavy_oil",
+    "thermal_w_mk": 0.16
+  },
+  "high_pressure_steam": {
+    "fluid": "mi:high_pressure_steam",
+    "thermal_w_mk": 0.068
+  },
+  "hot_air": {
+    "fluid": "mi:hot_air",
+    "thermal_w_mk": 0.073
+  },
+  "hot_exhaust": {
+    "fluid": "mi:hot_exhaust",
+    "thermal_w_mk": 0.061
+  },
+  "hydrogen": {
+    "fluid": "mi:hydrogen",
+    "thermal_w_mk": 0.18
+  },
+  "light_oil_mix": {
+    "fluid": "mi:light_oil_mix",
+    "thermal_w_mk": 0.16
+  },
+  "low_pressure_steam": {
+    "fluid": "mi:low_pressure_steam",
+    "thermal_w_mk": 0.035
+  },
+  "molten_cryolite": {
+    "fluid": "mi:molten_cryolite",
+    "thermal_w_mk": 1.7
+  },
+  "naphtha": {
+    "fluid": "mi:naphtha",
+    "thermal_w_mk": 0.16
+  },
+  "natural_gas": {
+    "fluid": "mi:natural_gas",
+    "thermal_w_mk": 0.034
+  },
+  "photoresist": {
+    "fluid": "mi:photoresist",
+    "thermal_w_mk": 0.16
+  },
+  "pine_oil": {
+    "fluid": "mi:pine_oil",
+    "thermal_w_mk": 0.16
+  },
+  "propylene": {
+    "fluid": "mi:propylene",
+    "thermal_w_mk": 0.023
+  },
+  "refinery_gas": {
+    "fluid": "mi:refinery_gas",
+    "thermal_w_mk": 0.023
+  },
+  "seawater": {
+    "fluid": "mi:seawater",
+    "thermal_w_mk": 0.59
+  },
+  "sulfur_dioxide": {
+    "fluid": "mi:sulfur_dioxide",
+    "thermal_w_mk": 0.023
+  },
+  "sulfuric_acid": {
+    "fluid": "mi:sulfuric_acid",
+    "thermal_w_mk": 0.35
+  },
+  "titanium_tetrachloride": {
+    "fluid": "mi:titanium_tetrachloride",
+    "thermal_w_mk": 0.16
+  },
+  "treated_flue_gas": {
+    "fluid": "mi:treated_flue_gas",
+    "thermal_w_mk": 0.023
+  },
+  "trichlorosilane": {
+    "fluid": "mi:trichlorosilane",
+    "thermal_w_mk": 0.16
+  },
+  "vanadium_electrolyte": {
+    "fluid": "mi:vanadium_electrolyte",
+    "thermal_w_mk": 0.5
+  }
+}

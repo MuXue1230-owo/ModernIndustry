@@ -20,6 +20,21 @@ public final class MiDataComponents {
                     .networkSynchronized(PurityGrade.STREAM_CODEC)
                     .build());
 
+    /** Quality of a manufactured lot. Zero is second grade. An unmarked legacy stack is nominal. */
+    public static final RegistryRef<DataComponentType<Integer>> WORKMANSHIP = MiRegistries.DATA_COMPONENTS.register("workmanship",
+            () -> DataComponentType.<Integer>builder()
+                    .persistent(Codec.intRange(0, 8))
+                    .networkSynchronized(ByteBufCodecs.VAR_INT)
+                    .build());
+
+    public static int workmanship(net.minecraft.world.item.ItemStack stack) {
+        return Math.clamp(stack.getOrDefault(WORKMANSHIP.get(), 8), 0, 8);
+    }
+
+    public static double serviceFactor(int band) {
+        return (8 + Math.clamp(band, 0, 8)) / 16.0;
+    }
+
     public static final RegistryRef<DataComponentType<Integer>> TEMPERATURE = MiRegistries.DATA_COMPONENTS.register("temperature",
             () -> DataComponentType.<Integer>builder()
                     .persistent(Codec.intRange(0, Integer.MAX_VALUE))
@@ -74,7 +89,7 @@ public final class MiDataComponents {
 
     /** 热处理后的寿命倍数。 */
     public static double lifeFactor(net.minecraft.world.item.ItemStack stack) {
-        return lifeFactor(treatment(stack));
+        return lifeFactor(treatment(stack)) * serviceFactor(workmanship(stack));
     }
 
     /** 某种热处理状态的寿命倍数。 */

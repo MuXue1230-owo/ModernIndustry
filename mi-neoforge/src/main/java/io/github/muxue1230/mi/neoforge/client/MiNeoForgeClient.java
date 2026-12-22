@@ -2,9 +2,12 @@ package io.github.muxue1230.mi.neoforge.client;
 
 import io.github.muxue1230.mi.api.MiConstants;
 import io.github.muxue1230.mi.material.MiMaterials;
+import io.github.muxue1230.mi.material.MaterialCatalogue;
+import io.github.muxue1230.mi.core.registry.MiDataComponents;
 import io.github.muxue1230.mi.material.item.MaterialItem;
 import io.github.muxue1230.mi.neoforge.NeoForgeFluidAccess;
 import net.minecraft.ChatFormatting;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Item;
@@ -52,6 +55,40 @@ public final class MiNeoForgeClient {
         }
     }
 
+    @SubscribeEvent
+    public static void engineeringTooltip(net.neoforged.neoforge.event.entity.player.ItemTooltipEvent event) {
+        var stack = event.getItemStack();
+        var sheet = MaterialCatalogue.effective(stack);
+        if (sheet == null) return;
+        var lines = event.getToolTip();
+        int band = MiDataComponents.workmanship(stack);
+        if (stack.has(MiDataComponents.WORKMANSHIP.get())) {
+            lines.add(Component.translatable(band == 0 ? "mi.quality.second" : "mi.quality.grade", band)
+                    .withStyle(band == 0 ? ChatFormatting.RED : ChatFormatting.GREEN));
+        }
+        if (!net.minecraft.client.gui.screens.Screen.hasShiftDown()) {
+            if (MiConstants.MOD_ID.equals(BuiltInRegistries.ITEM.getKey(stack.getItem()).getNamespace())) {
+                lines.add(Component.translatable("mi.quality.hint").withStyle(ChatFormatting.DARK_GRAY));
+            }
+            return;
+        }
+        lines.add(Component.translatable("mi.quality.body", Component.translatable(sheet.translation()),
+                sheet.density(), sheet.heatCapacity()).withStyle(ChatFormatting.AQUA));
+        if (sheet.strength() > 0) {
+            lines.add(Component.translatable("mi.quality.solid", sheet.strength(), sheet.toughness(),
+                    sheet.hardness()).withStyle(ChatFormatting.GRAY));
+        }
+        lines.add(Component.translatable("mi.quality.transport",
+                java.math.BigDecimal.valueOf(sheet.thermal()).stripTrailingZeros().toPlainString(),
+                sheet.conductivity()).withStyle(ChatFormatting.GRAY));
+        if (sheet.solidusC() != 0) lines.add(Component.translatable("mi.quality.melt", sheet.solidusC())
+                .withStyle(ChatFormatting.GRAY));
+        if (sheet.boilingC() != 0) lines.add(Component.translatable("mi.quality.boil", sheet.boilingC())
+                .withStyle(ChatFormatting.GRAY));
+        if (band < 8) lines.add(Component.translatable("mi.quality.life",
+                Math.round(100 * MiDataComponents.serviceFactor(band))).withStyle(ChatFormatting.YELLOW));
+    }
+
     /** 热处理过的件：提示热处理状态、硬度等级变化和寿命倍数。 */
     @SubscribeEvent
     public static void heatTreatmentTooltip(net.neoforged.neoforge.event.entity.player.ItemTooltipEvent event) {
@@ -62,7 +99,7 @@ public final class MiNeoForgeClient {
         int shift = io.github.muxue1230.mi.core.registry.MiDataComponents.hardnessShift(t);
         event.getToolTip().add(net.minecraft.network.chat.Component.translatable("mi.tooltip.hardness_shift",
                         (shift > 0 ? "+" : "") + shift,
-                        String.format(java.util.Locale.ROOT, "%.2f", io.github.muxue1230.mi.core.registry.MiDataComponents.lifeFactor(t)).replaceAll("0+$", "").replaceAll("\\.$", ""))
+                        String.format(java.util.Locale.ROOT, "%.2f", io.github.muxue1230.mi.core.registry.MiDataComponents.lifeFactor(event.getItemStack())).replaceAll("0+$", "").replaceAll("\\.$", ""))
                 .withStyle(net.minecraft.ChatFormatting.GRAY));
     }
 

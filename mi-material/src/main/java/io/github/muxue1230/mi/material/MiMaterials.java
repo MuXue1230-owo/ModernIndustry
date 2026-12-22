@@ -67,6 +67,7 @@ public final class MiMaterials {
     public static void init() {
         registry = MaterialLoader.load();
         MiApi.Internal.install(registry);
+        MaterialCatalogue.load(registry);
         Map<String, Registrar<Item>> registrars = new HashMap<>();
         for (MaterialDefinition material : registry.materials()) {
             String ns = material.id().getNamespace();
