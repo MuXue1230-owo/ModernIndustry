@@ -61,6 +61,16 @@ public final class EnvironmentGameTests {
     public static void pollutionEmissionEffectsAndRemediation(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         MultiblockGameTests.keepTicking(h);
+        // The first two assertions measure local emissions and the pump's response to
+        // the injected dose. A diffusion round in between moves some of it to neighbours.
+        int phase = Math.floorMod(level.getGameTime(), PollutionMath.ROUND_TICKS);
+        int untilRound = phase == 0 ? 0 : PollutionMath.ROUND_TICKS - phase;
+        if (untilRound <= 80) h.runAfterDelay(untilRound + 1, () -> runEmissionChecks(h));
+        else runEmissionChecks(h);
+    }
+
+    private static void runEmissionChecks(GameTestHelper h) {
+        ServerLevel level = h.getLevel();
         Pollution p = Pollution.get(level);
         BlockPos chimneyPos = h.absolutePos(new BlockPos(1, 1, 1));
         BlockPos outfallPos = h.absolutePos(new BlockPos(3, 1, 1));
