@@ -82,6 +82,7 @@ public final class ProcessMachineLogic implements StructureLogic, io.github.muxu
     private static final long AMBIENT_PRESSURE = Units.bar(1.01325);
 
     private final ResourceLocation process;
+    private final @Nullable PressQuality pressQuality;
     private final int parallel;
     private final boolean parallelPerSegment;
     private final java.util.Set<ResourceLocation> batchCapabilities = new java.util.HashSet<>();
@@ -132,6 +133,7 @@ public final class ProcessMachineLogic implements StructureLogic, io.github.muxu
     public ProcessMachineLogic(CompoundTag p) {
         ResourceLocation proc = ResourceLocation.tryParse(p.getString("process"));
         this.process = proc != null ? proc : MiConstants.id("none");
+        this.pressQuality = PressQuality.forProcess(process);
         this.parallel = Math.max(1, p.contains("parallel") ? p.getInt("parallel") : 1);
         this.parallelPerSegment = p.getBoolean("parallel_per_segment");
         for (net.minecraft.nbt.Tag t : p.getList("batch_capabilities", net.minecraft.nbt.Tag.TAG_STRING)) {
@@ -271,6 +273,7 @@ public final class ProcessMachineLogic implements StructureLogic, io.github.muxu
 
         if (startable != null) {
             batchPressure = ports.inputPressure(); // 投料后进料口可能空了：本批的工艺压力按投料时算
+            if (pressQuality != null) pressQuality.admit(startable, startBatches, ports);
             if (charge != null) AlloyFurnace.take(ports, charge);
             else consumeInputs(startable, ports, startBatches);
             if (storageCapacity > 0) stored = Math.min(storageCapacity, stored + storedPerBatch(startable) * startBatches);
@@ -315,12 +318,14 @@ public final class ProcessMachineLogic implements StructureLogic, io.github.muxu
                 return;
             }
             double before = progress.progress();
-            double speed = check.speed() * rpmFactor(current, ports);
+            double rpmRatio = rpmFactor(current, ports);
+            double speed = check.speed() * rpmRatio;
             int done = progress.advance(step, speed, current.duration());
             for (ProcessRecipe.EnergyUse use : current.energy()) {
                 ports.drawEnergy(use.medium(), Math.round(use.power() * batches * step / 20.0 * speed));
             }
             double advanced = done > 0 ? current.duration() - before : progress.progress() - before;
+            if (pressQuality != null) pressQuality.measure(advanced, rpmRatio, check.speed());
             if (thermal != null && current.heat() > 0) {
                 kelvin += current.heat() * batches * Math.min(1.0, advanced / current.duration()) / (thermal.heatCapacity() * scale);
             }
@@ -332,6 +337,7 @@ public final class ProcessMachineLogic implements StructureLogic, io.github.muxu
 
         if (finished) {
             if (output(current, ports, ctx.level().getRandom())) {
+                if (pressQuality != null) pressQuality.commit();
                 for (WearPart w : wear) if (w.perBatch()) w.state().apply(batches, w.overheat() ? overheat : 1.0);
                 resetBatch();
                 ctx.running();
@@ -521,6 +527,7 @@ public final class ProcessMachineLogic implements StructureLogic, io.github.muxu
     }
 
     private void resetBatch() {
+        if (pressQuality != null) pressQuality.clear();
         progress.reset();
         batches = 0;
         finished = false;
@@ -653,6 +660,7 @@ public final class ProcessMachineLogic implements StructureLogic, io.github.muxu
             r.outputPurity().ifPresent(p -> s.set(io.github.muxue1230.mi.core.registry.MiDataComponents.PURITY.get(), p));
             (o.byproduct() ? by : main).add(s);
         }
+        if (pressQuality != null) pressQuality.grade(r, batches, main);
         List<TemperedFluid> fMain = new ArrayList<>();
         List<TemperedFluid> fBy = new ArrayList<>();
         for (ProcessRecipe.FluidOutput o : r.fluidOutputs()) {
@@ -826,6 +834,7 @@ public final class ProcessMachineLogic implements StructureLogic, io.github.muxu
         sink.put("recipe_select", pinnedRecipe);
         sink.put("quota", quota);
         sink.put("batches_done", started);
+        if (pressQuality != null) pressQuality.data(sink);
         if (thermal != null) {
             sink.put("temperature", Temperature.toCelsius(temperature()));
             sink.put("sp", Math.round(Temperature.toCelsius(Temperature.ofKelvin(setpointK))));
@@ -855,6 +864,7 @@ public final class ProcessMachineLogic implements StructureLogic, io.github.muxu
     @Override
     public void save(CompoundTag tag, HolderLookup.Provider registries) {
         tag.put("progress", progress.save());
+        if (pressQuality != null) pressQuality.save(tag, registries);
         tag.putInt("batches", batches);
         tag.putBoolean("finished", finished);
         tag.putDouble("kelvin", kelvin);
@@ -882,6 +892,7 @@ public final class ProcessMachineLogic implements StructureLogic, io.github.muxu
     @Override
     public void load(CompoundTag tag, HolderLookup.Provider registries) {
         progress.load(tag.getCompound("progress"));
+        if (pressQuality != null) pressQuality.load(tag, registries);
         batches = tag.getInt("batches");
         finished = tag.getBoolean("finished");
         kelvin = tag.contains("kelvin") ? tag.getDouble("kelvin") : ThermalModel.AMBIENT_K;

@@ -2,15 +2,18 @@ package io.github.muxue1230.mi.neoforge;
 
 import io.github.muxue1230.mi.api.MiConstants;
 import io.github.muxue1230.mi.machines.MiCommon;
+import io.github.muxue1230.mi.machines.logic.PressQuality;
 import io.github.muxue1230.mi.platform.MiPlatform;
 import io.github.muxue1230.mi.platform.PlatformEvents;
 import net.minecraft.server.level.ServerLevel;
 import net.neoforged.bus.api.IEventBus;
+import net.neoforged.fml.InterModComms;
 import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.config.ModConfig;
 import net.neoforged.fml.event.config.ModConfigEvent;
 import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
+import net.neoforged.fml.event.lifecycle.InterModProcessEvent;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.AddReloadListenerEvent;
 import net.neoforged.neoforge.event.level.ChunkEvent;
@@ -30,6 +33,10 @@ public final class MiNeoForge {
         io.github.muxue1230.mi.machines.power.GridSync.FREQUENCY_RULE = net.minecraft.world.level.GameRules.register("miGridFrequency",
                 net.minecraft.world.level.GameRules.Category.MISC, net.minecraft.world.level.GameRules.IntegerValue.create(50));
         MiCapabilities.register(modBus);
+        modBus.addListener(InterModProcessEvent.class, event ->
+                InterModComms.getMessages(MiConstants.MOD_ID, PressQuality.CHANNEL::equals)
+                        .filter(message -> PressQuality.ADDON.equals(message.senderModId()))
+                        .findFirst().ifPresent(message -> PressQuality.install(message.messageSupplier().get())));
 
         container.registerConfig(ModConfig.Type.SERVER, MiNeoForgeConfig.SPEC);
         container.registerConfig(ModConfig.Type.CLIENT, MiNeoForgeClientConfig.SPEC);
