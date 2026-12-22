@@ -66,6 +66,27 @@ mi_spi_reply mi_spi(int slot, int frame);
 #define MI_NIC_MTU 256
 #define MI_NIC_DEPTH 4
 
+/* Keyboard and pointer slave. POP consumes one edge. Other commands are
+ * level reads, independent of the FIFO. A key number is a GLFW key token. */
+#define MI_HID_ID 0x3101
+#define MI_HID_POP 0x1000
+#define MI_HID_STATUS 0x2000
+#define MI_HID_KEY 0x3000
+#define MI_HID_BUTTONS 0x4000
+#define MI_HID_X 0x5000
+#define MI_HID_Y 0x6000
+#define MI_HID_ACTIVE 0x8000
+#define MI_HID_OVERFLOW 0x4000
+#define MI_HID_DEPTH 64
+/* POP high nibble denotes the edge. Wheel counts use signed 12-bit data. */
+#define MI_HID_DOWN 0x1000
+#define MI_HID_UP 0x2000
+#define MI_HID_BUTTON_CHANGE 0x3000
+#define MI_HID_WHEEL 0x4000
+#define MI_HID_HORIZONTAL 0x5000
+#define MI_HID_RELEASE_ALL 0x6000
+#define MI_HID_RESYNC 0x6001
+
 /* Basic board information. Selectors 10 through 13, Main and LIB access and the boot
  * decision are only available to a factory controller's B-bank firmware. */
 #define MI_HW_ISA 0

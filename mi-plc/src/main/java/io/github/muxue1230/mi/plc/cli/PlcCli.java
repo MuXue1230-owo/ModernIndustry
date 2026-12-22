@@ -53,7 +53,7 @@ public final class PlcCli {
             Machine --central  --rom BYTES  --ram BYTES  --nvram BYTES  --rescue-rom FILE
             B chip  #@target bios runs one POST. --main-rom FILE  --main-capacity BYTES
                     --lib-rom FILE or --rescue-rom FILE
-                    --x0 nic|fast-nic|adc=0..15  --x1 nic|fast-nic|adc=0..15
+                    --x0 hid|nic|fast-nic|adc=0..15  --x1 hid|nic|fast-nic|adc=0..15
                     --expect @HOLD=0 --expect @VIDEO=1 --expect @TTY_BYTES=0 --expect @FRAMES=3
             """;
     private final Options options = new Options();

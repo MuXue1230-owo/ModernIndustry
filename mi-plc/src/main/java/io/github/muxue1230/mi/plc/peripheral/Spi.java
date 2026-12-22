@@ -15,7 +15,7 @@ public final class Spi {
     public static final int CLOCKS = 16 * 4;
     public static final int BASE_RATE = 1024, FAST_RATE = 8192;
     public static final int READY = 1, ERROR = 2;
-    public static final int ADC_PWM = 0x1101, NETWORK = 0x2101, FAST_NETWORK = 0x2102;
+    public static final int ADC_PWM = 0x1101, NETWORK = 0x2101, FAST_NETWORK = 0x2102, HID = 0x3101;
 
     /** Native word view for CPUs that cannot transfer a halfword with one instruction. */
     public static final int WIDE = 0x100;
@@ -25,7 +25,7 @@ public final class Spi {
     public static boolean matches(PlcExpansionCard card) {
         if (card.registers().isEmpty()) return false;
         int id = card.registers().getFirst().resetValue();
-        return (id == ADC_PWM || id == NETWORK || id == FAST_NETWORK) && card.equals(card(card.id(), id));
+        return (id == ADC_PWM || id == NETWORK || id == FAST_NETWORK || id == HID) && card.equals(card(card.id(), id));
     }
 
     public static PlcExpansionCard card(String name, int id) {
@@ -51,10 +51,15 @@ public final class Spi {
         private boolean interrupt;
         private final SpiNic nic = new SpiNic();
         private final SpiNic.Channel channel;
+        private SpiHid hid;
 
         public Slave() { this(null); }
         public Slave(SpiNic.Channel channel) { this.channel = channel; }
         public SpiNic nic() { return nic; }
+        public SpiHid hid() {
+            if (hid == null) hid = new SpiHid();
+            return hid;
+        }
 
         public void reset() {
             period = 20;
@@ -62,6 +67,7 @@ public final class Spi {
             origin = 0;
             interrupt = false;
             nic.reset();
+            if (hid != null) hid.disconnect();
         }
 
         public int period() { return period; }
@@ -86,6 +92,7 @@ public final class Spi {
                     default -> -1;
                 };
             }
+            if (type == HID) return hid().transfer(frame);
             if (type != ADC_PWM) return -1;
             return switch (op) {
                 case 1 -> data == 0 ? pins.signal * 273 : -1;

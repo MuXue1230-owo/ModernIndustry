@@ -23,14 +23,16 @@ final class BiosPreview {
             if (value.matches("adc=([0-9]|1[0-5])"))
                 return new Socket(Spi.ADC_PWM, new Spi.Pins(Integer.parseInt(value.substring(4)), 0, 0, 0, 0));
             return switch (value) {
+                case "hid" -> new Socket(Spi.HID, new Spi.Pins(0, 0, 0, 0, 0));
                 case "nic" -> new Socket(Spi.NETWORK, new Spi.Pins(0, Spi.BASE_RATE, 0, 0, 0));
                 case "fast-nic" -> new Socket(Spi.FAST_NETWORK, new Spi.Pins(0, Spi.FAST_RATE, 0, 0, 0));
-                default -> throw new IllegalArgumentException("Expected nic, fast-nic or adc=0..15");
+                default -> throw new IllegalArgumentException("Expected hid, nic, fast-nic or adc=0..15");
             };
         }
 
         PlcExpansionCard card() {
             return Spi.card(switch (type) {
+                case Spi.HID -> "mi:spi_hid_card";
                 case Spi.NETWORK -> "mi:network_card";
                 case Spi.FAST_NETWORK -> "mi:fast_network_card";
                 default -> "mi:spi_analog_card";

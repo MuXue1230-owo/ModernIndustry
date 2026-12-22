@@ -143,6 +143,43 @@ class BoardBiosTest {
     }
 
     @TestFactory
+    Stream<DynamicTest> keyboardCardIsReadableFromBiosBeforeMainStarts() {
+        return Arrays.stream(values()).map(model -> DynamicTest.dynamicTest(model.id, () -> {
+            var firmware = PlcToolchain.compile(model.hardware, SourceLanguage.C, """
+                    #!MI-PLC 2
+                    #@target bios
+                    #@language c
+                    #include <miplcstd.h>
+                    void scan(void) {
+                        if (mi_bios_spi(0, MI_SPI_ID) != MI_HID_ID ||
+                            mi_bios_spi(0, MI_HID_POP) != MI_HID_RELEASE_ALL ||
+                            mi_bios_spi(0, MI_HID_POP) != (MI_HID_DOWN | 65) ||
+                            mi_bios_spi(0, MI_HID_KEY | 65) != 1 ||
+                            mi_bios_spi(0, MI_HID_X) != 452 ||
+                            mi_bios_spi(0, MI_HID_Y) != 13) { mi_bios_hold(9); return; }
+                        mi_putc(65);
+                    }
+                    """);
+            var options = new Bios.Options(f -> true, f -> true, null, Spi.card("mi:spi_hid_card", Spi.HID), null);
+            var boot = BoardBios.reset(hardware(model), 32768, firmware.image(), new byte[0], new byte[0],
+                    options, CpuProfiles.defaults(), true);
+            var chip = new Spi.Slave();
+            chip.hid().connect();
+            chip.hid().offer(0x1041);
+            chip.hid().move(452, 13);
+            for (int i = 1; i <= 6; i++) {
+                assertTrue(boot.waiting());
+                var slot = boot.machine().devices().slot(0);
+                assertNotNull(chip.commit(slot, Spi.HID, new Spi.Pins(0, 0, 0, 0, 0), i));
+                boot = boot.resume(i);
+            }
+            assertFalse(boot.waiting());
+            assertEquals(0, boot.hold());
+            assertEquals(List.of(new Bios.Event(16, 65)), boot.events());
+        }));
+    }
+
+    @TestFactory
     Stream<DynamicTest> aRealBChipCanClockBothSocketsAndPassSramToMain() {
         return Arrays.stream(values()).map(model -> DynamicTest.dynamicTest(model.id, () -> {
             var firmware = PlcToolchain.compile(model.hardware, SourceLanguage.C, """

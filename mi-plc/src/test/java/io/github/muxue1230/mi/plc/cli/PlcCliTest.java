@@ -272,6 +272,24 @@ class PlcCliTest {
     }
 
     @Test
+    void previewHidHasNoHostKeyboardOrPointer() throws IOException {
+        var source = dir.resolve("input.c");
+        Files.writeString(source, """
+                #!MI-PLC 2
+                #@language c
+                #@target bios
+                #include <miplcstd.h>
+                void scan(void) {
+                    if (mi_bios_spi(1, MI_SPI_ID) != MI_HID_ID ||
+                        mi_bios_spi(1, MI_HID_STATUS) != 0 || mi_bios_spi(1, MI_HID_POP) != 0)
+                        mi_bios_hold(8);
+                }
+                """);
+        run(0, "test", source.toString(), "--cpu", "risc_2,cisc_3", "--x1", "hid",
+                "--expect", "@FRAMES=3", "--expect", "@HOLD=0");
+    }
+
+    @Test
     void isolatedBiosBoardsUseRealRegistersWithoutTouchingAnotherMachine() throws IOException {
         var firmware = dir.resolve("ports.c");
         var image = dir.resolve("ports.mirm");
