@@ -83,6 +83,8 @@ public final class ProcessMachineLogic implements StructureLogic, io.github.muxu
 
     private final ResourceLocation process;
     private final @Nullable PressQuality pressQuality;
+    private final ProductionQuality quality = new ProductionQuality();
+    private @Nullable ProductionLot lot;
     private final int parallel;
     private final boolean parallelPerSegment;
     private final java.util.Set<ResourceLocation> batchCapabilities = new java.util.HashSet<>();
@@ -274,8 +276,9 @@ public final class ProcessMachineLogic implements StructureLogic, io.github.muxu
         if (startable != null) {
             batchPressure = ports.inputPressure(); // 投料后进料口可能空了：本批的工艺压力按投料时算
             if (pressQuality != null) pressQuality.admit(startable, startBatches, ports);
-            if (charge != null) AlloyFurnace.take(ports, charge);
-            else consumeInputs(startable, ports, startBatches);
+            lot = ProductionLot.begin(process);
+            if (charge != null) AlloyFurnace.take(ports, charge, lot);
+            else consumeInputs(startable, ports, startBatches, lot);
             if (storageCapacity > 0) stored = Math.min(storageCapacity, stored + storedPerBatch(startable) * startBatches);
             batches = startBatches;
             if (quota > 0) quota--;
@@ -310,7 +313,8 @@ public final class ProcessMachineLogic implements StructureLogic, io.github.muxu
             if (torque > 0) ports.setShaftLoad(torque);
             // 用能源的配方每次最多推进一个周期，避免空闲后累积的 dt 一次透支能源口
             int step = current.energy().isEmpty() ? dt : Math.min(dt, tickInterval);
-            ProcessEvaluator.Check check = ProcessEvaluator.check(current, env(ctx, ports, current, batches, step));
+            Env actual = env(ctx, ports, current, batches, step);
+            ProcessEvaluator.Check check = ProcessEvaluator.check(current, actual);
             if (!check.ok()) {
                 ctx.blocked(check.reason());
                 ctx.setActive(false);
@@ -326,6 +330,8 @@ public final class ProcessMachineLogic implements StructureLogic, io.github.muxu
             }
             double advanced = done > 0 ? current.duration() - before : progress.progress() - before;
             if (pressQuality != null) pressQuality.measure(advanced, rpmRatio, check.speed());
+            if (lot != null) lot.observe(advanced, rpmRatio, check.speed(), ProductionLot.wear(wear),
+                    actual.temperature(), actual.pressure(), actual.cleanliness(), current.conditions());
             if (thermal != null && current.heat() > 0) {
                 kelvin += current.heat() * batches * Math.min(1.0, advanced / current.duration()) / (thermal.heatCapacity() * scale);
             }
@@ -338,6 +344,7 @@ public final class ProcessMachineLogic implements StructureLogic, io.github.muxu
         if (finished) {
             if (output(current, ports, ctx.level().getRandom())) {
                 if (pressQuality != null) pressQuality.commit();
+                quality.commit(lot);
                 for (WearPart w : wear) if (w.perBatch()) w.state().apply(batches, w.overheat() ? overheat : 1.0);
                 resetBatch();
                 ctx.running();
@@ -528,6 +535,7 @@ public final class ProcessMachineLogic implements StructureLogic, io.github.muxu
 
     private void resetBatch() {
         if (pressQuality != null) pressQuality.clear();
+        lot = null;
         progress.reset();
         batches = 0;
         finished = false;
@@ -640,9 +648,9 @@ public final class ProcessMachineLogic implements StructureLogic, io.github.muxu
         stored = Math.max(0, Math.min(storageCapacity, amount));
     }
 
-    private static void consumeInputs(ProcessRecipe r, PortSet ports, int n) {
-        for (ProcessRecipe.ItemInput in : r.itemInputs()) if (in.consumed()) ports.extractItems(in.ingredient(), in.count() * n);
-        for (ProcessRecipe.FluidInput in : r.fluidInputs()) ports.extractFluid(in, in.amount() * n);
+    private static void consumeInputs(ProcessRecipe r, PortSet ports, int n, @Nullable ProductionLot lot) {
+        for (ProcessRecipe.ItemInput in : r.itemInputs()) if (in.consumed()) ports.extractItems(in.ingredient(), in.count() * n, lot);
+        for (ProcessRecipe.FluidInput in : r.fluidInputs()) ports.extractFluid(in, in.amount() * n, lot);
     }
 
     // ---------------- 出料 ----------------
@@ -650,32 +658,19 @@ public final class ProcessMachineLogic implements StructureLogic, io.github.muxu
     private boolean output(ProcessRecipe r, PortSet ports, RandomSource random) {
         List<ItemStack> main = new ArrayList<>();
         List<ItemStack> by = new ArrayList<>();
-        for (ProcessRecipe.ItemOutput o : r.itemOutputs()) {
-            int count = 0;
-            for (int i = 0; i < batches; i++) {
-                if (o.chance() >= 1f || random.nextFloat() < o.chance()) count += o.stack().getCount();
-            }
-            if (count <= 0) continue;
-            ItemStack s = o.stack().copyWithCount(count);
-            r.outputPurity().ifPresent(p -> s.set(io.github.muxue1230.mi.core.registry.MiDataComponents.PURITY.get(), p));
-            (o.byproduct() ? by : main).add(s);
-        }
+        ProductionLot.items(lot, r, batches, random, main, by);
         if (pressQuality != null) pressQuality.grade(r, batches, main);
         List<TemperedFluid> fMain = new ArrayList<>();
         List<TemperedFluid> fBy = new ArrayList<>();
         for (ProcessRecipe.FluidOutput o : r.fluidOutputs()) {
             (o.byproduct() ? fBy : fMain).add(new TemperedFluid(o.fluid(), o.amount() * batches, o.temperature(), o.pressure(), r.fluidPurity(o)));
         }
+        if (!main.isEmpty()) quality.grade(lot, main);
+        else if (r.outputPurity().isEmpty() && r.fluidOutputs().stream()
+                .noneMatch(o -> !o.byproduct() && o.purity().isPresent())) quality.melt(lot, fMain);
         // 主产物与副产物可能共用出料口：合并后一起模拟
-        boolean sharedItems = ports.itemTargets(true) == ports.itemTargets(false);
+        if (!ports.outputsFit(main, by)) return false;
         boolean sharedFluids = ports.fluidTargets(true) == ports.fluidTargets(false);
-        if (sharedItems) {
-            List<ItemStack> all = new ArrayList<>(main);
-            all.addAll(by);
-            if (!PortSet.itemsFit(ports.itemTargets(false), all)) return false;
-        } else if (!PortSet.itemsFit(ports.itemTargets(false), main) || !PortSet.itemsFit(ports.itemTargets(true), by)) {
-            return false;
-        }
         if (sharedFluids) {
             List<TemperedFluid> all = new ArrayList<>(fMain);
             all.addAll(fBy);
@@ -835,6 +830,7 @@ public final class ProcessMachineLogic implements StructureLogic, io.github.muxu
         sink.put("quota", quota);
         sink.put("batches_done", started);
         if (pressQuality != null) pressQuality.data(sink);
+        quality.data(sink);
         if (thermal != null) {
             sink.put("temperature", Temperature.toCelsius(temperature()));
             sink.put("sp", Math.round(Temperature.toCelsius(Temperature.ofKelvin(setpointK))));
@@ -865,6 +861,8 @@ public final class ProcessMachineLogic implements StructureLogic, io.github.muxu
     public void save(CompoundTag tag, HolderLookup.Provider registries) {
         tag.put("progress", progress.save());
         if (pressQuality != null) pressQuality.save(tag, registries);
+        quality.save(tag);
+        if (lot != null) lot.save(tag);
         tag.putInt("batches", batches);
         tag.putBoolean("finished", finished);
         tag.putDouble("kelvin", kelvin);
@@ -893,6 +891,8 @@ public final class ProcessMachineLogic implements StructureLogic, io.github.muxu
     public void load(CompoundTag tag, HolderLookup.Provider registries) {
         progress.load(tag.getCompound("progress"));
         if (pressQuality != null) pressQuality.load(tag, registries);
+        quality.load(tag);
+        lot = ProductionLot.load(tag);
         batches = tag.getInt("batches");
         finished = tag.getBoolean("finished");
         kelvin = tag.contains("kelvin") ? tag.getDouble("kelvin") : ThermalModel.AMBIENT_K;

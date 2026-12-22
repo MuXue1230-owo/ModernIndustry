@@ -75,6 +75,10 @@ public final class PetrochemicalPlantLogic implements StructureLogic, ValveContr
     private double lastYield;
     private @Nullable ResourceLocation polymer;
     private int polymerProgress;
+    private final ProductionQuality quality = new ProductionQuality();
+    private @Nullable ProductionLot polymerLot;
+    /** Mean squared cracking-temperature deviation in each mixed monomer tank. */
+    private final Map<Fluid, Double> monomerErrors = new LinkedHashMap<>();
 
     public PetrochemicalPlantLogic(CompoundTag p) {
         towerHeater = ThermalModel.parse(p.getCompound("tower_heater"));
@@ -190,8 +194,10 @@ public final class PetrochemicalPlantLogic implements StructureLogic, ValveContr
 
     private void take(Fluid f, long n) {
         long have = tanks.getOrDefault(f, 0L);
-        if (have <= n) tanks.remove(f);
-        else tanks.put(f, have - n);
+        if (have <= n) {
+            tanks.remove(f);
+            monomerErrors.remove(f);
+        } else tanks.put(f, have - n);
     }
 
     private long count(ProcessRecipe.FluidInput in, PortSet ports) {
@@ -211,7 +217,9 @@ public final class PetrochemicalPlantLogic implements StructureLogic, ValveContr
         return true;
     }
 
-    private void consume(ProcessRecipe r, PortSet ports) {
+    private void consume(ProcessRecipe r, PortSet ports) { consume(r, ports, null); }
+
+    private void consume(ProcessRecipe r, PortSet ports, @Nullable ProductionLot lot) {
         for (ProcessRecipe.FluidInput in : r.fluidInputs()) {
             long left = in.amount();
             if (in.acceptsPurity(TemperedFluid.DEFAULT_PURITY)) {
@@ -221,14 +229,16 @@ public final class PetrochemicalPlantLogic implements StructureLogic, ValveContr
                     long have = tanks.getOrDefault(f, 0L);
                     long n = Math.min(have, left);
                     if (n > 0) {
+                        if (lot != null) lot.sampleMonomer(new TemperedFluid(f, n, Temperature.AMBIENT),
+                                monomerErrors.getOrDefault(f, 0.0));
                         take(f, n);
                         left -= n;
                     }
                 }
             }
-            if (left > 0) ports.extractFluid(in, left);
+            if (left > 0) ports.extractFluid(in, left, lot);
         }
-        for (ProcessRecipe.ItemInput in : r.itemInputs()) ports.extractItems(in.ingredient(), in.count());
+        for (var in : r.itemInputs()) if (in.consumed()) ports.extractItems(in.ingredient(), in.count(), lot);
     }
 
     private static List<RecipeHolder<ProcessRecipe>> recipes(RecipeManager rm, ResourceLocation process) {
@@ -274,7 +284,10 @@ public final class PetrochemicalPlantLogic implements StructureLogic, ValveContr
 
         if (distill != null && byId(rm, distill) == null) distill = null;
         if (crack != null && byId(rm, crack) == null) crack = null;
-        if (polymer != null && byId(rm, polymer) == null) polymer = null;
+        if (polymer != null && byId(rm, polymer) == null) {
+            polymer = null;
+            polymerLot = null;
+        }
         List<RecipeHolder<ProcessRecipe>> polyRecipes = recipes(rm, POLYMERIZE);
         // 有催化剂（聚合配方的物品料齐）时，裂解出的单体留在厂内给聚合釜用
         Set<Fluid> monomers = new HashSet<>();
@@ -332,7 +345,7 @@ public final class PetrochemicalPlantLogic implements StructureLogic, ValveContr
             if (distillProgress >= d.duration()) {
                 List<TemperedFluid> out = new ArrayList<>();
                 for (ProcessRecipe.FluidOutput o : d.fluidOutputs()) out.add(new TemperedFluid(o.fluid(), o.amount(), o.temperature(), o.pressure(), d.fluidPurity(o)));
-                if (store(out, feeds, ports)) {
+                if (store(out, feeds, ports, 0)) {
                     distill = null;
                     distillProgress = 0;
                 } else why = ReasonCode.OUTPUT_FULL;
@@ -381,7 +394,9 @@ public final class PetrochemicalPlantLogic implements StructureLogic, ValveContr
                 } else {
                     for (ProcessRecipe.FluidOutput o : outs) out.add(new TemperedFluid(o.fluid(), o.amount(), o.temperature(), o.pressure(), c.fluidPurity(o)));
                 }
-                if (store(out, monomers, ports)) {
+                // 850 °C is the recipe reference temperature used in CrackingYield.
+                double deviation = (avg - 850) / 120;
+                if (store(out, monomers, ports, deviation * deviation)) {
                     crack = null;
                     crackProgress = 0;
                     crackTempSum = 0;
@@ -394,7 +409,8 @@ public final class PetrochemicalPlantLogic implements StructureLogic, ValveContr
         if (pr == null) {
             for (RecipeHolder<ProcessRecipe> h : polyRecipes) {
                 if (!available(h.value(), ports)) continue;
-                consume(h.value(), ports);
+                polymerLot = ProductionLot.begin(POLYMERIZE);
+                consume(h.value(), ports, polymerLot);
                 polymer = h.id();
                 polymerProgress = 0;
                 pr = h.value();
@@ -403,18 +419,19 @@ public final class PetrochemicalPlantLogic implements StructureLogic, ValveContr
         }
         if (pr != null) {
             if (polymerProgress < pr.duration()) {
+                if (polymerLot != null) polymerLot.measure(Math.min(dt, pr.duration() - polymerProgress), 1, 1, 0, 1);
                 polymerProgress += dt;
                 active = true;
             }
             if (polymerProgress >= pr.duration()) {
                 List<ItemStack> main = new ArrayList<>(), side = new ArrayList<>();
-                for (ProcessRecipe.ItemOutput o : pr.itemOutputs()) {
-                    if (o.chance() < 1 && ctx.level().random.nextFloat() >= o.chance()) continue;
-                    (o.byproduct() ? side : main).add(o.stack().copy());
-                }
-                if (PortSet.itemsFit(ports.itemTargets(false), main) && PortSet.itemsFit(ports.itemTargets(true), side)) {
+                ProductionLot.items(polymerLot, pr, 1, ctx.level().random, main, side);
+                quality.grade(polymerLot, main);
+                if (ports.outputsFit(main, side)) {
                     for (ItemStack st : main) PortSet.insertItem(ports.itemTargets(false), st);
                     for (ItemStack st : side) PortSet.insertItem(ports.itemTargets(true), st);
+                    quality.commit(polymerLot);
+                    polymerLot = null;
                     polymer = null;
                     polymerProgress = 0;
                 } else if (why == null) why = ReasonCode.OUTPUT_FULL;
@@ -434,7 +451,7 @@ public final class PetrochemicalPlantLogic implements StructureLogic, ValveContr
     }
 
     /** 产物入库：裂解原料、自产燃料气进厂内罐（罐满再出料），其余出料。@return 是否全部放下 */
-    private boolean store(List<TemperedFluid> out, Set<Fluid> feeds, PortSet ports) {
+    private boolean store(List<TemperedFluid> out, Set<Fluid> feeds, PortSet ports, double errorSquared) {
         List<TemperedFluid> external = new ArrayList<>();
         Map<Fluid, Long> internal = new LinkedHashMap<>();
         for (TemperedFluid f : out) {
@@ -446,12 +463,21 @@ public final class PetrochemicalPlantLogic implements StructureLogic, ValveContr
         }
         if (!PortSet.fluidsFit(ports.fluidTargets(false), external)) return false;
         for (TemperedFluid f : external) PortSet.insertFluid(ports.fluidTargets(false), f);
-        for (var e : internal.entrySet()) tanks.merge(e.getKey(), e.getValue(), Long::sum);
+        for (var e : internal.entrySet()) {
+            Fluid f = e.getKey();
+            long old = tanks.getOrDefault(f, 0L);
+            long total = tanks.merge(f, e.getValue(), Long::sum);
+            if (ProductionQuality.enabled() && feeds.contains(f)) {
+                double prior = monomerErrors.getOrDefault(f, 0.0);
+                monomerErrors.put(f, (old * prior + e.getValue() * errorSquared) / total);
+            }
+        }
         return true;
     }
 
     @Override
     public void writeDataPoints(DataPointSink sink) {
+        quality.data(sink);
         sink.put("tower_temperature", Math.round(towerCelsius()));
         sink.put("coil_temperature", Math.round(coilCelsius()));
         sink.put("valve", valveOpening());
@@ -483,6 +509,13 @@ public final class PetrochemicalPlantLogic implements StructureLogic, ValveContr
         tag.putInt("crack_progress", crackProgress);
         if (polymer != null) tag.putString("polymer", polymer.toString());
         tag.putInt("polymer_progress", polymerProgress);
+        quality.save(tag);
+        if (polymerLot != null) polymerLot.save(tag);
+        if (!monomerErrors.isEmpty()) {
+            var errors = new CompoundTag();
+            monomerErrors.forEach((fluid, error) -> errors.putDouble(BuiltInRegistries.FLUID.getKey(fluid).toString(), error));
+            tag.put("monomer_errors", errors);
+        }
         tag.putDouble("crack_temp_sum", crackTempSum);
         CompoundTag t = new CompoundTag();
         for (var e : tanks.entrySet()) t.putLong(BuiltInRegistries.FLUID.getKey(e.getKey()).toString(), e.getValue());
@@ -505,12 +538,21 @@ public final class PetrochemicalPlantLogic implements StructureLogic, ValveContr
         crackProgress = tag.getInt("crack_progress");
         polymer = tag.contains("polymer") ? ResourceLocation.tryParse(tag.getString("polymer")) : null;
         polymerProgress = tag.getInt("polymer_progress");
+        quality.load(tag);
+        polymerLot = polymer == null ? null : ProductionLot.load(tag);
+        monomerErrors.clear();
+        var errors = tag.getCompound("monomer_errors");
         crackTempSum = tag.getDouble("crack_temp_sum");
         tanks.clear();
         CompoundTag t = tag.getCompound("tanks");
         for (String k : t.getAllKeys()) {
             ResourceLocation id = ResourceLocation.tryParse(k);
-            if (id != null && BuiltInRegistries.FLUID.containsKey(id)) tanks.put(BuiltInRegistries.FLUID.get(id), t.getLong(k));
+            if (id != null && BuiltInRegistries.FLUID.containsKey(id)) {
+                Fluid f = BuiltInRegistries.FLUID.get(id);
+                tanks.put(f, t.getLong(k));
+                double error = errors.getDouble(k);
+                if (error > 0 && Double.isFinite(error)) monomerErrors.put(f, error);
+            }
         }
     }
 

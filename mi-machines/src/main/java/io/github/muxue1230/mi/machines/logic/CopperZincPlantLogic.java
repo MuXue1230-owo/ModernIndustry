@@ -7,6 +7,8 @@ import io.github.muxue1230.mi.api.machine.DataPointSink;
 import io.github.muxue1230.mi.api.machine.ReasonCode;
 import io.github.muxue1230.mi.api.multiblock.StructureContext;
 import io.github.muxue1230.mi.api.multiblock.StructureLogic;
+import io.github.muxue1230.mi.api.unit.Temperature;
+import io.github.muxue1230.mi.core.registry.MiDataComponents;
 import io.github.muxue1230.mi.process.MiProcess;
 import io.github.muxue1230.mi.process.ProcessRecipe;
 import net.minecraft.core.HolderLookup;
@@ -61,12 +63,14 @@ public final class CopperZincPlantLogic implements StructureLogic, io.github.mux
         @Nullable ResourceLocation recipe;
         int progress;
         boolean done;
+        @Nullable ProductionLot lot;
 
         CompoundTag save() {
             CompoundTag t = new CompoundTag();
             if (recipe != null) t.putString("recipe", recipe.toString());
             t.putInt("progress", progress);
             t.putBoolean("done", done);
+            if (lot != null) lot.save(t);
             return t;
         }
 
@@ -74,6 +78,7 @@ public final class CopperZincPlantLogic implements StructureLogic, io.github.mux
             recipe = t.contains("recipe") ? ResourceLocation.tryParse(t.getString("recipe")) : null;
             progress = t.getInt("progress");
             done = t.getBoolean("done");
+            lot = recipe == null ? null : ProductionLot.load(t);
         }
     }
 
@@ -82,6 +87,10 @@ public final class CopperZincPlantLogic implements StructureLogic, io.github.mux
     private final List<Unit> cells = new ArrayList<>();
     /** 厂内料仓（中间品）与流体罐（二氧化硫、硫酸）。 */
     private final Map<Item, Integer> bin = new LinkedHashMap<>();
+    // The original count stays authoritative. Untagged old stock and grade 8 need no extra storage.
+    private final Map<Item, int[]> binGrades = new LinkedHashMap<>();
+    private final ProductionQuality furnaceQuality = new ProductionQuality();
+    private final ProductionQuality cellQuality = new ProductionQuality();
     private final Map<Fluid, Long> tanks = new LinkedHashMap<>();
     private int working;
     /** 冶炼炉炉温 °C。 */
@@ -120,17 +129,44 @@ public final class CopperZincPlantLogic implements StructureLogic, io.github.mux
         return n + ports.countItems(in.ingredient());
     }
 
-    private void takeItem(ProcessRecipe.ItemInput in, PortSet ports) {
+    private void store(ItemStack stock) {
+        bin.merge(stock.getItem(), stock.getCount(), Integer::sum);
+        int band = MiDataComponents.workmanship(stock);
+        if (band < 8) binGrades.computeIfAbsent(stock.getItem(), k -> new int[8])[band] += stock.getCount();
+    }
+
+    private void sampleBin(Item item, int amount, @Nullable ProductionLot lot) {
+        // Drain lower grades first. Removing MI-P must still retire any outstanding grade counts.
+        var grades = binGrades.get(item);
+        if (grades != null) {
+            for (int i = 0; i < 8 && amount > 0; i++) {
+                int n = Math.min(grades[i], amount);
+                if (n <= 0) continue;
+                if (lot != null) {
+                    var stock = new ItemStack(item);
+                    stock.set(MiDataComponents.WORKMANSHIP.get(), i);
+                    lot.sample(stock, n);
+                }
+                grades[i] -= n;
+                amount -= n;
+            }
+            if (java.util.Arrays.stream(grades).sum() == 0) binGrades.remove(item);
+        }
+        if (lot != null && amount > 0) lot.sample(new ItemStack(item), amount);
+    }
+
+    private void takeItem(ProcessRecipe.ItemInput in, PortSet ports, @Nullable ProductionLot lot) {
         int left = in.count();
         for (var it = bin.entrySet().iterator(); it.hasNext() && left > 0; ) {
             var e = it.next();
             if (!in.ingredient().test(new ItemStack(e.getKey()))) continue;
             int take = Math.min(left, e.getValue());
+            sampleBin(e.getKey(), take, lot);
             left -= take;
             if (e.getValue() == take) it.remove();
             else e.setValue(e.getValue() - take);
         }
-        if (left > 0) ports.extractItems(in.ingredient(), left);
+        if (left > 0) ports.extractItems(in.ingredient(), left, lot);
     }
 
     private long countFluid(ProcessRecipe.FluidInput in, PortSet ports) {
@@ -143,7 +179,7 @@ public final class CopperZincPlantLogic implements StructureLogic, io.github.mux
         return own + ports.countFluid(in);
     }
 
-    private void takeFluid(ProcessRecipe.FluidInput in, PortSet ports) {
+    private void takeFluid(ProcessRecipe.FluidInput in, PortSet ports, @Nullable ProductionLot lot) {
         long left = in.amount();
         if (in.acceptsPurity(TemperedFluid.DEFAULT_PURITY)) {
             for (Fluid f : List.copyOf(tanks.keySet())) {
@@ -152,13 +188,14 @@ public final class CopperZincPlantLogic implements StructureLogic, io.github.mux
                 long have = tanks.getOrDefault(f, 0L);
                 long take = Math.min(have, left);
                 if (take > 0) {
+                    if (lot != null) lot.sample(new TemperedFluid(f, take, Temperature.AMBIENT));
                     if (have == take) tanks.remove(f);
                     else tanks.put(f, have - take);
                     left -= take;
                 }
             }
         }
-        if (left > 0) ports.extractFluid(in, left);
+        if (left > 0) ports.extractFluid(in, left, lot);
     }
 
     private boolean available(ProcessRecipe r, PortSet ports) {
@@ -167,9 +204,9 @@ public final class CopperZincPlantLogic implements StructureLogic, io.github.mux
         return true;
     }
 
-    private void consume(ProcessRecipe r, PortSet ports) {
-        for (ProcessRecipe.ItemInput in : r.itemInputs()) takeItem(in, ports);
-        for (ProcessRecipe.FluidInput in : r.fluidInputs()) takeFluid(in, ports);
+    private void consume(ProcessRecipe r, PortSet ports, @Nullable ProductionLot lot) {
+        for (ProcessRecipe.ItemInput in : r.itemInputs()) if (in.consumed()) takeItem(in, ports, lot);
+        for (ProcessRecipe.FluidInput in : r.fluidInputs()) takeFluid(in, ports, lot);
     }
 
     private static boolean capsOk(ProcessRecipe r, StructureContext ctx) {
@@ -232,23 +269,26 @@ public final class CopperZincPlantLogic implements StructureLogic, io.github.mux
         }
         active |= runUnit(furnace, recipes(rm, SMELT), ctx, ports, dt, why, (r, p) -> {
             List<ItemStack> keep = new ArrayList<>(), main = new ArrayList<>(), by = new ArrayList<>();
-            for (ProcessRecipe.ItemOutput o : r.itemOutputs()) {
-                if (o.chance() < 1f && random.nextFloat() >= o.chance()) continue;
-                ItemStack s = o.stack().copy();
-                if (cellInput(s, cellRecipes)) keep.add(s);
-                else (o.byproduct() ? by : main).add(s);
+            ProductionLot.items(furnace.lot, r, 1, random, main, by);
+            furnaceQuality.grade(furnace.lot, main);
+            for (var products : List.of(main, by)) {
+                products.removeIf(s -> {
+                    if (!cellInput(s, cellRecipes)) return false;
+                    keep.add(s);
+                    return true;
+                });
             }
-            for (ItemStack s : keep) if (bin.getOrDefault(s.getItem(), 0) + s.getCount() > ITEM_CAP) return BUFFER_FULL;
+            var projected = new LinkedHashMap<>(bin);
+            for (ItemStack s : keep) if (projected.merge(s.getItem(), s.getCount(), Integer::sum) > ITEM_CAP) return BUFFER_FULL;
             List<TemperedFluid> gasOut = new ArrayList<>();
             for (ProcessRecipe.FluidOutput o : r.fluidOutputs()) {
                 if (acidTower && tanks.getOrDefault(o.fluid(), 0L) + o.amount() <= GAS_CAP) continue;
                 gasOut.add(new TemperedFluid(o.fluid(), o.amount(), o.temperature()));
             }
-            if (!PortSet.itemsFit(p.itemTargets(false), main) || !PortSet.itemsFit(p.itemTargets(true), by)
-                    || !PortSet.fluidsFit(p.fluidTargets(true), gasOut)) {
+            if (!p.outputsFit(main, by) || !PortSet.fluidsFit(p.fluidTargets(true), gasOut)) {
                 return acidTower ? BUFFER_FULL : ReasonCode.OUTPUT_FULL;
             }
-            for (ItemStack s : keep) bin.merge(s.getItem(), s.getCount(), Integer::sum);
+            for (ItemStack s : keep) store(s);
             for (ItemStack s : main) PortSet.insertItem(p.itemTargets(false), s);
             for (ItemStack s : by) PortSet.insertItem(p.itemTargets(true), s);
             for (ProcessRecipe.FluidOutput o : r.fluidOutputs()) {
@@ -280,12 +320,8 @@ public final class CopperZincPlantLogic implements StructureLogic, io.github.mux
         for (Unit cell : cells) {
             active |= runUnit(cell, cellRecipes, ctx, ports, dt, why, (r, p) -> {
                 List<ItemStack> main = new ArrayList<>(), by = new ArrayList<>();
-                for (ProcessRecipe.ItemOutput o : r.itemOutputs()) {
-                    if (o.chance() < 1f && random.nextFloat() >= o.chance()) continue;
-                    ItemStack s = o.stack().copy();
-                    r.outputPurity().ifPresent(g -> s.set(io.github.muxue1230.mi.core.registry.MiDataComponents.PURITY.get(), g));
-                    (o.byproduct() ? by : main).add(s);
-                }
+                ProductionLot.items(cell.lot, r, 1, random, main, by);
+                cellQuality.grade(cell.lot, main);
                 List<TemperedFluid> fMain = new ArrayList<>(), fBy = new ArrayList<>();
                 for (ProcessRecipe.FluidOutput o : r.fluidOutputs()) {
                     (o.byproduct() ? fBy : fMain).add(new TemperedFluid(o.fluid(), o.amount(), o.temperature(), o.pressure(),
@@ -294,7 +330,7 @@ public final class CopperZincPlantLogic implements StructureLogic, io.github.mux
                 List<TemperedFluid> fAll = new ArrayList<>(fMain);
                 fAll.addAll(fBy);
                 boolean shared = p.fluidTargets(true) == p.fluidTargets(false);
-                if (!PortSet.itemsFit(p.itemTargets(false), main) || !PortSet.itemsFit(p.itemTargets(true), by)
+                if (!p.outputsFit(main, by)
                         || (shared ? !PortSet.fluidsFit(p.fluidTargets(false), fAll)
                         : !PortSet.fluidsFit(p.fluidTargets(false), fMain) || !PortSet.fluidsFit(p.fluidTargets(true), fBy))) {
                     return ReasonCode.OUTPUT_FULL;
@@ -333,13 +369,15 @@ public final class CopperZincPlantLogic implements StructureLogic, io.github.mux
         ProcessRecipe r = byId(rm, u.recipe);
         if (u.recipe != null && r == null) {
             u.recipe = null;
+            u.lot = null;
             u.progress = 0;
             u.done = false;
         }
         if (r == null) {
             for (RecipeHolder<ProcessRecipe> h : recipes) {
                 if (!capsOk(h.value(), ctx) || !available(h.value(), ports)) continue;
-                consume(h.value(), ports);
+                u.lot = u == tower ? null : ProductionLot.begin(h.value().process());
+                consume(h.value(), ports, u.lot);
                 u.recipe = h.id();
                 u.progress = 0;
                 u.done = false;
@@ -363,6 +401,8 @@ public final class CopperZincPlantLogic implements StructureLogic, io.github.mux
             }
             long need = io.github.muxue1230.mi.api.unit.FixedMath.mulDiv(power(r), ticks, 20);
             if (need > 0) ports.drawEnergy(io.github.muxue1230.mi.api.energy.EnergyMedium.ELECTRIC, need);
+            if (u.lot != null) u.lot.observe(Math.min(ticks, r.duration() - u.progress), 1, 1, 0,
+                    Temperature.ofCelsius(u == furnace ? furnaceC : AMBIENT_C), 0, 0, r.conditions());
             u.progress += ticks;
             working++;
             if (u.progress >= r.duration()) u.done = true;
@@ -373,6 +413,8 @@ public final class CopperZincPlantLogic implements StructureLogic, io.github.mux
             if (why[0] == null) why[0] = fail;
             return false;
         }
+        (u == furnace ? furnaceQuality : cellQuality).commit(u.lot);
+        u.lot = null;
         u.recipe = null;
         u.progress = 0;
         u.done = false;
@@ -410,6 +452,8 @@ public final class CopperZincPlantLogic implements StructureLogic, io.github.mux
         sink.put("auto", manualHeat < 0 ? 1 : 0);
         sink.put("cells", cells.size());
         sink.put("working", working);
+        furnaceQuality.data(sink, "smelter_");
+        cellQuality.data(sink);
         for (var e : bin.entrySet()) sink.put("bin." + BuiltInRegistries.ITEM.getKey(e.getKey()).getPath(), e.getValue());
         for (var e : tanks.entrySet()) sink.put("tank." + BuiltInRegistries.FLUID.getKey(e.getKey()).getPath(), e.getValue());
     }
@@ -424,7 +468,10 @@ public final class CopperZincPlantLogic implements StructureLogic, io.github.mux
 
     @Override
     public void save(CompoundTag tag, HolderLookup.Provider registries) {
-        tag.put("furnace", furnace.save());
+        var smelting = furnace.save();
+        furnaceQuality.save(smelting);
+        tag.put("furnace", smelting);
+        cellQuality.save(tag);
         tag.put("tower", tower.save());
         ListTag c = new ListTag();
         for (Unit u : cells) c.add(u.save());
@@ -432,6 +479,11 @@ public final class CopperZincPlantLogic implements StructureLogic, io.github.mux
         CompoundTag b = new CompoundTag();
         for (var e : bin.entrySet()) b.putInt(BuiltInRegistries.ITEM.getKey(e.getKey()).toString(), e.getValue());
         tag.put("bin", b);
+        if (!binGrades.isEmpty()) {
+            var grades = new CompoundTag();
+            binGrades.forEach((item, counts) -> grades.putIntArray(BuiltInRegistries.ITEM.getKey(item).toString(), counts.clone()));
+            tag.put("bin_grades", grades);
+        }
         CompoundTag t = new CompoundTag();
         for (var e : tanks.entrySet()) t.putLong(BuiltInRegistries.FLUID.getKey(e.getKey()).toString(), e.getValue());
         tag.put("tanks", t);
@@ -443,6 +495,8 @@ public final class CopperZincPlantLogic implements StructureLogic, io.github.mux
     @Override
     public void load(CompoundTag tag, HolderLookup.Provider registries) {
         furnace.load(tag.getCompound("furnace"));
+        furnaceQuality.load(tag.getCompound("furnace"));
+        cellQuality.load(tag);
         furnaceC = tag.contains("furnace_c") ? tag.getDouble("furnace_c") : AMBIENT_C;
         furnaceSp = tag.contains("furnace_sp") ? tag.getDouble("furnace_sp") : -1;
         manualHeat = tag.contains("manual_heat") ? tag.getDouble("manual_heat") : -1;
@@ -459,6 +513,13 @@ public final class CopperZincPlantLogic implements StructureLogic, io.github.mux
             ResourceLocation id = ResourceLocation.tryParse(k);
             if (id != null && BuiltInRegistries.ITEM.containsKey(id)) bin.put(BuiltInRegistries.ITEM.get(id), b.getInt(k));
         }
+        binGrades.clear();
+        var grades = tag.getCompound("bin_grades");
+        bin.forEach((item, count) -> {
+            int[] saved = grades.getIntArray(BuiltInRegistries.ITEM.getKey(item).toString());
+            if (saved.length == 8 && java.util.Arrays.stream(saved).allMatch(n -> n >= 0 && n <= ITEM_CAP)
+                    && java.util.Arrays.stream(saved).sum() <= count) binGrades.put(item, saved.clone());
+        });
         tanks.clear();
         CompoundTag t = tag.getCompound("tanks");
         for (String k : t.getAllKeys()) {

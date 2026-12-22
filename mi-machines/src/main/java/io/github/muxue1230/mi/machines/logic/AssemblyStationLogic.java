@@ -44,6 +44,8 @@ public final class AssemblyStationLogic implements StructureLogic {
     static final List<String> TOOLS = List.of("fastening", "soldering", "testing");
 
     private final long power;
+    private final ProductionQuality quality = new ProductionQuality();
+    private @Nullable ProductionLot lot;
     private @Nullable ResourceLocation recipe;
     private int step;
     private int progress;
@@ -98,7 +100,8 @@ public final class AssemblyStationLogic implements StructureLogic {
                     if (!in.consumed() && ports.countItems(in.ingredient()) < in.count()) kept = false;
                 }
                 if (!kept) continue;
-                ports.extractItems(base.ingredient(), base.count());
+                lot = ProductionLot.begin(AssemblyRecipes.PROCESS);
+                ports.extractItems(base.ingredient(), base.count(), lot);
                 recipe = h.id();
                 r = h.value();
                 step = 0;
@@ -127,9 +130,10 @@ public final class AssemblyStationLogic implements StructureLogic {
                         ctx.setActive(false);
                         return;
                     }
-                    ports.extractItems(part.ingredient(), part.count());
+                    ports.extractItems(part.ingredient(), part.count(), lot);
                 }
                 partTaken = true;
+                ctx.markDirty();
             }
             // 每个工位按同一配方计价。高速工序 64 刻，末次调度只取剩余 4 刻的电。
             long watts = power;
@@ -146,6 +150,7 @@ public final class AssemblyStationLogic implements StructureLogic {
                 return;
             }
             ports.drawEnergy(EnergyMedium.ELECTRIC, io.github.muxue1230.mi.api.unit.FixedMath.mulDiv(watts, ticks, 20));
+            if (lot != null) lot.measure(ticks, 1, 1, 0, 1);
             progress += ticks;
             if (progress >= op.duration()) {
                 step++;
@@ -160,9 +165,10 @@ public final class AssemblyStationLogic implements StructureLogic {
         }
         // 本工位做不了（或刚做完一道）：做完的出成品，否则往下传
         if (step >= ops.size() && !ports.itemTargets(false).isEmpty()) {
-            ItemStack out = AssemblyRecipes.result(r);
+            ItemStack out = quality.single(lot, AssemblyRecipes.result(r));
             if (PortSet.itemsFit(ports.itemTargets(false), List.of(out))) {
                 PortSet.insertItem(ports.itemTargets(false), out);
+                quality.commit(lot);
                 produced += out.getCount();
                 clear();
                 ctx.markDirty();
@@ -170,6 +176,7 @@ public final class AssemblyStationLogic implements StructureLogic {
                 ports.autoPush();
                 return;
             }
+            if (lot != null) ctx.markDirty();
             ctx.blocked(ReasonCode.OUTPUT_FULL);
             ctx.setActive(false);
             return;
@@ -187,6 +194,7 @@ public final class AssemblyStationLogic implements StructureLogic {
 
     private void clear() {
         recipe = null;
+        lot = null;
         step = 0;
         progress = 0;
         partTaken = false;
@@ -206,6 +214,7 @@ public final class AssemblyStationLogic implements StructureLogic {
                 StructureInstance other = world.structureAt(n);
                 if (other == null || other == self || !(other.controller().logic() instanceof AssemblyStationLogic next)) continue;
                 if (next.accept(recipe, step)) {
+                    next.lot = lot;
                     other.controller().setChanged();
                     world.wake(n);
                     return true;
@@ -232,6 +241,7 @@ public final class AssemblyStationLogic implements StructureLogic {
             sink.put("step", step);
         }
         sink.put("produced", produced);
+        quality.data(sink);
     }
 
     @Override
@@ -244,6 +254,8 @@ public final class AssemblyStationLogic implements StructureLogic {
             tag.putBoolean("worked", worked);
         }
         tag.putLong("produced", produced);
+        quality.save(tag);
+        if (lot != null) lot.save(tag);
     }
 
     @Override
@@ -254,5 +266,7 @@ public final class AssemblyStationLogic implements StructureLogic {
         partTaken = tag.getBoolean("part_taken");
         worked = tag.getBoolean("worked");
         produced = tag.getLong("produced");
+        quality.load(tag);
+        lot = recipe == null ? null : ProductionLot.load(tag);
     }
 }

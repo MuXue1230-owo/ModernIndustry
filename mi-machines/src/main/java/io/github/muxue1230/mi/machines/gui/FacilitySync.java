@@ -31,6 +31,24 @@ public final class FacilitySync {
         return value;
     }
 
+    // Only the summary consumes a row. The full inspection travels with it for the hover details.
+    // A network monitor still receives the individual machine data points.
+    private static void inspectionRow(ListTag rows, CompoundTag source, String prefix) {
+        if (source.getLong(prefix + "checked") == 0) return;
+        String key = prefix + "yield";
+        double percent = source.getDouble(key);
+        CompoundTag row = new CompoundTag();
+        row.putString("k", key);
+        row.putString("v", String.format(Locale.ROOT, "%.1f%%", percent));
+        row.putDouble("n", percent);
+        var details = new CompoundTag();
+        for (String name : source.getAllKeys()) {
+            if (name.startsWith(prefix)) details.put(name.substring(prefix.length()), source.get(name));
+        }
+        row.put("inspection", details);
+        rows.add(0, row);
+    }
+
     public static CompoundTag build(ControllerBlockEntity be) {
         CompoundTag tag = new CompoundTag();
         tag.putString("state", be.state().getSerializedName());
@@ -48,9 +66,17 @@ public final class FacilitySync {
             return tag;
         }
         ListTag dp = new ListTag();
+        CompoundTag inspection = new CompoundTag();
         if (be.logic() != null) {
             be.logic().writeDataPoints(new DataPointSink() {
                 private void add(String name, String text, double value) {
+                    if (name.startsWith("quality_") || name.startsWith("smelter_quality_")
+                            || name.equals("press_checked") || name.equals("press_accepted")
+                            || name.equals("press_yield") || name.equals("press_defect")) {
+                        if (Double.isNaN(value)) inspection.putString(name, text);
+                        else inspection.putDouble(name, value);
+                        return;
+                    }
                     CompoundTag t = new CompoundTag();
                     t.putString("k", name);
                     t.putString("v", text);
@@ -65,6 +91,9 @@ public final class FacilitySync {
             });
             if (be.logic() instanceof GuiProgress gp) tag.putDouble("progress", gp.guiProgress());
         }
+        inspectionRow(dp, inspection, "smelter_quality_");
+        inspectionRow(dp, inspection, "press_");
+        inspectionRow(dp, inspection, "quality_");
         tag.put("dp", dp);
         ListTag fluids = new ListTag();
         ListTag energy = new ListTag();

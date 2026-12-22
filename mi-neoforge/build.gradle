@@ -93,7 +93,11 @@ neoForge {
                 systemProperty 'mi.plcLoadSamples', layout.buildDirectory.dir('plc-load').get().asFile.absolutePath
             }
             if (soak != null && plcTicks != null) throw new GradleException('Run factory and PLC samples separately')
-            systemProperty 'neoforge.enabledGameTestNamespaces', (soak != null || plcTicks != null) ? 'mi_soak' : project.mod_id
+            def quality = project.hasProperty('mi_test_physics_jar')
+            if (quality && (soak != null || plcTicks != null)) throw new GradleException('Run MI-P checks separately')
+            if (quality) gameDirectory = layout.buildDirectory.dir('quality-server')
+            systemProperty 'neoforge.enabledGameTestNamespaces', quality ? 'mi_quality' :
+                    (soak != null || plcTicks != null) ? 'mi_soak' : project.mod_id
             if (soak != null) {
                 if (!(soak in ['24000', '240000'])) throw new GradleException('mi_factory_ticks must be 24000 or 240000')
                 gameDirectory = layout.buildDirectory.dir('factory-server')
@@ -219,6 +223,11 @@ repositories {
 
 dependencies {
     commonProjects.each { p -> implementation project(p) }
+    if (project.hasProperty('mi_test_physics_jar')) {
+        def physics = rootProject.file(project.property('mi_test_physics_jar'))
+        if (!physics.isFile()) throw new GradleException("Missing MI-P test jar: " + physics)
+        runtimeOnly files(physics)
+    }
     // 可选兼容：编译时用 API，开发环境运行时带上完整模组；发布的 jar 不打包它们
     compileOnly "mezz.jei:jei-${minecraft_version}-neoforge-api:${jei_version}"
     if (!project.hasProperty('with_emi') || project.hasProperty('with_jei')) {
@@ -393,7 +402,7 @@ tasks.named('jar', Jar) {
     }
     duplicatesStrategy = DuplicatesStrategy.EXCLUDE
     // 游戏内测试与性能基准只在开发环境跑，不进发布的 jar
-    exclude 'io/github/muxue1230/mi/neoforge/gametest/**', 'data/mi_soak/**'
+    exclude 'io/github/muxue1230/mi/neoforge/gametest/**', 'data/mi_soak/**', 'data/mi_quality/**'
     exclude 'io/github/muxue1230/mi/neoforge/client/DevGuiCheck*.class'
     exclude 'io/github/muxue1230/mi/plc/cli/**'
 }
@@ -416,7 +425,15 @@ var generateModMetadata = tasks.register('generateModMetadata', ProcessResources
 }
 sourceSets.main.resources.srcDir generateModMetadata
 
-if (!project.hasProperty('mi_factory_ticks') && !project.hasProperty('mi_plc_ticks')) {
+if (project.hasProperty('mi_test_physics_jar')) {
+    tasks.named('processResources') {
+        from('src/main/resources/data/mi/structure/empty_9x9.nbt') { into 'data/mi_quality/structure' }
+    }
+    def resetQualityTestWorld = tasks.register('resetQualityTestWorld', Delete) {
+        delete layout.buildDirectory.dir('quality-server/world')
+    }
+    tasks.named('runGameTestServer') { dependsOn resetQualityTestWorld }
+} else if (!project.hasProperty('mi_factory_ticks') && !project.hasProperty('mi_plc_ticks')) {
     def resetGameTestWorld = tasks.register('resetGameTestWorld', Delete) {
         delete layout.buildDirectory.dir('gametest-server/world')
     }

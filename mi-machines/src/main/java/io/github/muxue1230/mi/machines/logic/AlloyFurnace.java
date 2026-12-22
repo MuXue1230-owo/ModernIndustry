@@ -166,7 +166,7 @@ final class AlloyFurnace {
     }
 
     /** 投料：按计划从进料口取走炉料。 */
-    static void take(PortSet ports, Charge charge) {
+    static void take(PortSet ports, Charge charge, @org.jetbrains.annotations.Nullable ProductionLot lot) {
         var alloys = AlloyManager.INSTANCE.alloys();
         Set<ResourceLocation> materials = new LinkedHashSet<>();
         for (AlloyDefinition a : alloys) for (var c : a.components()) materials.add(c.material());
@@ -179,7 +179,7 @@ final class AlloyFurnace {
                 ResourceLocation m = pure.get(s.getItem());
                 if (m != null) return comp.size() == 1 && comp.getOrDefault(m, 0) == AlloyCharge.WHOLE;
                 return isOffSpec(s) && Objects.equals(Map.copyOf(OffSpecAlloyItem.composition(s)), comp);
-            }, n);
+            }, n, lot);
         }
     }
 }

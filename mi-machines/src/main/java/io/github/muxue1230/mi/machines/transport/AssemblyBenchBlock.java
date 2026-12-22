@@ -3,6 +3,8 @@ package io.github.muxue1230.mi.machines.transport;
 import io.github.muxue1230.mi.machines.MiTransport;
 import io.github.muxue1230.mi.machines.logic.AssemblyPipeline;
 import io.github.muxue1230.mi.machines.logic.AssemblyRecipes;
+import io.github.muxue1230.mi.machines.logic.ProductionLot;
+import io.github.muxue1230.mi.machines.logic.ProductionQuality;
 import io.github.muxue1230.mi.process.ProcessRecipe;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -122,6 +124,8 @@ public class AssemblyBenchBlock extends Block implements EntityBlock {
         private final NonNullList<ItemStack> items = NonNullList.withSize(INPUTS + 1, ItemStack.EMPTY);
         final AssemblyPipeline<RecipeHolder<ProcessRecipe>> pipeline = new AssemblyPipeline<>(1, STEP_TICKS);
         private @Nullable CompoundTag pending;
+        private final ProductionQuality quality = new ProductionQuality();
+        private @Nullable ProductionLot lot;
 
         public BenchBlockEntity(BlockPos pos, BlockState state) {
             super(MiTransport.BENCH_BLOCK_ENTITY.get(), pos, state);
@@ -161,6 +165,7 @@ public class AssemblyBenchBlock extends Block implements EntityBlock {
                 ItemStack s = items.get(i);
                 if (s.isEmpty() || !f.test(s)) continue;
                 int n = Math.min(amount, s.getCount());
+                if (lot != null) lot.sample(s, n);
                 s.shrink(n);
                 amount -= n;
             }
@@ -186,6 +191,7 @@ public class AssemblyBenchBlock extends Block implements EntityBlock {
                     RecipeHolder<ProcessRecipe> h = AssemblyRecipes.startable(rm, BenchBlockEntity.this::count);
                     if (h == null) return null;
                     var base = h.value().itemInputs().getFirst();
+                    lot = ProductionLot.begin(AssemblyRecipes.PROCESS);
                     take(base.ingredient(), base.count());
                     return h;
                 }
@@ -205,17 +211,17 @@ public class AssemblyBenchBlock extends Block implements EntityBlock {
 
                 @Override
                 public boolean emit(RecipeHolder<ProcessRecipe> r) {
-                    ItemStack out = AssemblyRecipes.result(r.value());
+                    ItemStack out = quality.single(lot, AssemblyRecipes.result(r.value()));
                     ItemStack cur = items.get(INPUTS);
                     if (cur.isEmpty()) {
                         items.set(INPUTS, out);
-                        return true;
-                    }
-                    if (ItemStack.isSameItemSameComponents(cur, out) && cur.getCount() + out.getCount() <= cur.getMaxStackSize()) {
+                    } else if (ItemStack.isSameItemSameComponents(cur, out)
+                            && cur.getCount() + out.getCount() <= cur.getMaxStackSize()) {
                         cur.grow(out.getCount());
-                        return true;
-                    }
-                    return false;
+                    } else return false;
+                    quality.commit(lot);
+                    lot = null;
+                    return true;
                 }
 
                 @Override
@@ -255,7 +261,9 @@ public class AssemblyBenchBlock extends Block implements EntityBlock {
         protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
             super.saveAdditional(tag, registries);
             ContainerHelper.saveAllItems(tag, items, registries);
-            tag.put("pipeline", pipeline.save(h -> h.id().toString()));
+            tag.put("pipeline", pending != null ? pending : pipeline.save(h -> h.id().toString()));
+            quality.save(tag);
+            if (lot != null) lot.save(tag);
         }
 
         @Override
@@ -264,6 +272,8 @@ public class AssemblyBenchBlock extends Block implements EntityBlock {
             items.clear();
             ContainerHelper.loadAllItems(tag, items, registries);
             pending = tag.getCompound("pipeline");
+            quality.load(tag);
+            lot = ProductionLot.load(tag);
         }
     }
 }

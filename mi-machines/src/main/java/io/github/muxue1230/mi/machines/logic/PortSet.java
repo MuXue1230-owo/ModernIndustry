@@ -79,6 +79,14 @@ final class PortSet {
         return byproduct && !itemByproduct.isEmpty() ? itemByproduct : itemOut;
     }
 
+    boolean outputsFit(List<ItemStack> main, List<ItemStack> by) {
+        if (!itemByproduct.isEmpty()) return itemsFit(itemOut, main) && itemsFit(itemByproduct, by);
+        if (by.isEmpty()) return itemsFit(itemOut, main);
+        List<ItemStack> all = new ArrayList<>(main);
+        all.addAll(by);
+        return itemsFit(itemOut, all);
+    }
+
     List<FluidPortBlockEntity> fluidTargets(boolean byproduct) {
         return byproduct && !fluidByproduct.isEmpty() ? fluidByproduct : fluidOut;
     }
@@ -90,10 +98,14 @@ final class PortSet {
     }
 
     int extractItems(Predicate<ItemStack> filter, int amount) {
+        return extractItems(filter, amount, null);
+    }
+
+    int extractItems(Predicate<ItemStack> filter, int amount, @org.jetbrains.annotations.Nullable ProductionLot lot) {
         int left = amount;
         for (ItemPortBlockEntity p : itemIn) {
             if (left <= 0) break;
-            left -= p.extract(filter, left);
+            left -= p.extract(filter, left, lot == null ? null : lot::sample);
         }
         return amount - left;
     }
@@ -129,6 +141,11 @@ final class PortSet {
 
     /** 按配方的一项流体原料取料：只取温度、纯度都在范围内的端口。 */
     TemperedFluid extractFluid(io.github.muxue1230.mi.process.ProcessRecipe.FluidInput in, long amount) {
+        return extractFluid(in, amount, null);
+    }
+
+    TemperedFluid extractFluid(io.github.muxue1230.mi.process.ProcessRecipe.FluidInput in, long amount,
+                               @org.jetbrains.annotations.Nullable ProductionLot lot) {
         TemperedFluid out = TemperedFluid.EMPTY;
         long left = amount;
         for (FluidPortBlockEntity p : fluidIn) {
@@ -136,6 +153,7 @@ final class PortSet {
             TemperedTank t = p.tank();
             if (t.isEmpty() || !in.matches(t.fluid()) || !in.accepts(t.temperature(), t.content().purity())) continue;
             TemperedFluid got = t.drain(t.fluid(), left, false);
+            if (lot != null) lot.sample(got);
             left -= got.amount();
             out = out.mix(got);
         }

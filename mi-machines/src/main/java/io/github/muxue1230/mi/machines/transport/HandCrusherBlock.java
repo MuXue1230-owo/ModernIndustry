@@ -1,6 +1,8 @@
 package io.github.muxue1230.mi.machines.transport;
 
 import io.github.muxue1230.mi.api.MiConstants;
+import io.github.muxue1230.mi.machines.logic.ProductionLot;
+import io.github.muxue1230.mi.machines.logic.ProductionQuality;
 import io.github.muxue1230.mi.machines.MiTransport;
 import io.github.muxue1230.mi.process.MiProcess;
 import io.github.muxue1230.mi.process.ProcessRecipe;
@@ -92,6 +94,7 @@ public class HandCrusherBlock extends Block implements EntityBlock {
     public static class CrusherBlockEntity extends BlockEntity implements io.github.muxue1230.mi.core.gui.GuiDevice, io.github.muxue1230.mi.machines.anim.Spinning {
         /** 摇把动画：每摇一下转一整圈（60 rpm 转 20 tick）。 */
         private final io.github.muxue1230.mi.machines.anim.Spin spin = new io.github.muxue1230.mi.machines.anim.Spin();
+        private final ProductionQuality quality = new ProductionQuality();
         private long crankAt = -100;
         private int crankCount;
         /** 客户端：上次收到的摇动计数（还没收到过时不播放）。 */
@@ -157,6 +160,8 @@ public class HandCrusherBlock extends Block implements EntityBlock {
             RecipeHolder<ProcessRecipe> h = recipeFor(level, input);
             if (h == null) return false;
             ProcessRecipe r = h.value();
+            int amount = r.itemInputs().getFirst().count();
+            if (input.getCount() < amount) return false;
             cranks++;
             crankCount++;
             level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);
@@ -168,12 +173,20 @@ public class HandCrusherBlock extends Block implements EntityBlock {
                 return false;
             }
             cranks = 0;
-            input.shrink(r.itemInputs().getFirst().count());
+            var lot = ProductionLot.begin(PROCESS);
+            if (lot != null) lot.sample(input, amount);
+            input.shrink(amount);
             if (input.isEmpty()) input = ItemStack.EMPTY;
+            var main = new java.util.ArrayList<ItemStack>();
+            var by = new java.util.ArrayList<ItemStack>();
             for (ProcessRecipe.ItemOutput o : r.itemOutputs()) {
                 if (o.chance() < 1 && level.random.nextFloat() >= o.chance()) continue;
-                Block.popResourceFromFace(level, worldPosition, Direction.UP, o.stack().copy());
+                (o.byproduct() ? by : main).add(o.stack().copy());
             }
+            quality.grade(lot, main);
+            main.addAll(by);
+            for (var stack : main) Block.popResourceFromFace(level, worldPosition, Direction.UP, stack);
+            quality.commit(lot);
             setChanged();
             return true;
         }
@@ -183,6 +196,7 @@ public class HandCrusherBlock extends Block implements EntityBlock {
             super.saveAdditional(tag, registries);
             if (!input.isEmpty()) tag.put("input", input.save(registries));
             tag.putInt("cranks", cranks);
+            quality.save(tag);
         }
 
         @Override
@@ -197,6 +211,7 @@ public class HandCrusherBlock extends Block implements EntityBlock {
             }
             input = tag.contains("input", Tag.TAG_COMPOUND) ? ItemStack.parseOptional(registries, tag.getCompound("input")) : ItemStack.EMPTY;
             cranks = tag.getInt("cranks");
+            quality.load(tag);
         }
     }
 }

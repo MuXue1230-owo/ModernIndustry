@@ -86,11 +86,18 @@ public class ItemPortBlockEntity extends PortBlockEntity implements WorldlyConta
 
     /** @return 实际取出的数量 */
     public int extract(Predicate<ItemStack> filter, int amount) {
+        return extract(filter, amount, null);
+    }
+
+    /** Observe only the quantities actually taken, before shrinking each slot. */
+    public int extract(Predicate<ItemStack> filter, int amount,
+                       @org.jetbrains.annotations.Nullable java.util.function.ObjIntConsumer<ItemStack> sample) {
         int left = amount;
         for (ItemStack s : items) {
             if (left <= 0) break;
             if (s.isEmpty() || !filter.test(s)) continue;
             int n = Math.min(left, s.getCount());
+            if (sample != null) sample.accept(s, n);
             s.shrink(n);
             left -= n;
         }

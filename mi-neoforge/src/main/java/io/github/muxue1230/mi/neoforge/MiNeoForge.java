@@ -3,6 +3,8 @@ package io.github.muxue1230.mi.neoforge;
 import io.github.muxue1230.mi.api.MiConstants;
 import io.github.muxue1230.mi.machines.MiCommon;
 import io.github.muxue1230.mi.machines.logic.PressQuality;
+import io.github.muxue1230.mi.machines.logic.ProductionQuality;
+import io.github.muxue1230.mi.material.MaterialCatalogue;
 import io.github.muxue1230.mi.platform.MiPlatform;
 import io.github.muxue1230.mi.platform.PlatformEvents;
 import net.minecraft.server.level.ServerLevel;
@@ -34,9 +36,17 @@ public final class MiNeoForge {
                 net.minecraft.world.level.GameRules.Category.MISC, net.minecraft.world.level.GameRules.IntegerValue.create(50));
         MiCapabilities.register(modBus);
         modBus.addListener(InterModProcessEvent.class, event ->
-                InterModComms.getMessages(MiConstants.MOD_ID, PressQuality.CHANNEL::equals)
+                InterModComms.getMessages(MiConstants.MOD_ID, key -> key.equals(PressQuality.CHANNEL)
+                                || key.equals(ProductionQuality.CHANNEL) || key.equals("mi_physics:bulk_density/v1"))
                         .filter(message -> PressQuality.ADDON.equals(message.senderModId()))
-                        .findFirst().ifPresent(message -> PressQuality.install(message.messageSupplier().get())));
+                        .forEach(message -> {
+                            Object sender = message.messageSupplier().get();
+                            switch (message.method()) {
+                                case PressQuality.CHANNEL -> PressQuality.install(sender);
+                                case ProductionQuality.CHANNEL -> ProductionQuality.install(sender);
+                                case "mi_physics:bulk_density/v1" -> shareDensities(sender);
+                            }
+                        }));
 
         container.registerConfig(ModConfig.Type.SERVER, MiNeoForgeConfig.SPEC);
         container.registerConfig(ModConfig.Type.CLIENT, MiNeoForgeClientConfig.SPEC);
@@ -129,6 +139,20 @@ public final class MiNeoForge {
                 net.minecraft.server.packs.repository.PackSource.FEATURE,
                 false,
                 net.minecraft.server.packs.repository.Pack.Position.TOP);
+    }
+
+    /** Immutable table shared once, rather than calling into Core for every moving block. */
+    @SuppressWarnings("unchecked")
+    private static void shareDensities(Object receiver) {
+        if (receiver instanceof java.util.function.Consumer<?> consumer) {
+            var densities = new java.util.HashMap<net.minecraft.resources.ResourceLocation, Integer>();
+            for (var key : net.minecraft.core.registries.BuiltInRegistries.BLOCK.keySet()) {
+                var profile = MaterialCatalogue.lookup(key);
+                if (profile != null && key.getNamespace().equals(MiConstants.MOD_ID)) densities.put(key, profile.density());
+            }
+            ((java.util.function.Consumer<java.util.Map<net.minecraft.resources.ResourceLocation, Integer>>) consumer)
+                    .accept(java.util.Map.copyOf(densities));
+        }
     }
 
     /**

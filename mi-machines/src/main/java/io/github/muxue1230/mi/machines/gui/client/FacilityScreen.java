@@ -267,10 +267,33 @@ public class FacilityScreen extends AbstractContainerScreen<FacilityMenu> {
                 int vw = font.width(value);
                 String n = font.plainSubstrByWidth(name.getString(), SIDE_W - 20 - vw);
                 g.drawString(font, n, x + 8, cy, 0xFF5A5A5A, false);
-                g.drawString(font, value, x + SIDE_W - 8 - vw, cy, GuiDraw.TEXT, false);
+                boolean inspected = t.contains("inspection");
+                int color = !inspected ? GuiDraw.TEXT : t.getDouble("n") >= 75 ? 0xFF24642D : 0xFF983C16;
+                g.drawString(font, value, x + SIDE_W - 8 - vw, cy, color, false);
+                if (inspected) hovers.add(new Hover(x + 6, cy - 1, SIDE_W - 12, 10, inspectionTip(name, t)));
                 cy += 10;
             }
         }
+    }
+
+    private static List<Component> inspectionTip(Component label, CompoundTag row) {
+        var data = row.getCompound("inspection");
+        var tip = new ArrayList<Component>();
+        tip.add(label.copy().append("  " + row.getString("v")).withStyle(ChatFormatting.AQUA));
+        tip.add(Component.translatable("mi.quality.count", data.getLong("accepted"), data.getLong("checked")));
+        if (data.contains("grade")) {
+            tip.add(Component.translatable(data.getBoolean("melt") ? "mi.quality.heat" : "mi.quality.last",
+                    Math.round(data.getDouble("last_yield")), data.getInt("grade")).withStyle(ChatFormatting.GRAY));
+        }
+        String cause = data.getString(data.contains("cause") ? "cause" : "defect");
+        String adjustment = data.getString("adjustment");
+        if (!cause.isEmpty() && !cause.equals("NONE")) {
+            tip.add(Component.translatableWithFallback("mi.quality.advice." + cause, cause).withStyle(ChatFormatting.YELLOW));
+        }
+        if (!adjustment.isEmpty() && !adjustment.equals("NONE") && !adjustment.equals(cause)) {
+            tip.add(Component.translatableWithFallback("mi.quality.advice." + adjustment, adjustment).withStyle(ChatFormatting.GOLD));
+        }
+        return tip;
     }
 
     static String joules(long j) {

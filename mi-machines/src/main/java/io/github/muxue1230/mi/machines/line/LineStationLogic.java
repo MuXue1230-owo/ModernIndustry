@@ -8,9 +8,12 @@ import io.github.muxue1230.mi.api.multiblock.PortInfo;
 import io.github.muxue1230.mi.api.multiblock.PortRole;
 import io.github.muxue1230.mi.api.multiblock.StructureContext;
 import io.github.muxue1230.mi.api.multiblock.StructureLogic;
+import io.github.muxue1230.mi.core.registry.MiDataComponents;
 import io.github.muxue1230.mi.logistics.port.FluidPortBlockEntity;
 import io.github.muxue1230.mi.logistics.port.ItemPortBlockEntity;
 import io.github.muxue1230.mi.machines.MiLine;
+import io.github.muxue1230.mi.machines.logic.ProductionLot;
+import io.github.muxue1230.mi.machines.logic.ProductionQuality;
 import io.github.muxue1230.mi.machines.power.EnergyPortBlockEntity;
 import io.github.muxue1230.mi.material.MiMaterials;
 import io.github.muxue1230.mi.multiblock.world.StructureInstance;
@@ -99,6 +102,10 @@ public final class LineStationLogic implements StructureLogic, io.github.muxue12
     private final double minRpm;
 
     private @Nullable Workpiece piece;
+    private static final ResourceLocation PROCESS = MiConstants.id("rolling_line");
+    private final ProductionQuality quality = new ProductionQuality();
+    private @Nullable ProductionLot lot;
+    private double driveRatio;
     /** 机架：当前工件是否已经轧过。 */
     private boolean rolled;
     /** 机架装的轧辊：flat / groove / piercing，空串 = 没装。 */
@@ -154,6 +161,7 @@ public final class LineStationLogic implements StructureLogic, io.github.muxue12
         if (piece != null && kind != Kind.SHEAR && kind != Kind.COILER && (kind != Kind.STAND || rolled)) {
             if (handOff(ctx, level)) {
                 piece = null;
+                lot = null;
                 rolled = false;
             } else {
                 ctx.blocked(LINE_BLOCKED);
@@ -202,8 +210,9 @@ public final class LineStationLogic implements StructureLogic, io.github.muxue12
             ctx.blocked(ReasonCode.NO_ENERGY);
             return;
         }
-        drain(in, metal, 144);
-        drain(in, Fluids.WATER, waterPerBillet);
+        lot = ProductionLot.begin(PROCESS);
+        drain(in, metal, 144, lot);
+        drain(in, Fluids.WATER, waterPerBillet, null);
         piece = new Workpiece(material, 0, 0, 0);
         produced++;
         ctx.running();
@@ -221,6 +230,11 @@ public final class LineStationLogic implements StructureLogic, io.github.muxue12
         if (!drawEnergy(ctx, level, standPower, true)) {
             ctx.blocked(ReasonCode.NO_ENERGY);
             return;
+        }
+        if (lot != null) {
+            double damage = rollStack.getDamageValue() / (double) Math.max(1, rollStack.getMaxDamage());
+            double condition = (1 - damage) * MiDataComponents.serviceFactor(MiDataComponents.workmanship(rollStack));
+            lot.measure(1, driveRatio, 1, 1 - condition, 1);
         }
         piece = piece.pass(roll);
         rolled = true;
@@ -245,7 +259,7 @@ public final class LineStationLogic implements StructureLogic, io.github.muxue12
             ctx.idle();
             return;
         }
-        ItemStack product = product(piece, kind == Kind.COILER);
+        ItemStack product = quality.single(lot, product(piece, kind == Kind.COILER));
         List<ItemPortBlockEntity> out = new ArrayList<>();
         for (PortInfo p : ctx.ports()) {
             if (p.role() == PortRole.OUTPUT && level.getBlockEntity(p.pos()) instanceof ItemPortBlockEntity ip) out.add(ip);
@@ -262,6 +276,8 @@ public final class LineStationLogic implements StructureLogic, io.github.muxue12
         rest = product;
         for (ItemPortBlockEntity p : out) rest = p.insertInternal(rest, false);
         for (ItemPortBlockEntity p : out) if (p != inner) p.autoPush();
+        quality.commit(lot);
+        lot = null;
         piece = null;
         produced++;
         ctx.running();
@@ -301,6 +317,7 @@ public final class LineStationLogic implements StructureLogic, io.github.muxue12
                 StructureInstance other = world.structureAt(n);
                 if (other == null || other == self || !(other.controller().logic() instanceof LineStationLogic next)) continue;
                 if (next.accept(piece)) {
+                    next.lot = lot;
                     other.controller().setChanged();
                     world.wake(n);
                     return true;
@@ -330,16 +347,20 @@ public final class LineStationLogic implements StructureLogic, io.github.muxue12
         return in;
     }
 
-    private static void drain(List<FluidPortBlockEntity> ports, Fluid fluid, long amount) {
+    private static void drain(List<FluidPortBlockEntity> ports, Fluid fluid, long amount, @Nullable ProductionLot lot) {
         long left = amount;
         for (FluidPortBlockEntity p : ports) {
             if (left <= 0) break;
-            if (p.tank().fluid() == fluid) left -= p.tank().drain(fluid, left, false).amount();
+            if (p.tank().fluid() == fluid) {
+                var drained = p.tank().drain(fluid, left, false);
+                if (lot != null) lot.sample(drained);
+                left -= drained.amount();
+            }
         }
     }
 
     /** 一个节拍（1 s）的能量：电，或（允许时）转速够的机械能。 */
-    private static boolean drawEnergy(StructureContext ctx, ServerLevel level, long joules, boolean allowShaft) {
+    private boolean drawEnergy(StructureContext ctx, ServerLevel level, long joules, boolean allowShaft) {
         List<EnergyPortBlockEntity> ports = new ArrayList<>();
         for (PortInfo p : ctx.ports()) {
             if (level.getBlockEntity(p.pos()) instanceof EnergyPortBlockEntity ep && !ep.isProducer()) ports.add(ep);
@@ -349,6 +370,7 @@ public final class LineStationLogic implements StructureLogic, io.github.muxue12
             if (shaft && allowShaft) p.setLoadTorque(joules / io.github.muxue1230.mi.machines.power.EnergyEndpoint.radPerSecond(120));
             if (shaft && (!allowShaft || p.rpm() < 120)) continue;
             if (p.buffer().stored() >= joules) {
+                driveRatio = shaft ? p.rpm() / Math.max(1, minRpm) : 1;
                 p.draw(joules);
                 return true;
             }
@@ -555,10 +577,11 @@ public final class LineStationLogic implements StructureLogic, io.github.muxue12
             double rem = rollStack.isEmpty() ? 0.0 : Math.max(0.0, 1.0 - rollStack.getDamageValue() / (double) Math.max(1, rollStack.getMaxDamage()));
             sink.put("roll.remaining", rem);
             sink.put("roll.worn_out", rollStack.isEmpty());
-            sink.put("roll.life_factor", 1.0);
+            sink.put("roll.life_factor", rollStack.isEmpty() ? 1.0 : MiDataComponents.lifeFactor(rollStack));
             if (!rollStack.isEmpty()) sink.put("roll_life", rollStack.getMaxDamage() - rollStack.getDamageValue());
             maint.writeDataPoints(sink, maintenanceParts());
         }
+        quality.data(sink);
         sink.put("holding", piece != null);
         sink.put("produced", produced);
     }
@@ -566,6 +589,8 @@ public final class LineStationLogic implements StructureLogic, io.github.muxue12
     @Override
     public void save(CompoundTag tag, HolderLookup.Provider registries) {
         if (piece != null) tag.put("piece", piece.save());
+        quality.save(tag);
+        if (lot != null) lot.save(tag);
         tag.putBoolean("rolled", rolled);
         tag.putString("roll", roll);
         if (!rollStack.isEmpty()) tag.put("roll_stack", rollStack.save(registries));
@@ -577,6 +602,8 @@ public final class LineStationLogic implements StructureLogic, io.github.muxue12
     @Override
     public void load(CompoundTag tag, HolderLookup.Provider registries) {
         piece = tag.contains("piece") ? Workpiece.load(tag.getCompound("piece")) : null;
+        quality.load(tag);
+        lot = piece == null ? null : ProductionLot.load(tag);
         rolled = tag.getBoolean("rolled");
         roll = tag.getString("roll");
         rollStack = tag.contains("roll_stack") ? ItemStack.parse(registries, tag.getCompound("roll_stack")).orElse(ItemStack.EMPTY) : ItemStack.EMPTY;
