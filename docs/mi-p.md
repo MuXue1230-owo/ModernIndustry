@@ -1,6 +1,6 @@
 # 材料属性与 MI-P 生产质检
 
-Core 自带工程材料表。将同一套新版 Core 和 [MI-P](https://github.com/MuXue1230-owo/ModernIndustry-Physics/blob/main/docs/metallurgy.md) 装到服务端与客户端后，受支持的生产设备会自动取样、检验并分级。旧版发行包 0.6.0 不含本次开发分支上的接口。单独运行 Core 仍可查属性，普通加工沿用原配方。
+Core 自带工程材料表。将同一套新版 Core 和 [MI-P](https://github.com/MuXue1230-owo/ModernIndustry-Physics/blob/main/docs/metallurgy.md) 装到服务端与客户端后，受支持的生产设备会自动取样、检验并分级。生产质检接口需要 Core 0.7.0，旧版 0.6.0 不包含这些接口。单独运行 Core 仍可查属性，普通加工沿用原配方。
 
 ## 在游戏里查看
 

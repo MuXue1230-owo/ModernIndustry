@@ -2,9 +2,11 @@
 
 Minecraft 1.21.1 · NeoForge 21.1.268 · Java 21 · Mojmap + Parchment 2024.11.17 · ModDevGradle 2.0.149 · Gradle 9.2.1（Wrapper）
 
-当前版本 0.6.0（[更新记录](CHANGELOG.md)）。从手摇破碎台和砖砌熔炉起步，建造钢厂、发电站与石化产线，给矿场配上排水和自动检修，再用可编程控制器协调生产。
+当前版本 0.7.0（[更新记录](CHANGELOG.md)）。从手摇破碎台和砖砌熔炉起步，建造钢厂、发电站与石化产线，给矿场配上排水和自动检修，再用可编程控制器协调生产。
 
-**从 0.5.0 升级**　先停服并完整备份世界，在副本上同步更新客户端和服务端。现有 0.5.0 存档无需批量迁移。第一次[远程刷写](docs/plc.md#先试一台再更新整组)前请另存副机源码和 ROM 镜像。写入会覆盖原程序和源码附件，成功后副机保持停机，核对绑定再启动。
+**从 0.6.0 升级**　停服并完整备份世界，在副本上同步更新客户端和服务端。旧物品按 8 级处理，无取样的在制批次按旧流程完成。若安装了配套 MI-P，请给[分级产品](docs/mi-p.md)预留多个出料格。
+
+**从 0.5.0 起使用机房**　第一次[远程刷写](docs/plc.md#先试一台再更新整组)前请另存副机源码和 ROM 镜像。写入会覆盖原程序和源码附件，成功后副机保持停机，核对绑定再启动。
 
 **从 0.4.x 或更早版本升级**　先停服并完整备份。装有 PLC 或基础控制器的世界请先[离线预检并迁移到新目录](mi-plc/README.md#升级旧世界)。核对程序、接线和安全输出后再开机。回退时恢复旧模组和整个原存档。
 
@@ -12,16 +14,16 @@ Minecraft 1.21.1 · NeoForge 21.1.268 · Java 21 · Mojmap + Parchment 2024.11.1
 
 ## 下载与验证
 
-从 [GitHub Releases](https://github.com/MuXue1230-owo/ModernIndustry/releases) 下载。客户端和服务端的 `mods` 目录只放 `modern-industry-neoforge-0.6.0.jar`。`mi-plc-cli.jar` 是单独运行的[编译和存档迁移工具](mi-plc/README.md#升级旧世界)，请放在游戏目录外。
+从 [GitHub Releases](https://github.com/MuXue1230-owo/ModernIndustry/releases) 下载。客户端和服务端的 `mods` 目录只放 `modern-industry-neoforge-0.7.0.jar`。`mi-plc-cli.jar` 是单独运行的[编译和存档迁移工具](mi-plc/README.md#升级旧世界)，请放在游戏目录外。
 
 从 0.5.0 起，GitHub Actions 为两个 JAR 和 `SHA256SUMS` 出具[构建来源证明](https://docs.github.com/en/actions/how-tos/secure-your-work/use-artifact-attestations/use-artifact-attestations)。清单记录版本标签、源码提交、构建链接和文件摘要。使用已登录的 [GitHub CLI](https://cli.github.com/manual/gh_attestation_verify)，在下载目录打开 PowerShell。以下命令同时核对仓库、发布工作流、主分支和标签指向的提交。
 
 ```powershell
 $repo = 'MuXue1230-owo/ModernIndustry'
-$tag = 'v0.6.0'
+$tag = 'v0.7.0'
 $sha = gh api "repos/$repo/git/ref/tags/$tag" --jq '.object.sha'
 if ($LASTEXITCODE -ne 0 -or $sha -notmatch '^[0-9a-f]{64}$') { throw 'Cannot resolve release tag' }
-$file = 'modern-industry-neoforge-0.6.0.jar'
+$file = 'modern-industry-neoforge-0.7.0.jar'
 gh attestation verify $file --repo $repo --signer-workflow "$repo/.github/workflows/release.yml" `
     --source-ref refs/heads/main --source-digest $sha --signer-digest $sha --deny-self-hosted-runners
 if ($LASTEXITCODE -ne 0) { throw 'Verification failed' }

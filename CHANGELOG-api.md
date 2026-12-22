@@ -3,7 +3,7 @@
 版本按 semver，以 `MiConstants.API_VERSION` 为准，独立于模组版本。1.0 之前次版本号可以有破坏性变更，在这里单列。
 新接口统一标 `@ApiStatus.Experimental`，评审冻结后去掉；准备移除的标 `@Deprecated(forRemoval = true)` 并至少保留一个次版本。实现包（`mi-core`、`mi-logistics` 等）不承诺兼容。
 
-## 0.8.1（开发中，尚未发布）
+## 0.8.1（随 Core 0.7.0 提供）
 
 现有模组继续依赖公开的 0.8.0。保留原接口和存档数据版本，补丁的兼容边界见[开发指南](mi-api/README.md#兼容范围)。
 

@@ -4,7 +4,7 @@
 
 Install the same version on the client and server. No other mods are required.
 
-[Player manual](https://github.com/MuXue1230-owo/ModernIndustry/blob/v0.6.0/docs/manual.en.md) · [中文玩家手册](https://github.com/MuXue1230-owo/ModernIndustry/blob/v0.6.0/docs/manual.md) · [Facility reference](https://github.com/MuXue1230-owo/ModernIndustry/blob/v0.6.0/docs/manual-reference.en.md) · [设施参考](https://github.com/MuXue1230-owo/ModernIndustry/blob/v0.6.0/docs/manual-reference.md)
+[Player manual](https://github.com/MuXue1230-owo/ModernIndustry/blob/v0.7.0/docs/manual.en.md) · [中文玩家手册](https://github.com/MuXue1230-owo/ModernIndustry/blob/v0.7.0/docs/manual.md) · [Facility reference](https://github.com/MuXue1230-owo/ModernIndustry/blob/v0.7.0/docs/manual-reference.en.md) · [设施参考](https://github.com/MuXue1230-owo/ModernIndustry/blob/v0.7.0/docs/manual-reference.md)
 
 ## Getting Started
 
@@ -30,8 +30,10 @@ Run a steam turbine, then match voltage, frequency and phase on the synchroscope
 
 Distill crude oil and turn it into plastics. Grow silicon crystals and process wafers in a cleanroom. Give your factory room for scrubbers, water treatment and tailings storage, and keep spare rolls and furnace linings nearby.
 
+At the reverse engineering bench, trace a fault through a prototype before spending real materials. A hotter mold might fill a turbine blade properly. A different cooling schedule might keep a wire stable under load. Qualify a design, then decide whether your factory needs faster batches or lower material costs.
+
 ## Optional integrations
 
 Patchouli adds in-game guides. Use JEI or EMI for recipes and structure previews, Jade for live machine readings and Create for shaft power.
 
-[Compatibility](https://github.com/MuXue1230-owo/ModernIndustry/blob/v0.6.0/docs/compat.md) · [PLC examples](https://github.com/MuXue1230-owo/ModernIndustry/tree/v0.6.0/mi-plc/examples) · [Gallery](https://modrinth.com/mod/modernindustry/gallery) · [Source](https://github.com/MuXue1230-owo/ModernIndustry) · [Report an issue](https://github.com/MuXue1230-owo/ModernIndustry/issues)
+[Compatibility](https://github.com/MuXue1230-owo/ModernIndustry/blob/v0.7.0/docs/compat.md) · [PLC examples](https://github.com/MuXue1230-owo/ModernIndustry/tree/v0.7.0/mi-plc/examples) · [Gallery](https://modrinth.com/mod/modernindustry/gallery) · [Source](https://github.com/MuXue1230-owo/ModernIndustry) · [Report an issue](https://github.com/MuXue1230-owo/ModernIndustry/issues)

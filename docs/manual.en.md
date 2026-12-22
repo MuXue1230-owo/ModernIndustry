@@ -459,6 +459,8 @@ IF level >= 15000 THEN VALVE inlet 0 ELSE VALVE inlet 100
 
 ### Programmable Logic (T4)
 
+For a first text program, copy [station.st](../mi-plc/examples/station.st) into the ST editor on a stopped PLC. Fit a RISC III or CISC III chip, 64 KiB RAM and 64 KiB ROM. Compile, then step once. Look for the label `A-水泵`, length `4` and position `4` on the variables page. Change `Tag('水泵')` to `Tag()` to use its default. Recompile and step again. You should see `A-01` and position `0`. Each character in a bounded ST string takes four bytes, plus four bytes for the length. Local copies use stack space.
+
 To watch program output, place the **Dot Matrix Display** with its back against a powered PLC or factory controller. Start with a 64 KiB SRAM chip. Right-click to zoom in. Sneak and right-click with an empty hand to release the 28,800 bytes of shared display memory. Extra panels mirror the same frame.
 
 The built-in BIOS shows boot status and 20 scrolling log rows. To see registers, memory use and fault addresses, fit a blank ROM in slot B on a factory controller. Choose BIOS, Diagnostics and Burn BIOS. Run [scroll.c](../mi-plc/examples/scroll.c) on the main chip. After Z, look for S through Z and a blank line. Stop the controller and remove B to return to the built-in console.
@@ -510,6 +512,10 @@ TRANS heat -> feed : heat.T >= 30s
 - **Program Card** (paper + redstone + gold nugget, makes 2): right-click a PLC with an empty card to save its program, or sneak-right-click to save over a used card; right-click a PLC, factory controller or basic controller with a filled card to load it. The card is not used up. Handy for backups and for copying a program between identical setups.
 
 ### Factory Network (T6)
+
+To compare two PLCs, pair both with the same Factory Controller and grant manual access. Back up both ROMs. On two test units use `n := n + 1;` and stop them. Open the room's probe view, watch `n` and pin a sample. Return to the room, select just one unit and confirm one step. Go back to the probe. Only the selected unit should have advanced. The probe refreshes every 10 ticks. One shot can cover up to 64 stations, with up to 16 in a step command. A step can drive real outputs.
+
+To test wiring offline, download the [examples directory](../mi-plc/examples) and the CLI from the same release. Run `java -jar mi-plc-cli.jar cluster examples/rack.micluster` next to that directory. Look for 64 stations and 192 assertions. Change the relay's tick 4 expectation from 0 to 1. The new failure shows how the relay sees a latched signal one tick later. Restore the expectation before replacing a station with your program.
 
 Devices joined by data cable form a data domain, and every variable is addressed as "label.field" (named with a name tag or in the screen). Core only provides data and instructions: splitting orders, sorting them and assigning devices are written in your own PLC programs, and there is no built-in production scheduling.
 

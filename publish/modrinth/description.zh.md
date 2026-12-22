@@ -4,7 +4,7 @@
 
 客户端和服务端安装同一版本，无需其他前置模组。
 
-[Player manual](https://github.com/MuXue1230-owo/ModernIndustry/blob/v0.6.0/docs/manual.en.md) · [中文玩家手册](https://github.com/MuXue1230-owo/ModernIndustry/blob/v0.6.0/docs/manual.md) · [Facility reference](https://github.com/MuXue1230-owo/ModernIndustry/blob/v0.6.0/docs/manual-reference.en.md) · [设施参考](https://github.com/MuXue1230-owo/ModernIndustry/blob/v0.6.0/docs/manual-reference.md)
+[Player manual](https://github.com/MuXue1230-owo/ModernIndustry/blob/v0.7.0/docs/manual.en.md) · [中文玩家手册](https://github.com/MuXue1230-owo/ModernIndustry/blob/v0.7.0/docs/manual.md) · [Facility reference](https://github.com/MuXue1230-owo/ModernIndustry/blob/v0.7.0/docs/manual-reference.en.md) · [设施参考](https://github.com/MuXue1230-owo/ModernIndustry/blob/v0.7.0/docs/manual-reference.md)
 
 ## 首次游玩
 
@@ -30,8 +30,10 @@
 
 从原油蒸馏、裂解做到塑料，再拉制硅单晶，在洁净室里加工晶圆。规划厂区时也要给烟气洗涤、污水处理和尾矿存放留出位置，给轧机和高炉备好轧辊与炉衬。
 
+在逆向工程实验室里，先改原型、看曲线，再用真材料打样。透平叶片浇不满，试着预热模具。超导线遇到重载就过热，看看能否重新分配冷却液。解决瓶颈后，再决定这条线更缺产能还是原料。
+
 ## 可选联动
 
 Patchouli 提供游戏内手册，JEI 或 EMI 可查配方和结构，Jade 显示设备读数，机械动力可接入轴功率。
 
-[兼容说明](https://github.com/MuXue1230-owo/ModernIndustry/blob/v0.6.0/docs/compat.md) · [PLC 示例](https://github.com/MuXue1230-owo/ModernIndustry/tree/v0.6.0/mi-plc/examples) · [图库](https://modrinth.com/mod/modernindustry/gallery) · [源码](https://github.com/MuXue1230-owo/ModernIndustry) · [问题反馈](https://github.com/MuXue1230-owo/ModernIndustry/issues)
+[兼容说明](https://github.com/MuXue1230-owo/ModernIndustry/blob/v0.7.0/docs/compat.md) · [PLC 示例](https://github.com/MuXue1230-owo/ModernIndustry/tree/v0.7.0/mi-plc/examples) · [图库](https://modrinth.com/mod/modernindustry/gallery) · [源码](https://github.com/MuXue1230-owo/ModernIndustry) · [问题反馈](https://github.com/MuXue1230-owo/ModernIndustry/issues)

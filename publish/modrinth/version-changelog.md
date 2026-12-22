@@ -1,69 +1,65 @@
-## Modern Industry 0.6.0
+## Modern Industry 0.7.0
 
 **Minecraft Java 1.21.1 · NeoForge 21.1.268+ (1.21.1) · Java 21**
 
-客户端与服务端都安装同一份 `modern-industry-neoforge-0.6.0.jar`。无需其他前置模组。Patchouli 提供游戏内教程，JEI 或 EMI 可查配方。离线工具 `mi-plc-cli.jar` 请放在游戏目录外。
+服务端和客户端都安装 `modern-industry-neoforge-0.7.0.jar`。无需其他前置模组。选装 Patchouli 可读游戏内教程，JEI 或 EMI 可查配方。离线工具 `mi-plc-cli.jar` 放在游戏目录外。
 
-Install `modern-industry-neoforge-0.6.0.jar` on both client and server. No other mods are required. Patchouli adds in-game guides. JEI or EMI can show recipes. Keep the optional `mi-plc-cli.jar` outside the game directory.
+Install `modern-industry-neoforge-0.7.0.jar` on both client and server. No other mods are required. Patchouli adds in-game guides. JEI or EMI can show recipes. Keep the optional `mi-plc-cli.jar` outside the game directory.
 
-[中文玩家手册](https://github.com/MuXue1230-owo/ModernIndustry/blob/v0.6.0/docs/manual.md) · [English player manual](https://github.com/MuXue1230-owo/ModernIndustry/blob/v0.6.0/docs/manual.en.md) · [PLC 接线与编程](https://github.com/MuXue1230-owo/ModernIndustry/blob/v0.6.0/docs/plc.md) · [PLC examples](https://github.com/MuXue1230-owo/ModernIndustry/tree/v0.6.0/mi-plc/examples)
+[中文玩家手册](https://github.com/MuXue1230-owo/ModernIndustry/blob/v0.7.0/docs/manual.md) · [English player manual](https://github.com/MuXue1230-owo/ModernIndustry/blob/v0.7.0/docs/manual.en.md) · [PLC 编程](https://github.com/MuXue1230-owo/ModernIndustry/blob/v0.7.0/docs/plc.md) · [PLC examples](https://github.com/MuXue1230-owo/ModernIndustry/tree/v0.7.0/mi-plc/examples)
 
 ### 首次游玩 / Getting started
 
-先用手摇破碎台和砖砌熔炉把一份粗铁炼成铁锭。开局不用接电、编程或做研发。
+先用煤把一份粗铁炼成铁锭。电网、PLC、BIOS 和逆向研发都可以留到以后。
 
-Your first goal is one iron ingot from raw iron. You can do this without power, programming or research.
+Start with one iron ingot from raw iron and coal. You can leave power grids, PLCs, firmware and research for later.
 
-1. **破碎。** 木棍放上排中央，燧石放正中，两侧和底排放圆石。手摇破碎台上方留空。手持粗铁右击放入，空手再右击 8 下，捡起碎铁矿。
+1. **破碎。** 木棍放上排中央，燧石放正中，两侧和底排放圆石，合成手摇破碎台。上方留空，手持粗铁右击放入，空手右击 8 下，捡起碎铁矿。
 
-   **Crush.** Put a stick at the top center of the crafting grid, flint in the middle and cobblestone on either side and across the bottom. Leave room above the Hand Crusher. Right-click with raw iron, then right-click 8 times with an empty hand. Pick up the crushed ore.
+   **Crush.** Craft a Hand Crusher with a stick at the top center, flint in the middle and cobblestone on either side and across the bottom. Leave space above it. Right-click with raw iron, then right-click 8 times with an empty hand and collect the crushed ore.
 
-2. **成型。** 先用原版熔炉烧 4 个铁锭做扳手。用熔炉和 7 块红砖块做控制器，再用 24 块红砖块搭 3×3×3 炉体。底层铺满，控制器放在正面中央，中层和顶层中心留空。用扳手右击控制器。
+2. **成型。** 用原版熔炉先烧 4 个铁锭做扳手。用熔炉和 7 块红砖块做控制器，再用 24 块红砖块搭 3×3×3 炉体。底层铺满，控制器放在正面中央，中层和顶层中心留空。用扳手右击控制器。
 
-   **Build.** Smelt 4 iron ingots for a wrench. Craft a Brick Furnace controller with a furnace and 7 brick blocks. Build a 3×3×3 shell with 24 more brick blocks. Fill the base, center the controller on the front face and leave the middle of both upper layers open. Right-click the controller with the wrench.
+   **Form the furnace.** Smelt 4 iron ingots for a wrench. Use a furnace and 7 brick blocks to craft the controller. Build a 3×3×3 shell with 24 more brick blocks. Fill the base, place the controller in the center of the front face and leave the middle of the upper two layers empty. Right-click the controller with the wrench.
 
-3. **炼铁。** 燃料格放煤或木炭，原料格放碎铁矿。升到 1100 °C 后等约 10 秒，检查出料格。
+3. **炼铁。** 燃料位放煤或木炭，进料位放碎铁矿。温度升到 1,100 °C 后再等约 10 秒，检查出料格。
 
-   **Smelt.** Put coal or charcoal in the fuel slot and crushed iron ore in the input. Once the furnace reaches 1,100 °C, look for an ingot in the output after about 10 seconds.
+   **Smelt.** Put coal or charcoal in the fuel slot and crushed iron ore in the input. Once the furnace reaches 1,100 °C, allow about 10 seconds for the ingot to appear.
 
-### 从 0.5.0 升级 / Upgrading from 0.5.0
+### 从 0.6.0 升级 / Upgrading from 0.6.0
 
-- **先停服或退出游戏，完整备份世界，在副本上升级。** 0.5.0 世界无需批量迁移。两端一起换包，勿留两份 MI。回退时恢复旧模组和完整备份。0.4.x 及更早版本的旧控制器请先按[离线迁移指南](https://github.com/MuXue1230-owo/ModernIndustry/blob/v0.6.0/mi-plc/README.md#升级旧世界)检查。
+先停服并完整备份世界，在副本上同步更新两端。世界数据版本仍为 1。未分级的旧物品按 8 级处理，已有的无取样批次沿用原流程。装有质检扩展时，先为不同等级预留多个输出格。回退请恢复原模组和整份备份。
 
-  **Stop the server or exit the game, back up the entire world and upgrade a copy first.** Worlds on 0.5.0 need no bulk conversion. Replace the old MI file on both ends. Restore the old mods and full backup to roll back. For controllers from 0.4.x or earlier, follow the [offline migration steps](https://github.com/MuXue1230-owo/ModernIndustry/blob/v0.6.0/mi-plc/README.md#升级旧世界).
+Stop the server, back up the whole world and update both sides on a copy. The world data version stays at 1. Existing ungraded items count as grade 8. Batches already running without a sample finish under the previous rules. Leave extra output slots for separate grades if you use a quality add-on. To roll back, restore the old mods and the complete backup.
 
-- **首次远程刷写前，分别备份副机源码和 ROM。** 刷写会替换主片程序和源码附件，仅传编译后的镜像。副机保留本地绑定，写入后停机。先核对绑定、单步检查输出，再启动。
+保留 PLC 源码与 ROM。先用一台停机设备检查程序和接线，再对整组操作。0.4.x 及更早的控制器存档请先读[旧世界迁移步骤](https://github.com/MuXue1230-owo/ModernIndustry/blob/v0.7.0/mi-plc/README.md#升级旧世界)。
 
-  **Save each station’s source and ROM before its first remote flash.** Flashing replaces the main program and its source attachment. Only the compiled image travels. Local bindings stay in place. The station stays stopped after a write. Check bindings and single-step the outputs before starting it.
+Keep your PLC sources and ROMs. Verify the program and wiring on one stopped controller before operating a group. For controller worlds from 0.4.x or earlier, run the [offline migration checks](https://github.com/MuXue1230-owo/ModernIndustry/blob/v0.7.0/mi-plc/README.md#升级旧世界) first.
 
-### 0.6.0 主要变化 / What’s new in 0.6.0
+### 0.7.0 主要变化 / What’s new in 0.7.0
 
-- **PLC 机房。** 一台工厂中控可配对 64 台副机，分 8 组，每批最多 16 台。先手动试刷一台，再按需授权指定程序刷写或启停。基础数据线就能读状态和收回执。
+- **工艺研发。** 在逆向工程实验室按 T 打开路线图。精密铸造、橡胶聚合、超导线稳定化和电弧炉烟尘回收可以分别立项。先看曲线找出瓶颈，免费调整原型，再投真料验证。标准验证后可选省料或提速。旧配方仍能做出全部样品。
 
-  **PLC rooms.** Pair up to 64 stations with one Factory Controller, organize them into 8 groups and select up to 16 per batch. Try one manually before granting a specific program permission to flash or start and stop stations. A basic data cable supports status and receipts.
+  **Process research.** Press T at the reverse engineering workbench to explore four independent branches. Tune casting, rubber polymerization, superconducting wire or arc furnace dust recovery. Diagnose a failed test on the graph, revise the prototype for free and spend materials on physical trials. After qualification, try saving materials or improving throughput. Existing recipes still produce every sample.
 
-- **有线与无线网络。** 用基础网卡立项，调整流控和缓存，先解决出口拥塞，再应对无线衰落。基础链路每刻 1 KiB。研发解锁高速网卡、网口、交换机、光纤骨干和无线网桥。有线最高每刻 8 KiB，无线最高 4 KiB。共享链路会分摊带宽。
+- **材料与质检。** 在物品栏按住 Shift 查看材料性能。装有配套的可选 MI-P 时，矿石品位、工具磨损和工况会影响支持质检的产线。制造等级随产品传到下一道工序。[查看工序和出料规则](https://github.com/MuXue1230-owo/ModernIndustry/blob/v0.7.0/docs/mi-p.md)。
 
-  **Wired and radio networks.** Take a basic network card to the lab. Tune flow control and buffering to handle congestion, then reuse the prototype to tackle radio fading. Upgrade the 1 KiB/tick path with faster cards, ports, switches, fiber and bridges. Wired links reach 8 KiB/tick and radio reaches 4. Transfers share busy links.
+  **Materials and inspection.** Hold Shift over an item for its engineering properties. With a compatible optional MI-P build, ore grade, tool wear and operating conditions affect inspected processes. Product grades carry over to downstream production. MI-P is separate from this download.
 
-- **SPI 与自制 BIOS。** 中控 X0、X1 可装网卡、模拟量卡或键鼠卡。自制 BIOS 能在主程序启动前交换数据、读取启动介质、采样红石、输出脉冲并保留指定 SRAM 交给主程序。[双机冷启动示例](https://github.com/MuXue1230-owo/ModernIndustry/blob/v0.6.0/mi-plc/examples/boot-link.c) 演示断线时停机等待。
+- **ST 编程。** 函数支持提前返回、具名实参和默认值。用 `STRING[8]` 存中文站名，借助 `#@use` 共享带依赖的函数库。离线工具可以核对整段文本、编译 ST 与 C，并为对应 CPU 链接汇编模块。
 
-  **SPI and custom BIOS.** Fit network, ADC/PWM or keyboard and mouse cards in X0 and X1. Before MAIN starts, firmware can exchange packets, inspect ROMs, sample redstone, send pulses and pass a selected region of SRAM to the program. The [two-board boot example](https://github.com/MuXue1230-owo/ModernIndustry/blob/v0.6.0/mi-plc/examples/boot-link.c) shows how to hold on a lost link.
+  **ST programming.** Use early returns, named arguments and defaults. Store Unicode labels in bounded strings and import reusable libraries with `#@use`. The CLI can check exact text, build ST and C programs and link matching assembly modules for C or assembly entries.
 
-- **点阵屏输入。** 原厂 BIOS 不处理键鼠。先为 B 槽烧录[输入服务](https://github.com/MuXue1230-owo/ModernIndustry/blob/v0.6.0/mi-plc/examples/boot-input.c)，再从屏幕接入。按 **Ctrl+Alt+Z** 释放。切出窗口也会释放。服务器和固件能收到输入，请勿键入真实密码。
+- **机房联调。** 在中控观察已配对的副机，固定一帧比较读数，确认后给最多 16 台已停机的副机各执行一次扫描。用[离线场景](https://github.com/MuXue1230-owo/ModernIndustry/blob/v0.7.0/mi-plc/examples/rack.micluster)给 64 台虚拟 PLC 接线，逐刻验证输入、输出和变量。
 
-  **Display input.** The stock BIOS has no keyboard or mouse driver. Flash the [input service](https://github.com/MuXue1230-owo/ModernIndustry/blob/v0.6.0/mi-plc/examples/boot-input.c) to B, then connect from the display. Press **Ctrl+Alt+Z** or switch windows to release. The server and firmware receive input. Never type real passwords.
+  **PLC commissioning.** Compare live readings from paired controllers against one pinned sample. Confirm a single scan on up to 16 stopped stations. The included offline rack connects 64 virtual PLCs and checks their inputs, outputs and variables at specified ticks.
 
-- **执行与检修。** 两种架构都会加速重复执行的指令块，减少扫描和存档时的复制。模拟 CPU 的周期预算保持不变。汽轮机检修示例会等停机后再换件，已烧录的旧程序需自行更新。
+- **衍生模组。** Core 内置 mi-api 0.8.1，修复大库存计数和跨维度预留问题。[独立示例](https://github.com/MuXue1230-owo/ModernIndustry/tree/v0.7.0/mi-api/examples/icebox)使用公开的 0.8.0 编译，演示冷链条件和只读 PLC 指令。
 
-  **Execution and servicing.** Both CPU families accelerate frequently executed code and reduce copying during scans and saves. Simulated cycle budgets are unchanged. The turbine service example now waits for a stopped turbine before replacing parts. Update existing copies of the example yourself.
+  **Add-ons.** Core includes mi-api 0.8.1 with fixes for large inventories and cross-dimension reservations. The standalone example compiles against public 0.8.0 and registers a cold-storage rule and a read-only PLC command.
 
 ### 已知限制 / Known limits
 
-- 断电、断线、换片、解除配对或重载世界会中断未完成的刷写。已写完的机器不会随整批取消而回滚。重连后请先看回执。
+离线连线只传标量信号，不模拟物流事务或真实网络。游戏里的单步会驱动实际输出，后续机器故障不会撤销先前的输出。建议先断开危险负载。实体键鼠、异地联机和独立 Storage 模组尚未完成本轮实测。
 
-  Power loss, disconnection, a ROM swap, unpairing or reloading interrupts pending writes. Cancelling a batch does not undo completed writes. Check receipts before retrying.
-
-- 系统可能先接管快捷键，可用屏幕上的组合键按钮。键鼠路径做过模拟输入检查，尚未实测实体键鼠和异地多人联机。高负载加速测试中曾出现扫描超时，建议先用一组副机试车。
-
-  The OS may intercept shortcuts. Use the on-screen buttons to send them to the controller. Input checks used simulated events. Physical keyboard and mouse operation and multiplayer across separate sites remain unverified. Some accelerated load tests hit scan timeouts. Start with a small group of stations.
+Offline wires carry scalar signals only. Use a test world for logistics transactions and real network behavior. An in-game step can actuate machinery. A later fault will not reverse earlier outputs. Disconnect hazardous loads before testing. Physical input devices, remote multiplayer and the separate Storage mod have not been verified in this round.
