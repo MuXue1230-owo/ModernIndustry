@@ -1,5 +1,6 @@
 package io.github.muxue1230.mi.plc.cpu;
 
+import io.github.muxue1230.mi.plc.cisc.CiscCondition;
 import io.github.muxue1230.mi.plc.risc.RiscCondition;
 
 import java.io.ByteArrayOutputStream;
@@ -31,9 +32,11 @@ final class BlockCode {
     private int reads, writes;
     private boolean flags;
     private final int mask;
+    private final String predicate;
 
     BlockCode(boolean risc) {
         mask = risc ? Arithmetic.NZCV : Arithmetic.SZPCO;
+        predicate = risc ? "taken" : "ciscTaken";
     }
 
     private static final class Bytes extends ByteArrayOutputStream {
@@ -167,11 +170,17 @@ final class BlockCode {
                 (flags & Arithmetic.C) != 0, (flags & Arithmetic.V) != 0);
     }
 
+    static boolean ciscTaken(long result, int condition) {
+        int flags = Arithmetic.flags(result);
+        return CiscCondition.of(condition).test((flags & Arithmetic.N) != 0, (flags & Arithmetic.Z) != 0,
+                (flags & Arithmetic.P) != 0, (flags & Arithmetic.C) != 0, (flags & Arithmetic.V) != 0);
+    }
+
     void requireFallthrough(int instruction) {
         previous();
         number(instruction);
         code.write(0xb8);
-        code.u2(method("BlockCode", "taken", "(JI)Z"));
+        code.u2(method("BlockCode", predicate, "(JI)Z"));
         exitIf(0x9a);
     }
 

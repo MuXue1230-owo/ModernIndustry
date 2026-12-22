@@ -2,6 +2,7 @@ package io.github.muxue1230.mi.plc.cpu;
 
 import io.github.muxue1230.mi.plc.Target;
 import io.github.muxue1230.mi.plc.bus.Region;
+import io.github.muxue1230.mi.plc.cisc.CiscCondition;
 import io.github.muxue1230.mi.plc.cisc.CiscRegisters;
 import io.github.muxue1230.mi.plc.image.Hardware;
 import io.github.muxue1230.mi.plc.image.Loader;
@@ -188,34 +189,64 @@ public final class JitDifferential {
     }
 
     /** Keep the original corpus and its unloading sample stable as the loop corpus grows. */
+    private static String riscLoop(SplittableRandom random) {
+        return """
+                loop:
+                MOVW R11, #1
+                MOVW R12, #%d
+                %s R%d, R%d, R%d
+                CMP R%d, R%d
+                B.%s skip
+                STR R%d, [R9, #%d]
+                skip:
+                LDR R4, [R9]
+                ADD R8, R8, R11
+                CMP R8, R12
+                B.CS done
+                B loop
+                done:
+                STR R4, [R10]
+                HLT
+                """.formatted(random.nextInt(2, 16), RALU[random.nextInt(RALU.length)], random.nextInt(8),
+                random.nextInt(8), random.nextInt(8), random.nextInt(8), random.nextInt(8),
+                RiscCondition.values()[random.nextInt(14)], random.nextInt(8), 4 * random.nextInt(8));
+    }
+
+    private static String ciscLoop(Target t, SplittableRandom r) {
+        String a = reg(t, 0), b = reg(t, 1), c = reg(t, 2), count = reg(t, 3);
+        String width = r.nextBoolean() ? "S" : "L";
+        String read = t == C3 && r.nextBoolean()
+                ? List.of("FADD", "FSUB", "FMUL", "I2F").get(r.nextInt(4)) : "MOV.RW";
+        return """
+                MOV %1$s, 0
+                loop:
+                %2$s.MW %3$s, %4$s
+                CMP.MW %3$s, %5$s
+                J%6$s.%7$s skip
+                MOV.MW [%8$d], %3$s
+                skip:
+                %9$s %4$s, [32768]
+                INC %1$s
+                CMP.IW %1$s, %10$d
+                JAE.%7$s done
+                JMP.%7$s loop
+                done:
+                MOV [59392], %3$s
+                HLT
+                """.formatted(count, ALU[r.nextInt(ALU.length)], a, b, c, CiscCondition.of(r.nextInt(16)),
+                width, 32768 + 4 * r.nextInt(8), read, r.nextInt(2, 16));
+    }
+
     private static void verifyLoops(int each) throws ReflectiveOperationException {
         var result = new JitDifferential();
         long seed = SEED ^ 0x4c4f4f50L;
-        var r = new SplittableRandom(seed);
-        var targets = List.of(R1, R2, R3);
+        var risc = new SplittableRandom(seed);
+        var cisc = new SplittableRandom(seed ^ 0x43495343L);
         for (int i = 0; i < each; i++) {
-            for (var target : targets) {
-                var random = r.split();
-                String source = """
-                        loop:
-                        MOVW R11, #1
-                        MOVW R12, #%d
-                        %s R%d, R%d, R%d
-                        CMP R%d, R%d
-                        B.%s skip
-                        STR R%d, [R9, #%d]
-                        skip:
-                        LDR R4, [R9]
-                        ADD R8, R8, R11
-                        CMP R8, R12
-                        B.CS done
-                        B loop
-                        done:
-                        STR R4, [R10]
-                        HLT
-                        """.formatted(random.nextInt(2, 16), RALU[random.nextInt(RALU.length)], random.nextInt(8),
-                        random.nextInt(8), random.nextInt(8), random.nextInt(8), random.nextInt(8),
-                        RiscCondition.values()[random.nextInt(14)], random.nextInt(8), 4 * random.nextInt(8));
+            for (var target : TARGETS) {
+                boolean isRisc = target.isa() == Target.Isa.RISC;
+                var random = (isRisc ? risc : cisc).split();
+                String source = isRisc ? riscLoop(random) : ciscLoop(target, random);
                 try {
                     result.program(target, source, random, false);
                 } catch (Exception | AssertionError e) {
@@ -224,7 +255,7 @@ public final class JitDifferential {
             }
         }
         System.out.printf("loop_programs=%d loop_runs=%d loop_faults=%d loop_jit_instructions=%d%n",
-                each * targets.size(), result.runs, result.faults, result.retired);
+                each * TARGETS.size(), result.runs, result.faults, result.retired);
     }
 
     private static long metaspace() {

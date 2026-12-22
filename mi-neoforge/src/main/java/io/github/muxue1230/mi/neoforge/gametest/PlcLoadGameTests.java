@@ -6,7 +6,6 @@ import io.github.muxue1230.mi.machines.MiItems;
 import io.github.muxue1230.mi.machines.control.plc.PlcBlock.PlcBlockEntity;
 import io.github.muxue1230.mi.machines.control.plc.PlcRomItem;
 import io.github.muxue1230.mi.machines.control.plc.PlcScans;
-import io.github.muxue1230.mi.plc.Target;
 import io.github.muxue1230.mi.plc.codegen.PlcToolchain;
 import io.github.muxue1230.mi.plc.image.Mirm;
 import io.github.muxue1230.mi.plc.profile.CpuModel;
@@ -40,7 +39,9 @@ import java.util.function.Consumer;
 
 /**
  * Opt-in level ticks. -Pmi_plc_ticks=1200 runs the original 0/1/5/10 controller load.
- * Add -Pmi_plc_room for 64 T5 stations. -Pmi_plc_terms=1 uses a counter, 16 sums 1..16.
+ * Select the actual installed CPU and a sum from the player's SCAN 1 example with
+ * -Pmi_plc_cpu=cisc_3 -Pmi_plc_terms=1190. The default remains 512 terms on RISC III.
+ * Add -Pmi_plc_room for 64 T5 stations. In a room only, 1 uses a counter, 16 sums 1..16.
  */
 @GameTestHolder("mi_soak")
 public final class PlcLoadGameTests {
@@ -49,7 +50,8 @@ public final class PlcLoadGameTests {
     private static final boolean ROOM = Boolean.getBoolean("mi.plcLoadRoom");
     private static final int STATIONS = 64;
     private static final int[] COUNTS = ROOM ? new int[]{0, STATIONS} : new int[]{0, 1, 5, 10};
-    private static final CpuModel MODEL = ROOM ? CpuModel.RISC_2 : CpuModel.RISC_3;
+    private static final CpuModel MODEL = CpuModel.fromId(
+            System.getProperty("mi.plcLoadCpu", ROOM ? "risc_2" : "risc_3"));
     private static final int PERIOD = ROOM ? 5 : 1;
     private static final int WARMUP = 600;
     private static final String ST = """
@@ -60,6 +62,16 @@ public final class PlcLoadGameTests {
             END_FOR;
             frames := frames + 1;
             """;
+
+    private static ItemStack processor() {
+        return new ItemStack(switch (MODEL) {
+            case RISC_1 -> MiItems.CPU_1.get();
+            case RISC_2 -> MiItems.RISC_CPU_2.get();
+            case RISC_3 -> MiItems.RISC_CPU_3.get();
+            case CISC_2 -> MiItems.HIGH_SPEED_PROCESSOR.get();
+            case CISC_3 -> MiItems.CISC_CPU_3.get();
+        });
+    }
 
     @GameTestGenerator
     public static List<TestFunction> controllers() {
@@ -103,7 +115,7 @@ public final class PlcLoadGameTests {
                 var p = (PlcBlockEntity) level.getBlockEntity(pos);
                 p.setItem(p.mainRomSlot(), new ItemStack(MiItems.ROM_2.get()));
                 p.setItem(p.ramSlot1(), new ItemStack(MiItems.RAM_2.get()));
-                p.setItem(p.cpuSlot(), new ItemStack(MiItems.RISC_CPU_2.get()));
+                p.setItem(p.cpuSlot(), processor());
                 p.accept(20_000, 0);
                 p.setRunning(false);
                 p.setLabel("rack-" + i);
@@ -226,7 +238,7 @@ public final class PlcLoadGameTests {
                 var board = (PlcBlockEntity) level.getBlockEntity(pos);
                 board.setItem(board.mainRomSlot(), new ItemStack(MiItems.ROM_2.get()));
                 board.setItem(board.ramSlot1(), new ItemStack(MiItems.RAM_2.get()));
-                board.setItem(board.cpuSlot(), new ItemStack(MiItems.RISC_CPU_3.get()));
+                board.setItem(board.cpuSlot(), processor());
                 board.accept(20_000, 0);
                 if (!board.writeProgramToRom(source)) throw new IllegalStateException("Cannot compile " + board.buildError());
                 board.setRunning(true);
@@ -239,8 +251,8 @@ public final class PlcLoadGameTests {
             var image = board.installedImage();
             var firmware = Mirm.read(image);
             if (board.model() != MODEL || board.romCapacity() != 32768 || board.ramCapacity() != 65536
-                    || board.scanTicks() != PERIOD || !board.running() || firmware.arch() != Target.Isa.RISC.id
-                    || !firmware.text(Target.Isa.RISC).target().equals(MODEL.hardware)) {
+                    || board.scanTicks() != PERIOD || !board.running() || firmware.arch() != MODEL.hardware.isa().id
+                    || !firmware.text(MODEL.hardware.isa()).target().equals(MODEL.hardware)) {
                 throw new IllegalStateException("Unexpected load fixture at " + board.getBlockPos());
             }
             if (program == null) program = image;
@@ -316,6 +328,7 @@ public final class PlcLoadGameTests {
                         + (ROOM ? " startup=" + expected(i, 0) : "")
                         + " scans=" + board.scans() + " sum=" + memory.get("sum") + " frames=" + memory.get("frames")
                         + " jit_instructions=" + board.compiledInstructions()
+                        + " temperature_c=" + board.temperatureC() + " watts=" + board.currentWatts()
                         + " last=" + board.lastUsed() + "/" + board.instructionLimit() + " fault=" + board.fault();
                 checks.add(line);
                 if (board.scans() != expected || !board.running() || board.fault() != null

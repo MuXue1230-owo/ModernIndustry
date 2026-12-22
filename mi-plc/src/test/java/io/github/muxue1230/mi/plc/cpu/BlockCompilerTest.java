@@ -2,6 +2,8 @@ package io.github.muxue1230.mi.plc.cpu;
 
 import io.github.muxue1230.mi.plc.bios.Bios;
 import io.github.muxue1230.mi.plc.bus.Region;
+import io.github.muxue1230.mi.plc.cisc.CiscCondition;
+import io.github.muxue1230.mi.plc.cisc.CiscRegisters;
 import io.github.muxue1230.mi.plc.codegen.PlcToolchain;
 import io.github.muxue1230.mi.plc.frontend.SourceLanguage;
 import io.github.muxue1230.mi.plc.image.Hardware;
@@ -147,6 +149,107 @@ class BlockCompilerTest {
             assertEquals(1, jit.register(8));
             assertEquals(3, jit.register(0));
             JitDifferential.compare(ref, jit);
+        }
+    }
+
+    @Test
+    void ciscPredicatesReadAllLiveFlagsAndChargeTheCurrentProfile() throws ReflectiveOperationException {
+        var defaults = CpuModel.CISC_3.defaults();
+        var fees = new HashMap<>(defaults.prices());
+        for (var cc : CiscCondition.values()) for (int prefix : new int[]{0x70, 0xf70})
+            fees.put(prefix + cc.ordinal(), new Fee.Price(7, 19));
+        var profile = new CpuProfile(defaults.model(), 4096, 16384, 10, 20, fees);
+        for (var cc : CiscCondition.values()) for (String width : new String[]{".S", ".L"}) {
+            String source = "MOV EAX, EAX\nJ" + cc + width + " done\nMOV EBX, 123\ndone:\nHLT";
+            var ref = load(C3, source);
+            var jit = load(C3, source);
+            ref.acceleration(false);
+            ref.schedule(profile, 1);
+            jit.schedule(profile, 1);
+            var initial = ref.save();
+            var block = prime(jit).at(jit.pc());
+            assertEquals(3, block.layout.symbols().size());
+            assertEquals(7, block.layout.symbols().get(1).execution());
+            for (int flags = 0; flags < 32; flags++) {
+                ref.restore(initial);
+                jit.restore(initial);
+                ref.flags(31, flags);
+                jit.flags(31, flags);
+                assertEquals(ref.run(80), jit.run(80));
+                JitDifferential.compare(ref, jit);
+            }
+        }
+    }
+
+    @Test
+    void ciscLoopBackEdgesRespectBudgetsAndPendingInterrupts() throws ReflectiveOperationException {
+        for (var target : new io.github.muxue1230.mi.plc.Target[]{C1, C2, C3}) for (String width : new String[]{"S", "L"}) {
+            String a = CiscRegisters.name(0, target.bits(), false);
+            String b = CiscRegisters.name(3, target.bits(), false);
+            String source = """
+                    loop:
+                    INC %1$s
+                    CMP.AW %1$s, 3
+                    JGE.%3$s done
+                    JMP.%3$s loop
+                    done:
+                    HLT
+                    timer:
+                    MOV.MW %2$s, %1$s
+                    IRET
+                    """.formatted(a, b, width);
+            var ref = load(target, source);
+            var jit = load(target, source);
+            ref.acceleration(false);
+            var initial = ref.save();
+            var block = prime(jit).at(jit.pc());
+            assertEquals(jit.pc(), block.layout.backEdge());
+            for (int budget = 0; budget <= 96; budget++) {
+                ref.restore(initial);
+                jit.restore(initial);
+                assertEquals(ref.run(budget), jit.run(budget));
+                JitDifferential.compare(ref, jit);
+            }
+            for (var cpu : new Processor[]{ref, jit}) {
+                cpu.restore(initial);
+                var peripherals = new Peripherals(cpu);
+                var timer = new Timers.ChannelState(2, 0, 5, false);
+                peripherals.timers().restore(new Timers.State(timer, timer));
+                cpu.installVector(7, block.last.next() + 1);
+                cpu.interrupts().enable(1 << 7);
+            }
+            assertEquals(ref.run(500), jit.run(500));
+            assertEquals(1, jit.register(3));
+            assertEquals(3, jit.register(0));
+            JitDifferential.compare(ref, jit);
+        }
+    }
+
+    @Test
+    void ciscFloatMemoryGuardsPreserveFaultAndDeviceState() throws ReflectiveOperationException {
+        for (String op : new String[]{"I2F", "FADD", "FSUB", "FMUL"}) {
+            String source = "MOV EAX, EAX\n" + op + " EAX, [ECX]\nMOV EBX, EAX\nHLT";
+            var ref = load(C3, source);
+            var jit = load(C3, source);
+            ref.acceleration(false);
+            var initial = ref.save();
+            assertEquals(3, prime(jit).at(jit.pc()).layout.symbols().size());
+            for (int addr : new int[]{0x8000, 0x8001, 0x1000, 0xe800, -1}) {
+                for (int data : new int[]{0, Integer.MIN_VALUE, 1, 0x3fc00000, 0x7f7fffff, 0xff800000, 0x7fc01234}) {
+                    for (var cpu : new Processor[]{ref, jit}) {
+                        cpu.restore(initial);
+                        cpu.setRegister(0, 0x40000000);
+                        cpu.setRegister(1, addr);
+                        cpu.bus().supply(0x8000, 4, data);
+                    }
+                    long before = jit.compiledInstructions();
+                    assertEquals(ref.run(100), jit.run(100));
+                    JitDifferential.compare(ref, jit);
+                    long retired = jit.compiledInstructions() - before;
+                    if (addr == 0x8000 && ref.fault() == null) assertEquals(3, retired);
+                    else assertTrue(retired < 3);
+                }
+            }
         }
     }
 

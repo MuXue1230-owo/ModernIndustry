@@ -67,19 +67,29 @@ neoForge {
             def soak = project.findProperty('mi_factory_ticks')
             def plcTicks = project.findProperty('mi_plc_ticks')
             def plcRoom = project.hasProperty('mi_plc_room')
+            def plcCpu = project.findProperty('mi_plc_cpu')
+            if (plcCpu != null && plcTicks == null) throw new GradleException('Use -Pmi_plc_cpu with -Pmi_plc_ticks=<ticks>')
             if (plcRoom && plcTicks == null) throw new GradleException('Use -Pmi_plc_room with -Pmi_plc_ticks=<ticks>')
             if (plcTicks != null) {
-                def terms = project.findProperty('mi_plc_terms') ?: (plcRoom ? '16' : '512')
+                def cpu = plcCpu ?: (plcRoom ? 'risc_2' : 'risc_3')
+                if (!(cpu in ['risc_1', 'risc_2', 'risc_3', 'cisc_2', 'cisc_3'])) {
+                    throw new GradleException("Unknown mi_plc_cpu: " + cpu)
+                }
+                def defaults = plcRoom ? (cpu == 'risc_1' ? '8' : '16') :
+                        (cpu == 'risc_1' ? '4' : cpu.endsWith('_2') ? '16' : '512')
+                def terms = project.findProperty('mi_plc_terms') ?: defaults
                 if (!plcTicks.isInteger() || !(100..240000).contains(plcTicks.toInteger())) {
                     throw new GradleException('mi_plc_ticks must be 100..240000')
                 }
-                if (!terms.isInteger() || !(1..4096).contains(terms.toInteger())) {
-                    throw new GradleException('mi_plc_terms must be 1..4096')
+                // 5792 is the largest N whose triangular sum stays in the exact integer range of REAL.
+                if (!terms.isInteger() || !(1..5792).contains(terms.toInteger())) {
+                    throw new GradleException('mi_plc_terms must be 1..5792')
                 }
                 gameDirectory = layout.buildDirectory.dir('plc-load-server')
                 systemProperty 'mi.plcLoadTicks', plcTicks
                 systemProperty 'mi.plcLoadRoom', plcRoom.toString()
                 systemProperty 'mi.plcLoadTerms', terms
+                systemProperty 'mi.plcLoadCpu', cpu
                 systemProperty 'mi.plcLoadSamples', layout.buildDirectory.dir('plc-load').get().asFile.absolutePath
             }
             if (soak != null && plcTicks != null) throw new GradleException('Run factory and PLC samples separately')

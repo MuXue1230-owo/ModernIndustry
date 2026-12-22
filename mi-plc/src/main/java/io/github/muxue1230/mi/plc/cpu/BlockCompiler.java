@@ -41,7 +41,7 @@ final class BlockCompiler {
             boolean emitted;
             try {
                 emitted = risc ? risc(RiscWord.decode(code, pc - base), base)
-                        : cisc(CiscInstruction.decode(target, code, pc - base));
+                        : cisc(CiscInstruction.decode(target, code, pc - base), base);
             } catch (EncodingException malformed) {
                 // Decode errors are visible only if execution reaches this PC.
                 emitted = false;
@@ -202,6 +202,11 @@ final class BlockCompiler {
         return true;
     }
 
+    private void floatSource(int operand) {
+        if (operand < 0) load(4); // CISC r/m32, guarded ordinary SRAM only
+        else readOperand(operand);
+    }
+
     // For +, - and * a non-finite input necessarily produces a non-finite
     // result. Reject that result (including finite overflow) before retirement,
     // so Tier 0 raises the original fault at its exact PC. Division and conversions
@@ -209,14 +214,14 @@ final class BlockCompiler {
     private boolean floating(String op, int left, int right) {
         if (!target.fpu() || bits != 32) return false;
         if (op.equals("I2F")) {
-            readOperand(right);
+            floatSource(right);
             out.convertInt();
             out.floatBits();
             return true;
         }
         readOperand(left);
         out.asFloat();
-        readOperand(right);
+        floatSource(right);
         out.asFloat();
         switch (op) {
             case "FADD" -> out.floatAdd();
@@ -257,10 +262,24 @@ final class BlockCompiler {
         out.write(dest);
     }
 
-    private boolean cisc(CiscInstruction i) {
+    private boolean cisc(CiscInstruction i, int base) {
         var op = i.op();
         var form = op.form();
         int code = op.code();
+        if (op.conditionalJump()) {
+            // CISC prices the untaken edge from the active profile. A taken edge
+            // resumes in Tier 0 before the branch and its target checks.
+            out.requireFallthrough(code & 15);
+            retire(op, i.length(), i.immediate(), 0, schedule.execute(op, bits, false, false, 0));
+            return true;
+        }
+        if (code == 0xc6 || code == 0xc7) {
+            long destination = i.branchAddress(pc);
+            if (destination < base || destination > pc) return false;
+            backEdge = (int) destination;
+            retire(op, i.length(), i.immediate(), 0);
+            return true;
+        }
         if (form.byteOperand() || i.index() >= 0) return false;
         int bytes = i.memory() ? bits / 8 : 0;
         if (i.memory()) {
@@ -273,7 +292,7 @@ final class BlockCompiler {
             ram(bytes);
         }
         if (form == CiscForm.FLOAT) {
-            if (i.memory() || i.reg() == 4 || !floating(op.mnemonic(), i.reg(), i.rm())) return false;
+            if (i.reg() == 4 || !floating(op.mnemonic(), i.reg(), i.memory() ? -1 : i.rm())) return false;
             out.write(i.reg());
         } else if (code == 0x89 && i.memory()) {
             store(i.reg(), bytes);
