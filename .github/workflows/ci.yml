@@ -123,6 +123,9 @@ jobs:
           - combo: mi-only
             args: "-Pwithout_patchouli"
             min_runs: 0
+          - combo: addons
+            args: "-Pmi_test_icebox_jar=mi-api/examples/icebox/build/libs/mi-icebox-1.0.0.jar"
+            min_runs: 2
           - combo: create
             args: "-Pwith_create"
             min_runs: 7
@@ -156,6 +159,9 @@ jobs:
           java-version: '21'
       - uses: gradle/actions/setup-gradle@v5
       - run: chmod +x gradlew
+      - name: Build the standalone mi-api 0.8.0 consumer
+        if: matrix.combo == 'addons'
+        run: ./gradlew -p mi-api/examples/icebox jar --no-daemon --console=plain
       - name: GameTest server (${{ matrix.combo }})
         run: |
           set -o pipefail
@@ -164,12 +170,42 @@ jobs:
           RAN=$(grep -c '\[MI-COMPAT-RUN\]' gametest.log || true)
           echo "Compat tests executed: $RAN (min ${{ matrix.min_runs }})"
           test "$RAN" -ge "${{ matrix.min_runs }}"
+          if [ "${{ matrix.combo }}" = addons ]; then
+            grep -F '[MI-COMPAT-RUN] IceboxGameTests.publishedStorageHook' gametest.log
+            grep -F '[MI-COMPAT-RUN] IceboxGameTests.publishedCommandRunsOnProgramRom' gametest.log
+          fi
+      - name: Test a pinned Physics binary against this checkout
+        if: matrix.combo == 'addons'
+        env:
+          PHYSICS_REV: 'b9aa20403446ee17b42001929a7c0d0a052950a3e40952bc4fd6cb804adda66d'
+        run: |
+          set -euo pipefail
+          P="$RUNNER_TEMP/mi-physics"
+          git init -q --object-format=sha256 "$P"
+          for i in 1 2 3; do
+            git -C "$P" fetch -q --depth=1 --no-tags https://github.com/MuXue1230-owo/ModernIndustry-Physics.git "$PHYSICS_REV" && break
+            sleep $((i * 5))
+          done
+          test "$(git -C "$P" rev-parse FETCH_HEAD)" = "$PHYSICS_REV"
+          git -C "$P" checkout -q --detach FETCH_HEAD
+          ./gradlew :mi-neoforge:jar --no-daemon --console=plain
+          CORE_VERSION=$(sed -n 's/^mod_version=//p' gradle.properties)
+          CORE="$PWD/mi-neoforge/build/libs/modern-industry-neoforge-$CORE_VERSION.jar"
+          test -s "$CORE"
+          ./gradlew -p "$P" :mi-physics-neoforge:jar :mi-physics-engine:test "-Pmi_core_jar=$CORE" --no-daemon --console=plain
+          JAR="$P/mi-physics-neoforge/build/libs/mi-physics-neoforge-0.0.1.jar"
+          test -s "$JAR"
+          ./gradlew :mi-neoforge:runGameTestServer "-Pmi_test_physics_jar=$JAR" --no-daemon --console=plain 2>&1 | tee physics.log
+          grep -F "mi_physics:production/v2" physics.log
+          grep -E "All [1-9][0-9]* required tests passed" physics.log
       - name: GameTest log
         if: failure()
         uses: actions/upload-artifact@v5
         with:
           name: gametest-log-${{ matrix.combo }}
-          path: gametest.log
+          path: |
+            gametest.log
+            physics.log
 
   build:
     runs-on: ubuntu-latest

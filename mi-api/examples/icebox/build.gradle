@@ -1,0 +1,54 @@
+plugins {
+    id 'java-library'
+    id 'net.neoforged.moddev' version '2.0.149'
+}
+
+group = 'example.icebox'
+version = '1.0.0'
+java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+
+repositories {
+    mavenCentral()
+    exclusiveContent {
+        forRepository {
+            maven {
+                name = 'modernIndustryGithubMaven'
+                url = uri('https://raw.githubusercontent.com/MuXue1230-owo/ModernIndustry/maven')
+            }
+        }
+        filter { includeModule 'io.github.muxue1230.mi', 'mi-api' }
+    }
+}
+
+neoForge {
+    version = '21.1.268'
+    parchment {
+        minecraftVersion = '1.21.1'
+        mappingsVersion = '2024.11.17'
+    }
+    mods {
+        mi_icebox { sourceSet sourceSets.main }
+    }
+    runs {
+        client { client() }
+        server { server() }
+    }
+}
+
+dependencies {
+    // Compile the consumer against the published version, even while testing an unreleased Core.
+    compileOnly 'io.github.muxue1230.mi:mi-api:0.8.0'
+    if (providers.gradleProperty('mi_core_jar').isPresent()) {
+        runtimeOnly files(rootProject.file(providers.gradleProperty('mi_core_jar').get()))
+    }
+}
+
+tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
+tasks.named('jar') {
+    doLast {
+        def contents = zipTree(archiveFile.get().asFile)
+        if (!contents.matching { include 'io/github/muxue1230/mi/**' }.isEmpty()) {
+            throw new GradleException('The extension must not embed Core or mi-api')
+        }
+    }
+}

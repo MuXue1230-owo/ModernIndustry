@@ -2,6 +2,10 @@
 
 这份指南使用 Minecraft 1.21.1、NeoForge 21.1.268 和 Java 21。已发布的编译依赖是 `io.github.muxue1230.mi:mi-api:0.8.0`。Core 主干正在验证 0.8.1，已有衍生模组可以继续按 0.8.0 编译。模组版本、API 版本和世界数据版本分别管理。
 
+## 动手做一个衍生模组
+
+按[蓝冰示例](examples/icebox/README.md)生成独立 JAR。示例用 0.8.0 的仓储条件、库存视图和 PLC 接口。在游戏中给中控烧录两行 ST，下一次扫描即可取得箱子里的蓝冰数量。可从示例直接复制 Gradle 配置和模组入口。
+
 ## 接入现有 NeoForge 项目
 
 在项目的 `build.gradle` 中添加公开 Maven 仓库和编译依赖。
@@ -71,3 +75,13 @@ side = "BOTH"
 ```
 
 兼容测试离线比对[已发布 JAR 的类型清单](src/test/resources/compat/mi-api-0.8.0.txt)。检查现有类型、字段、方法、泛型声明、编译期常量和枚举顺序，阻止给原有类型新增必实现方法。清单记录的内部符号仅用于发现意外改动。行为和存档语义还需游戏测试验证。不要用本次构建的输出直接覆盖基线。
+
+### 和 Physics 联测
+
+CI 固定使用 [Physics b9aa2040](https://github.com/MuXue1230-owo/ModernIndustry-Physics/commit/b9aa20403446ee17b42001929a7c0d0a052950a3e40952bc4fd6cb804adda66d)，避免两边同时开发时把不匹配的版本当成 API 回归。使用这个提交构建的 `mi-physics-neoforge-0.0.1.jar`，在 Core 根目录运行以下命令。
+
+```sh
+./gradlew :mi-neoforge:runGameTestServer "-Pmi_test_physics_jar=/absolute/path/to/mi-physics-neoforge-0.0.1.jar"
+```
+
+检查日志出现 `mi_physics:production/v2`，并确认 `mi_quality` 的必需测试全部通过。这个入口会加载真正的 Physics，验证包括品位、磨损、压力和分级出料在内的工况。蓝冰示例则验证仓储条件注册、环境判断和 PLC 读数。它不覆盖独立 Storage 模组的库房、持久化或跨区块物流。

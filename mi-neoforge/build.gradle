@@ -112,6 +112,7 @@ neoForge {
             if (project.hasProperty('mi_bench')) systemProperty 'mi.bench', project.property('mi_bench')
             if (project.hasProperty('mi_bench_grid')) systemProperty 'mi.bench.grid', project.property('mi_bench_grid')
             def expected = []
+            if (project.hasProperty('mi_test_icebox_jar')) expected << 'mi_icebox'
             def allCompat = project.hasProperty('with_compat')
             def withFe = project.hasProperty('with_fe_compat')
             def withOil = project.hasProperty('with_oil_compat')
@@ -223,6 +224,11 @@ repositories {
 
 dependencies {
     commonProjects.each { p -> implementation project(p) }
+    if (project.hasProperty('mi_test_icebox_jar')) {
+        def addon = rootProject.file(project.property('mi_test_icebox_jar'))
+        if (!addon.isFile()) throw new GradleException("Missing Icebox test jar: $addon")
+        runtimeOnly files(addon)
+    }
     if (project.hasProperty('mi_test_physics_jar')) {
         def physics = rootProject.file(project.property('mi_test_physics_jar'))
         if (!physics.isFile()) throw new GradleException("Missing MI-P test jar: " + physics)
