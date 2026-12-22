@@ -2,7 +2,7 @@
   "name": "接入 ADC 和 PWM",
   "icon": "mi:spi_analog_card",
   "category": "mi:io",
-  "sortnum": 8,
+  "sortnum": 9,
   "pages": [
     {
       "type": "patchouli:text",

@@ -2,7 +2,7 @@
   "name": "找到最慢的一段",
   "icon": "mi:network_switch",
   "category": "mi:io",
-  "sortnum": 7,
+  "sortnum": 8,
   "pages": [
     {
       "type": "patchouli:text",

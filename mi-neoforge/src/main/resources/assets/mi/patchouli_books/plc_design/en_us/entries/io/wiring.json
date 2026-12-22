@@ -2,7 +2,7 @@
   "name": "Find the Slow Hop",
   "icon": "mi:network_switch",
   "category": "mi:io",
-  "sortnum": 7,
+  "sortnum": 8,
   "pages": [
     {
       "type": "patchouli:text",

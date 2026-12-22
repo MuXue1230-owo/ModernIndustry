@@ -633,6 +633,25 @@ Select both, cycle Group to 2 and press Assign. Use the top left filter to show 
 
 A power cut, a lost link or a chip swap can interrupt a write. The old ROM changes only after the new image passes POST. Source, debug maps and live variables stay off the wire. Finished stations keep their updates if another fails. Pair replacements again.
 
+### inspect mi:factory_controller Inspect a Group
+
+**Step one PLC**
+
+Load this counter on two test PLCs. Leave both stopped. On the controller open PLC room, then Inspect. Enter n and press Watch. Note both values.
+
+```st
+VAR n : INT; END_VAR
+n := n + 1;
+```
+
+Return to the room. Select only the first PLC, press Step and check its position. Watch n again. Only the first value increases by one. Both stay stopped. A step drives real outputs. Make sure the line can move safely before trying the valve exercise.
+
+**Compare a sample**
+
+Start the first PLC. Watch n and press Pin. Wait half a second. Amber marks changes. Hover for the pinned value and peak stack use. T shows the world tick. Each # counts scans on one PLC. Scan periods may differ.
+
+Watch up to four names, such as `n, levels[2], out:pipe.open`. A dash means absent. Clear the field to see hardware. Copy takes one sample across this group's pages. Going back clears the pin.
+
 ### deploy mi:rom_2 Flash from a Program
 
 Use the LIB chip from the room exercise. Install a different program in the PLC named `line` and stop it. Back up the controller program and flash this code. Stay in single-step mode.

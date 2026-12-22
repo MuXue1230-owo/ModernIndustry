@@ -2,7 +2,7 @@
   "name": "由主程序发起刷写",
   "icon": "mi:rom_2",
   "category": "mi:io",
-  "sortnum": 6,
+  "sortnum": 7,
   "pages": [
     {
       "type": "patchouli:text",

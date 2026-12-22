@@ -485,7 +485,7 @@ if (guiScene in ['lab', 'plc_room'] || biosCheck) {
             guiScene == 'lab' ? ['lab_cell', 'lab_verified', 'lab_cpu', 'lab_network', 'lab_radio', 'lab_radio_adjusted',
                     'lab_casting_verified', 'lab_polymer_verified', 'lab_wire_verified', 'lab_recovery_verified',
                     'lab_tree_completed', 'lab_tree_parts', 'lab_output'] :
-            ['room_pair', 'room_grant', 'room_linked', 'room', 'room_confirm', 'room_results', 'room_links']
+            ['room_pair', 'room_grant', 'room_linked', 'room', 'room_confirm', 'room_results', 'room_probe', 'room_step', 'room_probe_result', 'room_links']
     tasks.named('runGuiCheck') {
         timeout = java.time.Duration.ofMinutes(5)
         long started = 0

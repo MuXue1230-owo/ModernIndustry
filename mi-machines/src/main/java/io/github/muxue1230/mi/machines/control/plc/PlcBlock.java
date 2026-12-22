@@ -6,6 +6,7 @@ import io.github.muxue1230.mi.plc.runtime.RetainChip;
 import io.github.muxue1230.mi.plc.runtime.RetainedMemory;
 import io.github.muxue1230.mi.plc.codegen.PlcToolchain;
 import io.github.muxue1230.mi.plc.codegen.ProgramSourceMap;
+import io.github.muxue1230.mi.plc.runtime.DebugProbe;
 import io.github.muxue1230.mi.plc.frontend.SourceLanguage;
 import io.github.muxue1230.mi.plc.image.Hardware;
 import io.github.muxue1230.mi.plc.image.ImageException;
@@ -1236,6 +1237,61 @@ public class PlcBlock extends Block implements EntityBlock {
             if (!pendingProgram.isEmpty() || staged != null || migrationStop) return "migration";
             if (central() && (booting() || !bootFault().isEmpty())) return "fault";
             return "";
+        }
+
+        private String stepIssue() {
+            if (running) return "stop_first";
+            String issue = serviceFault();
+            if (!issue.isEmpty()) return issue;
+            return runtime == null || !bootFault().isEmpty() || requiredRom != null ? "fault" : "";
+        }
+
+        String preflightStep(ServerLevel server) {
+            String issue = stepIssue();
+            if (!issue.isEmpty()) return issue;
+            cachedVersion = -1;
+            refreshDevices(server, server.getGameTime());
+            return bindFault.isEmpty() ? "" : "binding";
+        }
+
+        String remoteStep(ServerLevel server) {
+            String issue = preflightStep(server);
+            if (!issue.isEmpty()) return issue;
+            epoch++; // consume this exact menu reference, even when the scan faults
+            return step(server) ? "stepped" : "fault";
+        }
+
+        CompoundTag probe(DebugProbe probe) {
+            var data = new CompoundTag();
+            data.putLong("scans", scans);
+            data.putInt("cycles", lastUsed());
+            data.putInt("budget", instructionLimit());
+            data.putInt("period", scanTicks());
+            data.putInt("missing", missing.size());
+            if (programStop != null && programStop.reason().equals(bootFault)
+                    && programStop.image().equals(programDigest())) {
+                data.putInt("line", programStop.site().line());
+                data.putInt("pc", programStop.pc());
+            }
+            if (runtime == null || !serviceFault().isEmpty()) return data;
+            var machine = runtime.machine();
+            data.putBoolean("ready", true);
+            data.putInt("stack", machine.stackPeak());
+            data.putInt("used", runtime.ramUsed());
+            data.putInt("tasks", runtime.activeTaskCount());
+            if (!data.contains("pc")) data.putInt("pc", machine.bios().cpu().pc());
+            for (int i = 0; i < probe.names().size(); i++) {
+                String name = probe.names().get(i);
+                var sample = DebugProbe.read(machine, name);
+                data.putString("v" + i, sample.preview());
+                if (sample.kind() == DebugProbe.Kind.TEXT) {
+                    // A change after the clipped part of a string must still be visible.
+                    data.putUUID("text" + i, java.util.UUID.nameUUIDFromBytes(
+                            sample.value().getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+                }
+                if (!sample.present()) data.putBoolean("bad", true);
+            }
+            return data;
         }
 
         String remoteRun(ServerLevel server, boolean on) {

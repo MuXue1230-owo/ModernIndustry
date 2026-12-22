@@ -2,7 +2,7 @@
   "name": "Talk Before MAIN Starts",
   "icon": "mi:network_card",
   "category": "mi:io",
-  "sortnum": 9,
+  "sortnum": 10,
   "pages": [
     {
       "type": "patchouli:text",

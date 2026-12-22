@@ -2,7 +2,7 @@
   "name": "Remap A to B in the BIOS",
   "icon": "mi:spi_hid_card",
   "category": "mi:io",
-  "sortnum": 12,
+  "sortnum": 13,
   "pages": [
     {
       "type": "patchouli:text",

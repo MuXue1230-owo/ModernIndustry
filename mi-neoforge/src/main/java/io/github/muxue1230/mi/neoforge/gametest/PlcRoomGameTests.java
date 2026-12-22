@@ -10,6 +10,7 @@ import io.github.muxue1230.mi.machines.control.plc.PlcBlock.PlcBlockEntity;
 import io.github.muxue1230.mi.machines.control.plc.PlcRomItem;
 import io.github.muxue1230.mi.plc.codegen.PlcToolchain;
 import io.github.muxue1230.mi.plc.profile.CpuModel;
+import io.github.muxue1230.mi.plc.runtime.DebugProbe;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
@@ -371,6 +372,42 @@ public final class PlcRoomGameTests {
         });
     }
 
+    @GameTest(template = TEMPLATE)
+    public static void debugProbesRequireBothEndsAndOneShotStepsCannotReplay(GameTestHelper h) {
+        var room = new Room(h);
+        var station = room.a;
+        room.pair(station, false);
+        check(h, station.writeProgramToRom("""
+                VAR n : INT; labels : ARRAY[1..2] OF INT; tag : STRING[8] := 'A-水泵'; END_VAR
+                n := n + 1;
+                labels[2] := n;
+                """), "Watch layout " + station.buildError());
+        var probe = DebugProbe.parse("n,labels[2],tag,absent");
+        String step = "step " + room.row(0).getString("ref");
+        var other = operator(h, room.hub.getBlockPos());
+        var denied = room.hub.room().view(other, probe).getList("rows", Tag.TAG_COMPOUND).getCompound(0);
+        check(h, !room.row(0).contains("probe") && !denied.contains("probe"), "Never broadcast someone else's probe");
+        check(h, "denied".equals(room.hub.room().action(other, step)), "Only the operator may step");
+        check(h, room.hub.room().action(room.player, step).equals("checked"), "Step rejected");
+        var packet = room.hub.room().view(room.player, probe);
+        var data = packet.getList("rows", Tag.TAG_COMPOUND).getCompound(0).getCompound("probe");
+        check(h, packet.getLong("sample_tick") == h.getLevel().getGameTime() && data.getLong("scans") == 1
+                && data.getInt("cycles") > 0 && data.getBoolean("ready") && data.getBoolean("bad")
+                && "1".equals(data.getString("v0")) && "1".equals(data.getString("v1"))
+                && "“A-水泵”".equals(data.getString("v2")) && "—".equals(data.getString("v3")),
+                "Expected exact, bounded live values " + data);
+        check(h, "stale".equals(room.hub.room().action(room.player, step))
+                && !station.running() && station.scans() == 1, "Replayed command advanced a stopped station");
+        String later = "step " + room.row(0).getString("ref");
+        station.setRunning(true);
+        check(h, room.hub.room().action(room.player, "step " + room.row(0).getString("ref")).equals("stop_first"),
+                "Do not step a running target");
+        put(h, room.wire, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
+        check(h, !room.hub.room().view(room.player, probe).getList("rows", Tag.TAG_COMPOUND).getCompound(0).contains("probe")
+                && !"checked".equals(room.hub.room().action(room.player, later)), "No values or steps over a cut link");
+        h.succeed();
+    }
+
     @GameTest(template = TEMPLATE, timeoutTicks = 160)
     public static void roomAtCapacityOnlyChangesTheSelectedSixteenRoms(GameTestHelper h) {
         var hub = machine(h, 4, 4, true);
@@ -418,6 +455,35 @@ public final class PlcRoomGameTests {
                         : !PlcRomItem.hasProgram(plc.getItem(plc.mainRomSlot()))), "Unexpected image on " + i);
                 if (i < 64) check(h, report.getList("rows", Tag.TAG_COMPOUND).getCompound(i).getInt("group")
                         == (selected ? 8 : 1), "Unexpected group on " + i);
+            }
+            // Populate the rest locally. Every measured chassis now has a real, readable symbol table.
+            for (int i = 0; i < 64; i++) if (i % 4 != 0)
+                check(h, stations.get(i).writeProgramToRom(OLD), "Local fallback program " + i);
+            var fresh = hub.room().view(player).getList("rows", Tag.TAG_COMPOUND);
+            var subset = new java.util.ArrayList<String>();
+            for (int i = 0; i < 64; i += 4) subset.add(fresh.getCompound(i).getString("ref"));
+            String step = "step " + String.join(" ", subset);
+            check(h, "stale".equals(hub.room().action(player, step + " " + fresh.getCompound(1).getString("ref"))),
+                    "Oversized step batch");
+            stations.get(60).setRunning(true);
+            var blocked = hub.room().view(player).getList("rows", Tag.TAG_COMPOUND);
+            check(h, "stop_first".equals(hub.room().action(player, "step " + blocked.getCompound(0).getString("ref")
+                    + " " + blocked.getCompound(60).getString("ref"))) && stations.getFirst().scans() == 0,
+                    "Reject running targets before advancing any of the others");
+            stations.get(60).setRunning(false);
+            subset.set(15, hub.room().view(player).getList("rows", Tag.TAG_COMPOUND).getCompound(60).getString("ref"));
+            check(h, "checked".equals(hub.room().action(player, "step " + String.join(" ", subset))),
+                    "Step the selected sixteen");
+            var sample = hub.room().view(player, DebugProbe.parse("answer"));
+            var watched = sample.getList("rows", Tag.TAG_COMPOUND);
+            check(h, watched.size() == 64 && sample.getLong("sample_tick") == h.getLevel().getGameTime(),
+                    "All 64 rows must share one sample tick");
+            for (int i = 0; i < 64; i++) {
+                var data = watched.getCompound(i).getCompound("probe");
+                if (i % 4 == 0) check(h, data.getLong("scans") == 1 && data.getString("v0").equals("42")
+                        && !stations.get(i).running(), "Wrong stopped station " + i + " " + data);
+                else check(h, stations.get(i).scans() == 0 && data.getBoolean("ready")
+                        && "0".equals(data.getString("v0")), "Unselected station " + i + " " + data);
             }
             h.succeed();
         });

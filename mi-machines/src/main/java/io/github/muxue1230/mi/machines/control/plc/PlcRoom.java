@@ -1,6 +1,7 @@
 package io.github.muxue1230.mi.machines.control.plc;
 
 import io.github.muxue1230.mi.machines.control.DataNetwork;
+import io.github.muxue1230.mi.plc.runtime.DebugProbe;
 import io.github.muxue1230.mi.machines.control.plc.PlcBlock.PlcBlockEntity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
@@ -239,7 +240,10 @@ public final class PlcRoom {
     }
 
     // The menu synchronizes small summaries only. In particular, the browser never gets either chip's bytes.
-    public CompoundTag view(ServerPlayer player) {
+    public CompoundTag view(ServerPlayer player) { return view(player, null); }
+
+    /** A probe exists only in the requesting player's open menu. Never save or broadcast it to other players. */
+    public CompoundTag view(ServerPlayer player, @Nullable DebugProbe probe) {
         var data = new CompoundTag();
         if (!local(player)) {
             data.putString("error", "denied");
@@ -258,6 +262,11 @@ public final class PlcRoom {
                 data.putString("hint", cachedInfo.hint());
             } else if (cachedImage.length != 0) data.putString("media", "corrupt");
             data.putInt("queue", queue.size());
+            boolean debugging = probe != null && data.getString("error").isEmpty();
+            if (debugging) {
+                data.putString("watch", String.join(",", probe.names()));
+                data.putLong("sample_tick", player.serverLevel().getGameTime());
+            }
             if (canCancel(player)) data.putString("cancel", transfer.id.toString());
             var paths = DataNetwork.routes(player.serverLevel(), self, members.keySet().stream().map(found::get).toList());
             for (var link : members.values()) {
@@ -280,6 +289,9 @@ public final class PlcRoom {
                         row.putInt("rate", path.rate());
                         row.putInt("hops", path.hops());
                         row.putBoolean("radio", path.wireless());
+                        if (debugging && row.getBoolean("access")) {
+                            row.put("probe", p.probe(probe));
+                        }
                     }
                 }
                 if (p != null && cachedInfo != null) row.putString("preflight", checkImage(p));
@@ -357,7 +369,8 @@ public final class PlcRoom {
         if (busy()) return "busy";
         String op = args[0];
         boolean flash = op.equals("flash"), group = op.equals("group"), forget = op.equals("forget");
-        if (!(flash || group || forget || op.equals("start") || op.equals("stop"))) return "denied";
+        boolean step = op.equals("step");
+        if (!(flash || group || forget || step || op.equals("start") || op.equals("stop"))) return "denied";
         int first = flash || group ? 2 : 1;
         if (args.length <= first || args.length - first > BATCH) return "stale";
         if (group && !args[1].matches("[1-8]")) return "stale";
@@ -374,6 +387,23 @@ public final class PlcRoom {
             chosen.add(link);
         }
         if (!refs.isEmpty()) return "stale";
+        if (step) {
+            // Preflight every target before the first scan. A physical scan may publish real I/O.
+            var paths = DataNetwork.routes(level, self, chosen.stream().map(link -> found.get(link.id)).toList());
+            for (var link : chosen) {
+                var plc = found.get(link.id);
+                if (!paths.containsKey(plc)) return "offline";
+                String issue = plc.preflightStep(level);
+                if (!issue.isEmpty()) return issue;
+            }
+            for (var link : chosen) {
+                var plc = found.get(link.id);
+                String result = live(level, plc) && paired(link, plc) && allowed(player, plc)
+                        ? plc.remoteStep(level) : "offline";
+                results.put(link.id, result);
+            }
+            return "checked";
+        }
         if (flash) {
             byte[] image = source();
             if (cachedInfo == null || !cachedInfo.digest().equals(args[1])) return "source";

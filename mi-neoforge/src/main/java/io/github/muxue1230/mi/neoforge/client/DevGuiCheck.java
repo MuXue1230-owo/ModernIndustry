@@ -467,7 +467,35 @@ public final class DevGuiCheck {
         roomVerified = true;
     }
 
-    /** Real menu packets from the local station, then a single flash over the shared trunk. */
+    private static void watchCounter(Minecraft mc) {
+        for (var widget : mc.screen.children()) {
+            if (widget instanceof net.minecraft.client.gui.components.EditBox edit) {
+                edit.setValue("counter");
+                press(mc, Component.translatable("mi.plc.probe.apply").getString());
+                return;
+            }
+        }
+        throw new IllegalStateException("Missing station watch field");
+    }
+
+    private static void checkProbe(Minecraft mc, boolean after) {
+        if (!(mc.player.containerMenu instanceof io.github.muxue1230.mi.machines.gui.DeviceMenu menu))
+            throw new IllegalStateException("Room menu closed");
+        var data = menu.data().getCompound("plc_room");
+        var rows = data.getList("rows", net.minecraft.nbt.Tag.TAG_COMPOUND);
+        if (rows.size() != 3 || !data.getString("watch").equals("counter"))
+            throw new IllegalStateException("No watch response");
+        for (int i = 0; i < rows.size(); i++) {
+            var row = rows.getCompound(i);
+            var sample = row.getCompound("probe");
+            String expected = !after ? "0" : row.getString("label").equals("Feeder") ? "1" : "2";
+            if (!sample.getString("v0").equals(expected) || sample.getLong("scans") != (after ? 1 : 0)
+                    || row.getBoolean("running")) throw new IllegalStateException("Wrong single-step sample " + row);
+        }
+        System.out.println("[mi-guicheck] probe tick=" + data.getLong("sample_tick") + " rows=3 stepped=" + after + " verified=true");
+    }
+
+    /** Real room packets, one flash and a confirmed step followed by a fresh watch request. */
     private static void roomScene(Minecraft mc) {
         switch (tick) {
             case 35 -> server((level, sp) -> {
@@ -529,23 +557,39 @@ public final class DevGuiCheck {
                 shot("room_results");
                 server(DevGuiCheck::verifyRoom);
             }
-            case 240 -> {
+            case 243, 322 -> press(mc, Component.translatable("mi.plc.room.watch").getString());
+            case 253, 334 -> watchCounter(mc);
+            case 268 -> {
+                checkProbe(mc, false);
+                press(mc, Component.translatable("mi.plc.probe.pin").getString());
+            }
+            case 271 -> shot("room_probe");
+            case 275, 366 -> mc.screen.onClose();
+            case 285 -> press(mc, Component.translatable("mi.plc.room.page").getString());
+            case 290 -> press(mc, Component.translatable("mi.plc.room.step").getString());
+            case 299 -> shot("room_step");
+            case 303 -> press(mc, Component.translatable("gui.yes").getString());
+            case 352 -> {
+                checkProbe(mc, true);
+                shot("room_probe_result");
+            }
+            case 372 -> {
                 mc.screen.onClose();
                 mc.options.hideGui = true;
                 server(DevGuiCheck::showNetwork);
             }
-            case 286 -> {
+            case 418 -> {
                 if (!roomVerified) throw new IllegalStateException("PLC room receipt, authorization or ROM mismatch");
                 shot("room_links");
             }
-            case 290 -> {
+            case 422 -> {
                 mc.options.hideGui = false;
                 server((level, sp) -> {
                     sp.setGameMode(GameType.CREATIVE);
                     sp.teleportTo(level, base.getX() + 2, base.getY() - 1, base.getZ() + 2, 180, 0);
                 });
             }
-            case 302 -> mc.stop();
+            case 434 -> mc.stop();
             default -> {}
         }
     }

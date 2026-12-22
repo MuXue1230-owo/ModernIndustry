@@ -6,6 +6,7 @@ import io.github.muxue1230.mi.platform.MiPlatform;
 import io.github.muxue1230.mi.machines.control.plc.OrderBook;
 import io.github.muxue1230.mi.machines.control.plc.PlcBlock.PlcBlockEntity;
 import io.github.muxue1230.mi.machines.control.plc.PlcRoom;
+import io.github.muxue1230.mi.plc.runtime.DebugProbe;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.RegistryFriendlyByteBuf;
@@ -35,6 +36,7 @@ public class DeviceMenu extends AbstractContainerMenu implements SyncedMenu {
     private int tick;
     private final OrderBook.Lookup orderLookup = new OrderBook.Lookup();
     private boolean roomOpen;
+    private @Nullable DebugProbe roomProbe;
     private String roomResult = "";
     private long lastRoomCommand = Long.MIN_VALUE;
     private final ProgramTransferPayloads.Assembler c2sAssembler = new ProgramTransferPayloads.Assembler();
@@ -128,7 +130,7 @@ public class DeviceMenu extends AbstractContainerMenu implements SyncedMenu {
         else d.writeGui(w);
         var snapshot = w.build();
         if (roomOpen && be instanceof PlcBlockEntity plc) {
-            var room = plc.room().view(player);
+            var room = plc.room().view(player, roomProbe);
             room.putString("reply", roomResult);
             snapshot.put("plc_room", room);
         }
@@ -152,15 +154,30 @@ public class DeviceMenu extends AbstractContainerMenu implements SyncedMenu {
         if (id == PlcRoom.MENU && be instanceof PlcBlockEntity plc && p == player) {
             if (text.equals("close")) {
                 roomOpen = false;
+                roomProbe = null;
                 roomResult = "";
                 return;
+            }
+            if (roomOpen && text.equals("unwatch")) {
+                roomProbe = null;
+                roomResult = "";
+                return; // never lose an unsubscribe to the per-tick command throttle
             }
             long now = p.level().getGameTime();
             if (now == lastRoomCommand) return;
             lastRoomCommand = now;
             if (text.equals("open")) {
                 roomOpen = true;
+                roomProbe = null;
                 roomResult = "";
+            } else if (roomOpen && plc.central() && text.startsWith("watch ")) {
+                try {
+                    roomProbe = DebugProbe.parse(text.substring(6));
+                    roomResult = "";
+                } catch (IllegalArgumentException invalid) {
+                    roomProbe = null;
+                    roomResult = "bad_watch";
+                }
             } else if (roomOpen) roomResult = plc.room().action(p, text);
             else return;
             tick = 0;

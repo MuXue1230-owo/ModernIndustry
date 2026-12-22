@@ -170,7 +170,7 @@ public final class PlcMachine {
     }
 
     /** Debugger access is restricted to named variables and declared array elements. */
-    private Slot variable(String name) {
+    Slot variable(String name) {
         var result = layout.symbols().get(name);
         if (result != null || !name.endsWith("]")) return result;
         int start = name.lastIndexOf('[');

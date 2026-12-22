@@ -27,7 +27,7 @@ public final class PlcRoomScreen extends Screen {
     private int x, y, w, h, capacity, page, filter, group = 1;
     private boolean hub, linked;
     private Button prev, next, all, show, assign, choose, forget, stop, start, flash, cancel;
-    private Button pair, auto, control, leave;
+    private Button pair, auto, control, leave, watch, step;
     private String message = "";
 
     public PlcRoomScreen(DeviceScreen parent) {
@@ -39,7 +39,7 @@ public final class PlcRoomScreen extends Screen {
         return Component.translatable("mi.plc.room." + key, args);
     }
 
-    private static String status(String key) {
+    static String status(String key) {
         if (key.isEmpty()) return "";
         if (key.startsWith("TARGET_MISMATCH")) return tr("result.target").getString();
         if (key.contains("MISSING_LIBRARY")) return tr("result.library").getString();
@@ -62,6 +62,13 @@ public final class PlcRoomScreen extends Screen {
         y = (height - h) / 2;
         capacity = Math.max(1, (h - 138) / ROW);
         button(Component.translatable("gui.back"), w - 56, 0, 56, this::onClose);
+        watch = button(tr("watch"), w - 182, 0, 60, () -> {
+            parent.sendText(PlcRoom.MENU, "watch ");
+            minecraft.setScreen(new PlcProbeScreen(parent, this, filter));
+        });
+        watch.setTooltip(Tooltip.create(tr("watch_tip")));
+        step = button(tr("step"), w - 119, 0, 60, () -> confirm("step"));
+        step.setTooltip(Tooltip.create(tr("step_tip")));
         show = button(tr("all"), 0, 32, 72, () -> {
             filter = (filter + 1) % (PlcRoom.GROUPS + 1);
             selected.clear();
@@ -97,7 +104,7 @@ public final class PlcRoomScreen extends Screen {
         parent.sendText(PlcRoom.MENU, command);
     }
 
-    private static String name(CompoundTag row) {
+    static String name(CompoundTag row) {
         return row.getString("label").isBlank() ? "PLC " + row.getString("id").substring(0, 6) : row.getString("label");
     }
 
@@ -244,7 +251,7 @@ public final class PlcRoomScreen extends Screen {
         prev.active = page > 0;
         next.active = page + 1 < pages();
         show.visible = all.visible = choose.visible = assign.visible = forget.visible = hub;
-        stop.visible = start.visible = flash.visible = cancel.visible = hub;
+        stop.visible = start.visible = flash.visible = cancel.visible = watch.visible = step.visible = hub;
         show.setMessage(filter == 0 ? tr("all") : tr("filter", filter));
         choose.setMessage(tr("group", group));
         all.active = !rows.isEmpty();
@@ -252,6 +259,8 @@ public final class PlcRoomScreen extends Screen {
         forget.active = idle && ready && chosen.stream().noneMatch(r -> r.getBoolean("live"));
         cancel.active = data.contains("cancel");
         stop.active = start.active = online && idle && data.getString("error").isEmpty();
+        watch.active = !rows.isEmpty() && data.getString("error").isEmpty();
+        step.active = stop.active && chosen.stream().noneMatch(r -> r.getBoolean("running"));
         flash.active = stop.active && data.contains("source") && chosen.stream().anyMatch(r -> r.getString("preflight").isEmpty());
         pair.visible = auto.visible = control.visible = !hub && !linked;
         pair.active = ready;
@@ -260,9 +269,9 @@ public final class PlcRoomScreen extends Screen {
         leave.active = data.getBoolean("leave");
     }
 
-    private static String shortId(String digest) { return digest.isEmpty() ? "-" : digest.substring(0, Math.min(8, digest.length())); }
+    static String shortId(String digest) { return digest.isEmpty() ? "-" : digest.substring(0, Math.min(8, digest.length())); }
 
-    private String state(CompoundTag row) {
+    static String state(CompoundTag row) {
         if (!row.getBoolean("live")) return status("offline");
         if (!row.getString("fault").isEmpty()) return Component.translatable(row.getString("fault")).getString();
         return status(row.getBoolean("running") ? "started" : "stopped");
@@ -278,7 +287,7 @@ public final class PlcRoomScreen extends Screen {
         return index >= end() ? -1 : index;
     }
 
-    private static void panel(GuiGraphics g, int x, int y, int w, int h) {
+    static void panel(GuiGraphics g, int x, int y, int w, int h) {
         g.fill(x, y, x + w, y + h, 0xFF090909);
         g.fill(x + 1, y + 1, x + w - 1, y + h - 1, 0xFF626262);
         g.fill(x + 2, y + 2, x + w - 2, y + h - 2, 0xFF242425);
@@ -299,7 +308,7 @@ public final class PlcRoomScreen extends Screen {
         String label = data.getString("label");
         String counts = hub ? "   " + tr("online", rows.stream().filter(r -> r.getBoolean("live")).count(), rows.size()).getString() : "";
         String head = tr(hub ? "title" : "link").getString() + counts + "   " + label + "  [" + coords(data) + "]";
-        text(g, head, 0, 4, w - 60, 0xFFFFFFFF);
+        text(g, head, 0, 4, w - (hub ? 187 : 60), 0xFFFFFFFF);
         String hint = hub ? data.contains("hint") ? "LIB   " + data.getString("hint")
                 : tr(data.contains("media") ? "damaged" : "insert").getString()
                 : tr(linked ? "linked" : "select").getString();
