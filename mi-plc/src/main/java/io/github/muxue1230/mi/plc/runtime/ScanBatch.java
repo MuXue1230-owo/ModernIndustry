@@ -138,8 +138,8 @@ public final class ScanBatch<T> implements AutoCloseable {
         final Job<T> job;
         final CountDownLatch ready;
         final ScanCancellation cancel = new ScanCancellation();
-        final int queued;
-        final long started = System.nanoTime();
+        int queued;
+        long started;
         volatile boolean exited;
         volatile long finished;
         volatile long workStart;
@@ -150,6 +150,10 @@ public final class ScanBatch<T> implements AutoCloseable {
         Ticket(Job<T> job, CountDownLatch ready) {
             this.job = job;
             this.ready = ready;
+        }
+
+        void dispatched() {
+            started = System.nanoTime();
             queued = capacity - queueSlots.availablePermits();
         }
 
@@ -204,59 +208,68 @@ public final class ScanBatch<T> implements AutoCloseable {
     public final class Pending {
         private final List<Ticket> jobs;
         private final CountDownLatch ready;
-        private final boolean direct;
-        private boolean closed;
-        private long observedAt;
+        private final int maximum;
+        private boolean direct = true, sealed, closed;
+        private long cycles, observedAt;
+        private int submitted;
 
-        private Pending(List<Job<T>> input, Map<UUID, Event> replay, boolean offline) {
-            var sorted = new ArrayList<>(input);
-            sorted.sort(Comparator.comparing(Job::id));
-            long cycles = 0;
-            UUID previous = null;
-            for (var job : sorted) {
-                if (job.id.equals(previous)) throw new IllegalArgumentException("Duplicate chassis id " + job.id);
-                previous = job.id;
-                cycles += job.estimate;
-                var event = replay.get(job.id);
-                if (event != null && (!event.id.equals(job.id) || event.epoch != job.epoch
-                        || (event.status != Status.TIMEOUT && event.status != Status.OVERLOAD))) {
-                    throw new IllegalArgumentException("Invalid replay event");
-                }
+        private Pending(int maximum) {
+            this.maximum = maximum;
+            jobs = new ArrayList<>(maximum);
+            ready = new CountDownLatch(maximum);
+        }
+
+        /** Pre, level thread only. The caller has already taken a detached snapshot.
+         * Lower estimates never make a worker batch direct again, so the first
+         * complete packets can run while later input snapshots are being prepared. */
+        public void add(Job<T> job) {
+            if (sealed || closed || jobs.size() == maximum) throw new IllegalStateException("Batch full or closed");
+            if (!jobs.isEmpty() && jobs.getLast().job.id.compareTo(job.id) >= 0)
+                throw new IllegalArgumentException("Expected distinct chassis in UUID order");
+            jobs.add(new Ticket(job, ready));
+            cycles += job.estimate;
+            if (cycles >= DIRECT_LIMIT) {
+                direct = false;
+                dispatch(false);
             }
-            // Replay runs without a second wall-clock decision. Only recorded host faults are injected.
-            direct = cycles < DIRECT_LIMIT || offline;
-            jobs = new ArrayList<>(sorted.size());
-            ready = new CountDownLatch(sorted.size());
-            if (direct) {
-                for (var job : sorted) {
-                    var ticket = new Ticket(job, ready);
-                    jobs.add(ticket);
-                    var event = replay.get(job.id);
-                    if (event != null) ticket.reject(event.status);
-                    else ticket.run();
-                }
+        }
+
+        /** Close registration before entering the world tick, including any partial packet. */
+        public void finishPre() { finishPre(Map.of()); }
+
+        private void finishPre(Map<UUID, Event> replay) {
+            if (sealed || closed) throw new IllegalStateException("Batch already closed");
+            sealed = true;
+            // A candidate can disappear or fail validation during capture.
+            for (int i = jobs.size(); i < maximum; i++) ready.countDown();
+            if (!direct) {
+                dispatch(true);
                 return;
             }
-            for (int start = 0; start < sorted.size();) {
-                int total = sorted.get(start).estimate(), end = start + 1;
-                while (end < sorted.size() && end - start < 8
-                        && sorted.get(end).estimate() <= DIRECT_LIMIT / 2 - total) {
-                    total += sorted.get(end++).estimate();
+            for (var ticket : jobs) {
+                ticket.dispatched();
+                submitted++;
+                var event = replay.get(ticket.job.id);
+                if (event != null) ticket.reject(event.status);
+                else ticket.run();
+            }
+        }
+
+        private void dispatch(boolean last) {
+            while (submitted < jobs.size()) {
+                int start = submitted, end = start + 1;
+                int total = jobs.get(start).job.estimate;
+                while (end < jobs.size() && end - start < 8
+                        && jobs.get(end).job.estimate <= DIRECT_LIMIT / 2 - total) {
+                    total += jobs.get(end++).job.estimate;
                 }
-                Queued work;
-                if (end == start + 1) {
-                    var ticket = new Ticket(sorted.get(start++), ready);
-                    jobs.add(ticket);
-                    work = ticket;
-                } else {
-                    var members = new ArrayList<Ticket>(end - start);
-                    while (start < end) {
-                        var ticket = new Ticket(sorted.get(start++), ready);
-                        members.add(ticket);
-                        jobs.add(ticket);
-                    }
-                    work = new Packet(members);
-                }
+                // Keep a small unfinished packet until another job arrives. Do not
+                // turn a burst of cheap jobs into a burst of individual queue slots.
+                if (!last && end == jobs.size() && end - start < 8 && total < DIRECT_LIMIT / 2) return;
+                for (int i = start; i < end; i++) jobs.get(i).dispatched();
+                Queued work = end == start + 1 ? jobs.get(start)
+                        : new Packet(new ArrayList<>(jobs.subList(start, end)));
+                submitted = end;
                 enqueue(work);
             }
         }
@@ -300,6 +313,7 @@ public final class ScanBatch<T> implements AutoCloseable {
 
         /** A single timed wait. Even a job that finishes while results are being collected must meet the original deadline. */
         public List<Result<T>> post() {
+            if (!sealed) throw new IllegalStateException("Pre is still capturing jobs");
             if (closed) throw new IllegalStateException("Batch already closed");
             closed = true;
             long start = System.nanoTime(), deadline = start + waitNanos;
@@ -327,6 +341,8 @@ public final class ScanBatch<T> implements AutoCloseable {
             if (closed) return Map.of();
             closed = true;
             observedAt = System.nanoTime();
+            // An interrupted Pre may own a partial packet that never reached a worker.
+            for (int i = submitted; i < jobs.size(); i++) jobs.get(i).reject(Status.TIMEOUT);
             for (var ticket : jobs) if (!ticket.exited) ticket.cancel.request();
             for (var ticket : jobs) if (!ticket.exited) ticket.abandon();
             var draining = new HashMap<UUID, BooleanSupplier>();
@@ -335,9 +351,26 @@ public final class ScanBatch<T> implements AutoCloseable {
         }
     }
 
-    public Pending pre(List<Job<T>> jobs) {
+    public Pending beginOrdered(int maximum) {
         if (executor.isShutdown()) throw new IllegalStateException("PLC worker pool stopped");
-        return new Pending(jobs, Map.of(), false);
+        return new Pending(maximum);
+    }
+
+    private List<Job<T>> sorted(List<Job<T>> jobs) {
+        var sorted = new ArrayList<>(jobs);
+        sorted.sort(Comparator.comparing(Job::id));
+        for (int i = 1; i < sorted.size(); i++) {
+            if (sorted.get(i - 1).id.equals(sorted.get(i).id))
+                throw new IllegalArgumentException("Duplicate chassis id " + sorted.get(i).id);
+        }
+        return sorted;
+    }
+
+    public Pending pre(List<Job<T>> jobs) {
+        var batch = beginOrdered(jobs.size());
+        for (var job : sorted(jobs)) batch.add(job);
+        batch.finishPre();
+        return batch;
     }
 
     public List<Result<T>> replay(List<Job<T>> jobs, List<Event> faults) {
@@ -348,7 +381,18 @@ public final class ScanBatch<T> implements AutoCloseable {
         if (jobs.stream().filter(j -> recorded.containsKey(j.id)).count() != recorded.size()) {
             throw new IllegalArgumentException("Unknown chassis in replay");
         }
-        return new Pending(jobs, recorded, true).post();
+        // Offline replay never schedules a second wall-clock decision.
+        var batch = new Pending(jobs.size());
+        for (var job : sorted(jobs)) {
+            var event = recorded.get(job.id);
+            if (event != null && (event.epoch != job.epoch
+                    || (event.status != Status.TIMEOUT && event.status != Status.OVERLOAD))) {
+                throw new IllegalArgumentException("Invalid replay event");
+            }
+            batch.jobs.add(new Ticket(job, batch.ready));
+        }
+        batch.finishPre(recorded);
+        return batch.post();
     }
 
     @Override public void close() {

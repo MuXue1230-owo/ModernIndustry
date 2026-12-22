@@ -47,6 +47,60 @@ class ScanBatchTest {
         }
     }
 
+    @Test void orderedCaptureCanOverlapWorkersButPreservesTheThresholdAndCommitOrder() {
+        var first = new CountDownLatch(1);
+        var owner = Thread.currentThread();
+        try (var pool = new ScanBatch<Integer>(2, TimeUnit.SECONDS.toNanos(2))) {
+            var batch = pool.beginOrdered(5);
+            batch.add(job(1, DIRECT_LIMIT - 1, cancel -> {
+                first.countDown();
+                return Thread.currentThread() == owner ? 0 : 1;
+            }));
+            assertEquals(1, first.getCount());
+            assertThrows(IllegalStateException.class, batch::post);
+            batch.add(job(2, 1, cancel -> 2));
+            await(first); // the third snapshot has not been captured yet
+            batch.add(job(4, 12, cancel -> 4));
+            assertThrows(IllegalArgumentException.class, () -> batch.add(job(3, 1, cancel -> 3)));
+            assertThrows(IllegalArgumentException.class, () -> batch.add(job(4, 1, cancel -> 4)));
+            batch.finishPre(); // two candidates were skipped by the caller
+            assertFalse(batch.direct());
+            assertThrows(IllegalStateException.class, batch::finishPre);
+            assertThrows(IllegalStateException.class, () -> batch.add(job(5, 1, cancel -> 5)));
+            assertEquals(List.of(1, 2, 4), batch.post().stream().map(Result::value).toList());
+
+            var small = pool.beginOrdered(2);
+            small.add(job(1, DIRECT_LIMIT - 1, cancel -> Thread.currentThread() == owner ? 1 : 0));
+            small.finishPre();
+            assertTrue(small.direct());
+            assertEquals(1, small.post().getFirst().value());
+        }
+    }
+
+    @Test void abortDuringCaptureDoesNotQuarantineAnUnsubmittedTail() {
+        var running = new CountDownLatch(1);
+        var release = new CountDownLatch(1);
+        var tail = new AtomicInteger();
+        try (var pool = new ScanBatch<Integer>(1, TimeUnit.SECONDS.toNanos(2))) {
+            var batch = pool.beginOrdered(3);
+            batch.add(job(1, DIRECT_LIMIT, cancel -> {
+                running.countDown();
+                await(release);
+                return 1;
+            }));
+            batch.add(job(2, 8, cancel -> tail.incrementAndGet()));
+            await(running);
+            var held = batch.cancelAndTrack();
+            assertEquals(java.util.Set.of(new UUID(1, 1)), held.keySet());
+            release.countDown();
+            assertTrue(pool.pre(List.of(job(3, DIRECT_LIMIT, cancel -> 3))).post().getFirst().success());
+            assertTrue(held.values().iterator().next().getAsBoolean());
+            assertEquals(0, tail.get());
+        } finally {
+            release.countDown();
+        }
+    }
+
     @Test void aCancelledWorkerDoesNotPoisonTheNextScanOrStartup() {
         var entered = new CountDownLatch(1);
         var stopped = new CountDownLatch(1);

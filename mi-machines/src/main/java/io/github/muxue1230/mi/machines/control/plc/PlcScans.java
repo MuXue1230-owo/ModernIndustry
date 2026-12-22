@@ -150,7 +150,8 @@ public final class PlcScans {
     private final class World {
         final Set<PlcBlockEntity> loaded = new LinkedHashSet<>();
         final List<PlcBlockEntity> active = new ArrayList<>();
-        final Map<UUID, PlcBlockEntity.Prepared> scans = new HashMap<>();
+        final List<PlcBlockEntity> due = new ArrayList<>();
+        final List<PlcBlockEntity.Prepared> scans = new ArrayList<>();
         ScanBatch<PlcMachine.Scan>.Pending pending;
         java.util.function.Consumer<Sample> observer;
         long preNanos;
@@ -172,19 +173,30 @@ public final class PlcScans {
             for (var plc : active) if (plc.booting() && ticking(level, plc)) plc.clockBios(level, now);
             // Complete staging only after both power rails have sampled this tick, before any scan takes a snapshot.
             if (staging) for (var plc : active) if (plc.room().busy()) plc.room().tick(level, now);
-            var jobs = new ArrayList<ScanBatch.Job<PlcMachine.Scan>>();
-            for (var plc : active) {
-                if (!plc.due(now) || !ticking(level, plc)) continue;
-                var scan = plc.prepare(level, now);
-                if (scan == null) continue;
-                if (scans.putIfAbsent(scan.job().id(), scan) != null) {
-                    plc.trip("DUPLICATE_CHASSIS");
-                    continue;
+            for (var plc : active) if (plc.due(now)) due.add(plc);
+            if (!due.isEmpty()) {
+                pending = pool.beginOrdered(due.size());
+                try {
+                    for (var plc : due) {
+                        if (!ticking(level, plc)) continue;
+                        var scan = plc.prepare(level, now);
+                        if (scan == null) continue;
+                        if (!scans.isEmpty() && scans.getLast().job().id().equals(scan.job().id())) {
+                            plc.trip("DUPLICATE_CHASSIS");
+                            continue;
+                        }
+                        scans.add(scan);
+                        pending.add(scan.job());
+                    }
+                    if (observer != null) preNanos = System.nanoTime() - start;
+                    pending.finishPre();
+                } catch (RuntimeException | Error failure) {
+                    cancel();
+                    throw failure;
+                } finally {
+                    due.clear();
                 }
-                jobs.add(scan.job());
-            }
-            if (observer != null) preNanos = System.nanoTime() - start;
-            if (!jobs.isEmpty()) pending = pool.pre(jobs);
+            } else if (observer != null) preNanos = System.nanoTime() - start;
         }
 
         void post(ServerLevel level) {
@@ -194,8 +206,10 @@ public final class PlcScans {
             List<ScanBatch.Result<PlcMachine.Scan>> results = List.of();
             if (batch != null) {
                 results = batch.post();
-                for (var result : results) {
-                    var scan = scans.get(result.event().id());
+                // Both lists follow the same validated UUID order, independent of completion order.
+                for (int i = 0; i < results.size(); i++) {
+                    var result = results.get(i);
+                    var scan = scans.get(i);
                     var plc = scan.plc();
                     if (!result.exited().getAsBoolean()) quarantine.put(result.event().id(), result.exited());
                     if (ticking(level, plc)) plc.complete(scan, result);
