@@ -116,7 +116,7 @@ class BoardBridgeTest {
     void spiAndScanoutHaveIndependentFailClosedDomains() {
         var b = board();
         var irq = new InterruptController();
-        b.bridge().connect(irq::latch, 65536);
+        b.bridge().connect(irq::latch, 65536, 32);
         var slot = new ExpansionWindow(b, irq, 0, Spi.card("mi:adc", Spi.ADC_PWM));
         slot.sample(Map.of(Spi.RX, 0xbeef), false);
         b.write(0x8010, 2, 0x1234);

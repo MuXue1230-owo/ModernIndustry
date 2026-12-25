@@ -40,7 +40,7 @@ abstract class AssemblyBackend {
     private int sequence, scope;
     private int scratch;
     private int stack;
-    boolean closedUnit, pairedHelpers, biosTarget;
+    boolean closedUnit, pairedHelpers;
     final CiscPairLoads pairLoads = new CiscPairLoads();
 
     AssemblyBackend(Target target) { this.target = target; }
@@ -98,7 +98,6 @@ abstract class AssemblyBackend {
                               List<ObjectFile> modules) {
         // A closed CISC II program can link private helpers using register pairs.
         // Keep the documented stack interface for all mixed or externally linked objects.
-        biosTarget = contract.target().equals("bios");
         closedUnit = modules.isEmpty();
         pairedHelpers = closedUnit && target.isa() == Target.Isa.CISC && target.bits() == 16;
         for (var r : ir.routines()) {

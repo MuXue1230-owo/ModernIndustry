@@ -287,7 +287,7 @@ class CProgramTest {
     @TestFactory
     List<DynamicTest> runtimeIndexAndPointerFaultsNeverCommitWrites() {
         return machines(m -> {
-            for (String body : List.of("array[index] = 1;", "*(int *)0xe800 = 1;", "*(int *)0 = 1;")) {
+            for (String body : List.of("array[index] = 1;", "*(int *)0x1000 = 1;", "*(int *)0x800 = 1;")) {
                 var program = PlcToolchain.compile(m.hardware, C, """
                         #include <miplcstd.h>
                         int index = -1, array[2];

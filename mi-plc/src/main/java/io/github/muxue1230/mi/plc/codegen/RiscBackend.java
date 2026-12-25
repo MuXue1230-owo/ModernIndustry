@@ -216,20 +216,8 @@ final class RiscBackend extends AssemblyBackend {
     }
 
     @Override void indirect(Indirect m) {
-        // Only B-bank firmware has direct C access to the simulated device windows.
+        // Pointers use the same bus as hand-written assembly, including mapped IO.
         load("R4", m.pointer());
-        String ok = fresh(), bad = fresh();
-        below(Region.LOW_RAM.base, bad);
-        below(Region.NVRAM.end - m.width() + 1, ok);
-        if (biosTarget) {
-            below(Region.SYS.base, bad);
-            below(Region.EXT_1.end - m.width() + 1, ok);
-        }
-        below(Region.EXT_RAM.base, bad);
-        below(Region.EXT_RAM.end - m.width() + 1, ok);
-        mark(bad);
-        faultIndex();
-        mark(ok);
         if (m.dst() == null) {
             load("R0", m.src());
             line(write(m.width()) + "R0, [R4]");

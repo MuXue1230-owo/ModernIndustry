@@ -1,7 +1,6 @@
 package io.github.muxue1230.mi.plc.codegen;
 
 import io.github.muxue1230.mi.plc.Target;
-import io.github.muxue1230.mi.plc.bus.Region;
 import io.github.muxue1230.mi.plc.ir.MiIr.*;
 
 import static io.github.muxue1230.mi.plc.ir.MiIr.Op.*;
@@ -297,30 +296,18 @@ final class CiscBackend extends AssemblyBackend {
 
     @Override void indirect(Indirect m) {
         load(m.pointer());
-        String ok = fresh(), bad = fresh();
+        // The 16-bit addressing mode cannot represent a high word or wrap an
+        // entire C object around FFFF. Access policy belongs to the bus and MMU.
         if (narrow) {
+            String bad = fresh(), ok = fresh();
             line("OR DX, DX");
             line("JNE " + bad);
+            line("CMP AX, " + (0x10000 - m.width()));
+            line("JBE " + ok);
+            mark(bad);
+            faultIndex();
+            mark(ok);
         }
-        line("CMP " + ax + ", " + Region.LOW_RAM.base);
-        line("JB " + bad);
-        line("CMP " + ax + ", " + (Region.NVRAM.end - m.width() + 1));
-        line("JB " + ok);
-        if (biosTarget) {
-            line("CMP " + ax + ", " + Region.SYS.base);
-            line("JB " + bad);
-            line("CMP " + ax + ", " + (Region.EXT_1.end - m.width() + 1));
-            line("JB " + ok);
-        }
-        if (!narrow) {
-            line("CMP EAX, " + Region.EXT_RAM.base);
-            line("JB " + bad);
-            line("CMP EAX, " + (Region.EXT_RAM.end - m.width() + 1));
-            line("JB " + ok);
-        }
-        mark(bad);
-        faultIndex();
-        mark(ok);
         if (m.dst() == null) {
             line("PUSH " + ax);
             load(m.src());

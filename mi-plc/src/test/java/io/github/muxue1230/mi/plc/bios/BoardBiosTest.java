@@ -361,13 +361,19 @@ class BoardBiosTest {
     }
 
     @TestFactory
-    Stream<DynamicTest> ordinaryCStillCannotWriteTheDeviceWindowByPointer() {
+    Stream<DynamicTest> ordinaryCAndAssemblySeeTheSameWiredRegisters() {
         return Arrays.stream(values()).map(model -> DynamicTest.dynamicTest(model.id, () -> {
             var code = PlcToolchain.compile(model.hardware, SourceLanguage.C, """
                     #include <miplcstd.h>
                     void scan(void) {
-                        volatile uint16_t *port = (volatile uint16_t *)0xf400;
-                        port[1] = 0x9000;
+                        if (mi_bios_info(MI_HW_BITS) == 32) {
+                            volatile uint32_t *port = (volatile uint32_t *)0xf500;
+                            port[1] = 0x9000;
+                        } else {
+                            volatile uint16_t *port = (volatile uint16_t *)0xf400;
+                            port[1] = 0x9000;
+                        }
+                        *(volatile uint32_t *)0xf380 = 1000000;
                     }
                     """);
             var options = new Bios.Options(f -> true, f -> true, null, Spi.card("mi:nic", Spi.NETWORK), null);
@@ -375,13 +381,13 @@ class BoardBiosTest {
             var profiles = CpuProfiles.defaults();
             var app = new PlcMachine(bios, profiles, true);
             var scan = app.scan(4, Map.of(), profiles);
-            assertFalse(scan.success());
-            assertEquals("FAULT_INDEX", scan.fault().code().name());
-            assertFalse(bios.devices().slot(0).pending(Spi.TX));
+            assertTrue(scan.success(), () -> String.valueOf(scan.fault()));
+            assertEquals(1_000_000, bios.cpu().bus().bridge().clock());
+            assertEquals(Map.of(Spi.TX, 0x9000), bios.devices().slot(0).drainOutputs());
         }));
     }
 
-    @Test void aBusyFirmwareLoopCannotRefillTheBootBudgetByClockingACard() {
+    @Test void aResidentFirmwareClocksOnlyOneSpiFramePerPoweredTick() {
         var fw = PlcToolchain.compile(RISC_2.hardware, SourceLanguage.C, """
                 #!MI-PLC 2
                 #@target bios
@@ -395,15 +401,99 @@ class BoardBiosTest {
         var first = BoardBios.reset(hardware(RISC_2), 32768, fw.image(), new byte[0], options, CpuProfiles.defaults());
         var pins = new Spi.Pins(0, 1024, 0, 0, 0);
         var card = new Spi.Slave();
-        var error = assertThrows(IllegalArgumentException.class, () -> {
-            var boot = first;
-            for (int tick = 1; tick <= BoardBios.MAX_FRAMES; tick++) {
-                assertTrue(boot.waiting());
-                card.commit(boot.machine().devices().slot(0), Spi.NETWORK, pins, tick);
-                boot = boot.resume(tick);
-            }
-        });
-        assertTrue(error.getMessage().contains("WATCHDOG"), error.getMessage());
+        var boot = first;
+        for (int tick = 1; tick <= 2048; tick++) {
+            assertTrue(boot.pendingTx());
+            card.commit(boot.machine().devices().slot(0), Spi.NETWORK, pins, tick);
+            boot = boot.resume(tick);
+        }
+        assertEquals(2048, boot.frames());
+        assertTrue(boot.cycles() > 196608);
+    }
+
+    @Test void ramChainloaderStartsWithoutParsingTheSecondImageOrHandoff() {
+        var t = RISC_3.hardware;
+        var image = PlcToolchain.compile(t, SourceLanguage.RISC_ASM, """
+                #!MI-PLC 2
+                #@target bios
+                .global main
+                main:
+                MOV R1, #0xf360
+                MOV R2, #0x01000000
+                STR R2, [R1]
+                MOV R3, #0x9000
+                STR R3, [R1, #4]
+                MOV R2, #12
+                STR R2, [R1, #8]
+                STR R2, [R1, #12]
+                MOV PC, R3
+                """).image();
+        var media = java.nio.ByteBuffer.allocate(12);
+        for (var op : List.of("MOVW R0, #37", "SVC #23", "HLT"))
+            media.put(io.github.muxue1230.mi.plc.risc.RiscAssembler.encode(t, op).bytes());
+        var result = BoardBios.reset(hardware(RISC_3), 32768, image, media.array(), Bios.Options.BARE,
+                CpuProfiles.defaults());
+        assertEquals(37, result.hold());
+    }
+
+    @Test void waitResumesAtTheNextInstructionAndUnloadedFirmwareDoesNotRestart() {
+        var code = """
+                MOVW R0, #2
+                MOVW R1, #0xf020
+                STR R0, [R1]
+                MOVW R1, #0x9000
+                MOVW R0, #37
+                STR R0, [R1]
+                WFI
+                LDR R0, [R1]
+                SVC #23
+                HLT
+                """;
+        var initial = risc(code);
+        assertTrue(initial.waiting());
+        assertFalse(initial.pendingTx());
+        initial.machine().cpu().bus().write(0x9000, 4, 62);
+        var saved = initial.saveBoundary();
+        var reloaded = risc(code).resumeBoundary(saved);
+        assertEquals(62, reloaded.resume(25).hold());
+        assertThrows(IllegalArgumentException.class, () -> risc("WFI\nHLT").resumeBoundary(saved));
+    }
+
+    @Test void requestedHandoffKeepsBoardIncludingVectorsPagingAndClock() {
+        var b = risc("""
+                MOVW R1, #0xf390
+                MOVW R0, #2
+                STR R0, [R1]
+                MOVW R1, #0x9000
+                MOVW R0, #0xa007
+                STR R0, [R1]
+                MOVW R2, #0xf300
+                STR R1, [R2]
+                MOVW R1, #0x8000
+                STR R1, [R2, #4]
+                MOVW R1, #1
+                STR R1, [R2, #8]
+                MOVW R1, #0xf380
+                MOVW R0, #60000
+                STR R0, [R1]
+                MOVW R1, #0x8000
+                MOVW R0, #51
+                STR R0, [R1]
+                MOVW R1, #0x0004
+                MOVW R0, #0x9000
+                STR R0, [R1]
+                HLT
+                """);
+        var image = PlcToolchain.compile(RISC_2.hardware, SourceLanguage.RISC_ASM, ".global main\nmain: HLT").image();
+        var next = Bios.post(hardware(RISC_2), image).machine();
+        b.handoff(next);
+        var bus = next.cpu().bus();
+        assertEquals(60000, bus.bridge().clock());
+        assertEquals(0x9000, bus.inspect(4, 4));
+        assertEquals(51, bus.read(0x8000, 4));
+        assertEquals(51, bus.inspect(0xa000, 4));
+        assertTrue(bus.read(0xf3a8, 4) > 0);
+        assertEquals(image.length, bus.read(0xf3a0, 4));
     }
 
     @Test void bootCodeDecidesWhetherToHandOff() {
@@ -420,8 +510,12 @@ class BoardBiosTest {
         assertEquals(List.of(new Bios.Event(16, 77)), boot.events());
         assertFalse(risc("HLT").held());
         assertThrows(IllegalArgumentException.class, () -> risc("MOV R0, #1\nSVC #24\nHLT"));
-        var err = assertThrows(IllegalArgumentException.class, () -> risc("B main"));
-        assertTrue(err.getMessage().contains("WATCHDOG"), err.getMessage());
+        var busy = risc("B main");
+        assertTrue(busy.waiting());
+        assertFalse(busy.pendingTx());
+        long before = busy.cycles();
+        var next = busy.resume(1);
+        assertTrue(next.cycles() > before && next.cycles() - before <= RISC_2.defaults().budget(true) + 16);
         var ordinary = PlcToolchain.compile(RISC_2.hardware, SourceLanguage.RISC_ASM, ".global main\nmain: HLT").image();
         assertThrows(IllegalArgumentException.class, () -> start(RISC_2, ordinary));
     }

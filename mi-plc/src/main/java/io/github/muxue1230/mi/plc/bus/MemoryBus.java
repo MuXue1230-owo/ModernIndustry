@@ -129,15 +129,23 @@ public final class MemoryBus {
         throw new IllegalArgumentException("Not a saved bank " + region);
     }
 
-    public void restore(State state) {
-        if (!configured.equals(state.configured) || !layout.equals(state.layout)) {
-            throw new IllegalArgumentException("Incompatible memory layout");
-        }
+    /** A handoff keeps the ISA mode selected by the new image. */
+    public void inherit(State state) {
+        if (service || !layout.equals(state.layout) || state.configured.isa() != configured.isa())
+            throw new IllegalArgumentException("Incompatible board");
         for (int i = 0; i < State.BANKS.length; i++) {
             if (state.data[i] != null) initialize(State.BANKS[i].base, state.data[i]);
         }
         high.share(state.high);
         bridge.restore(state.latches);
+        beginInstruction(0);
+    }
+
+    public void restore(State state) {
+        if (!configured.equals(state.configured) || !layout.equals(state.layout)) {
+            throw new IllegalArgumentException("Incompatible memory layout");
+        }
+        inherit(state);
         target = state.target;
         addressLimit = state.limit;
         beginInstruction(0);
@@ -358,6 +366,40 @@ public final class MemoryBus {
         codeRevision++;
     }
 
+    /** Immutable chip contents, including the container header and unselected ISA.
+     * Addressable via page mappings and DMA. The host mounts a chip only once. */
+    public void mount(int base, byte[] image) {
+        if (service || base < BoardBridge.MAIN || base > BoardBridge.RESCUE
+                || base % BoardBridge.CHIP_SIZE != 0 || image.length > BoardBridge.CHIP_SIZE)
+            throw new IllegalArgumentException("Invalid ROM chip");
+        if (image.length == 0) return;
+        if (memory.putIfAbsent(base, new Segment(image.clone(), false, true)) != null)
+            throw new IllegalStateException("ROM chip already installed");
+    }
+
+    int mediaLength(int base) {
+        var segment = memory.get(base);
+        return segment == null ? 0 : segment.length;
+    }
+
+    public static final class Media {
+        private final Segment[] slots = new Segment[4];
+
+        private Media(MemoryBus bus) {
+            for (int i = 0; i < slots.length; i++) slots[i] = bus.memory.get(BoardBridge.MAIN + i * BoardBridge.CHIP_SIZE);
+        }
+
+        /** Siblings and handoffs share only immutable chips, never writable storage. */
+        public void attach(MemoryBus to) {
+            if (to.service) throw new IllegalArgumentException("A service view has no chip slots");
+            for (int i = 0; i < slots.length; i++) {
+                if (slots[i] != null) to.memory.putIfAbsent(BoardBridge.MAIN + i * BoardBridge.CHIP_SIZE, slots[i]);
+            }
+        }
+    }
+
+    public Media media() { return new Media(this); }
+
     /** 主机提供的固件、启动数据或冻结输入。不允许借此修改已映射的用户 ROM。 */
     public void initialize(int address, byte[] data) {
         if (address < 0 || address >= 0x1000000 || data.length == 0) {
@@ -538,7 +580,8 @@ public final class MemoryBus {
     }
 
     private int ioDelay(int physical, Register reg, Access access) {
-        return reg.waitCycles + (physical == BoardBridge.GO && access == Access.WRITE ? bridge.dmaWait() : 0);
+        boolean strobe = physical == BoardBridge.GO && reg.width == 4 || physical == BoardBridge.GO + 2;
+        return reg.waitCycles + (strobe && access == Access.WRITE ? bridge.dmaWait() : 0);
     }
 
     /** No device callbacks during preflight, even for mapped registers. */
@@ -633,6 +676,17 @@ public final class MemoryBus {
     }
 
     private Register registerFor(int address, int width, Access access) {
+        if (width == 2 && (address & 1) == 0 && BRIDGE.contains(address, width)
+                && target.isa() == Target.Isa.CISC && target.bits() < 32) {
+            Register reg = registers.get(address & -4);
+            if (reg != null && reg.width == 4 && (access == Access.READ ? reg.read != null : reg.write != null)) {
+                boolean high = (address & 2) != 0;
+                return new Register(2, 0, () -> reg.read.getAsInt() >>> (high ? 16 : 0), value -> {
+                    if (high) reg.write.accept((value << 16) | bridge.staged());
+                    else bridge.stage(value);
+                });
+            }
+        }
         Register reg = registers.get(address);
         if (reg == null || reg.width != width || (access == Access.WRITE ? reg.write == null : reg.read == null)) {
             throw new Fault(pc, address, width, access);

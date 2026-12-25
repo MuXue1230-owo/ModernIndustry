@@ -130,7 +130,8 @@ public final class Processor {
         r[sp] = lowestSp = boot.stackTop();
         pc = boot.entry();
         irq.attach(bus);
-        bus.bridge().connect(irq::latch, boot.hardware().ram().stream().mapToInt(Integer::intValue).min().orElse(0));
+        bus.bridge().connect(irq::latch, boot.hardware().ram().stream().mapToInt(Integer::intValue).min().orElse(0),
+                boot.hardware().cpu().bits());
     }
 
     public Loader.Boot boot() { return boot; }
@@ -309,6 +310,18 @@ public final class Processor {
 
     public Continuation suspend() {
         if (frame != null || status == Status.FAULTED) throw new IllegalStateException("Not at a task boundary");
+        return suspendBoard();
+    }
+
+    /** A powered-off board may stop between any two instructions, even inside an ISR. */
+    public int savedInterruptFlags() { return frame == null ? -1 : frame.flags; }
+
+    public void restoreInterruptFlags(int saved) {
+        if (saved < -1 || saved > 127) throw new IllegalArgumentException("Invalid saved flags");
+        frame = saved < 0 ? null : new Frame(saved);
+    }
+
+    public Continuation suspendBoard() {
         int bytes = stackBytes(r[sp]);
         return new Continuation(pc, flags, depth, lowestSp, checkpoint, status, request,
                 r, bytes == 0 ? new byte[0] : bus.snapshot(r[sp], bytes));
@@ -571,6 +584,14 @@ public final class Processor {
 
     long jitRead(int address, int width) { return bus.tryReadRam(address, width); }
     boolean jitWrite(int address, int width, int value) { return bus.tryWriteRam(address, width, value); }
+
+    /** Time still reaches the peripherals while the core is waiting for an edge. */
+    public void idle(long cycles) {
+        if (cycles < 0 || runnable() || status == Status.FAULTED || request != null)
+            throw new IllegalStateException("Not asleep");
+        ticks = Math.addExact(ticks, cycles);
+        advance.accept(cycles);
+    }
 
     public Step step(long available) {
         return executeOne(available, true);

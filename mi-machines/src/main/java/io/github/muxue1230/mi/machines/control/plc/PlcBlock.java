@@ -302,9 +302,8 @@ public class PlcBlock extends Block implements EntityBlock {
         public int mainRomSlot() { return 0; }
         public int libRomSlot() { return central() ? 1 : -1; }
         public int biosSlot() { return sockets().indexOf(PlcSocket.BIOS); }
-        public String biosSource() { return central() ? PlcRomItem.readProgram(hw.get(biosSlot())) : ""; }
+        public String biosSource() { return PlcRomItem.readProgram(hw.get(biosSlot())); }
         public byte[] installedBios() {
-            if (!central()) return new byte[0];
             try {
                 var data = PlcRomItem.readImage(hw.get(biosSlot()));
                 if (data.length != 0) Mirm.read(data);
@@ -315,12 +314,12 @@ public class PlcBlock extends Block implements EntityBlock {
         }
 
         private @Nullable BoardBios.Result startBios(byte[] primary) {
-            if (!central() || model() == null || ramCapacity() == 0) return null;
+            if (model() == null || ramCapacity() == 0) return null;
             var chip = hw.get(biosSlot());
             if (!PlcRomItem.hasProgram(chip)) return null;
             try {
                 return BiosChip.reset(hardware(), chip, PlcRomItem.readImage(chip), primary,
-                        hw.get(libRomSlot()), expansion(0), expansion(1), PlcRomItem.hasLines(chip));
+                        central() ? hw.get(libRomSlot()) : ItemStack.EMPTY, expansion(0), expansion(1), PlcRomItem.hasLines(chip));
             } catch (RuntimeException failure) {
                 throw new IllegalArgumentException("BIOS_POST " + diagnostic(failure), failure);
             }
@@ -350,13 +349,16 @@ public class PlcBlock extends Block implements EntityBlock {
         void clockBios(ServerLevel level, long now) {
             if (!booting() || !poweredLastTick || !bootFault().isEmpty() || quarantined()) return;
             try {
-                if (spi == null) throw new IllegalStateException("BIOS_NO_CARD");
-                spi.capture(level);
-                spi.commitReset(startup.machine(), now);
+                if (spi != null) {
+                    spi.capture(level);
+                    spi.commitReset(startup.machine(), now);
+                }
                 var next = startup.resume(now);
                 if (next.waiting()) {
                     startup = next;
-                    spi.tick(level, now, true);
+                    if (spi != null) spi.tick(level, now, true);
+                    captured = null;
+                    markRuntimeChanged();
                     return;
                 }
                 display = null;
@@ -371,7 +373,7 @@ public class PlcBlock extends Block implements EntityBlock {
                         panelSample = now;
                     }
                 }
-                spi.tick(level, now, running && runtime != null && bootFault.isEmpty());
+                if (spi != null) spi.tick(level, now, running && runtime != null && bootFault.isEmpty());
                 setChanged();
             } catch (RuntimeException failure) {
                 startup = null;
@@ -385,7 +387,6 @@ public class PlcBlock extends Block implements EntityBlock {
 
         public String installBios(String listing) {
             biosDraftIssue = null;
-            if (!central()) return "TARGET_MISMATCH bios";
             try {
                 var program = BiosChip.build(hardware(), listing);
                 byte[] bytes = program.image();
@@ -403,7 +404,6 @@ public class PlcBlock extends Block implements EntityBlock {
         }
 
         private String burnBios(byte[] bytes, String listing, byte[] lines) {
-            if (!central()) return "TARGET_MISMATCH bios";
             if (quarantined()) return "FAULT_WORKER_TIMEOUT";
             var socket = hw.get(biosSlot());
             if (!PlcSocket.BIOS.accepts(socket)) return "BIOS_SLOT_EMPTY";
@@ -412,7 +412,7 @@ public class PlcBlock extends Block implements EntityBlock {
             try {
                 // Dry-run the candidate against copies. No publish, world mutation or partial burn on failure.
                 var candidate = BiosChip.reset(hardware(), socket, bytes, installedImage(),
-                        hw.get(libRomSlot()), expansion(0), expansion(1), lines.length > 0);
+                        central() ? hw.get(libRomSlot()) : ItemStack.EMPTY, expansion(0), expansion(1), lines.length > 0);
                 BoardBios.checkConsole(hardware(), candidate);
                 var chip = socket.copy();
                 if (!PlcRomItem.writeBios(chip, bytes, listing, lines)) return "BIOS_INVALID_IMAGE";
@@ -611,7 +611,7 @@ public class PlcBlock extends Block implements EntityBlock {
             if (display == null) {
                 if (!connected || model() == null || isPowerStarvedNow()) return;
                 int capacity = ramCapacity();
-                if (capacity < 16384 || capacity > 656 * 1024) return;
+                if (capacity < 16384 || capacity > io.github.muxue1230.mi.plc.bus.MemoryLayout.MAX_RAM) return;
                 var boot = videoRecovery ? null : startup;
                 display = new BiosDisplay(hardware(), bios, boot);
                 if (videoRegisters != null) display.resume(videoRegisters);
@@ -877,7 +877,9 @@ public class PlcBlock extends Block implements EntityBlock {
                     var boot = startBios(image);
                     if (boot != null && boot.waiting() && saved != null) {
                         if (saved.getBoolean("bios_pending")) throw new IllegalArgumentException("BIOS_INTERRUPTED");
-                        if (saved.contains("bios_frames") || saved.contains("plc_boundary")) {
+                        if (saved.contains("bios_boundary")) {
+                            boot = boot.resumeBoundary(BinaryTags.get(saved, "bios_boundary", boot.boundaryLimit()));
+                        } else if (saved.contains("bios_frames") || saved.contains("plc_boundary")) {
                             boot = boot.completed(saved.getString("bios_digest"), saved.getInt("bios_frames"),
                                     saved.getLong("bios_ticks"), saved.getInt("bios_peak"), saved.getInt("bios_video"),
                                     saved.getInt("bios_input"));
@@ -914,7 +916,7 @@ public class PlcBlock extends Block implements EntityBlock {
 
         private void failBoot(RuntimeException failure) {
             bootFault = diagnostic(failure);
-            if (central() && failure.getCause() instanceof BoardBios.BootFault stop) {
+            if (failure.getCause() instanceof BoardBios.BootFault stop) {
                 var chip = hw.get(biosSlot());
                 var site = PlcRomItem.locate(chip, Binary.digest(installedBios()), biosSource(), stop.sourcePc());
                 if (site != null) biosBootIssue = new BiosIssue(site, bootFault, true);
@@ -2018,6 +2020,26 @@ public class PlcBlock extends Block implements EntityBlock {
             writeGui(out, 0);
         }
 
+        private void describeBios(CompoundTag meta) {
+            var chip = hw.get(biosSlot());
+            var spec = PlcHardware.romOf(chip);
+            meta.putInt("bios_cap", spec == null ? 0 : spec.capacity());
+            meta.putInt("bios_used", PlcRomItem.storedCost(chip));
+            if (startup != null) {
+                meta.putBoolean("bios_waiting", startup.waiting());
+                meta.putInt("bios_frames", startup.frames());
+                meta.putLong("bios_cycles", startup.cycles());
+                meta.putInt("bios_text", startup.programBytes());
+                meta.putInt("bios_stack_peak", startup.stackPeak());
+            }
+            var biosErrors = new net.minecraft.nbt.ListTag();
+            if (biosDraftIssue != null)
+                addPosition(biosErrors, biosDraftIssue.site(), biosDraftIssue.reason(), biosDraftIssue.runtime());
+            if (biosBootIssue != null && biosBootIssue.reason().equals(bootFault))
+                addPosition(biosErrors, biosBootIssue.site(), bootFault, true);
+            if (!biosErrors.isEmpty()) meta.put("bios_errors", biosErrors);
+        }
+
         public void writeGui(GuiWriter out, int orderLookup) {
             String preview = source.length() > INLINE_PREVIEW_MAX ? source.substring(0, INLINE_PREVIEW_MAX) : source;
             out.editor(0, preview, true, Component.translatable("mi.plc.hint"));
@@ -2041,25 +2063,7 @@ public class PlcBlock extends Block implements EntityBlock {
             meta.putInt("ram_cap", ramCapacity());
             meta.putBoolean("backplane", hasBackplane());
             meta.putBoolean("central", central());
-            if (central()) {
-                var chip = hw.get(biosSlot());
-                var spec = PlcHardware.romOf(chip);
-                meta.putInt("bios_cap", spec == null ? 0 : spec.capacity());
-                meta.putInt("bios_used", PlcRomItem.storedCost(chip));
-                if (startup != null) {
-                    meta.putBoolean("bios_waiting", startup.waiting());
-                    meta.putInt("bios_frames", startup.frames());
-                    meta.putLong("bios_cycles", startup.cycles());
-                    meta.putInt("bios_text", startup.programBytes());
-                    meta.putInt("bios_stack_peak", startup.stackPeak());
-                }
-                var biosErrors = new net.minecraft.nbt.ListTag();
-                if (biosDraftIssue != null)
-                    addPosition(biosErrors, biosDraftIssue.site(), biosDraftIssue.reason(), biosDraftIssue.runtime());
-                if (biosBootIssue != null && biosBootIssue.reason().equals(bootFault))
-                    addPosition(biosErrors, biosBootIssue.site(), bootFault, true);
-                if (!biosErrors.isEmpty()) meta.put("bios_errors", biosErrors);
-            }
+            describeBios(meta);
             meta.putBoolean("rescue", recoveryRom);
             meta.putInt("nvram_cap", nvramCapacity());
             meta.putInt("scan_used", lastUsed());
@@ -2353,8 +2357,10 @@ public class PlcBlock extends Block implements EntityBlock {
             tag.putDouble("cpu_temp", temperature);
             tag.putInt("powered_ticks", poweredTicks);
             if (powerFault) tag.putBoolean("power_loss", true);
-            if (booting()) tag.putBoolean("bios_pending", true);
-            else if (startup != null && startup.frames() > 0 && !startup.held()) {
+            if (booting()) {
+                if (startup.pendingTx()) tag.putBoolean("bios_pending", true);
+                else BinaryTags.put(tag, "bios_boundary", startup.saveBoundary(), startup.boundaryLimit());
+            } else if (startup != null && startup.frames() > 0 && !startup.held()) {
                 tag.putString("bios_digest", startup.identity());
                 tag.putInt("bios_frames", startup.frames());
                 tag.putLong("bios_ticks", startup.cycles());

@@ -22,23 +22,22 @@ public final class BoardBridge {
     public static final int CPU_HZ = 0xf380, CPU_MAX = 0xf384, RAM_HZ = 0xf388, RAM_SIZE = 0xf38c;
     public static final int CONTROL = 0xf390;
     public static final int RESIDENT = 1, KEEP_BOARD = 2;
+    public static final int MEDIA_LENGTH = 0xf3a0;
+    public static final int MAIN = 0x0100_0000, LIB = 0x0104_0000, BOOT = 0x0108_0000, RESCUE = 0x010c_0000;
+    public static final int CHIP_SIZE = 1 << 18;
     public static final int MAX_HZ = 16_000_000;
     public static final int IRQ_DMA = 12, IRQ_IO_FAULT = 13;
     public static final int RANGE = 1, TABLE = 2, RIGHTS = 3, UNMAPPED = 4;
     private static final int COUNT = (CONTROL - MMU) / 4 + 1;
     private final int[] state = new int[COUNT];
     private final MemoryBus bus;
-    private final int maxHz;
+    private int maxHz;
     private int ramHz = 1_000_000;
     private IntConsumer irq = ignored -> {};
 
     BoardBridge(MemoryBus bus) {
         this.bus = bus;
-        maxHz = switch (bus.configured().bits()) {
-            case 8 -> 1_000_000;
-            case 16 -> 4_000_000;
-            default -> MAX_HZ;
-        };
+        maxHz = maximum(bus.configured().bits());
         if (bus.serviceWindow()) return;
         for (int master = CPU; master <= SPI1; master++) {
             int base = MMU + master * STRIDE;
@@ -61,9 +60,18 @@ public final class BoardBridge {
         bus.register(RAM_HZ, 4, 0, () -> ramHz, null);
         bus.register(RAM_SIZE, 4, 0, () -> bus.layout().ramBytes(), null);
         latch(CONTROL);
+        for (int i = 0; i < 4; i++) {
+            int bar = MAIN + i * CHIP_SIZE;
+            bus.register(MEDIA_LENGTH + i * 4, 4, 0, () -> bus.mediaLength(bar), null);
+        }
     }
 
-    public void connect(IntConsumer irq, int slowestChip) {
+    private static int maximum(int bits) {
+        return switch (bits) { case 8 -> 1_000_000; case 16 -> 4_000_000; default -> MAX_HZ; };
+    }
+
+    public void connect(IntConsumer irq, int slowestChip, int processorBits) {
+        maxHz = maximum(processorBits);
         this.irq = irq;
         ramHz = slowestChip >= (64 << 20) ? 16_000_000 : slowestChip >= (8 << 20) ? 8_000_000
                 : slowestChip >= (1 << 20) ? 4_000_000 : 1_000_000;
@@ -75,6 +83,11 @@ public final class BoardBridge {
 
     private int get(int a) { return state[(a - MMU) >>> 2]; }
     private void set(int a, int value) { state[(a - MMU) >>> 2] = value; }
+    // CISC II represents a 32-bit C store as two halfwords. A single board
+    // latch stages the low half. Only the upper store strobes the device.
+    void stage(int low) { set(0xf37c, low & 0xffff); }
+    int staged() { return get(0xf37c) & 0xffff; }
+
     public int clock() { return get(CPU_HZ); }
     public int ramClock() { return ramHz; }
     public int video() { return get(VIDEO) & 3; }

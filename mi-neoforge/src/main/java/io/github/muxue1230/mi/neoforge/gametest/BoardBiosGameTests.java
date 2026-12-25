@@ -200,9 +200,11 @@ public final class BoardBiosGameTests {
         bad[bad.length - 1] ^= 1;
         check(h, !host.installBiosImage(bad).isEmpty()
                 && !host.installBios(BoardBios.diagnosticSource(CpuModel.CISC_3.hardware)).isEmpty()
-                && !host.installBios("#!MI-PLC 2\n#@language risc_asm\n#@target bios\n.global main\nmain: B main").isEmpty()
                 && Arrays.equals(bytes, host.installedBios()) && host.biosSource().equals(listing),
-                "CRC, wrong CPU and a boot loop must leave B untouched");
+                "CRC and wrong CPU must leave B untouched");
+        check(h, host.installBios("#!MI-PLC 2\n#@language risc_asm\n#@target bios\n.global main\nmain: B main").isEmpty()
+                && host.booting() && host.runtime() == null && Arrays.equals(primary, host.installedImage()),
+                "A firmware loop owns the CPU without modifying MAIN");
         check(h, host.installBiosImage(bytes).isEmpty() && host.biosSource().isEmpty(), "Binary only BIOS");
         h.runAfterDelay(9, () -> {
             check(h, panel.frame().connected() && hasInk(panel, 130, 198), "Diagnostic bank paints the panel");
@@ -263,9 +265,63 @@ public final class BoardBiosGameTests {
         var other = at.east();
         put(h, other, MiControl.PLC.get().defaultBlockState());
         var plc = (PlcBlockEntity) level.getBlockEntity(other);
-        check(h, plc.biosSlot() == -1 && !plc.canPlaceItem(plc.mainRomSlot(), bios)
-                && !plc.installBios(hold).isEmpty(), "Regular PLC has no B socket");
+        check(h, plc.biosSlot() == 12 && !plc.canPlaceItem(plc.mainRomSlot(), bios)
+                && plc.canPlaceItem(plc.biosSlot(), bios), "Ordinary PLC B socket appended after N4");
+        PlcGameTests.equipStandard(plc);
+        plc.setItem(plc.cpuSlot(), new ItemStack(MiItems.RISC_CPU_3.get()));
+        plc.setItem(plc.ramSlot1(), new ItemStack(MiItems.RAM_2.get()));
+        plc.setItem(plc.biosSlot(), new ItemStack(MiItems.ROM_1.get()));
+        check(h, plc.writeProgramToRom("n := n + 1;"), plc.buildError());
+        check(h, plc.installBios(hold).isEmpty() && plc.bootFault().equals("BIOS_HOLD 42"), "Local B firmware");
+        plc.removeItem(plc.biosSlot(), 1);
+        check(h, !plc.bootFault().startsWith("BIOS_"), "Built-in reset returns after removing B");
         h.succeed();
+    }
+
+    @GameTest(template = TEMPLATE)
+    public static void ordinaryBiosWaitsForBoardInterruptsAndResumesItsOwnBoundary(GameTestHelper h) {
+        var level = h.getLevel();
+        var at = h.absolutePos(new BlockPos(3, 1, 3));
+        put(h, at, MiControl.PLC.get().defaultBlockState());
+        var host = (PlcBlockEntity) level.getBlockEntity(at);
+        PlcGameTests.equipStandard(host);
+        host.removeItem(host.mainRomSlot(), 1);
+        host.setItem(host.cpuSlot(), new ItemStack(MiItems.RISC_CPU_3.get()));
+        host.setItem(host.biosSlot(), new ItemStack(MiItems.ROM_2.get()));
+        var result = host.installBios("""
+                #!MI-PLC 2
+                #@target bios
+                #@language risc_asm
+                .global main
+                main:
+                    MOVW R1, #0xf020
+                    MOVW R0, #2
+                    STR R0, [R1]
+                    MOVW R0, #0
+                    MOVW R2, #1
+                    MOVW R3, #12
+                again:
+                    WFI
+                    ADD R0, R0, R2
+                    CMP R0, R3
+                    B.NE again
+                    SVC #23
+                    HLT
+                """);
+        check(h, result.isEmpty() && host.booting(), "B-only board: " + result + " " + host.bootFault());
+        h.runAfterDelay(6, () -> {
+            int ticks = meta(h, host).getInt("bios_frames");
+            var saved = host.saveWithFullMetadata(level.registryAccess());
+            check(h, ticks >= 3 && saved.contains("bios_boundary") && !saved.contains("bios_pending"),
+                    "Expected a quiescent B-bank snapshot, got " + ticks);
+            host.loadWithComponents(saved, level.registryAccess());
+            check(h, host.booting() && meta(h, host).getInt("bios_frames") == ticks, "Reset instead of resume");
+        });
+        h.runAfterDelay(15, () -> {
+            check(h, host.bootFault().equals("BIOS_HOLD 12") && !host.booting() && host.scans() == 0,
+                    "Firmware did not resume from its interrupt " + host.bootFault());
+            h.succeed();
+        });
     }
 
     @GameTest(template = TEMPLATE)

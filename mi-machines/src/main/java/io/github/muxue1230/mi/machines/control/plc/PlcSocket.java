@@ -13,7 +13,7 @@ import java.util.Locale;
 public enum PlcSocket {
     ROM, LIB, S1, S2, CPU, BP, UPS, S3, S4, N1, N2, N3, N4, BIOS, X0, X1;
 
-    private static final List<PlcSocket> PLC = List.of(ROM, S1, CPU, BP, UPS, S2, S3, S4, N1, N2, N3, N4);
+    private static final List<PlcSocket> PLC = List.of(ROM, S1, CPU, BP, UPS, S2, S3, S4, N1, N2, N3, N4, BIOS);
     private static final List<PlcSocket> HUB = List.of(ROM, LIB, S1, S2, CPU, BP, UPS, S3, S4, N1, N2, N3, N4, BIOS, X0, X1);
     public static final int MAX = HUB.size();
 

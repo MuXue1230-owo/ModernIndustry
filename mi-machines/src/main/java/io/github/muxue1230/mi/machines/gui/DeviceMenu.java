@@ -223,7 +223,7 @@ public class DeviceMenu extends AbstractContainerMenu implements SyncedMenu {
         switch (payload.kind()) {
             case ProgramTransferPayloads.C2S_REQUEST_BIOS, ProgramTransferPayloads.C2S_INSTALL_BIOS,
                     ProgramTransferPayloads.C2S_EXPORT_BIOS -> {
-                if (!(host instanceof PlcBlockEntity plc) || !plc.central()) return;
+                if (!(host instanceof PlcBlockEntity plc)) return;
                 if (payload.kind() == ProgramTransferPayloads.C2S_REQUEST_BIOS) {
                     ProgramTransferPayloads.sendToPlayer(p, containerId, ProgramTransferPayloads.S2C_BIOS_SOURCE,
                             plc.biosSource());

@@ -136,7 +136,16 @@ public final class PlcMemoryGameTests {
         check(h, plc.ramCapacity() == (640 + 16) * 1024 && plc.maxTasks() == 16
                 && plc.runtime() != null, "低区与扩展区恰好装满，应通过 POST " + plc.bootFault());
         plc.setItem(plc.ramSlot1(), new ItemStack(MiItems.RAM_32.get()));
-        check(h, plc.runtime() == null && plc.bootFault().startsWith("INVALID_HARDWARE"), "超过扩展区必须拒绝启动");
+        check(h, plc.ramCapacity() == 672 * 1024 && plc.runtime() != null, "超出旧窗口的安装容量应可分页使用");
+        var bus = plc.runtime().machine().bios().cpu().bus();
+        check(h, bus.layout().extendedRam() == 640 * 1024 && bus.layout().highRam() == 16384,
+                "保留旧地址别名，额外容量只计算一次");
+        bus.write(0x8000, 4, 0x100a7003);
+        bus.write(0xf300, 4, 0x8000);
+        bus.write(0xf304, 4, 0x100000);
+        bus.write(0xf308, 4, 1);
+        bus.write(0x100fff, 1, 43);
+        check(h, bus.read(0x100fff, 1) == 43, "可写入最后一页");
         plc.setItem(plc.ramSlot1(), new ItemStack(MiItems.RAM_1.get()));
         check(h, plc.insertHardware(new ItemStack(MiItems.EEPROM_1.get())) && plc.runtime() == null,
                 "NVRAM 总量 9 KiB 必须拒绝启动");

@@ -1,5 +1,6 @@
 package io.github.muxue1230.mi.plc.bios;
 
+import io.github.muxue1230.mi.plc.bus.BoardBridge;
 import io.github.muxue1230.mi.api.plc.PlcExpansionCard;
 import io.github.muxue1230.mi.plc.Target;
 import io.github.muxue1230.mi.plc.cpu.Processor;
@@ -77,7 +78,10 @@ public final class Bios {
         try {
             var boot = Loader.load(hardware, media, committed, options.bindings, options.libraries,
                     m -> System.arraycopy(m.safeOutputs(), 0, outputs, 0, outputs.length));
-            return new Post(new Bios(boot, options), null, outputs);
+            var bios = new Bios(boot, options);
+            boot.bus().mount("bios".equals(bios.layout.contract().target()) ? BoardBridge.BOOT : BoardBridge.MAIN, media);
+            boot.bus().mount(BoardBridge.RESCUE, options.rescue);
+            return new Post(bios, null, outputs);
         } catch (ImageException failure) {
             return new Post(null, failure, outputs);
         }
@@ -148,6 +152,7 @@ public final class Bios {
         var copy = post(boot.hardware(), media, null, new byte[IO_OUT.size()],
                 new Options(fw -> true, fw -> true, rescue, first, second));
         if (!copy.ready()) throw copy.failure();
+        cpu.bus().media().attach(copy.machine().cpu().bus());
         return copy.machine();
     }
 

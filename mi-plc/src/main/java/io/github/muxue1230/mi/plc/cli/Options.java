@@ -24,6 +24,7 @@ final class Options {
     int mainCapacity;
     SourceLanguage language;
     boolean central;
+    boolean scanCountSpecified;
     int scans = 1, rom = 262144, ram = 65536, nvram = 8192;
 
     void parse(String[] args, EditorBridge editor) throws IOException {
@@ -64,7 +65,7 @@ final class Options {
                         models.add(model);
                     }
                 }
-                case "--scans" -> scans = Integer.parseInt(value);
+                case "--scans" -> { scans = Integer.parseInt(value); scanCountSpecified = true; }
                 case "--rom" -> rom = Integer.parseInt(value);
                 case "--main-capacity" -> mainCapacity = Integer.parseInt(value);
                 case "--x0", "--x1" -> {

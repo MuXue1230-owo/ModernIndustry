@@ -23,7 +23,6 @@ final class BiosChip {
         var pkg = ProgramText.parse(source);
         if (!pkg.target().equals("bios")) throw new IllegalArgumentException("TARGET_MISMATCH bios");
         if (board.cpu() == null) throw new IllegalArgumentException("POST_01_NO_CPU");
-        if (!pkg.binds().isEmpty() || !pkg.uses().isEmpty()) throw new IllegalArgumentException("BIOS_BOOT_LAYOUT");
         return PlcToolchain.compile(board.cpu(), pkg.sourceLanguage(), source, IoCatalog.offline(),
                 Map.of(), key -> null, PlcHeaders.INSTANCE.files());
     }

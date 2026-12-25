@@ -19,7 +19,7 @@ import java.util.List;
 import static io.github.muxue1230.mi.plc.bus.Region.*;
 
 /** World-only, versioned scan boundary. Never stored on a ROM, program card or configuration copier. */
-final class MachineSnapshot {
+public final class MachineSnapshot {
     private MachineSnapshot() {}
     private static final int MAGIC = 0x5350494d; // MIPS (MI PLC state)
     private static final int VERSION = 2;
@@ -174,28 +174,45 @@ final class MachineSnapshot {
     }
 
     static byte[] write(PlcMachine machine, TaskScheduler tasks, boolean central) {
+        return write(machine.bios(), machine.identity(), machine.stackPeak(), tasks, central, null);
+    }
+
+    public static int firmwareLimit(Bios bios) { return limit(bios.cpu().bus().layout()); }
+
+    public static byte[] firmware(Bios bios, String identity, int[] controls) {
+        return write(bios, identity, bios.cpu().stackUsed(), null, false, controls);
+    }
+
+    private static final int BOOT = 0x4250494d; // MIPB, standalone B bank, no application task queue.
+
+    private static byte[] write(Bios bios, String identity, int peak, TaskScheduler tasks, boolean central,
+                                int[] controls) {
         var w = new Writer(LIMIT - 4);
-        var bios = machine.bios();
-        var cpu = machine.cpu;
-        w.i32(MAGIC);
+        var cpu = bios.cpu();
+        var bus = cpu.bus();
+        w.i32(tasks == null ? BOOT : MAGIC);
         w.u16(VERSION);
-        w.string(machine.identity());
+        w.string(identity);
         w.string(bios.rescueDigest());
         w.bool(central);
         hardware(w, cpu.boot().hardware());
-        w.i32(machine.stackPeak());
+        w.i32(peak);
         w.i64(cpu.scan());
         w.i32(cpu.dtMs());
         w.i64(cpu.ticks());
         w.i64(cpu.commandSequence());
-        w.u8(machine.bus.target().bits());
-        w.i32(machine.bus.addressLimit());
-        continuation(w, cpu.suspend());
+        w.u8(bus.target().bits());
+        w.i32(bus.addressLimit());
+        if (tasks == null) {
+            w.i32(cpu.savedInterruptFlags());
+            for (int value : controls) w.i32(value);
+            continuation(w, cpu.suspendBoard());
+        } else continuation(w, cpu.suspend());
 
         // The version-1 record puts RAM between two variable-length sections. Size
         // those first, then copy each physical bank directly into its final place.
         byte[] header = w.finish();
-        var layout = machine.bus.layout();
+        var layout = bus.layout();
         int fixed = header.length + 4;
         for (var bank : BANKS) fixed += 4 + size(layout, bank);
         if (fixed > LIMIT) throw new IllegalArgumentException("Binary record too large");
@@ -208,29 +225,38 @@ final class MachineSnapshot {
             w.u8(event.service());
             w.u8(event.value());
         }
-        tasks.save(w);
+        if (tasks != null) tasks.save(w);
         byte[] tail = w.finish();
-        int size = fixed + tail.length + machine.bus.extensionSize();
+        int size = fixed + tail.length + bus.extensionSize();
         if (size > limit(layout)) throw new IllegalArgumentException("Board record too large");
         var record = ByteBuffer.allocate(size).order(ByteOrder.LITTLE_ENDIAN);
         record.put(header);
         for (var bank : BANKS) {
             record.putInt(size(layout, bank));
-            machine.bus.copySavedBank(bank, record);
+            bus.copySavedBank(bank, record);
         }
-        machine.bus.writeExtension(record);
+        bus.writeExtension(record);
         record.put(tail);
         return Binary.finishChecked(record);
     }
 
     static int read(PlcMachine machine, TaskScheduler tasks, boolean central, byte[] bytes) {
-        var r = Binary.verify(bytes, limit(machine.bus.layout()));
-        var bios = machine.bios();
-        var cpu = machine.cpu;
+        return read(machine.bios(), machine.identity(), tasks, central, bytes, null);
+    }
+
+    public static void restoreFirmware(Bios bios, String identity, byte[] bytes, int[] controls) {
+        read(bios, identity, null, false, bytes, controls);
+    }
+
+    private static int read(Bios bios, String identity, TaskScheduler tasks, boolean central, byte[] bytes,
+                            int[] controls) {
+        var cpu = bios.cpu();
+        var bus = cpu.bus();
+        var r = Binary.verify(bytes, limit(bus.layout()));
         var hw = cpu.boot().hardware();
-        if (r.i32() != MAGIC) throw new IllegalArgumentException("Invalid PLC boundary");
+        if (r.i32() != (tasks == null ? BOOT : MAGIC)) throw new IllegalArgumentException("Invalid PLC boundary");
         int version = r.u16();
-        if ((version != 1 && version != VERSION) || !machine.identity().equals(r.name())
+        if ((version != VERSION && (version != 1 || tasks == null)) || !identity.equals(r.name())
                 || !bios.rescueDigest().equals(r.name()) || r.bool() != central
                 || r.u8() != hw.cpu().isa().id || r.u8() != hw.cpu().bits() || r.bool() != hw.cpu().fpu()
                 || r.i32() != hw.romBytes() || !hw.ram().equals(values(r, 4)) || !hw.nvram().equals(values(r, 4))) {
@@ -241,9 +267,8 @@ final class MachineSnapshot {
         int dt = r.i32();
         long ticks = r.i64(), sequence = r.i64();
         int bits = r.u8(), limit = r.i32();
-        var bus = machine.bus;
         if (peak < 0 || peak > LOW_RAM.size()
-                || scan > 0 && dt != machine.layout.scanTicks() * 50) {
+                || scan > 0 && dt != (tasks == null ? 50 : bios.layout().scanTicks() * 50)) {
             throw new IllegalArgumentException("Invalid scan state");
         }
         if (bus.configured().isa() == io.github.muxue1230.mi.plc.Target.Isa.CISC) {
@@ -251,8 +276,14 @@ final class MachineSnapshot {
             if (bits == 32) bus.setAddressLimit(limit);
         }
         if (bits != bus.target().bits() || limit != bus.addressLimit()) throw new IllegalArgumentException("Wrong CPU mode");
+        int interrupt = -1;
+        if (tasks == null) {
+            interrupt = r.i32();
+            for (int i = 0; i < controls.length; i++) controls[i] = r.i32();
+            cpu.restoreInterruptFlags(-1);
+        }
         var main = continuation(r);
-        if (main.status() == Processor.Status.RUNNING && (scan != 0 || main.pc() != cpu.boot().entry())) {
+        if (tasks != null && main.status() == Processor.Status.RUNNING && (scan != 0 || main.pc() != cpu.boot().entry())) {
             throw new IllegalArgumentException("Not a scan boundary");
         }
         var layout = bus.layout();
@@ -275,7 +306,8 @@ final class MachineSnapshot {
         if (n > 256) throw new IllegalArgumentException("Too many BIOS events");
         for (int i = 0; i < n; i++) events.add(new Bios.Event(r.u8(), r.u8()));
         bios.restoreBoundary(tick, events);
-        tasks.load(r);
+        if (tasks == null) cpu.restoreInterruptFlags(interrupt);
+        else tasks.load(r);
         r.end();
         return peak;
     }

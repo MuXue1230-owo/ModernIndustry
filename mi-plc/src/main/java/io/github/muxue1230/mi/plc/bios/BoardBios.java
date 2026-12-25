@@ -1,6 +1,8 @@
 package io.github.muxue1230.mi.plc.bios;
 
 import io.github.muxue1230.mi.plc.Target;
+import io.github.muxue1230.mi.plc.bus.BoardBridge;
+import io.github.muxue1230.mi.plc.bus.MemoryBus;
 import io.github.muxue1230.mi.plc.bus.MemoryLayout;
 import io.github.muxue1230.mi.plc.bus.Region;
 import io.github.muxue1230.mi.plc.cisc.CiscInstruction;
@@ -12,11 +14,13 @@ import io.github.muxue1230.mi.plc.image.Mirm;
 import io.github.muxue1230.mi.plc.image.Section;
 import io.github.muxue1230.mi.plc.peripheral.ExpansionWindow;
 import io.github.muxue1230.mi.plc.peripheral.Spi;
+import io.github.muxue1230.mi.plc.peripheral.Peripherals;
 import io.github.muxue1230.mi.plc.profile.CpuProfile;
 import io.github.muxue1230.mi.plc.profile.CpuProfiles;
 import io.github.muxue1230.mi.plc.runtime.Binary;
 import io.github.muxue1230.mi.plc.runtime.FaultTrace;
 import io.github.muxue1230.mi.plc.runtime.ProgramLayout;
+import io.github.muxue1230.mi.plc.runtime.MachineSnapshot;
 
 import java.util.List;
 
@@ -31,6 +35,7 @@ public final class BoardBios {
     public static final int INPUT_ENABLE = 0x16, INPUT_REPLY = 0x19;
     public static final int INPUT_SLOT = 14, INPUT_FRAME = 15;
     public static final int READ_LIB = 0x1d, KEEP_ADDRESS = 0x1e, KEEP_BYTES = 0x1f;
+    /** Historical preview limits. A physical board can stay in its B bank indefinitely. */
     public static final int MAX_BOOT_CYCLES = 196608, MAX_FRAMES = 1024;
 
     /** Source lookup is optional. The original hardware fault remains authoritative. */
@@ -48,7 +53,7 @@ public final class BoardBios {
         public int sourcePc() { return sourcePc; }
     }
 
-    /** A suspended reset owns the guest CPU until the board clocks its pending TX once. */
+    /** A suspended reset owns the CPU until the next powered clock or pending TX. */
     public static final class Result {
         private final String identity;
         private final long cycles;
@@ -59,6 +64,9 @@ public final class BoardBios {
         private final Session pending;
         private final int address;
         private byte[] carry;
+        private final MemoryBus.Media media;
+        private MemoryBus.State board;
+        private Peripherals.State devices;
 
         private Result(Session run, boolean waiting) {
             var ctl = run.control;
@@ -75,7 +83,13 @@ public final class BoardBios {
             inputs = waiting || hold != 0 ? null : ctl.inputs(ctl.inputMask);
             pending = waiting ? run : null;
             address = ctl.address;
-            if (!waiting && hold == 0 && ctl.length != 0) carry = cpu.bus().snapshot(address, ctl.length);
+            media = waiting ? null : cpu.bus().media();
+            if (!waiting && hold == 0) {
+                if ((cpu.bus().bridge().control() & BoardBridge.KEEP_BOARD) != 0) {
+                    board = cpu.bus().save();
+                    devices = bios.devices().save();
+                } else if (ctl.length != 0) carry = cpu.bus().snapshot(address, ctl.length);
+            }
         }
 
         public String identity() { return identity; }
@@ -97,6 +111,47 @@ public final class BoardBios {
             return pending.control.bios;
         }
 
+        public boolean pendingTx() { return waiting() && pending.tx(); }
+
+        public int boundaryLimit() { return MachineSnapshot.firmwareLimit(machine()); }
+
+        /** Never serialize an unacknowledged output edge. ROMs and application
+         * media are matched by content, not copied into a world checkpoint. */
+        public byte[] saveBoundary() {
+            var bios = machine();
+            if (pending.tx()) throw new IllegalStateException("BIOS_TX_PENDING");
+            var c = pending.control;
+            return MachineSnapshot.firmware(bios, pending.mediaId(), new int[]{
+                    c.hold, c.vector, c.address, c.length, c.inputMask, (int) pending.debt});
+        }
+
+        public Result resumeBoundary(byte[] record) {
+            var bios = machine();
+            int[] values = new int[6];
+            var prior = bios.save();
+            try {
+                MachineSnapshot.restoreFirmware(bios, pending.mediaId(), record, values);
+                var cpu = bios.cpu();
+                if (pending.tx() || cpu.scan() > Integer.MAX_VALUE - 1 || cpu.request() != null
+                        || values[3] != 0 && !cpu.bus().layout().inRam(values[2], values[3])
+                        || (values[4] & ~3) != 0 || values[5] < 0 || values[5] > 800_000)
+                    throw new IllegalArgumentException("BIOS_BOUNDARY");
+            } catch (RuntimeException failure) {
+                bios.restore(prior);
+                throw new IllegalArgumentException("BIOS_BOUNDARY", failure);
+            }
+            var c = pending.control;
+            c.hold = values[0];
+            c.vector = values[1];
+            c.address = values[2];
+            c.length = values[3];
+            c.inputMask = values[4];
+            pending.debt = values[5];
+            pending.frames = (int) bios.cpu().scan();
+            bios.cpu().schedule(c.profile);
+            return new Result(pending, true);
+        }
+
         /** Resume only after the physical card accepted the latched write. Stale handles cannot replay it. */
         public Result resume(long tick) {
             var bios = machine();
@@ -108,8 +163,15 @@ public final class BoardBios {
         /** The selected SRAM range survives POST at the same physical address. */
         public void handoff(Bios primary) {
             if (waiting() || held()) throw new IllegalStateException("BIOS_HANDOFF");
-            if (carry == null) return;
             var bus = primary.cpu().bus();
+            media.attach(bus);
+            if (board != null) {
+                bus.inherit(board);
+                primary.devices().restore(devices);
+                board = null;
+                devices = null;
+            }
+            if (carry == null) return;
             if (!bus.layout().inRam(address, carry.length)) throw new IllegalArgumentException("BIOS_SRAM_RANGE");
             bus.initialize(address, carry);
             carry = null;
@@ -122,8 +184,8 @@ public final class BoardBios {
 
         public Result completed(String digest, int count, long ticks, int peak, int entry, int mask) {
             var cpu = machine().cpu();
-            if (!identity.equals(digest) || count < 1 || count > MAX_FRAMES || ticks < cycles
-                    || ticks > MAX_BOOT_CYCLES || peak < stackPeak || peak > Region.LOW_RAM.size())
+            if (!identity.equals(digest) || count < 1 || ticks < cycles
+                    || peak < stackPeak || peak > Region.LOW_RAM.size())
                 throw new IllegalArgumentException("BIOS_BOUNDARY");
             return new Result(this, count, ticks, peak, entry == 0 ? null : new Video(cpu, entry),
                     pending.control.inputs(mask));
@@ -131,6 +193,7 @@ public final class BoardBios {
 
         private Result(Result first, int count, long ticks, int peak, Video restored, BiosInput[] inputs) {
             identity = first.identity;
+            media = first.machine().cpu().bus().media();
             programBytes = first.programBytes;
             frames = count;
             cycles = ticks;
@@ -222,11 +285,9 @@ public final class BoardBios {
                                boolean traceFaults) {
         var program = bios.layout();
         var cpu = bios.cpu();
-        var metadata = cpu.boot().metadata();
         if (!program.contract().target().equals("bios")) throw new IllegalArgumentException("TARGET_MISMATCH bios");
-        if (!program.contract().bindings().isEmpty() || !program.libraries().isEmpty() || !program.tasks().isEmpty()
-                || !program.commands().isEmpty() || !metadata.io().isEmpty() || !metadata.mailboxes().isEmpty()
-                || cpu.boot().firmware().retainBytes() != 0) throw new IllegalArgumentException("BIOS_BOOT_LAYOUT");
+        cpu.bus().mount(BoardBridge.MAIN, main);
+        cpu.bus().mount(BoardBridge.LIB, library);
 
         var profile = profiles.select(cpu.boot().hardware().cpu()).profile();
         var control = new Control(bios, mainCapacity, main, library, profile);
@@ -242,6 +303,7 @@ public final class BoardBios {
         final FaultTrace trace;
         final ExpansionWindow first, second;
         int frames;
+        long debt;
 
         Session(Control control, int budget, boolean traceFaults) {
             this.control = control;
@@ -257,26 +319,41 @@ public final class BoardBios {
             return slot != null && Spi.matches(slot.card()) ? slot : null;
         }
 
+        private String mediaIdentity;
+
+        String mediaId() {
+            if (mediaIdentity == null) mediaIdentity = identity + "/" + control.mainCapacity + "/"
+                    + Binary.digest(control.main) + "/" + Binary.digest(control.library);
+            return mediaIdentity;
+        }
+
         boolean tx() {
             return first != null && first.pending(Spi.TX) || second != null && second.pending(Spi.TX);
         }
 
         Result run() {
             var cpu = control.bios.cpu();
-            long end = Math.min(cpu.ticks() + budget, MAX_BOOT_CYCLES);
-            if (first == null && second == null) cpu.run(end - cpu.ticks());
-            else while (cpu.runnable()) {
-                cpu.runInstruction(end - cpu.ticks());
-                if (cpu.fault() == null && tx()) {
-                    if (frames >= MAX_FRAMES || cpu.ticks() >= MAX_BOOT_CYCLES)
-                        throw new IllegalArgumentException("BIOS_WATCHDOG");
-                    return new Result(this, true);
-                }
-            }
-            if (cpu.status() != Processor.Status.HALTED || cpu.inHandler()) {
+            var registers = cpu.bus().bridge();
+            // Reset firmware retains the legacy per-frame allowance until it
+            // selects an oscillator frequency. An instruction straddling a tick
+            // retires once and the excess is debited from the next tick.
+            int allowance = registers.budget(budget, 1);
+            long start = cpu.ticks();
+            long end = start + allowance - debt;
+            cpu.prepareScan(control.profile, -1);
+            while (cpu.runnable() && cpu.ticks() < end) {
+                cpu.runTaskStep(800_000, Integer.MAX_VALUE);
                 if (cpu.fault() != null) throw new BootFault(cpu.fault(), trace);
-                throw new IllegalArgumentException("BIOS_HANDOFF");
+                if (tx()) break;
             }
+            debt = Math.max(0, cpu.ticks() - end);
+            if (tx() || cpu.runnable()) return new Result(this, true);
+            if (cpu.status() == Processor.Status.WAITING || (registers.control() & BoardBridge.RESIDENT) != 0) {
+                if (cpu.request() != null) throw new IllegalArgumentException("BIOS_NO_MAILBOX");
+                if (cpu.ticks() < end) cpu.idle(end - cpu.ticks());
+                return new Result(this, true);
+            }
+            if (cpu.inHandler()) throw new IllegalArgumentException("BIOS_HANDOFF");
             return new Result(this, false);
         }
     }
