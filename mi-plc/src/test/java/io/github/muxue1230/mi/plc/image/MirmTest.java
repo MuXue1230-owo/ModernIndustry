@@ -178,7 +178,7 @@ class MirmTest {
         for (Target cpu : List.of(R2, C3)) {
             MemoryBus bus = Loader.load(Hardware.minimum(cpu), bytes).bus();
             assertEquals(0x0607, bus.read(0x1004, 2));
-            assertThrows(MemoryBus.Fault.class, () -> bus.fetchByte(0x1004, 0));
+            assertEquals(7, bus.fetchByte(0x1004, 0));
             assertThrows(MemoryBus.Fault.class, () -> bus.write(0x1004, 1, 1));
         }
         reject(INVALID_RANGE, change(bytes, 60, 4, 0x1001)); // 仅与 RISC 重叠
@@ -275,7 +275,7 @@ class MirmTest {
         assertEquals(640 * 1024, full.layout().extendedRam());
         assertEquals(8192, full.layout().nvramBytes());
         assertEquals(16, full.taskLimit());
-        for (var bad : List.of(new Hardware(R2, 16384, List.of(262144, 262144, 262144), List.of()),
+        for (var bad : List.of(new Hardware(R2, 16384, List.of(128 << 20, 128 << 20, 128 << 20), List.of()),
                 new Hardware(R2, 16384, List.of(16384), List.of(8192, 1024)),
                 new Hardware(R2, 16384, List.of(16384), List.of(1024, 1024, 1024, 1024, 1024)),
                 new Hardware(R2, 16384, List.of(16384, 16384, 16384, 16384, 16384), List.of()),

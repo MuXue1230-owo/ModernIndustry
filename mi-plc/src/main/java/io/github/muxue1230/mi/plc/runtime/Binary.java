@@ -43,7 +43,7 @@ public final class Binary {
         if ((int) crc.getValue() != ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN).getInt(n)) {
             throw new IllegalArgumentException("Record CRC mismatch");
         }
-        return new Reader(java.util.Arrays.copyOf(bytes, n), max);
+        return new Reader(ByteBuffer.wrap(bytes, 0, n).slice());
     }
 
     public static final class Writer {
@@ -79,6 +79,8 @@ public final class Binary {
 
     public static final class Reader {
         private final ByteBuffer in;
+        private Reader(ByteBuffer data) { in = data.order(ByteOrder.LITTLE_ENDIAN); }
+        ByteBuffer remainder() { return in; }
         public Reader(byte[] bytes, int limit) {
             if (bytes.length > limit) throw new IllegalArgumentException("Binary record too large");
             in = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN);

@@ -16,7 +16,7 @@ import java.util.function.IntSupplier;
 
 import static io.github.muxue1230.mi.plc.bus.Region.*;
 
-/** 24 位物理总线。只分配实际安装的芯片和已映射 ROM 段。访问检查先于计费与副作用。 */
+/** 24 位 CPU 窗口，独立物理总线。只分配实际安装的芯片和已映射 ROM 段。访问检查先于计费与副作用。 */
 public final class MemoryBus {
     public enum Access { FETCH, READ, WRITE }
 
@@ -34,12 +34,19 @@ public final class MemoryBus {
         public final int bytes;
         public final Access access;
 
+        public final int reason;
+
         private Fault(int pc, long address, int bytes, Access access) {
+            this(pc, address, bytes, access, BoardBridge.UNMAPPED);
+        }
+
+        private Fault(int pc, long address, int bytes, Access access, int reason) {
             super("FAULT_SEGFAULT pc=" + pc + " address=" + address + " size=" + bytes + " access=" + access);
             this.pc = pc;
             this.address = address;
             this.bytes = bytes;
             this.access = access;
+            this.reason = reason;
         }
     }
 
@@ -55,6 +62,10 @@ public final class MemoryBus {
     private Target target;
     private final MemoryLayout layout;
     private final boolean service;
+    private final BoardBridge bridge;
+    private final PagedRam high;
+    private int[] frozenPages;
+    private final java.util.BitSet pinned = new java.util.BitSet();
     private final byte[][] workerBanks;
     // Ordinary CPUs always have the full low bank. A service view can bank-switch this
     // address range and must go through the segment lookup even for stack accesses.
@@ -78,12 +89,17 @@ public final class MemoryBus {
         private final MemoryLayout layout;
         private final Target configured, target;
         private final int limit;
+        private final PagedRam high;
+        private final int[] latches;
 
         private State(MemoryBus bus) {
             layout = bus.layout;
             configured = bus.configured;
             target = bus.target;
             limit = bus.addressLimit;
+            high = new PagedRam(layout.highRam());
+            high.share(bus.high);
+            latches = bus.bridge.snapshot();
             for (int i = 0; i < BANKS.length; i++) {
                 var segment = bus.memory.get(BANKS[i].base);
                 if (segment != null) data[i] = segment.data.clone();
@@ -120,6 +136,8 @@ public final class MemoryBus {
         for (int i = 0; i < State.BANKS.length; i++) {
             if (state.data[i] != null) initialize(State.BANKS[i].base, state.data[i]);
         }
+        high.share(state.high);
+        bridge.restore(state.latches);
         target = state.target;
         addressLimit = state.limit;
         beginInstruction(0);
@@ -134,6 +152,8 @@ public final class MemoryBus {
             var from = source.workerBanks[i];
             if (from != null) System.arraycopy(from, 0, workerBanks[i], 0, from.length);
         }
+        high.share(source.high);
+        bridge.copyFrom(source.bridge);
         target = source.target;
         addressLimit = source.addressLimit;
         beginInstruction(0);
@@ -163,6 +183,8 @@ public final class MemoryBus {
         this.configured = this.target = Objects.requireNonNull(target);
         this.layout = Objects.requireNonNull(layout);
         addressLimit = target.addressLimit();
+        high = new PagedRam(layout.highRam());
+        bridge = new BoardBridge(this);
         if (service) {
             workerBanks = null;
             lowRam = null;
@@ -171,15 +193,15 @@ public final class MemoryBus {
             allocate(IO_OUT, IO_OUT.size(), true, false);
             return;
         }
-        allocate(IVT, IVT.size(), false, false);
+        allocate(IVT, IVT.size(), true, true);
         allocate(BIOS, BIOS.size(), false, true);
         allocate(MASK_ROM, MASK_ROM.size(), false, true);
         lowRam = new byte[LOW_RAM.size()];
-        memory.put(LOW_RAM.base, new Segment(lowRam, true, false));
-        allocate(EXT_RAM, layout.extendedRam(), true, false);
-        allocate(NVRAM, layout.nvramBytes(), true, false);
-        allocate(IO_IN, IO_IN.size(), false, false);
-        allocate(IO_OUT, IO_OUT.size(), true, false);
+        memory.put(LOW_RAM.base, new Segment(lowRam, true, true));
+        allocate(EXT_RAM, layout.extendedRam(), true, true);
+        allocate(NVRAM, layout.nvramBytes(), true, true);
+        allocate(IO_IN, IO_IN.size(), true, true);
+        allocate(IO_OUT, IO_OUT.size(), true, true);
         // Only the fixed physical data banks are copied for a worker. Executable ROM
         // and the service aperture can be mapped later and are never part of this list.
         workerBanks = new byte[State.BANKS.length][];
@@ -220,6 +242,23 @@ public final class MemoryBus {
         }
     }
 
+    public BoardBridge bridge() { return bridge; }
+    public boolean fixedTiming() { return !bridge.paged() && bridge.waits() == 0; }
+
+    public void resetExtension() {
+        readExtension(ByteBuffer.allocate(bridge.bytes() + 4));
+    }
+    public int extensionSize() { return bridge.bytes() + high.save(null); }
+    public void writeExtension(ByteBuffer out) { bridge.save(out); high.save(out); }
+    public void readExtension(ByteBuffer in) {
+        try {
+            bridge.restore(in);
+            high.restore(in);
+        } catch (java.nio.BufferUnderflowException ex) {
+            throw new IllegalArgumentException("Truncated board state", ex);
+        }
+    }
+
     public Target target() { return target; }
     public Target configured() { return configured; }
     public MemoryLayout layout() { return layout; }
@@ -244,7 +283,7 @@ public final class MemoryBus {
     }
 
     public boolean plainRam(int address, int bytes) {
-        return lowRam != null && validWidth(bytes) && LOW_RAM.contains(address, bytes) && address <= addressLimit - bytes + 1
+        return lowRam != null && fixedTiming() && validWidth(bytes) && LOW_RAM.contains(address, bytes) && address <= addressLimit - bytes + 1
                 && (address & (bytes - 1)) == 0 && observer == null && (scanIo == null || !scanIo.observesRam());
     }
 
@@ -289,6 +328,7 @@ public final class MemoryBus {
     /** 由执行器在解码前设置本条指令的起始 PC，用于故障报告。 */
     public void beginInstruction(int pc) {
         this.pc = pc;
+        if (!pinned.isEmpty()) pinned.clear();
         transferCycles = 0;
         waitCycles = 0;
     }
@@ -314,8 +354,8 @@ public final class MemoryBus {
                 || (next != null && base + payload.length > next)) {
             throw new IllegalArgumentException("Overlapping ROM mapping");
         }
-        memory.put(base, new Segment(payload.clone(), false, executable));
-        if (executable) codeRevision++;
+        memory.put(base, new Segment(payload.clone(), false, true));
+        codeRevision++;
     }
 
     /** 主机提供的固件、启动数据或冻结输入。不允许借此修改已映射的用户 ROM。 */
@@ -330,7 +370,7 @@ public final class MemoryBus {
             throw new IllegalArgumentException("Initialization outside backing store");
         }
         System.arraycopy(data, 0, segment.data, address - region.base, data.length);
-        if (segment.executable) codeRevision++;
+        if (segment.executable && !segment.writable) codeRevision++;
     }
 
     /** 仅声明的宽度可访问。空回调表示禁止对应方向，未实现的扩展卡不登记。 */
@@ -347,6 +387,10 @@ public final class MemoryBus {
         registers.put(address, new Register(width, wait, read, write));
         // 标记其余字节，阻止随后登记重叠或从内部地址访问。
         for (int i = 1; i < width; i++) registers.put(address + i, null);
+    }
+
+    Fault failure(int address, int bytes, Access access, int reason) {
+        return new Fault(pc, Integer.toUnsignedLong(address), bytes, access, reason);
     }
 
     private static boolean validWidth(int width) {
@@ -392,7 +436,9 @@ public final class MemoryBus {
     /** 不触发 MMIO、计费或实际读写。块指令使用此入口一次检查整个普通内存区间。 */
     public void checkBlock(long address, int bytes, Access access) {
         Objects.requireNonNull(access);
-        segment(checkedAddress(address, bytes, access), bytes, access);
+        int a = checkedAddress(address, bytes, access);
+        if (bridge.paged()) validatePages(a, bytes, access, false);
+        else segment(a, bytes, access);
     }
 
     /** 只复制普通内存，不触发寄存器、副作用、等待或计费。用于已提交边界的快照。 */
@@ -410,24 +456,180 @@ public final class MemoryBus {
         System.arraycopy(bank.data, bank.offset + address - entry.getKey(), dest, offset, bytes);
     }
 
-    /** 在 MMIO 读写或原子块提交前核对权限和总费用。不会调用设备回调。 */
+    private static boolean mmio(int address) { return address >= SYS.base && address < EXT_1.end; }
+
+    boolean isSram(int a, int n) {
+        return layout.inRam(a, n) || a >= PagedRam.BASE && a - PagedRam.BASE <= layout.highRam() - n;
+    }
+
+    private void ordinary(int a, int n, Access access) {
+        if (a >= PagedRam.BASE) {
+            if (a - PagedRam.BASE > layout.highRam() - n) throw failure(a, n, access, BoardBridge.UNMAPPED);
+        } else if (lowRam == null || !LOW_RAM.contains(a, n)) segment(a, n, access);
+    }
+
+    int rawRead(int a, int width) {
+        if (lowRam != null && LOW_RAM.contains(a, width)) return load(lowRam, a - LOW_RAM.base, width);
+        if (a >= PagedRam.BASE) return load(high.page(a, false), a & 4095, width);
+        var entry = segment(a, width, Access.READ);
+        return load(entry.getValue().data, entry.getValue().offset + a - entry.getKey(), width);
+    }
+
+    private void rawWrite(int a, int width, int value) {
+        if (lowRam != null && LOW_RAM.contains(a, width)) store(lowRam, a - LOW_RAM.base, width, value);
+        else if (a >= PagedRam.BASE) store(high.page(a, true), a & 4095, width, value);
+        else {
+            var entry = segment(a, width, Access.WRITE);
+            store(entry.getValue().data, entry.getValue().offset + a - entry.getKey(), width, value);
+        }
+    }
+
+    private static int span(int address, int n) { return Math.min(n, PagedRam.PAGE - (address & 4095)); }
+
+    private int translate(int a, Access access) {
+        if (!bridge.paged()) return a;
+        int key = (a >>> 12) + (access.ordinal() << 12);
+        if (pinned.get(key)) return frozenPages[key] | (a & 4095);
+        return bridge.translate(BoardBridge.CPU, a, access);
+    }
+
+    /** Latch a REP/PUSH/POP translation before the first write. A guest may use
+     * its page table itself as destination, including across a page boundary. */
+    private void validatePages(int a, int bytes, Access access, boolean pin) {
+        while (bytes > 0) {
+            int n = span(a, bytes);
+            int physical = translate(a, access);
+            try {
+                ordinary(physical, n, access);
+            } catch (Fault e) {
+                throw failure(a, n, access, e.reason);
+            }
+            if (pin) {
+                if (frozenPages == null) frozenPages = new int[3 << 12];
+                int key = (a >>> 12) + (access.ordinal() << 12);
+                frozenPages[key] = physical & -4096;
+                pinned.set(key);
+            }
+            a += n;
+            bytes -= n;
+        }
+    }
+
+    private int dataAddress(int a, int width, Access access) {
+        if (bridge.paged() && span(a, width) != width) {
+            validatePages(a, width, access, false);
+            return -1; // validated split ordinary-memory transfer
+        }
+        int physical = translate(a, access);
+        if (!mmio(physical)) {
+            try {
+                ordinary(physical, width, access);
+            } catch (Fault ex) {
+                if (a == physical) throw ex;
+                throw failure(a, width, access, ex.reason);
+            }
+        }
+        return physical;
+    }
+
+    private int delay(int physical, int width) {
+        if (bridge.waits() == 0) return 0;
+        return physical == -1 || isSram(physical, width) ? (int) transfer(physical, width) * bridge.waits() : 0;
+    }
+
+    private int ioDelay(int physical, Register reg, Access access) {
+        return reg.waitCycles + (physical == BoardBridge.GO && access == Access.WRITE ? bridge.dmaWait() : 0);
+    }
+
+    /** No device callbacks during preflight, even for mapped registers. */
     public long estimate(long address, int width, Access access) {
         if (access == Access.FETCH || !validWidth(width)) throw new IllegalArgumentException("Invalid data transfer");
         int a = checkedAddress(address, width, access);
-        int wait = 0;
-        if (a >= SYS.base && a < EXT_1.end) wait = registerFor(a, width, access).waitCycles;
-        else if (lowRam == null || !LOW_RAM.contains(a, width)) segment(a, width, access);
+        int physical = dataAddress(a, width, access);
+        int wait = mmio(physical) ? ioDelay(physical, registerFor(physical, width, access), access) : delay(physical, width);
         return transfer(a, width) + wait;
     }
 
-    /** 连续等宽普通内存传输的对齐余数保持不变。零元素不访问地址。 */
     public long estimateBlock(long address, int width, long count, Access access) {
         if (!validWidth(width) || count < 0 || count > Integer.MAX_VALUE / width || access == Access.FETCH) {
             throw new Fault(pc, address, width, access);
         }
         if (count == 0) return 0;
-        checkBlock(address, (int) count * width, access);
-        return count * transfer((int) address, width);
+        int bytes = (int) count * width;
+        int a = checkedAddress(address, bytes, access);
+        if (bridge.paged()) validatePages(a, bytes, access, true);
+        else segment(a, bytes, access);
+        long cycles = count * transfer(a, width);
+        if (bridge.waits() == 0) return cycles;
+        if (!bridge.paged()) return cycles + count * delay(a, width);
+        while (bytes > 0) {
+            int whole = span(a, bytes) / width;
+            if (whole == 0) {
+                cycles += delay(-1, width);
+                whole = 1;
+            } else cycles += (long) whole * delay(translate(a, access), width);
+            a += whole * width;
+            bytes -= whole * width;
+        }
+        return cycles;
+    }
+
+    int spiRead(int address) { return registerFor(address, 2, Access.READ).read.getAsInt(); }
+    void spiWrite(int address, int word) { registerFor(address, 2, Access.WRITE).write.accept(word); }
+
+    void deviceRead(int master, int address, byte[] dest) {
+        device(master, address, dest, Access.READ);
+    }
+
+    void deviceWrite(int master, int address, byte[] src) {
+        device(master, address, src, Access.WRITE);
+    }
+
+    /** Devices never read an MMIO register through a descriptor. Pin both sides
+     * of a two-page store so a page-table alias cannot redirect the second half. */
+    private void device(int master, int address, byte[] data, Access access) {
+        if (address < 0 || address > Integer.MAX_VALUE - data.length) {
+            bridge.fault(master, address, access, BoardBridge.RANGE);
+            throw failure(address, data.length, access, BoardBridge.RANGE);
+        }
+        boolean write = access == Access.WRITE;
+        int[] pages = write ? new int[Math.ceilDiv((address & 4095) + data.length, PagedRam.PAGE)] : null;
+        for (int i = 0, index = 0; i < data.length; index++) {
+            int n = span(address + i, data.length - i);
+            int a = bridge.translate(master, address + i, access);
+            try {
+                ordinary(a, n, access);
+            } catch (Fault ex) {
+                bridge.fault(master, address + i, access, ex.reason);
+                throw failure(address + i, n, access, ex.reason);
+            }
+            if (write) pages[index] = a;
+            else copyChunk(a, data, i, n, false);
+            i += n;
+        }
+        if (write) {
+            int i = 0;
+            for (int a : pages) {
+                int n = span(a, data.length - i);
+                copyChunk(a, data, i, n, true);
+                i += n;
+            }
+        }
+    }
+
+    private void copyChunk(int a, byte[] data, int offset, int n, boolean write) {
+        byte[] bytes;
+        int start;
+        if (a >= PagedRam.BASE) {
+            bytes = high.page(a, write);
+            start = a & 4095;
+        } else {
+            var entry = segment(a, n, write ? Access.WRITE : Access.READ);
+            bytes = entry.getValue().data;
+            start = entry.getValue().offset + a - entry.getKey();
+        }
+        if (write) System.arraycopy(data, offset, bytes, start, n);
+        else System.arraycopy(bytes, start, data, offset, n);
     }
 
     private Register registerFor(int address, int width, Access access) {
@@ -445,10 +647,10 @@ public final class MemoryBus {
         return beats + ((address & (width - 1)) == 0 ? 0 : 1);
     }
 
-    private void charge(int address, int width, int wait, Access access, int value) {
+    private void charge(int address, int physical, int width, int wait, Access access, int value) {
         transferCycles += transfer(address, width);
         waitCycles += wait;
-        if (scanIo != null) scanIo.transferred(pc, access, address, width, value & mask(width));
+        if (scanIo != null) scanIo.transferred(pc, access, physical, width, value & mask(width));
         if (observer != null) observer.transferred(pc, access, address, width, value & mask(width));
     }
 
@@ -475,58 +677,79 @@ public final class MemoryBus {
     public int read(long address, int width) {
         if (!validWidth(width)) throw new Fault(pc, address, width, Access.READ);
         int a = checkedAddress(address, width, Access.READ);
-        if (lowRam != null && LOW_RAM.contains(a, width)) {
-            int value = load(lowRam, a - LOW_RAM.base, width);
-            charge(a, width, 0, Access.READ, value);
-            return value;
+        int physical = dataAddress(a, width, Access.READ);
+        int value, wait;
+        if (mmio(physical)) {
+            Register reg = registerFor(physical, width, Access.READ);
+            wait = ioDelay(physical, reg, Access.READ);
+            value = reg.read.getAsInt() & mask(width);
+        } else {
+            wait = delay(physical, width);
+            if (physical != -1) value = rawRead(physical, width);
+            else {
+                value = 0;
+                for (int i = 0; i < width; i++) value |= rawRead(translate(a + i, Access.READ), 1) << (i * 8);
+            }
         }
-        if (a >= SYS.base && a < EXT_1.end) {
-            Register reg = registerFor(a, width, Access.READ);
-            int value = reg.read.getAsInt();
-            charge(a, width, reg.waitCycles, Access.READ, value);
-            return value & mask(width);
-        }
-        var entry = segment(a, width, Access.READ);
-        int value = load(entry.getValue().data, entry.getValue().offset + a - entry.getKey(), width);
-        charge(a, width, 0, Access.READ, value);
+        charge(a, physical, width, wait, Access.READ, value);
         return value;
     }
 
     public void write(long address, int width, int value) {
         if (!validWidth(width)) throw new Fault(pc, address, width, Access.WRITE);
         int a = checkedAddress(address, width, Access.WRITE);
-        if (lowRam != null && LOW_RAM.contains(a, width)) {
-            store(lowRam, a - LOW_RAM.base, width, value);
-            charge(a, width, 0, Access.WRITE, value);
-            return;
-        }
-        if (a >= SYS.base && a < EXT_1.end) {
-            Register reg = registerFor(a, width, Access.WRITE);
+        int physical = dataAddress(a, width, Access.WRITE);
+        int wait;
+        if (mmio(physical)) {
+            Register reg = registerFor(physical, width, Access.WRITE);
+            wait = ioDelay(physical, reg, Access.WRITE);
             reg.write.accept(value & mask(width));
-            charge(a, width, reg.waitCycles, Access.WRITE, value);
-            return;
+        } else {
+            wait = delay(physical, width);
+            if (physical != -1) rawWrite(physical, width, value);
+            else {
+                int n = span(a, width);
+                int first = translate(a, Access.WRITE), second = translate(a + n, Access.WRITE);
+                for (int i = 0; i < width; i++) rawWrite((i < n ? first : second - n) + i, 1, value >>> (i * 8));
+            }
         }
-        var entry = segment(a, width, Access.WRITE);
-        var data = entry.getValue().data;
-        int offset = entry.getValue().offset + a - entry.getKey();
-        store(data, offset, width, value);
-        charge(a, width, 0, Access.WRITE, value);
+        charge(a, physical, width, wait, Access.WRITE, value);
     }
 
-    /** 取指费用由执行器在知道完整指令长度后统一计算。 */
+    /** Execute reads never call MMIO. RAM instruction bytes are never cached. */
     public int fetchWord(long address) {
         int a = checkedAddress(address, 4, Access.FETCH);
         if ((a & 3) != 0) throw new Fault(pc, address, 4, Access.FETCH);
-        var entry = segment(a, 4, Access.FETCH);
-        return load(entry.getValue().data, a - entry.getKey(), 4);
+        int physical = translate(a, Access.FETCH);
+        if (physical >= PagedRam.BASE) {
+            ordinary(physical, 4, Access.FETCH);
+            return rawRead(physical, 4);
+        }
+        var entry = segment(physical, 4, Access.FETCH);
+        return load(entry.getValue().data, entry.getValue().offset + physical - entry.getKey(), 4);
     }
 
-    /** CISC 解码器只按需取指，校验从指令首字节到当前字节没有跨段。 */
     public int fetchByte(long start, int offset) {
         if (offset < 0 || offset >= 7) throw new IllegalArgumentException("Invalid instruction offset");
         int a = checkedAddress(start, offset + 1, Access.FETCH);
+        if (bridge.paged()) {
+            validatePages(a, offset + 1, Access.FETCH, false);
+            return rawRead(translate(a + offset, Access.FETCH), 1);
+        }
         var entry = segment(a, offset + 1, Access.FETCH);
-        return entry.getValue().data[a - entry.getKey() + offset] & 255;
+        return entry.getValue().data[entry.getValue().offset + a - entry.getKey() + offset] & 255;
+    }
+
+    public int fetchWait(int pc, int bytes) {
+        if (bridge.waits() == 0) return 0;
+        int beats = 0;
+        while (bytes > 0) {
+            int n = span(pc, bytes);
+            if (isSram(translate(pc, Access.FETCH), n)) beats += Math.ceilDiv(n, target.busBytes());
+            pc += n;
+            bytes -= n;
+        }
+        return beats * bridge.waits();
     }
 
     private static int load(byte[] data, int offset, int width) {

@@ -22,8 +22,12 @@ import static io.github.muxue1230.mi.plc.bus.Region.*;
 final class MachineSnapshot {
     private MachineSnapshot() {}
     private static final int MAGIC = 0x5350494d; // MIPS (MI PLC state)
-    private static final int VERSION = 1;
+    private static final int VERSION = 2;
     static final int LIMIT = 1 << 20;
+    static int limit(MemoryLayout layout) {
+        return LIMIT + 256 + Math.ceilDiv(layout.highRam(), 4096) * 4100;
+    }
+
     private static final Region[] BANKS = {IVT, LOW_RAM, EXT_RAM, NVRAM, IO_IN, IO_OUT};
 
     private static int size(MemoryLayout layout, Region bank) {
@@ -206,21 +210,27 @@ final class MachineSnapshot {
         }
         tasks.save(w);
         byte[] tail = w.finish();
-        var record = ByteBuffer.allocate(fixed + tail.length).order(ByteOrder.LITTLE_ENDIAN);
+        int size = fixed + tail.length + machine.bus.extensionSize();
+        if (size > limit(layout)) throw new IllegalArgumentException("Board record too large");
+        var record = ByteBuffer.allocate(size).order(ByteOrder.LITTLE_ENDIAN);
         record.put(header);
         for (var bank : BANKS) {
             record.putInt(size(layout, bank));
             machine.bus.copySavedBank(bank, record);
         }
-        return Binary.finishChecked(record.put(tail));
+        machine.bus.writeExtension(record);
+        record.put(tail);
+        return Binary.finishChecked(record);
     }
 
     static int read(PlcMachine machine, TaskScheduler tasks, boolean central, byte[] bytes) {
-        var r = Binary.verify(bytes, LIMIT);
+        var r = Binary.verify(bytes, limit(machine.bus.layout()));
         var bios = machine.bios();
         var cpu = machine.cpu;
         var hw = cpu.boot().hardware();
-        if (r.i32() != MAGIC || r.u16() != VERSION || !machine.identity().equals(r.name())
+        if (r.i32() != MAGIC) throw new IllegalArgumentException("Invalid PLC boundary");
+        int version = r.u16();
+        if ((version != 1 && version != VERSION) || !machine.identity().equals(r.name())
                 || !bios.rescueDigest().equals(r.name()) || r.bool() != central
                 || r.u8() != hw.cpu().isa().id || r.u8() != hw.cpu().bits() || r.bool() != hw.cpu().fpu()
                 || r.i32() != hw.romBytes() || !hw.ram().equals(values(r, 4)) || !hw.nvram().equals(values(r, 4))) {
@@ -250,6 +260,12 @@ final class MachineSnapshot {
             int count = size(layout, bank);
             if (r.i32() != count) throw new IllegalArgumentException("Bank size mismatch");
             if (count > 0) bus.initialize(bank.base, r.raw(count));
+        }
+        if (version == 1) bus.resetExtension();
+        else {
+            // The board precedes device and task continuations. They may resume
+            // through mappings that do not exist on a cold reset.
+            bus.readExtension(r.remainder());
         }
         cpu.restoreBoundary(scan, dt, ticks, sequence, main);
         bios.devices().restore(devices(r, bios.devices()));

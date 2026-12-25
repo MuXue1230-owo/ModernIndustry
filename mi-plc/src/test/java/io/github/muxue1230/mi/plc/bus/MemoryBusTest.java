@@ -63,7 +63,7 @@ class MemoryBusTest {
             assertEquals(1, mem.fetchByte(USER_ROM.base, 0));
             assertEquals(0, mem.fetchByte(BIOS.base, 0));
             assertThrows(MemoryBus.Fault.class, () -> mem.fetchByte(USER_ROM.base, 4));
-            assertThrows(MemoryBus.Fault.class, () -> mem.fetchByte(USER_ROM.base + 4, 0));
+            assertEquals(5, mem.fetchByte(USER_ROM.base + 4, 0));
             assertThrows(MemoryBus.Fault.class, () -> mem.write(USER_ROM.base, 1, 9));
             assertEquals(4, mem.fetchByte(USER_ROM.base, 3));
             mem.setAddressLimit(USER_ROM.base + 2);
@@ -91,11 +91,11 @@ class MemoryBusTest {
             assertFalse(region.contains(last, 2));
             for (int address : new int[]{first, last}) {
                 switch (region) {
-                    case LOW_RAM, EXT_RAM, NVRAM, IO_OUT -> {
+                    case IVT, LOW_RAM, EXT_RAM, NVRAM, IO_IN, IO_OUT -> {
                         memory.write(address, 1, 129);
                         assertEquals(129, memory.read(address, 1));
                     }
-                    case IVT, BIOS, MASK_ROM, USER_ROM, EXT_ROM, IO_IN -> {
+                    case BIOS, MASK_ROM, USER_ROM, EXT_ROM -> {
                         assertEquals(0, memory.read(address, 1));
                         assertThrows(MemoryBus.Fault.class, () -> memory.write(address, 1, 0));
                     }
@@ -109,7 +109,7 @@ class MemoryBusTest {
             assertThrows(MemoryBus.Fault.class, () -> memory.write(last, 2, 1));
         }
         assertThrows(IllegalArgumentException.class, () -> new MemoryLayout(0, 0));
-        assertThrows(IllegalArgumentException.class, () -> new MemoryLayout(1024 * 1024, 0));
+        assertThrows(IllegalArgumentException.class, () -> new MemoryLayout(MemoryLayout.MAX_RAM + 1, 0));
         assertThrows(IllegalArgumentException.class, () -> new MemoryLayout(16384, 8193));
     }
 
@@ -143,7 +143,7 @@ class MemoryBusTest {
     }
 
     @Test
-    void onlyInstalledTextAndSystemFirmwareAreExecutable() {
+    void installedMemoryIsExecutableButPhysicalHolesAndUnalignedWordsFault() {
         var memory = bus(RISC, 8);
         byte[] code = {1, 2, 3, 4};
         memory.mapRom(0x1000, code, true);
@@ -156,7 +156,9 @@ class MemoryBusTest {
         assertEquals(0, memory.fetchWord(0x800));
         assertEquals(0, memory.transferCycles());
         assertEquals(0x04030201, memory.read(0x1004, 4));
-        for (int address : new int[]{0, 0x1001, 0x1004, 0x1008, 0x8000, 0xc000, 0xe800}) {
+        assertEquals(0x04030201, memory.fetchWord(0x1004));
+        for (int address : new int[]{0, 0x8000, 0xc000, 0xe800}) assertEquals(0, memory.fetchWord(address));
+        for (int address : new int[]{0x1001, 0x1008}) {
             assertThrows(MemoryBus.Fault.class, () -> memory.fetchWord(address));
         }
         assertThrows(MemoryBus.Fault.class, () -> memory.fetchByte(0x1002, 2));
@@ -228,7 +230,7 @@ class MemoryBusTest {
             }
             assertThrows(MemoryBus.Fault.class, () -> board.write(LOW_RAM.end - 3, 4, 1));
             assertThrows(MemoryBus.Fault.class, () -> board.estimate(LOW_RAM.end - 1, 2, READ));
-            assertThrows(MemoryBus.Fault.class, () -> board.fetchWord(LOW_RAM.base));
+            assertEquals(board.inspect(LOW_RAM.base, 4), board.fetchWord(LOW_RAM.base));
             assertEquals(28, seen.get());
         }
         var limited = bus(CISC, 32);

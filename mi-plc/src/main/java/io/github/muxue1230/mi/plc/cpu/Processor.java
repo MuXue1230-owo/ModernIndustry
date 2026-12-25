@@ -1,6 +1,7 @@
 package io.github.muxue1230.mi.plc.cpu;
 
 import io.github.muxue1230.mi.plc.Target;
+import io.github.muxue1230.mi.plc.bus.BoardBridge;
 import io.github.muxue1230.mi.plc.bus.MemoryBus;
 import io.github.muxue1230.mi.plc.bus.MemoryLayout;
 import io.github.muxue1230.mi.plc.bus.Region;
@@ -55,7 +56,7 @@ public final class Processor {
         void called(int from, int destination);
     }
 
-    private record Frame(int pc, int flags) {}
+    private record Frame(int flags) {}
     public static final Schedule STANDARD = (op, bits, taken, memory, n) -> op.fee().cycles(bits, taken, memory, n);
 
     final Loader.Boot boot;
@@ -129,6 +130,7 @@ public final class Processor {
         r[sp] = lowestSp = boot.stackTop();
         pc = boot.entry();
         irq.attach(bus);
+        bus.bridge().connect(irq::latch, boot.hardware().ram().stream().mapToInt(Integer::intValue).min().orElse(0));
     }
 
     public Loader.Boot boot() { return boot; }
@@ -450,7 +452,8 @@ public final class Processor {
     private void enter(int vector) {
         int address = ByteBuffer.wrap(bus.snapshot(4L * vector, 4)).order(ByteOrder.LITTLE_ENDIAN).getInt();
         checkPc(address);
-        frame = new Frame(pc, flags);
+        bus.bridge().epc(pc);
+        frame = new Frame(flags);
         flags |= I;
         irq.clear(1 << vector);
         pc = address;
@@ -459,8 +462,8 @@ public final class Processor {
 
     void interruptReturn() {
         if (frame == null) throw new CpuFault.Stop(FAULT_ILLEGAL_INSTRUCTION);
-        checkPc(frame.pc);
-        next = frame.pc;
+        checkPc(bus.bridge().epc());
+        next = bus.bridge().epc();
         flags = frame.flags;
         frame = null;
     }
@@ -493,7 +496,7 @@ public final class Processor {
     // A callback may inspect or mutate the processor at each instruction. Only
     // the built-in additive clocks and monotonic cancellation token may be folded.
     private boolean eligible() {
-        return observer == null && (advance == IDLE || advance instanceof Peripherals)
+        return bus.fixedTiming() && observer == null && (advance == IDLE || advance instanceof Peripherals)
                 && cancelled instanceof ScanCancellation && (schedule == STANDARD || schedule instanceof CpuProfile);
     }
 
@@ -611,8 +614,9 @@ public final class Processor {
             if (risc) {
                 length = 4;
                 next = pc + 4;
-                if (available < riscFetch) throw new CpuFault.Stop(FAULT_WATCHDOG);
-                fetch = riscFetch;
+                int cost = riscFetch + bus.fetchWait(pc, 4);
+                if (available < cost) throw new CpuFault.Stop(FAULT_WATCHDOG);
+                fetch = cost;
                 RiscExecution.execute(this, decodeRisc());
             } else {
                 var insn = cisc.decode();
@@ -621,7 +625,8 @@ public final class Processor {
             }
             pc = next;
         } catch (MemoryBus.Fault ex) {
-            fail(FAULT_SEGFAULT, ex.address, ex.bytes);
+            bus.bridge().fault(BoardBridge.CPU, (int) ex.address, ex.access, ex.reason);
+            if (!dispatchFault()) fail(FAULT_SEGFAULT, ex.address, ex.bytes);
         } catch (EncodingException ex) {
             fail(FAULT_ILLEGAL_INSTRUCTION, -1, 0);
         } catch (CpuFault.Stop stop) {
@@ -640,6 +645,26 @@ public final class Processor {
         return step;
     }
 
+    // The physical IVT works even while the guest edits its virtual page zero.
+    // A missing handler or a second fault inside a handler stops the processor.
+    private boolean dispatchFault() {
+        if (frame != null || bus.serviceWindow() || spent() >= budget) return false;
+        try {
+            int entry = bus.inspect(4 * 4, 4);
+            if (entry == 0 || entry == 0x64) return false;
+            checkPc(entry);
+            bus.bridge().epc(pc);
+            frame = new Frame(flags);
+            flags |= I;
+            pc = entry;
+            extension++;
+            status = Status.RUNNING;
+            return true;
+        } catch (MemoryBus.Fault | CpuFault.Stop invalidVector) {
+            return false;
+        }
+    }
+
     private void fail(CpuFault.Code code, long address, int detail) {
         fault = new CpuFault(code, pc, address, detail);
         status = Status.FAULTED;
@@ -648,6 +673,7 @@ public final class Processor {
     private RiscWord decodeRisc() {
         // Firmware writes bump the executable revision. Keep the two tables
         // separate so a mask call cannot evict its return site in user TEXT.
+        if (bus.bridge().paged() || pc < Region.BIOS.base) return new RiscWord(bus.fetchWord(pc));
         var cache = riscWords;
         if (pc < Region.USER_ROM.base) {
             cache = firmwareWords;
@@ -670,7 +696,7 @@ public final class Processor {
     private void fetch(int bytes) {
         length = bytes;
         next = pc + bytes;
-        long cycles = Math.ceilDiv(bytes, bus.target().busBytes());
+        long cycles = Math.ceilDiv(bytes, bus.target().busBytes()) + bus.fetchWait(pc, bytes);
         require(cycles);
         fetch = cycles;
     }
@@ -723,7 +749,21 @@ public final class Processor {
         extension += cost;
     }
 
-    void service(int number) { services.invoke(this, number); }
+    void service(int number) {
+        if (!bus.serviceWindow() && frame == null) {
+            int entry = bus.inspect(5 * 4, 4);
+            if (entry != 0 && entry != 0x60) {
+                checkPc(entry);
+                bus.bridge().service(number);
+                bus.bridge().epc(next);
+                frame = new Frame(flags);
+                flags |= I;
+                next = entry;
+                return;
+            }
+        }
+        services.invoke(this, number);
+    }
     void checkpoint() { checkpoint = true; }
     boolean flag(int bit) { return (flags & bit) != 0; }
     void flags(int mask, int value) { flags = (flags & ~mask) | (value & mask); }

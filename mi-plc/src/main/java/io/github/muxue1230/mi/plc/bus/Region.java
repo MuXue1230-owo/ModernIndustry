@@ -16,7 +16,7 @@ public enum Region {
     GPIO(0x00f240, 0x00f280),
     TIMER(0x00f280, 0x00f2c0),
     UART(0x00f2c0, 0x00f300),
-    RESERVED_1(0x00f300, 0x00f400),
+    BRIDGE(0x00f300, 0x00f400),
     EXT_0(0x00f400, 0x00f800),
     EXT_1(0x00f800, 0x00fc00),
     RESERVED_2(0x00fc00, 0x010000),
@@ -41,7 +41,7 @@ public enum Region {
 
     public boolean mmio() {
         return switch (this) {
-            case SYS, MBOX, PROBE, GPIO, TIMER, UART, EXT_0, EXT_1 -> true;
+            case SYS, MBOX, PROBE, GPIO, TIMER, UART, BRIDGE, EXT_0, EXT_1 -> true;
             default -> false;
         };
     }

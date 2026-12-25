@@ -41,6 +41,7 @@ final class CiscExecution {
 
     CiscInstruction decode() {
         int pc = cpu.pc;
+        if (cpu.bus.bridge().paged()) return CiscInstruction.fetch(cpu.bus, pc);
         int index = pc & (decoded.length - 1);
         var hit = decoded[index];
         // Only immutable executable ROM is cached. A narrower CR_LIMIT must still fault on

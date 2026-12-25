@@ -118,6 +118,10 @@ public final class PlcMachine {
         return dst;
     }
 
+    public int snapshotLimit() { return MachineSnapshot.limit(bus.layout()); }
+
+    public int cycleBudget(int nominal) { return bus.bridge().budget(nominal, layout.scanTicks()); }
+
     public byte[] save() {
         if (fault != null) throw new IllegalStateException("Faulted scan is not a committed boundary");
         return MachineSnapshot.write(this, background, central);
@@ -263,7 +267,7 @@ public final class PlcMachine {
         if (limit < 0) throw new IllegalArgumentException("Negative budget");
         var profile = profiles.profile(cpu.boot().hardware().cpu());
         price(profile);
-        int budget = limit > 0 ? limit : profile.budget(central);
+        int budget = limit > 0 ? limit : cycleBudget(profile.budget(central));
         if (trace != null) trace.clear();
         long start = cpu.ticks();
         calls.clear();

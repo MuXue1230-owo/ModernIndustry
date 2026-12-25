@@ -49,6 +49,7 @@ public final class ExpansionWindow {
         int base = slot == 0 ? Region.EXT_0.base : Region.EXT_1.base;
         values = new int[card.registers().size()];
         boolean spi = Spi.matches(card);
+        if (spi) bus.bridge().wireSpi(slot);
         for (int i = 0; i < values.length; i++) {
             int index = i;
             var reg = card.registers().get(i);

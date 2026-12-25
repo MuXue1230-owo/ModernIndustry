@@ -23,7 +23,7 @@ public record Hardware(Target cpu, int romBytes, List<Integer> ram, List<Integer
         if (ram.isEmpty()) throw new ImageException(POST_02_NO_RAM, "SRAM");
         if (romBytes == 0) throw new ImageException(POST_03_NO_ROM, "ROM");
         if (!validSize(romBytes, 16384) || ram.size() > 4 || nvram.size() > 4
-                || ram.stream().anyMatch(n -> !validSize(n, 16384))
+                || ram.stream().anyMatch(n -> n < 16384 || n > (64 << 20) || Integer.bitCount(n) != 1)
                 || nvram.stream().anyMatch(n -> !validSize(n, 1024))) {
             throw new ImageException(INVALID_HARDWARE, "Invalid chip or slot count");
         }
@@ -39,5 +39,5 @@ public record Hardware(Target cpu, int romBytes, List<Integer> ram, List<Integer
         return n >= min && n <= (min == 1024 ? 8192 : 262144) && Integer.bitCount(n) == 1;
     }
 
-    public int taskLimit() { return ram.stream().mapToInt(Integer::intValue).max().orElse(0) / 16384; }
+    public int taskLimit() { return Math.min(16, ram.stream().mapToInt(Integer::intValue).max().orElse(0) / 16384); }
 }

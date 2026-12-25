@@ -649,7 +649,9 @@ public class PlcBlock extends Block implements EntityBlock {
 
         public int instructionLimit() {
             PlcHardware.CpuSpec c = cpuSpec();
-            return c == null ? 0 : PlcSupply.cycles(c.budget(central()), temperature);
+            if (c == null) return 0;
+            int nominal = c.budget(central());
+            return PlcSupply.cycles(runtime == null ? nominal : runtime.machine().cycleBudget(nominal), temperature);
         }
 
         public boolean fastCpu() {
@@ -1541,7 +1543,7 @@ public class PlcBlock extends Block implements EntityBlock {
             boolean powered = true;
             currentWatts = 0;
             if (cpu != null && MiServerConfig.plcRequirePower) {
-                int cap = PlcSupply.cycles(cpu.budget(central()), temperature);
+                int cap = instructionLimit();
                 double load = running && runtime != null && cap > 0 ? Math.clamp((double) lastUsed() / cap, 0, 1) : 0;
                 double requested = cpu.idleWatts() + (cpu.fullWatts() - cpu.idleWatts()) * load;
                 var ups = hw.get(upsSlot());
@@ -2402,7 +2404,7 @@ public class PlcBlock extends Block implements EntityBlock {
             if (reviewRequired) tag.putBoolean("plc_review", true);
             else if (!powerFault && runtime != null && runtime.fault() == null && bootFault.isEmpty()) {
                 if (startup != null) tag.putString("bios_digest", startup.identity());
-                BinaryTags.put(tag, "plc_boundary", runtime.machine().save(), 1 << 20);
+                BinaryTags.put(tag, "plc_boundary", runtime.machine().save(), runtime.machine().snapshotLimit());
                 if (videoRegisters != null) tag.putByteArray("video_regs", videoRegisters);
                 else if (display != null && display.active()) tag.putByteArray("video_regs", display.registers());
                 requests.save(tag);
@@ -2609,7 +2611,7 @@ public class PlcBlock extends Block implements EntityBlock {
                         if (!tag.getString("bios_digest").equals(startup == null ? "" : startup.identity())) {
                             throw new IllegalArgumentException("BIOS_CHANGED");
                         }
-                        runtime.machine().restore(BinaryTags.get(tag, "plc_boundary", 1 << 20));
+                        runtime.machine().restore(BinaryTags.get(tag, "plc_boundary", runtime.machine().snapshotLimit()));
                         if (tag.contains("plc_boot")) bootGeneration = tag.getLong("plc_boot");
                         requests.restore(tag, runtime.machine());
                         byte[] regs = tag.getByteArray("video_regs");
