@@ -592,5 +592,59 @@
         "preload": true
       }
     ]
+  },
+  "machine.boiler": {
+    "subtitle": "subtitles.mi.machine.boiler",
+    "sounds": [
+      {
+        "name": "mi:machine/boiler",
+        "preload": true
+      }
+    ]
+  },
+  "machine.boiler_start": {
+    "subtitle": "subtitles.mi.machine.boiler_start",
+    "sounds": [
+      {
+        "name": "mi:machine/boiler_start",
+        "preload": true
+      }
+    ]
+  },
+  "machine.boiler_stop": {
+    "subtitle": "subtitles.mi.machine.boiler_stop",
+    "sounds": [
+      {
+        "name": "mi:machine/boiler_stop",
+        "preload": true
+      }
+    ]
+  },
+  "machine.flare": {
+    "subtitle": "subtitles.mi.machine.flare",
+    "sounds": [
+      {
+        "name": "mi:machine/flare",
+        "preload": true
+      }
+    ]
+  },
+  "machine.flare_start": {
+    "subtitle": "subtitles.mi.machine.flare_start",
+    "sounds": [
+      {
+        "name": "mi:machine/flare_start",
+        "preload": true
+      }
+    ]
+  },
+  "machine.flare_stop": {
+    "subtitle": "subtitles.mi.machine.flare_stop",
+    "sounds": [
+      {
+        "name": "mi:machine/flare_stop",
+        "preload": true
+      }
+    ]
   }
 }

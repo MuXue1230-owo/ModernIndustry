@@ -4,8 +4,6 @@ import io.github.muxue1230.mi.core.registry.MiSounds;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.particles.ParticleTypes;
-import net.minecraft.sounds.SoundEvent;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.Level;
@@ -13,7 +11,7 @@ import net.minecraft.world.level.Level;
 import java.util.Map;
 
 /**
- * 设施运行时的装饰效果（光照、粒子、环境音）与接触危害，按设施类型分组。
+ * 设施运行时的装饰效果（光照、粒子）与接触危害，按设施类型分组。
  * 只看控制器方块状态里的 active（运行中），不读方块实体，客户端和服务端都能直接用。
  */
 public final class MachineEffects {
@@ -111,46 +109,19 @@ public final class MachineEffects {
     }
 
     /**
-     * 客户端每帧随机调用（方块的 animateTick）：在控制器正面和上方放粒子、偶尔放环境音。
+     * 客户端每帧随机调用（方块的 animateTick）：在控制器正面和上方放粒子。
      * facing 是控制器正面。
      */
     public static void animate(Kind kind, Level level, BlockPos pos, Direction facing, RandomSource r) {
         animate(kind, "", level, pos, facing, r);
     }
 
-    /** 同上；controllerName 用来挑这台设施自己的环境音（蒸汽锤、破碎机等），没有专门的就按类型放。 */
+    /** Keep this overload for controller integrations. Sustained sounds run on the client tick. */
     public static void animate(Kind kind, String controllerName, Level level, BlockPos pos, Direction facing, RandomSource r) {
         // animateTick 对每个方块大约每秒只调用 0.4 次（和原版熔炉一样），一次放几团才看得出来
-        // 渲染细节（客户端配置）：完整 4 团、精简 2 团、最简 1 团（环境音照放）
+        // 渲染细节（客户端配置）：完整 4 团、精简 2 团、最简 1 团
         int passes = io.github.muxue1230.mi.core.config.MiClientConfig.effectPasses(4);
         for (int i = 0; i < passes; i++) animateOnce(kind, level, pos, facing, r);
-        ambient(kind, controllerName, level, pos, r);
-    }
-
-    private record Ambient(java.util.function.Supplier<SoundEvent> sound, int oneIn, float volume, float pitch) {}
-
-    private static Ambient amb(java.util.function.Supplier<SoundEvent> sound, int oneIn, float volume, float pitch) {
-        return new Ambient(sound, oneIn, volume, pitch);
-    }
-
-    private static final Map<String, Ambient> AMBIENT_BY_NAME = Map.ofEntries();
-
-    private static Ambient ambientOf(Kind kind) {
-        return switch (kind) {
-            case BOILER -> amb(MiSounds.FURNACE_ROAR, 2, 0.7f, 0.85f);
-            default -> null;
-        };
-    }
-
-    private static void ambient(Kind kind, String controllerName, Level level, BlockPos pos, RandomSource r) {
-        switch (kind) {
-            // 化工的气泡和火炬的火声原版就很像，继续用原版
-            case FLARE -> sound(level, pos, r, SoundEvents.FIRE_AMBIENT, 12, 0.6f, 0.9f);
-            default -> {
-                Ambient a = AMBIENT_BY_NAME.getOrDefault(controllerName, ambientOf(kind));
-                if (a != null) sound(level, pos, r, a.sound().get(), a.oneIn(), a.volume(), a.pitch());
-            }
-        }
     }
 
     private static void animateOnce(Kind kind, Level level, BlockPos pos, Direction facing, RandomSource r) {
@@ -211,12 +182,6 @@ public final class MachineEffects {
             }
         }
     }
-
-    private static void sound(Level level, BlockPos pos, RandomSource r, SoundEvent sound, int oneIn, float volume, float pitch) {
-        if (r.nextInt(oneIn) == 0) level.playLocalSound(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, sound, SoundSource.BLOCKS,
-                volume, pitch * (0.9f + r.nextFloat() * 0.2f), false);
-    }
-
 
     public static void armSwing(Level level, BlockPos pos) {
         if (level.isClientSide) level.playLocalSound(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5,

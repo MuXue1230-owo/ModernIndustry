@@ -28,7 +28,10 @@ enum MachineTrack {
     PUMPJACK(MiSounds.PUMPJACK_SOUNDS, 0.56f, 1f),
     MACHINING(MiSounds.MACHINING_SOUNDS, 0.53f, 1f),
     ASSEMBLY(MiSounds.ASSEMBLY_SOUNDS, 0.49f, 1f),
-    DRAWING(MiSounds.ROLLING_MILL_SOUNDS, 0.44f, 1.19f);
+    BOILER(MiSounds.BOILER_SOUNDS, 0.51f, 1f),
+    FLARE(MiSounds.FLARE_SOUNDS, 0.47f, 1f),
+    DRAWING(MiSounds.ROLLING_MILL_SOUNDS, 0.44f, 1.19f),
+    RECOVERY(MiSounds.BOILER_SOUNDS, 0.41f, 0.91f);
 
     final MiSounds.Cycle cycle;
     final float volume, pitch;
@@ -55,11 +58,14 @@ enum MachineTrack {
             case "steam_hammer_controller" -> STEAM_HAMMER;
             case "steam_engine_controller" -> STEAM_ENGINE;
             case "drawing_bench_controller" -> DRAWING;
+            case "heat_recovery_boiler_controller" -> RECOVERY;
             default -> switch (controller.kind()) {
                 case ELECTRIC -> TRANSFORMER_HUM;
                 case CLEAN -> CLEAN_HUM;
                 case CHEMICAL -> CHEMICAL_LOOP;
                 case FURNACE -> FURNACE_ROAR;
+                case BOILER -> BOILER;
+                case FLARE -> FLARE;
                 case ARC -> ARC_FURNACE;
                 case GAS_TURBINE -> GAS_TURBINE;
                 case STEAM -> STEAM_TURBINE;
