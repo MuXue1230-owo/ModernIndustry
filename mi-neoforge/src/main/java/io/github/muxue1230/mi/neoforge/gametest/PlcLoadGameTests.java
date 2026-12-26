@@ -41,9 +41,10 @@ import java.util.function.Consumer;
  * Opt-in level ticks. -Pmi_plc_ticks=1200 runs the original 0/1/5/10 controller load.
  * Select the actual installed CPU and a sum from the player's SCAN 1 example with
  * -Pmi_plc_cpu=cisc_3 -Pmi_plc_terms=1190. The default remains 512 terms on RISC III.
- * Use -Pmi_plc_clock on a single tier III board for a 16 MHz C program and 64 MiB SRAM.
+ * Use -Pmi_plc_clock for a 16 MHz C program and 64 MiB SRAM per tier III board.
  * Add -Pmi_plc_paced to sample at 20 TPS instead of running GameTest ticks back to back.
- * Add -Pmi_plc_room for 64 T5 stations. In a room only, 1 uses a counter, 16 sums 1..16.
+ * Add -Pmi_plc_room for 64 T5 stations. With -Pmi_plc_clock they start on the same
+ * tick and each run the full SCAN 1 workload. Without it they keep staggered SCAN 5.
  */
 @GameTestHolder("mi_soak")
 public final class PlcLoadGameTests {
@@ -54,11 +55,17 @@ public final class PlcLoadGameTests {
     private static final long PERIOD_NS = 1_000_000_000L / 20;
     private static final boolean ROOM = Boolean.getBoolean("mi.plcLoadRoom");
     private static final int STATIONS = 64;
-    private static final int[] COUNTS = CLOCK ? new int[]{0, 1} : ROOM ? new int[]{0, STATIONS} : new int[]{0, 1, 5, 10};
+    // Optional comparison only. Let the normal scheduler see a measured full scan
+    // on every board, without changing its queue capacity, workers or deadline.
+    private static final int PRIME_STEPS = ROOM && CLOCK && Boolean.getBoolean("mi.plcLoadPrime") ? 8 : 0;
+    private static final int[] COUNTS = ROOM ? new int[]{0, STATIONS} : CLOCK ? new int[]{0, 1} : new int[]{0, 1, 5, 10};
     private static final CpuModel MODEL = CpuModel.fromId(
-            System.getProperty("mi.plcLoadCpu", ROOM ? "risc_2" : "risc_3"));
-    private static final int PERIOD = ROOM ? 5 : 1;
+            System.getProperty("mi.plcLoadCpu", ROOM && !CLOCK ? "risc_2" : "risc_3"));
+    private static final int PERIOD = ROOM && !CLOCK ? 5 : 1;
     private static final int WARMUP = 600;
+    private static final int CLOCK_HZ = 16_000_000;
+    private static final int CYCLES_PER_TICK = CLOCK_HZ / 20;
+    private static final int MIN_CYCLES = CYCLES_PER_TICK - CYCLES_PER_TICK / 1000;
     private static final String ST = """
             SCAN %d
             %ssum := 0;
@@ -73,14 +80,14 @@ public final class PlcLoadGameTests {
     private static final String MHZ = """
             #!MI-PLC 2
             #@language c
-            #@target central
+            #@target %s
             #include <miplcstd.h>
             MI_SCAN(1);
             int frames, sum;
             void scan(void) {
                 frames++;
                 if (!mi_reg_read(MI_CPU_HZ)) {
-                    mi_reg_write(MI_CPU_HZ, 16000000);
+                    mi_reg_write(MI_CPU_HZ, %d);
                     return;
                 }
                 sum = 0;
@@ -88,6 +95,10 @@ public final class PlcLoadGameTests {
                 for (i = 1; i <= %d; i++) sum = sum + i;
             }
             """;
+
+    private static boolean saturated(PlcBlockEntity board, int cycles) {
+        return board.instructionLimit() == CYCLES_PER_TICK && cycles >= MIN_CYCLES && cycles <= CYCLES_PER_TICK;
+    }
 
     private static ItemStack processor() {
         return new ItemStack(switch (MODEL) {
@@ -115,7 +126,7 @@ public final class PlcLoadGameTests {
         private final ServerPlayer operator;
         private final byte[] image;
         private final List<PlcBlockEntity> boards;
-        private int requested, verified, started, elapsed;
+        private int requested, verified, primed, started, elapsed;
 
         Room(ServerLevel level, String source, List<PlcBlockEntity> boards) {
             this.boards = boards;
@@ -140,7 +151,7 @@ public final class PlcLoadGameTests {
                 level.setBlockAndUpdate(pos, MiControl.PLC.get().defaultBlockState());
                 var p = (PlcBlockEntity) level.getBlockEntity(pos);
                 p.setItem(p.mainRomSlot(), new ItemStack(MiItems.ROM_2.get()));
-                p.setItem(p.ramSlot1(), new ItemStack(MiItems.RAM_2.get()));
+                p.setItem(p.ramSlot1(), new ItemStack((CLOCK ? MiItems.RAM_64M : MiItems.RAM_2).get()));
                 p.setItem(p.cpuSlot(), processor());
                 p.accept(20_000, 0);
                 p.setRunning(false);
@@ -191,10 +202,24 @@ public final class PlcLoadGameTests {
                 requested += BATCH;
                 return;
             }
-            // Stagger explicit starts at one per tick. No firmware is started as a side effect of flashing.
-            var result = hub.room().action(operator, "start " + rows.getCompound(started).getString("ref"));
-            if (!result.equals("checked") || !boards.get(started).running()) throw new AssertionError("Start " + started + " " + result);
-            started++;
+            // Each command still respects the menu's batch limit. At 16 MHz issue
+            // every start in the same Post so the first scan is simultaneous.
+            boolean step = primed < PRIME_STEPS;
+            int end = CLOCK ? STATIONS : started + 1;
+            for (int first = started; first < end; first += BATCH) {
+                var cmd = new StringBuilder(step ? "step" : "start");
+                int stop = Math.min(end, first + BATCH);
+                for (int i = first; i < stop; i++) cmd.append(' ').append(rows.getCompound(i).getString("ref"));
+                var result = hub.room().action(operator, cmd.toString());
+                for (int i = first; i < stop; i++) {
+                    var p = boards.get(i);
+                    if (!result.equals("checked") || p.running() == step || p.fault() != null
+                            || step && (p.scans() != primed + 1 || primed > 0 && !saturated(p, p.lastUsed())))
+                        throw new AssertionError("Station " + i + " " + result + " " + p.fault());
+                }
+            }
+            if (step) primed++;
+            else started = end;
         }
 
         String check() {
@@ -202,7 +227,7 @@ public final class PlcLoadGameTests {
             links(menu);
             if (menu.getInt("queue") != 0 || !ready()) throw new AssertionError("Pending room operations");
             return "paired=" + boards.size() + " batches=" + requested / BATCH + " flashed=" + verified
-                    + " started=" + started + " staging_ticks=" + elapsed;
+                    + " started=" + started + " staging_ticks=" + elapsed + " prime_steps=" + primed;
         }
     }
 
@@ -221,6 +246,8 @@ public final class PlcLoadGameTests {
         FactorySamples warmup, measured;
         int phase, checked;
         long minCycles, maxCycles;
+        int fullTicks;
+        long deliveredCycles;
         long nextTick, sampleStart;
         byte[] program;
         Room room;
@@ -230,7 +257,8 @@ public final class PlcLoadGameTests {
             this.level = helper.getLevel();
             this.ticks = ticks;
             this.terms = CLOCK ? (MODEL == CpuModel.RISC_3 ? 19500 : 22200) : terms;
-            source = CLOCK ? MHZ.formatted(this.terms) : ROOM && terms == 1
+            source = CLOCK ? String.format(Locale.ROOT, MHZ, ROOM ? "plc" : "central", CLOCK_HZ, this.terms)
+                    : ROOM && terms == 1
                     ? "SCAN " + PERIOD + "\nVAR frames : INT; END_VAR\nframes := frames + 1;\n"
                     : String.format(Locale.ROOT, ST, PERIOD, ROOM ? "VAR sum, i, frames : INT; END_VAR\n" : "", terms);
         }
@@ -249,6 +277,8 @@ public final class PlcLoadGameTests {
             boards.clear();
             minCycles = Long.MAX_VALUE;
             maxCycles = 0;
+            fullTicks = 0;
+            deliveredCycles = 0;
             int count = COUNTS[phase];
             String label = count == 0 ? "idle" : "plc-" + count;
             if (ROOM && count > 0) room = new Room(level, source, boards);
@@ -324,9 +354,18 @@ public final class PlcLoadGameTests {
                 var current = warming ? warmup : measured;
                 current.record(event.getServer(), batch);
                 if (CLOCK && !warming && !boards.isEmpty()) {
-                    long cycles = batch == null ? 0 : batch.cycles();
-                    minCycles = Math.min(minCycles, cycles);
-                    maxCycles = Math.max(maxCycles, cycles);
+                    // Count only a scan actually committed on this tick. A tripped
+                    // station may otherwise report a stale, perfectly valid lastUsed.
+                    int expected = PRIME_STEPS + WARMUP + measured.count();
+                    boolean full = batch != null && batch.jobs() == boards.size() && batch.failed() == 0;
+                    for (var board : boards) {
+                        int cycles = board.running() && board.scans() == expected ? board.lastUsed() : 0;
+                        minCycles = Math.min(minCycles, cycles);
+                        maxCycles = Math.max(maxCycles, cycles);
+                        full &= saturated(board, cycles);
+                        deliveredCycles += cycles;
+                    }
+                    if (full) fullTicks++;
                 }
                 batch = null;
                 // Refill identical LV buffers between samples, outside the server's timed section.
@@ -351,9 +390,10 @@ public final class PlcLoadGameTests {
             }
         }
 
-        // Each station can scan on the tick after it is started. The last station starts at tick zero.
+        // The last station starts at tick zero. Exclude manual steps from automatic
+        // job counts, but include them when checking each station's scan and frame counters.
         private int expected(int index, int elapsed) {
-            return ROOM ? Math.ceilDiv(STATIONS - 1 - index + elapsed, PERIOD) : elapsed;
+            return ROOM && !CLOCK ? Math.ceilDiv(STATIONS - 1 - index + elapsed, PERIOD) : PRIME_STEPS + elapsed;
         }
 
         // GameTestServer normally drains tasks without waiting for the next tick.
@@ -380,6 +420,7 @@ public final class PlcLoadGameTests {
                 if (sample.jobs() != jobs || sample.faults() != 0)
                     failures.add("Incomplete batch " + sample.report().lines().findFirst().orElseThrow());
             }
+            int completed = 0;
             for (int i = 0; i < boards.size(); i++) {
                 var board = boards.get(i);
                 int expected = expected(i, WARMUP + ticks);
@@ -392,16 +433,22 @@ public final class PlcLoadGameTests {
                         + " last=" + board.lastUsed() + "/" + board.instructionLimit() + " fault=" + board.fault();
                 checks.add(line);
                 if (board.scans() != expected || !board.running() || board.fault() != null
-                        || (CLOCK && (board.instructionLimit() != 800_000 || board.lastUsed() < 799_200
-                            || board.lastUsed() > 800_000 || board.compiledInstructions() == 0))
+                        || (CLOCK && (!saturated(board, board.lastUsed()) || board.compiledInstructions() == 0))
                         || ((!ROOM || terms != 1) && memory.getOrDefault("sum", -1d) != sum)
                         || memory.getOrDefault("frames", -1d) != expected)
                     failures.add(line);
+                else completed++;
             }
             // Include idle ticks in the simulated rate and exclude failed scans.
             if (CLOCK && !boards.isEmpty()) {
                 checks.add("min_cycles=" + minCycles + " max_cycles=" + maxCycles);
-                if (minCycles < 799_200 || maxCycles > 800_000)
+                checks.add(String.format(Locale.ROOT,
+                        "demand_boards=%d completed_boards=%d full_ticks=%d/%d delivered_cycles=%d"
+                                + " over_50ms=%d elapsed_ns=%d observed_tps=%.6f",
+                        boards.size(), completed, fullTicks, measured.count(), deliveredCycles,
+                        measured.ticksOver(PERIOD_NS), elapsedNanos, measured.count() * 1e9 / elapsedNanos));
+                if (fullTicks != measured.count() || minCycles < MIN_CYCLES || maxCycles > CYCLES_PER_TICK
+                        || deliveredCycles != measured.cycles())
                     failures.add("CPU did not sustain 99.9% simulated load on every tick");
             }
             if (failures.size() == before && measured.jobs() > 0) {
@@ -423,7 +470,8 @@ public final class PlcLoadGameTests {
                 trace.close();
                 level.setChunkForced(0, 0, false);
                 var dir = Files.createDirectories(Path.of(System.getProperty("mi.plcLoadSamples")));
-                var text = new StringBuilder("cpu=" + MODEL.id + (CLOCK ? " ram=RAM_64M clock=16000000" : " ram=RAM_2") + " rom=ROM_2 period=" + PERIOD + " seed=" + level.getSeed()
+                var text = new StringBuilder("cpu=" + MODEL.id + (CLOCK ? " ram=RAM_64M clock=" + CLOCK_HZ : " ram=RAM_2")
+                        + " rom=ROM_2 period=" + PERIOD + " seed=" + level.getSeed()
                         + " terms=" + terms + " warmup=" + WARMUP + " samples=" + ticks
                         + " host_cpus=" + Runtime.getRuntime().availableProcessors()
                         + " pacing=" + (PACED ? "20tps" : "unpaced") + "\n");

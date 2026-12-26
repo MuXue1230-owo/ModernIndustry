@@ -71,18 +71,22 @@ neoForge {
             def plcCpu = project.findProperty('mi_plc_cpu')
             def plcClock = project.hasProperty('mi_plc_clock')
             def plcPaced = project.hasProperty('mi_plc_paced')
+            def plcPrime = project.hasProperty('mi_plc_prime')
+            if (plcPrime && !(plcRoom && plcClock))
+                throw new GradleException('Use -Pmi_plc_prime only with -Pmi_plc_room and -Pmi_plc_clock')
             if (plcPaced && plcTicks == null) throw new GradleException('Use -Pmi_plc_paced with -Pmi_plc_ticks=<ticks>')
-            if (plcClock && (plcTicks == null || plcRoom || project.hasProperty('mi_plc_terms')))
-                throw new GradleException('Use -Pmi_plc_clock with -Pmi_plc_ticks alone or add -Pmi_plc_cpu=risc_3|cisc_3')
+            if (plcClock && (plcTicks == null || project.hasProperty('mi_plc_terms')))
+                throw new GradleException('Use -Pmi_plc_clock with -Pmi_plc_ticks and no -Pmi_plc_terms')
             if (plcCpu != null && plcTicks == null) throw new GradleException('Use -Pmi_plc_cpu with -Pmi_plc_ticks=<ticks>')
             if (plcRoom && plcTicks == null) throw new GradleException('Use -Pmi_plc_room with -Pmi_plc_ticks=<ticks>')
             if (plcTicks != null) {
-                def cpu = plcCpu ?: (plcRoom ? 'risc_2' : 'risc_3')
+                def cpu = plcCpu ?: (plcRoom && !plcClock ? 'risc_2' : 'risc_3')
                 if (!(cpu in ['risc_1', 'risc_2', 'risc_3', 'cisc_2', 'cisc_3'])) {
                     throw new GradleException("Unknown mi_plc_cpu: " + cpu)
                 }
                 if (plcClock && !cpu.endsWith('_3')) throw new GradleException('The 16 MHz sample requires a tier III CPU')
                 systemProperty 'mi.plcLoadClock', plcClock.toString()
+                systemProperty 'mi.plcLoadPrime', plcPrime.toString()
                 systemProperty 'mi.plcLoadPaced', plcPaced.toString()
                 def defaults = plcRoom ? (cpu == 'risc_1' ? '8' : '16') :
                         (cpu == 'risc_1' ? '4' : cpu.endsWith('_2') ? '16' : '512')

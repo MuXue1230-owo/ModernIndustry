@@ -169,7 +169,9 @@ Windows 控制台需要先设 `PYTHONIOENCODING=utf-8`。改数值时改脚本�
 
 要在游戏里测 16 MHz PLC，可运行 `gradlew :mi-neoforge:runGameTestServer -Pmi_plc_ticks=600 -Pmi_plc_clock -Pmi_plc_cpu=risc_3`，换成 `cisc_3` 可测另一种架构。默认连续跑满，追加 `-Pmi_plc_paced` 可按 20 TPS 的节奏运行。两种模式都在空载和装机后各预热 600 刻，再各采样 600 刻，后者约需两分钟，另加启动时间。
 
-查看 `mi-neoforge/build/plc-load/report.txt`。先检查 `PASS`、扫描次数和故障，再看 `observed_tps` 与 `host_mcycles_per_second_per_board`，它们按实际经过时间统计。对比 `simulated_mhz_per_board_at_20tps` 可看出游戏掉刻对吞吐量的影响。连续跑满时，主机每秒可能模拟超过 20 刻。
+测 64 台同时满载时，在上述命令后追加 `-Pmi_plc_room -Pmi_plc_paced`。主站分四批写入并校验 64 台普通 PLC，随后同刻启动。每台首轮设定时钟，之后每刻执行一次扫描，目标为 80 万周期的 99.9% 以上。如需排查首次扫描的影响，可再加 `-Pmi_plc_prime`。主站会在正式启动前让每台机器单步执行 8 次，这些单步只计入站内计数。去掉 `-Pmi_plc_clock` 和 `-Pmi_plc_prime` 可测原来的逐台启动、每 5 刻扫描一次的负载。
+
+查看 `mi-neoforge/build/plc-load/report.txt`。先检查 `PASS`、`completed_boards`（全程完成的站数）和 `full_ticks`（采样期所有站都达到目标的刻数）。即便服务器仍有 20 TPS，超时停机也会让实际工作量下降。用 `over_50ms` 查看采样期超过 50 毫秒的刻数，再看 `observed_tps` 与通过后给出的 `host_mcycles_per_second_per_board`，它们按实际经过时间统计。对比 `simulated_mhz_per_board_at_20tps` 可看出游戏掉刻对吞吐量的影响。连续跑满时，主机每秒可能模拟超过 20 刻。
 
 `gradlew :mi-neoforge:runGameTestServer -Pmi_bench=1000` 在测试区外搭 1000 座两槽电解车间（各自供电、上料、全部开工），先量空载、再量开工后的服务端每 tick 耗时（MSPT）；加 `-Pmi_bench_grid=true` 则把 1000 台发电机用约 1 万格低压电缆连成同一张电网。不带 `-Pmi_bench` 时这个测试直接通过。
 

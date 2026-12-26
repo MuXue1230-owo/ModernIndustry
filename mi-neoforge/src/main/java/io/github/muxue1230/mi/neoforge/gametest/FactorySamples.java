@@ -73,6 +73,7 @@ final class FactorySamples {
     long jobs() { return total(6); }
     long cycles() { return total(11); }
     double mspt() { return total(0) / (1e6 * count); }
+    long ticksOver(long nanos) { return Arrays.stream(rows[0], 0, count).filter(t -> t > nanos).count(); }
 
     private String stats(int column, double scale) {
         long[] data = Arrays.copyOf(rows[column], count);
