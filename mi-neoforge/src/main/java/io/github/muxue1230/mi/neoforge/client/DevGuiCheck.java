@@ -89,6 +89,7 @@ public final class DevGuiCheck {
             return;
         }
         if (mc.getOverlay() != null && ("plc_editor".equals(System.getenv("MI_GUICHECK_SCENE"))
+                || "audio".equals(System.getenv("MI_GUICHECK_SCENE"))
                 || "plc_room".equals(System.getenv("MI_GUICHECK_SCENE"))
                 || "manual".equals(System.getenv("MI_GUICHECK_SCENE"))
                 || "matrix_input".equals(System.getenv("MI_GUICHECK_SCENE"))
@@ -102,6 +103,10 @@ public final class DevGuiCheck {
             mc.options.languageCode = lang;
             mc.getLanguageManager().setSelected(lang);
             mc.reloadResourcePacks();
+        }
+        if ("audio".equals(System.getenv("MI_GUICHECK_SCENE"))) {
+            DevGuiCheckAudio.tick(mc, tick);
+            return;
         }
         if ("builder".equals(System.getenv("MI_GUICHECK_SCENE"))) {
             builderScene(mc);
@@ -1638,6 +1643,7 @@ public final class DevGuiCheck {
         // In a fresh test directory this screen precedes Quick Play. Use its normal Continue action
         // so the next launch can reopen the same test world without waiting for a click.
         if (("plc_editor".equals(System.getenv("MI_GUICHECK_SCENE")) || "plc_room".equals(System.getenv("MI_GUICHECK_SCENE"))
+                || "audio".equals(System.getenv("MI_GUICHECK_SCENE"))
                 || "matrix_input".equals(System.getenv("MI_GUICHECK_SCENE"))
                 || "matrix".equals(System.getenv("MI_GUICHECK_SCENE")) || "lab".equals(System.getenv("MI_GUICHECK_SCENE")))
                 && mc.screen instanceof net.minecraft.client.gui.screens.AccessibilityOnboardingScreen welcome) {

@@ -2,65 +2,52 @@ package io.github.muxue1230.mi.neoforge.client;
 
 import org.junit.jupiter.api.Test;
 
+import java.util.stream.Stream;
+
 import static io.github.muxue1230.mi.neoforge.client.MachinePlayback.Cue.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 class MachinePlaybackTest {
-    private final MachinePlayback cell = new MachinePlayback();
+    private final MachinePlayback machine = new MachinePlayback();
 
-    @Test void approachSelectionAndReloadJoinAWorkingMotorWithoutRestartingIt() {
-        assertEquals(NONE, cell.update(true, false, false, true, 7));
-        assertTrue(cell.loop());
-        assertEquals(NONE, cell.update(true, false, false, false, 7));
-        assertFalse(cell.loop());
-        assertEquals(NONE, cell.update(true, false, false, true, 7));
-        assertTrue(cell.loop());
-        assertEquals(NONE, cell.update(false, false, false, false, 7));
-        assertFalse(cell.loop());
-        assertEquals(NONE, cell.update(true, false, false, true, 7));
-        assertTrue(cell.loop());
+    @Test void arrivalAndReloadJoinAWorkingMachineWithoutAnArtificialStart() {
+        assertEquals(NONE, machine.update(true, true, 7));
+        assertTrue(machine.loop());
+        assertEquals(NONE, machine.update(true, false, 7));
+        assertFalse(machine.loop());
+        assertEquals(NONE, machine.update(true, true, 7));
+        assertTrue(machine.loop());
+        assertEquals(NONE, machine.update(false, false, 7));
+        assertFalse(machine.loop());
+        assertEquals(NONE, machine.update(true, true, 7));
+        assertTrue(machine.loop());
     }
 
-    @Test void aRealPowerCycleEmitsOneAttackAndOneReleaseWithOverlap() {
-        cell.update(false, false, false, true, 7);
-        assertEquals(START, cell.update(true, true, false, true, 7));
-        assertFalse(cell.loop());
-        for (int i = 1; i <= 1200; i++) {
-            assertEquals(NONE, cell.update(true, false, false, true, 7));
-            assertEquals(i >= 7, cell.loop());
+    @Test void everyPoweredMachineGetsItsOwnContinuousCycle() {
+        var bank = Stream.generate(MachinePlayback::new).limit(64).toList();
+        for (var motor : bank) {
+            motor.update(false, true, 7);
+            assertEquals(START, motor.update(true, true, 7));
+            assertFalse(motor.loop());
+            for (int i = 1; i <= 1200; i++) {
+                assertEquals(NONE, motor.update(true, true, 7));
+                assertEquals(i >= 7, motor.loop());
+            }
         }
-        assertEquals(STOP, cell.update(false, false, true, true, 7));
-        assertFalse(cell.loop());
-        assertEquals(NONE, cell.update(false, false, false, true, 7));
+        for (int i = 0; i < bank.size(); i++) {
+            assertEquals(STOP, bank.get(i).update(false, true, 7));
+            assertEquals(bank.size() - i - 1, bank.stream().filter(MachinePlayback::loop).count());
+        }
     }
 
-    @Test void startingOrStoppingOneOfSeveralMotorsDoesNotRestartTheCell() {
-        cell.update(true, false, false, true, 8);
-        assertEquals(NONE, cell.update(true, true, false, true, 8));
-        assertEquals(NONE, cell.update(true, true, true, true, 8));
-        assertEquals(NONE, cell.update(true, false, true, true, 8));
-        assertTrue(cell.loop());
-        assertEquals(STOP, cell.update(false, false, true, true, 8));
-    }
-
-    @Test void rapidShutdownCancelsThePendingLoopAndContactBounceDoesNotStackStarts() {
-        assertEquals(START, cell.update(true, true, false, true, 14));
-        assertEquals(STOP, cell.update(false, false, true, true, 14));
-        assertFalse(cell.loop());
-        assertEquals(NONE, cell.update(true, true, false, true, 14));
-        assertTrue(cell.loop());
-        for (int i = 0; i < 100; i++) cell.update(false, false, false, true, 14);
-        assertFalse(cell.loop());
-        assertEquals(START, cell.update(true, true, false, true, 14));
-    }
-
-    @Test void aDistantStopOrAReplacedChunkMakesNoRelease() {
-        cell.update(true, false, false, true, 9);
-        assertEquals(NONE, cell.update(false, false, true, false, 9));
-        cell.update(true, true, false, false, 9);
-        assertEquals(NONE, cell.update(false, false, true, true, 9));
-        cell.update(true, false, false, true, 9);
-        assertEquals(NONE, cell.update(false, false, false, true, 9));
-        assertFalse(cell.loop());
+    @Test void evenRapidPowerEdgesAreIndependentAndCancelThePendingLoop() {
+        machine.update(false, true, 14);
+        for (int i = 0; i < 10; i++) {
+            assertEquals(START, machine.update(true, true, 14));
+            assertEquals(STOP, machine.update(false, true, 14));
+            assertFalse(machine.loop());
+        }
+        for (int i = 0; i < 100; i++) assertEquals(NONE, machine.update(false, true, 14));
+        assertFalse(machine.loop());
     }
 }

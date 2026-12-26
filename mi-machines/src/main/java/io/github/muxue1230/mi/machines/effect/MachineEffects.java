@@ -11,7 +11,6 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.Level;
 
 import java.util.Map;
-import java.util.WeakHashMap;
 
 /**
  * 设施运行时的装饰效果（光照、粒子、环境音）与接触危害，按设施类型分组。
@@ -128,8 +127,6 @@ public final class MachineEffects {
         ambient(kind, controllerName, level, pos, r);
     }
 
-    /** Throttle nearby arm strokes without adding a packet or a server ticker. */
-    private static final Map<Level, SoundSpacing<SoundEvent>> VOICES = new WeakHashMap<>();
     private record Ambient(java.util.function.Supplier<SoundEvent> sound, int oneIn, float volume, float pitch) {}
 
     private static Ambient amb(java.util.function.Supplier<SoundEvent> sound, int oneIn, float volume, float pitch) {
@@ -239,18 +236,9 @@ public final class MachineEffects {
 
 
     public static void armSwing(Level level, BlockPos pos) {
-        play(level, pos, MiSounds.ARM_MOVE.get(), 0.31f, 1.04f, 10);
+        if (level.isClientSide) level.playLocalSound(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5,
+                MiSounds.ARM_MOVE.get(), SoundSource.BLOCKS, 0.31f, 1.04f, false);
     }
-
-    private static void play(Level level, BlockPos pos, SoundEvent sound, float volume, float speed, int ticks) {
-        if (!level.isClientSide) return;
-        var voices = VOICES.computeIfAbsent(level, unused -> new SoundSpacing<>());
-        long cell = BlockPos.asLong(pos.getX() >> 2, pos.getY() >> 2, pos.getZ() >> 2);
-        if (voices.admit(level.getGameTime(), cell, sound, ticks))
-            level.playLocalSound(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5,
-                    sound, SoundSource.BLOCKS, volume, speed, false);
-    }
-
 
     /** 服务端：跳闸、烧毁、非同期合闸时的一团电火花和烟。big 时更猛，带火星。 */
     public static void burst(net.minecraft.server.level.ServerLevel level, BlockPos pos, boolean big) {
