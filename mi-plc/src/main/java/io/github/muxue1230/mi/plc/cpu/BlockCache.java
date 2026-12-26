@@ -109,7 +109,7 @@ final class BlockCache {
                 || pc >= Region.MASK_ROM.base && pc - Region.MASK_ROM.base <= mask.length - 4);
     }
 
-    private boolean mapped(int pc) {
+    boolean mapped(int pc) {
         return pc >= key.base && pc - key.base < text.length
                 || pc >= Region.MASK_ROM.base && pc - Region.MASK_ROM.base < mask.length;
     }

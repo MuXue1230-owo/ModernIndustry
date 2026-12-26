@@ -603,7 +603,7 @@ public final class Processor {
                 pc = next = checkpoint ? block.layout.backEdge() : exit.next();
             } else if (link == HotBlock.RETURN) {
                 returned();
-                pc = next = r[14];
+                pc = next;
                 checkpoint = pc <= exit.pc();
             } else {
                 // The built-in source trace only records (call PC, target). Arbitrary
@@ -627,9 +627,18 @@ public final class Processor {
 
     // Entry points called only by the fixed templates in BlockCode.
     boolean jitLink(int address) {
-        return (callObserver == null || callObserver instanceof FaultTrace)
-                && blocks.containsWord(address) && address <= bus.addressLimit() - 3
+        if (callObserver != null && !(callObserver instanceof FaultTrace)) return false;
+        if (risc) return blocks.containsWord(address) && address <= bus.addressLimit() - 3
                 && bus.bridge().direct(address, 4);
+        return blocks.mapped(address) && address <= bus.addressLimit() && bus.bridge().direct(address, 1);
+    }
+
+    // RET ends the block. Set the pending PC only after validating the link,
+    // before the non-faulting stack update and final register writeback.
+    boolean jitReturn(int address) {
+        if (!jitLink(address)) return false;
+        next = address;
+        return true;
     }
 
     void accountStack(int value) {

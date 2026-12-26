@@ -222,7 +222,7 @@ final class BlockCompiler {
                     link = HotBlock.RETURN;
                     out.cpu();
                     out.read(14);
-                    out.call("jitLink", "(I)Z");
+                    out.call("jitReturn", "(I)Z");
                     out.guard();
                     break;
                 }
@@ -348,6 +348,7 @@ final class BlockCompiler {
             out.or();
         }
         out.write(dest);
+        if (dest == 4) accountStack(4);
     }
 
     private void checkedAddress(CiscInstruction i) {
@@ -377,15 +378,64 @@ final class BlockCompiler {
         if (!write) load(bytes, origin, i.displacement());
     }
 
-    private void storeBit() {
+    private void storeValue(int width, Runnable emitValue) {
         out.saveScratch();
         out.cpu();
         out.scratch();
-        out.number(1);
-        out.readRlo();
+        out.number(width);
+        emitValue.run();
         out.call("jitWrite", "(III)Z");
         out.guard();
         out.forgetWords();
+    }
+
+    private boolean ciscStack(CiscInstruction i) {
+        int code = i.op().code(), slot = target.stackBytes();
+        boolean call = code == 0xc4, ret = code == 0xc2 || code == 0xc3;
+        boolean push = call || code >= 0x50 && code <= 0x57;
+        // POP SP merges into the old SP and can account two stack levels.
+        if (bits < 16 || !ret && !push && i.reg() == 4) return false;
+        if (call) {
+            long destination = i.branchAddress(pc);
+            if (destination < 0 || destination > target.addressLimit()) return false;
+            link = (int) destination;
+            out.cpu();
+            out.number(link);
+            out.call("jitLink", "(I)Z");
+            out.guard();
+        }
+        out.read(4);
+        if (push) {
+            out.number(slot);
+            out.sub();
+            if (call) storeValue(slot, () -> out.number(pc + i.length()));
+            else {
+                store(i.reg(), slot);
+                out.forgetWords();
+            }
+            out.scratch();
+        } else {
+            load(slot, 4, 0);
+            if (ret) {
+                link = HotBlock.RETURN;
+                out.cpu();
+                out.scratch();
+                out.call("jitReturn", "(I)Z");
+                out.guard();
+            } else {
+                out.scratch();
+                writeCisc(i.reg());
+            }
+            out.read(4);
+            out.number(slot + (ret ? i.immediate() : 0));
+            out.add();
+        }
+        // SP is a full address even on a 16-bit part. The tap observes each
+        // committed intermediate depth, including a push popped in this block.
+        out.write(4);
+        accountStack(4);
+        retire(i.op(), i.length(), i.immediate(), slot, schedule.execute(i.op(), bits, true, false, 0));
+        return true;
     }
 
     private boolean cisc(CiscInstruction i, int base) {
@@ -407,13 +457,13 @@ final class BlockCompiler {
             retire(op, i.length(), i.immediate(), 0);
             return true;
         }
+        if (code >= 0x50 && code <= 0x5f || code >= 0xc2 && code <= 0xc4) return ciscStack(i);
         if (code == 0x0f8b) {
             out.setCondition(i.immediate());
             retire(op, i.length(), i.immediate(), 0);
             return true;
         }
         if (code == 0x8c) {
-            if (i.reg() == 4) return false;
             checkedAddress(i);
             out.checkedInt();
             writeCisc(i.reg());
@@ -427,7 +477,7 @@ final class BlockCompiler {
             boolean store = code == 0x0f86;
             if (i.memory()) memory(i, origin, 1, store);
             if (!store) out.bitLogic(code, i.memory() ? -1 : i.rm());
-            else if (i.memory()) storeBit();
+            else if (i.memory()) storeValue(1, out::readRlo);
             else out.storeRlo(i.rm());
             retire(op, i.length(), i.immediate(), i.memory() ? 1 : 0);
             return true;
@@ -450,13 +500,11 @@ final class BlockCompiler {
             out.rememberStore(i.reg(), origin, i.displacement(), bytes);
         } else if (code == 0x89 || code == 0x8b || code == 0x8d) {
             int dest = code == 0x8b ? i.reg() : i.rm();
-            if (dest == 4) return false;
             if (code == 0x8d) out.number(i.immediate());
             else if (i.memory()) out.scratch();
             else out.read(code == 0x89 ? i.reg() : i.rm());
             writeCisc(dest);
         } else if (code >= 0x40 && code <= 0x4f) {
-            if (i.reg() == 4) return false;
             out.read(i.reg());
             if (bits != 32) out.number(bits);
             out.number(code < 0x48 ? 1 : 0);
@@ -472,9 +520,9 @@ final class BlockCompiler {
                 case MW, IW -> i.rm();
                 default -> i.reg();
             };
-            // Keep read-modify-write, stack accounting and byte subregisters in Tier 0.
+            // Keep read-modify-write memory operations and byte ALU operands in Tier 0.
             boolean leftMemory = form == CiscForm.MW && i.memory();
-            if (group != 7 && (leftMemory || dest == 4)) return false;
+            if (group != 7 && leftMemory) return false;
             if (leftMemory) out.scratch();
             else out.read(dest);
             switch (form) {

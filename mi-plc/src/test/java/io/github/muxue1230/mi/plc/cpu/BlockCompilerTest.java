@@ -734,6 +734,105 @@ class BlockCompilerTest {
     }
 
     @Test
+    void ciscFramesPreserveTheArgumentReturnAddressAndEveryBudgetBoundary()
+            throws ReflectiveOperationException {
+        for (var target : new io.github.muxue1230.mi.plc.Target[]{C2, C3}) {
+            int slot = target.stackBytes();
+            String program = """
+                    MOV EAX, 7
+                    PUSH EAX
+                    CALL twice
+                    ADD EAX, 1
+                    MOV EDX, EAX
+                    HLT
+                    twice:
+                    PUSH EBP
+                    MOV EBP, ESP
+                    SUB ESP, 12
+                    MOV EAX, [EBP+%d]
+                    ADD EAX, EAX
+                    LEA ESP, [EBP]
+                    POP EBP
+                    RET %d
+                    """.formatted(2 * slot, slot);
+            if (target == C2) program = program.replaceAll("E(AX|DX|SP|BP)", "$1");
+            var ref = load(target, program);
+            var jit = load(target, program);
+            ref.acceleration(false);
+            for (var cpu : new Processor[]{ref, jit}) {
+                cpu.setRegister(5, 0x76543210);
+                cpu.bus().write(0xf380, 4, 16_000_000);
+            }
+            int start = jit.stackPointer();
+            var initial = ref.save();
+            var blocks = prime(jit);
+            int helper = blocks.at(jit.pc()).layout.link();
+            assertTrue(helper > jit.pc());
+            assertEquals(HotBlock.RETURN, blocks.at(helper).layout.link());
+            long cycles = ref.run(1024);
+            assertEquals(cycles, jit.run(1024));
+            JitDifferential.compare(ref, jit);
+            assertEquals(13, jit.compiledInstructions());
+            assertEquals(15, jit.register(2));
+            assertEquals(0x76543210, jit.register(5));
+            assertEquals(0, jit.callDepth());
+            assertEquals(start, jit.stackPointer());
+            assertEquals(3 * slot + 12, jit.stackUsed());
+            for (long n = 0; n <= cycles; n++) {
+                ref.restore(initial);
+                jit.restore(initial);
+                assertEquals(ref.run(n), jit.run(n));
+                JitDifferential.compare(ref, jit);
+            }
+        }
+    }
+
+    @Test
+    void ciscCallObserverSeesTheCommittedPushAndInvalidReturnsDoNotPop()
+            throws ReflectiveOperationException {
+        String program = "MOV EAX, 4\nMOV EBX, 7\nCALL subroutine\nHLT\nsubroutine:\nMOV ECX, 11\nRET";
+        for (int sp : new int[]{0x9000, 0x9001, 0x8000, 0x1004}) {
+            var ref = load(C3, program);
+            var jit = load(C3, program);
+            ref.acceleration(false);
+            var calls = new ArrayList<String>();
+            for (var cpu : new Processor[]{ref, jit}) {
+                cpu.setRegister(4, sp);
+                cpu.observeCalls((from, to) -> calls.add(from + ">" + to + "@" + cpu.stackPointer()
+                        + "=" + cpu.bus().read(cpu.stackPointer(), 4) + "/" + cpu.register(3)));
+            }
+            prime(jit);
+            assertEquals(ref.run(256), jit.run(256));
+            JitDifferential.compare(ref, jit);
+            if (sp == 0x9000) assertEquals(2, calls.size());
+            if (!calls.isEmpty()) assertEquals(calls.getFirst(), calls.getLast());
+        }
+        for (int returnPc : new int[]{0x8000, 0xffffff, -1}) {
+            String body = "MOV EBX, 42\nMOV EAX, 9\nRET 8";
+            var ref = load(C3, body);
+            var jit = load(C3, body);
+            ref.acceleration(false);
+            for (var cpu : new Processor[]{ref, jit}) {
+                cpu.setRegister(4, 0x9000);
+                cpu.bus().supply(0x9000, 4, returnPc);
+                cpu.bus().supply(0x8000, 1, 0xf4); // executable SRAM, never a cached ROM link
+            }
+            prime(jit);
+            assertEquals(ref.run(128), jit.run(128));
+            JitDifferential.compare(ref, jit);
+            assertEquals(2, jit.compiledInstructions());
+            if (returnPc == 0x8000) {
+                assertEquals(0x900c, jit.stackPointer());
+                assertEquals(Processor.Status.HALTED, jit.status());
+                assertEquals(0x8001, jit.pc());
+            } else {
+                assertEquals(0x9000, jit.stackPointer());
+                assertEquals(CpuFault.Code.FAULT_SEGFAULT, jit.fault().code());
+            }
+        }
+    }
+
+    @Test
     void linkedHelpersPreserveStackTrafficAndEveryWatchdogBoundary() throws ReflectiveOperationException {
         String source = """
                 MOVW R0, #4660
