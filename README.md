@@ -167,6 +167,10 @@ Windows 控制台需要先设 `PYTHONIOENCODING=utf-8`。改数值时改脚本�
 
 ### 性能基准
 
+要在游戏里测 16 MHz PLC，可运行 `gradlew :mi-neoforge:runGameTestServer -Pmi_plc_ticks=600 -Pmi_plc_clock -Pmi_plc_cpu=risc_3`，换成 `cisc_3` 可测另一种架构。默认连续跑满，追加 `-Pmi_plc_paced` 可按 20 TPS 的节奏运行。两种模式都在空载和装机后各预热 600 刻，再各采样 600 刻，后者约需两分钟，另加启动时间。
+
+查看 `mi-neoforge/build/plc-load/report.txt`。先检查 `PASS`、扫描次数和故障，再看 `observed_tps` 与 `host_mcycles_per_second_per_board`，它们按实际经过时间统计。对比 `simulated_mhz_per_board_at_20tps` 可看出游戏掉刻对吞吐量的影响。连续跑满时，主机每秒可能模拟超过 20 刻。
+
 `gradlew :mi-neoforge:runGameTestServer -Pmi_bench=1000` 在测试区外搭 1000 座两槽电解车间（各自供电、上料、全部开工），先量空载、再量开工后的服务端每 tick 耗时（MSPT）；加 `-Pmi_bench_grid=true` 则把 1000 台发电机用约 1 万格低压电缆连成同一张电网。不带 `-Pmi_bench` 时这个测试直接通过。
 
 2026-12-11 实测（主规格 M7 要求增量 ≤ 5 ms）：

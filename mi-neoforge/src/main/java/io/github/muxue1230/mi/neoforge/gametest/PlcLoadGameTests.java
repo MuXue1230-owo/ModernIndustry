@@ -42,6 +42,7 @@ import java.util.function.Consumer;
  * Select the actual installed CPU and a sum from the player's SCAN 1 example with
  * -Pmi_plc_cpu=cisc_3 -Pmi_plc_terms=1190. The default remains 512 terms on RISC III.
  * Use -Pmi_plc_clock on a single tier III board for a 16 MHz C program and 64 MiB SRAM.
+ * Add -Pmi_plc_paced to sample at 20 TPS instead of running GameTest ticks back to back.
  * Add -Pmi_plc_room for 64 T5 stations. In a room only, 1 uses a counter, 16 sums 1..16.
  */
 @GameTestHolder("mi_soak")
@@ -49,6 +50,8 @@ public final class PlcLoadGameTests {
     private PlcLoadGameTests() {}
 
     private static final boolean CLOCK = Boolean.getBoolean("mi.plcLoadClock");
+    private static final boolean PACED = Boolean.getBoolean("mi.plcLoadPaced");
+    private static final long PERIOD_NS = 1_000_000_000L / 20;
     private static final boolean ROOM = Boolean.getBoolean("mi.plcLoadRoom");
     private static final int STATIONS = 64;
     private static final int[] COUNTS = CLOCK ? new int[]{0, 1} : ROOM ? new int[]{0, STATIONS} : new int[]{0, 1, 5, 10};
@@ -218,6 +221,7 @@ public final class PlcLoadGameTests {
         FactorySamples warmup, measured;
         int phase, checked;
         long minCycles, maxCycles;
+        long nextTick, sampleStart;
         byte[] program;
         Room room;
 
@@ -327,12 +331,21 @@ public final class PlcLoadGameTests {
                 batch = null;
                 // Refill identical LV buffers between samples, outside the server's timed section.
                 for (int i = 0; i < boards.size(); i++) boards.get(i).accept(20_000, 0);
-                if (warming && current.count() == WARMUP) measured.begin();
-                if (measured.count() == ticks) {
-                    verify();
-                    if (++phase == COUNTS.length) finish(null);
-                    else setup();
+                if (warming && current.count() == WARMUP) {
+                    measured.begin();
+                    // Start just before the first inter-tick wait, and end just
+                    // after the last measured tick. Include slow and idle ticks.
+                    sampleStart = System.nanoTime();
                 }
+                if (measured.count() == ticks) {
+                    verify(System.nanoTime() - sampleStart);
+                    if (++phase == COUNTS.length) {
+                        finish(null);
+                        return;
+                    }
+                    setup();
+                }
+                if (PACED) pace();
             } catch (Exception | AssertionError e) {
                 finish(e);
             }
@@ -343,7 +356,19 @@ public final class PlcLoadGameTests {
             return ROOM ? Math.ceilDiv(STATIONS - 1 - index + elapsed, PERIOD) : elapsed;
         }
 
-        private void verify() {
+        // GameTestServer normally drains tasks without waiting for the next tick.
+        // ServerTickEvent.Post follows the level's scan barrier and the server's
+        // own tick timer. Never add time between Pre and Post or change a timeout.
+        private void pace() throws InterruptedException {
+            long now = System.nanoTime();
+            if (nextTick == 0) nextTick = now;
+            nextTick += PERIOD_NS;
+            long remaining = nextTick - now;
+            if (remaining > 0) java.util.concurrent.TimeUnit.NANOSECONDS.sleep(remaining);
+            else nextTick = now; // Do not burst to make up for a missed tick.
+        }
+
+        private void verify(long elapsedNanos) {
             int before = failures.size();
             if (room != null) checks.add(room.check());
             int sum = terms * (terms + 1) / 2;
@@ -385,6 +410,10 @@ public final class PlcLoadGameTests {
                         "load_boards=%d cycles_per_scan=%.3f simulated_mhz_per_board_at_20tps=%.8f",
                         boards.size(), (double) cycles / measured.jobs(),
                         cycles * 20.0 / measured.count() / boards.size() / 1_000_000));
+                checks.add(String.format(Locale.ROOT,
+                        "wall_boards=%d wall_ns=%d observed_tps=%.6f host_mcycles_per_second_per_board=%.8f",
+                        boards.size(), elapsedNanos, measured.count() * 1e9 / elapsedNanos,
+                        cycles * 1e3 / elapsedNanos / boards.size()));
             }
         }
 
@@ -396,7 +425,8 @@ public final class PlcLoadGameTests {
                 var dir = Files.createDirectories(Path.of(System.getProperty("mi.plcLoadSamples")));
                 var text = new StringBuilder("cpu=" + MODEL.id + (CLOCK ? " ram=RAM_64M clock=16000000" : " ram=RAM_2") + " rom=ROM_2 period=" + PERIOD + " seed=" + level.getSeed()
                         + " terms=" + terms + " warmup=" + WARMUP + " samples=" + ticks
-                        + " host_cpus=" + Runtime.getRuntime().availableProcessors() + "\n");
+                        + " host_cpus=" + Runtime.getRuntime().availableProcessors()
+                        + " pacing=" + (PACED ? "20tps" : "unpaced") + "\n");
                 text.append("java=").append(Runtime.version()).append(" max_heap=").append(Runtime.getRuntime().maxMemory())
                         .append(" gc=").append(java.lang.management.ManagementFactory.getGarbageCollectorMXBeans()
                                 .stream().map(java.lang.management.MemoryManagerMXBean::getName).toList()).append('\n');
