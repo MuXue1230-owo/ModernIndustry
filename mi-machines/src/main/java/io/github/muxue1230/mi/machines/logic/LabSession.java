@@ -3,6 +3,7 @@ package io.github.muxue1230.mi.machines.logic;
 import io.github.muxue1230.mi.api.MiConstants;
 import io.github.muxue1230.mi.api.energy.EnergyMedium;
 import io.github.muxue1230.mi.api.multiblock.StructureState;
+import io.github.muxue1230.mi.core.registry.MiSounds;
 import io.github.muxue1230.mi.logistics.port.ItemPortBlockEntity;
 import io.github.muxue1230.mi.machines.gui.LabPayload;
 import io.github.muxue1230.mi.machines.power.EnergyPortBlockEntity;
@@ -143,6 +144,13 @@ public final class LabSession {
         // No external handlers or deferred callbacks between the inventory changes and the receipt.
         String result = plan.commit(p, reference, packet.action());
         fs.changed();
+        // Quotes, virtual experiments and restored dossiers consume no
+        // physical sample. Only a committed opening or trial makes a sound.
+        if (packet.action() == START || packet.action() == VERIFY) {
+            var cue = packet.action() == START ? MiSounds.LAB_OPEN
+                    : plan.test.pass() ? MiSounds.LAB_PASS : MiSounds.LAB_FAIL;
+            ctx.level().playSound(null, ctx.controllerPos(), cue.get(), net.minecraft.sounds.SoundSource.BLOCKS, 0.67f, 1f);
+        }
         return result;
     }
 

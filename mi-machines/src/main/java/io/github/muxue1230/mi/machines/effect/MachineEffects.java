@@ -11,6 +11,7 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.Level;
 
 import java.util.Map;
+import java.util.WeakHashMap;
 
 /**
  * 设施运行时的装饰效果（光照、粒子、环境音）与接触危害，按设施类型分组。
@@ -127,7 +128,8 @@ public final class MachineEffects {
         ambient(kind, controllerName, level, pos, r);
     }
 
-    /** 自制环境音（tools/sfx.py 合成）：每段 2 s 左右；animateTick 每秒约 0.4 次，1 是每次都放（接近连续），2 是一半。 */
+    /** Throttle nearby arm strokes without adding a packet or a server ticker. */
+    private static final Map<Level, SoundSpacing<SoundEvent>> VOICES = new WeakHashMap<>();
     private record Ambient(java.util.function.Supplier<SoundEvent> sound, int oneIn, float volume, float pitch) {}
 
     private static Ambient amb(java.util.function.Supplier<SoundEvent> sound, int oneIn, float volume, float pitch) {
@@ -238,6 +240,20 @@ public final class MachineEffects {
     private static void sound(Level level, BlockPos pos, RandomSource r, SoundEvent sound, int oneIn, float volume, float pitch) {
         if (r.nextInt(oneIn) == 0) level.playLocalSound(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, sound, SoundSource.BLOCKS,
                 volume, pitch * (0.9f + r.nextFloat() * 0.2f), false);
+    }
+
+
+    public static void armSwing(Level level, BlockPos pos) {
+        play(level, pos, MiSounds.ARM_MOVE.get(), 0.31f, 1.04f, 10);
+    }
+
+    private static void play(Level level, BlockPos pos, SoundEvent sound, float volume, float speed, int ticks) {
+        if (!level.isClientSide) return;
+        var voices = VOICES.computeIfAbsent(level, unused -> new SoundSpacing<>());
+        long cell = BlockPos.asLong(pos.getX() >> 2, pos.getY() >> 2, pos.getZ() >> 2);
+        if (voices.admit(level.getGameTime(), cell, sound, ticks))
+            level.playLocalSound(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5,
+                    sound, SoundSource.BLOCKS, volume, speed, false);
     }
 
 

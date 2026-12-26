@@ -112,5 +112,35 @@
     "sounds": [
       "mi:electric/breaker_close"
     ]
+  },
+  "machine.arm_move": {
+    "subtitle": "subtitles.mi.machine.arm_move",
+    "sounds": [
+      "mi:machine/arm_move"
+    ]
+  },
+  "machine.lab_open": {
+    "subtitle": "subtitles.mi.machine.lab_open",
+    "sounds": [
+      "mi:machine/lab_open"
+    ]
+  },
+  "machine.lab_pass": {
+    "subtitle": "subtitles.mi.machine.lab_pass",
+    "sounds": [
+      "mi:machine/lab_pass"
+    ]
+  },
+  "machine.lab_fail": {
+    "subtitle": "subtitles.mi.machine.lab_fail",
+    "sounds": [
+      "mi:machine/lab_fail"
+    ]
+  },
+  "machine.rom_written": {
+    "subtitle": "subtitles.mi.machine.rom_written",
+    "sounds": [
+      "mi:machine/rom_written"
+    ]
   }
 }

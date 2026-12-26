@@ -31,6 +31,11 @@ public final class MiSounds {
     public static final RegistryRef<SoundEvent> CLEAN_HUM = register("machine.clean_hum");
     public static final RegistryRef<SoundEvent> HAND_CRUSHER = register("machine.hand_crusher");
     public static final RegistryRef<SoundEvent> STRUCTURE_FORMED = register("machine.structure_formed");
+    public static final RegistryRef<SoundEvent> ARM_MOVE = register("machine.arm_move");
+    public static final RegistryRef<SoundEvent> LAB_OPEN = register("machine.lab_open");
+    public static final RegistryRef<SoundEvent> LAB_PASS = register("machine.lab_pass");
+    public static final RegistryRef<SoundEvent> LAB_FAIL = register("machine.lab_fail");
+    public static final RegistryRef<SoundEvent> ROM_WRITTEN = register("machine.rom_written");
     public static final RegistryRef<SoundEvent> BREAKER_TRIP = register("electric.breaker_trip");
     public static final RegistryRef<SoundEvent> BREAKER_CLOSE = register("electric.breaker_close");
 

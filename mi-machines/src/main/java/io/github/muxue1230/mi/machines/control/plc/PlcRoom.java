@@ -1,5 +1,6 @@
 package io.github.muxue1230.mi.machines.control.plc;
 
+import io.github.muxue1230.mi.core.registry.MiSounds;
 import io.github.muxue1230.mi.machines.control.DataNetwork;
 import io.github.muxue1230.mi.plc.runtime.DebugProbe;
 import io.github.muxue1230.mi.machines.control.plc.PlcBlock.PlcBlockEntity;
@@ -30,6 +31,7 @@ public final class PlcRoom {
     private final Deque<Job> queue = new ArrayDeque<>();
     private @Nullable Transfer transfer;
     private int sent, elapsed;
+    private boolean batchFailed;
 
     int memberCount() { return members.size(); }
     int pendingCount() { return queue.size(); }
@@ -412,7 +414,10 @@ public final class PlcRoom {
                 var target = found.get(link.id);
                 enqueue(link, target, paths.get(target));
             }
-            if (!queue.isEmpty()) begin(level, image, player);
+            if (!queue.isEmpty()) {
+                begin(level, image, player);
+                batchFailed = queue.size() != chosen.size();
+            }
             return queue.isEmpty() ? "skipped" : "queued";
         }
         for (var link : chosen) {
@@ -470,6 +475,7 @@ public final class PlcRoom {
 
     private void begin(ServerLevel level, byte[] image, @Nullable ServerPlayer actor) {
         transfer = new Transfer(UUID.randomUUID(), self.epoch(), image, actor);
+        batchFailed = false;
         topology = DataNetwork.version();
         lastTick = level.getGameTime();
         sent = elapsed = 0;
@@ -488,7 +494,16 @@ public final class PlcRoom {
             results.put(link.id, clip(result));
             durations.put(link.id, elapsed);
         }
-        if (queue.isEmpty()) transfer = null;
+        batchFailed |= !"written".equals(result);
+        if (queue.isEmpty()) {
+            // One acknowledgement at the operator's hub. Automatic firmware
+            // traffic, partial batches and disconnected targets stay silent.
+            boolean acknowledge = !batchFailed && transfer != null && transfer.actor != null;
+            transfer = null;
+            if (acknowledge && self.getLevel() instanceof ServerLevel level)
+                level.playSound(null, self.getBlockPos(), MiSounds.ROM_WRITTEN.get(),
+                        net.minecraft.sounds.SoundSource.BLOCKS, 0.58f, 1f);
+        }
         sent = elapsed = 0;
         self.setChanged();
     }

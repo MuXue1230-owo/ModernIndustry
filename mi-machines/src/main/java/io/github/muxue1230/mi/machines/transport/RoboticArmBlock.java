@@ -5,6 +5,7 @@ import io.github.muxue1230.mi.api.energy.VoltageTier;
 import io.github.muxue1230.mi.energy.EnergyBuffer;
 import io.github.muxue1230.mi.machines.MiTransport;
 import io.github.muxue1230.mi.machines.control.DataLabels;
+import io.github.muxue1230.mi.machines.effect.MachineEffects;
 import io.github.muxue1230.mi.machines.power.EnergyEndpoint;
 import io.github.muxue1230.mi.platform.MiPlatform;
 import io.github.muxue1230.mi.platform.Transfer;
@@ -70,7 +71,15 @@ public class RoboticArmBlock extends Block implements EntityBlock {
     public <T extends BlockEntity> @Nullable BlockEntityTicker<T> getTicker(Level level, BlockState state, BlockEntityType<T> type) {
         if (level.isClientSide) {
             return (l, pos, s, be) -> {
-                if (be instanceof ArmBlockEntity a && a.animTick < PERIOD) a.animTick++;
+                if (be instanceof ArmBlockEntity a && a.animTick < PERIOD) {
+                    // Reuse the existing successful-move animation packet.
+                    // Ignore repeat updates and late chunk-load snapshots.
+                    if (a.animTick <= 2 && a.heardSwing != a.swingAt && !a.held.isEmpty()) {
+                        a.heardSwing = a.swingAt;
+                        MachineEffects.armSwing(l, pos);
+                    }
+                    a.animTick++;
+                }
             };
         }
         return (l, pos, s, be) -> {
@@ -173,6 +182,7 @@ public class RoboticArmBlock extends Block implements EntityBlock {
         /** 最近一次搬运的物品与开始时刻（只同步给客户端画挥臂动画）。 */
         ItemStack held = ItemStack.EMPTY;
         long swingAt = Long.MIN_VALUE / 2;
+        private long heardSwing = swingAt;
         /** 客户端：挥臂动画已进行的 tick 数（≥ PERIOD 表示待命）。 */
         int animTick = PERIOD;
         /** 开着盖的容器与合盖时刻（不存盘：重进世界时箱子本来就是合着的）。 */
