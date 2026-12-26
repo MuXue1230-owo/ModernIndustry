@@ -37,6 +37,37 @@ final class Arithmetic {
 
     static long logic(int value, int bits) { return result(low(value, bits), nzp(value, bits)); }
 
+    // Full-width block templates have no truncation, carry-in or borrow-in.
+    // Shift the sign, bit 32 of the wide result and signed overflow directly
+    // into N (bit 0), C (bit 2) and V (bit 3), even before host inlining.
+    private static int nzp32(int value) {
+        return (value >>> 31) | (value == 0 ? Z : 0) | ((~Integer.bitCount(value & 255) & 1) << 4);
+    }
+
+    static long add32(int a, int b) {
+        long sum = Integer.toUnsignedLong(a) + Integer.toUnsignedLong(b);
+        int value = (int) sum;
+        int carry = (int) (sum >>> 30) & C;
+        int overflow = (~(a ^ b) & (a ^ value)) >>> 28 & V;
+        return result(value, nzp32(value) | carry | overflow);
+    }
+
+    static long subtract32(int a, int b, boolean risc) {
+        long delta = Integer.toUnsignedLong(a) - Integer.toUnsignedLong(b);
+        int value = (int) delta;
+        int carry = ((int) (delta >>> 30) & C) ^ (risc ? C : 0);
+        int overflow = ((a ^ b) & (a ^ value)) >>> 28 & V;
+        return result(value, nzp32(value) | carry | overflow);
+    }
+
+    static long logic32(int value) { return result(value, nzp32(value)); }
+
+    static long increment32(int value, boolean add, long previous) {
+        int n = value + (add ? 1 : -1);
+        int overflow = (add ? value == Integer.MAX_VALUE : value == Integer.MIN_VALUE) ? V : 0;
+        return result(n, nzp32(n) | overflow | (flags(previous) & C));
+    }
+
     static long add(int a, int b, int carry, int bits) {
         long sum = unsigned(a, bits) + unsigned(b, bits) + carry;
         int value = low((int) sum, bits);

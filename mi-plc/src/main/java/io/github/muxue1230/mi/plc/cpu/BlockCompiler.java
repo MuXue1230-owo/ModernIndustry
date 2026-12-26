@@ -74,7 +74,7 @@ final class BlockCompiler {
 
     // Aligned accesses to the ordinary low SRAM bank have a fixed cost. MMIO,
     // aliases, unaligned addresses and address-limit failures exit before any effect.
-    private void load(int bytes) {
+    private void load(int bytes, int base, int offset) {
         out.saveScratch();
         if (bytes == 4) out.loadWord();
         else {
@@ -83,7 +83,7 @@ final class BlockCompiler {
             out.number(bytes);
             out.call("jitRead", "(II)J");
         }
-        out.guardRead();
+        out.guardRead(base, offset, bytes);
     }
 
     private void store(int register, int bytes) {
@@ -153,10 +153,10 @@ final class BlockCompiler {
                     out.number(4);
                     out.sub();
                     store(register, 4);
-                    out.forgetStores(); // the old SP no longer identifies the address
+                    out.forgetWords(); // the old SP no longer identifies the address
                     out.scratch();
                 } else {
-                    load(4);
+                    load(4, 13, 0);
                     out.scratch();
                     out.write(register);
                     out.read(13);
@@ -195,8 +195,8 @@ final class BlockCompiler {
                     out.add();
                     if (write) {
                         store(rd, bytes);
-                        out.remember(rd, w.rn(), w.immediate(), bytes);
-                    } else load(bytes);
+                        out.rememberStore(rd, w.rn(), w.immediate(), bytes);
+                    } else load(bytes, w.rn(), w.immediate());
                 }
                 if (!write) { out.scratch(); out.write(rd); }
             }
@@ -295,6 +295,10 @@ final class BlockCompiler {
     }
 
     private void add(boolean carry) {
+        if (bits == 32 && !carry) {
+            out.arithmetic("add32", "(II)J");
+            return;
+        }
         if (carry) out.carry();
         else out.number(0);
         out.number(bits);
@@ -302,6 +306,11 @@ final class BlockCompiler {
     }
 
     private void subtract(boolean borrow) {
+        if (bits == 32 && !borrow) {
+            out.number(risc ? 1 : 0);
+            out.arithmetic("subtract32", "(IIZ)J");
+            return;
+        }
         if (borrow) {
             out.carry();
             if (risc) { out.number(1); out.xor(); }
@@ -357,14 +366,14 @@ final class BlockCompiler {
                 out.number(i.displacement());
                 out.add();
             } else out.number(i.displacement());
-            if (!write) load(bytes);
+            if (!write) load(bytes, origin, i.displacement());
         }
         if (form == CiscForm.FLOAT) {
             if (i.reg() == 4 || !floating(op.mnemonic(), i.reg(), i.memory() ? -1 : i.rm())) return false;
             out.write(i.reg());
         } else if (write) {
             store(i.reg(), bytes);
-            out.remember(i.reg(), origin, i.displacement(), bytes);
+            out.rememberStore(i.reg(), origin, i.displacement(), bytes);
         } else if (code == 0x89 || code == 0x8b || code == 0x8d) {
             int dest = code == 0x8b ? i.reg() : i.rm();
             if (dest == 4) return false;
@@ -375,10 +384,11 @@ final class BlockCompiler {
         } else if (code >= 0x40 && code <= 0x4f) {
             if (i.reg() == 4) return false;
             out.read(i.reg());
-            out.number(bits);
+            if (bits != 32) out.number(bits);
             out.number(code < 0x48 ? 1 : 0);
             out.previous();
-            out.arithmetic("increment", "(IIZJ)J");
+            if (bits == 32) out.arithmetic("increment32", "(IZJ)J");
+            else out.arithmetic("increment", "(IIZJ)J");
             out.result(true);
             writeCisc(i.reg());
         } else if (code < 0x40 || code == 0x60) {
@@ -409,8 +419,11 @@ final class BlockCompiler {
                     if (group == 4) out.and();
                     if (group == 5) out.or();
                     if (group == 6) out.xor();
-                    out.number(bits);
-                    out.arithmetic("logic", "(II)J");
+                    if (bits == 32) out.arithmetic("logic32", "(I)J");
+                    else {
+                        out.number(bits);
+                        out.arithmetic("logic", "(II)J");
+                    }
                 }
                 default -> throw new AssertionError();
             }

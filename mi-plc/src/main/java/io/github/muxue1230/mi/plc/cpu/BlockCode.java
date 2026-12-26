@@ -30,16 +30,16 @@ final class BlockCode {
     private static final int REPEATS = 3, TOKEN = 4, RAM = 5, COUNT = 6, FLAGS = 7, SCRATCH = 9, FIRST = 10;
     private static final int CONSTRUCTOR_BYTES = 6;
     private static final int SAVED = FIRST + 16, WORDS = 4;
-    private static final int LOCALS = SAVED + WORDS;
+    private static final int RLO = SAVED + WORDS, LOCALS = RLO + 1;
     private static final int MAX_STACK = 12;
     private final Map<Object, Integer> ids = new HashMap<>();
     private final Bytes pool = new Bytes();
     private final Bytes code = new Bytes();
     private final ArrayList<Integer> exits = new ArrayList<>();
     private final Word[] words = new Word[WORDS];
-    private int nextWord;
+    private int nextWord, scratch = SCRATCH;
     private int reads, writes;
-    private boolean flags, loop;
+    private boolean flags, loop, rlo;
     private final int mask;
     private final boolean risc;
 
@@ -127,35 +127,39 @@ final class BlockCode {
         code.u2(method("Arithmetic", name, descriptor));
     }
 
-    // Store-to-load forwarding is local to a straight-line prefix. Never defer a store.
-    // A different base may alias every saved byte. PC-relative addresses change at each instruction.
+    // A successful plain-RAM load or store can feed later identical reads in this
+    // straight-line prefix. Never delay a store or reuse a PC-relative address.
+    // A write through a different base can alias every saved byte.
     private record Word(int base, int offset, int width) {
         boolean aliases(int otherBase, int start, int bytes) {
             return base != otherBase || start < (long) offset + width && offset < (long) start + bytes;
         }
     }
 
-    void forgetStores() { java.util.Arrays.fill(words, null); }
+    void forgetWords() { java.util.Arrays.fill(words, null); }
 
-    void remember(int register, int base, int offset, int width) {
+    void rememberStore(int register, int base, int offset, int width) {
         for (int i = 0; i < words.length; i++) {
             var w = words[i];
             if (w != null && w.aliases(base, offset, width)) words[i] = null;
         }
         if (base == 15) return;
-        int slot = nextWord++ % WORDS;
-        words[slot] = new Word(base, offset, width);
         read(register);
         narrow(width * 8);
-        code.emit(0x36, SAVED + slot);
+        code.emit(0x36, saveWord(base, offset, width));
+    }
+
+    private int saveWord(int base, int offset, int width) {
+        int slot = nextWord++ % WORDS;
+        words[slot] = new Word(base, offset, width);
+        return SAVED + slot;
     }
 
     boolean forward(int base, int offset, int width) {
         for (int i = 0; i < words.length; i++) {
             var w = words[i];
             if (w != null && w.base == base && w.offset == offset && w.width == width) {
-                code.emit(0x15, SAVED + i);
-                saveScratch();
+                scratch = SAVED + i;
                 return true;
             }
         }
@@ -172,8 +176,9 @@ final class BlockCode {
         writes |= 1 << r;
         code.emit(0x36, FIRST + r);
     }
-    void scratch() { code.emit(0x15, SCRATCH); }
-    void saveScratch() { code.emit(0x36, SCRATCH); }
+    // An address or floating-point temporary must not clobber a reusable load.
+    void scratch() { code.emit(0x15, scratch); }
+    void saveScratch() { scratch = SCRATCH; code.emit(0x36, scratch); }
     void add() { code.write(0x60); }
     void sub() { code.write(0x64); }
     void multiply() { code.write(0x68); }
@@ -228,9 +233,10 @@ final class BlockCode {
     }
     void guard() { exitIf(0x99); }
 
-    void guardRead() {
+    void guardRead(int base, int offset, int width) {
         code.emit(0x5c, 0x88); // dup2, l2i
-        saveScratch();        // scratch now contains the value
+        scratch = base == 15 ? SCRATCH : saveWord(base, offset, width);
+        code.emit(0x36, scratch);
         code.emit(0x09, 0x94); // lconst_0, lcmp
         exitIf(0x9b);         // iflt, empty stack on both paths
     }
@@ -282,15 +288,12 @@ final class BlockCode {
         if (fixedPrice) code.patch(skip, code.size() - skip);
     }
 
-    // RLO lives outside the lazy arithmetic flag mask. Commit it at SETCC,
-    // so any subsequent guard sees the state of exactly the retired prefix.
+    // CISC SETCC and RLO.ST share a single bit outside the arithmetic flags.
+    // Keep that bit live across iterations and write it back at every exit.
     void setCondition(int condition) {
-        cpu();
-        number(Arithmetic.RLO);
         predicate(condition);
-        number(Integer.numberOfTrailingZeros(Arithmetic.RLO));
-        shl();
-        call("flags", "(II)V");
+        rlo = true;
+        code.emit(0x36, RLO);
     }
 
     void storeRlo(int register) {
@@ -299,8 +302,8 @@ final class BlockCode {
         read(dest);
         number(~(255 << shift));
         and();
-        cpu();
-        call("rlo", "()Z");
+        rlo = true;
+        code.emit(0x15, RLO);
         if (shift != 0) {
             number(shift);
             shl();
@@ -309,22 +312,23 @@ final class BlockCode {
         write(dest);
     }
 
-    record Mark(int offset, int reads, int writes, boolean flags, int guards) {}
+    record Mark(int offset, int reads, int writes, boolean flags, boolean rlo, int guards) {}
 
     Mark start() {
-        var m = new Mark(code.size(), reads, writes, flags, exits.size());
+        var m = new Mark(code.size(), reads, writes, flags, rlo, exits.size());
         code.emit(0x19, TOKEN);
         invoke(ScanCancellation.class, "getAsBoolean", "()Z");
         exitIf(0x9a);
         return m;
     }
 
-    // The compiler stops at a rejected instruction. No forwarding fact is read after rollback.
+    // The compiler stops at a rejected instruction. No later instruction reads scratch or forwarding facts.
     void rollback(Mark m) {
         code.truncate(m.offset);
         reads = m.reads;
         writes = m.writes;
         flags = m.flags;
+        rlo = m.rlo;
         while (exits.size() > m.guards) exits.removeLast();
     }
 
@@ -340,7 +344,7 @@ final class BlockCode {
     // the first store. All promoted destinations therefore need their old values.
     int length() {
         return CONSTRUCTOR_BYTES + 6 + (loop ? 7 : 0) + 6 * Integer.bitCount(reads | writes) + 6 * Integer.bitCount(writes)
-                + (flags ? 10 + 12 : 0) + code.size();
+                + (flags ? 10 + 12 : 0) + (rlo ? 6 + 10 : 0) + code.size();
     }
 
     private byte[] body() {
@@ -354,6 +358,11 @@ final class BlockCode {
             out.emit(0x2b, 0xb6);
             out.u2(method("Processor", "flags", "()I"));
             out.emit(0x85, 0x10, 32, 0x79, 0x37, FLAGS);
+        }
+        if (rlo) {
+            out.emit(0x2b, 0xb6);
+            out.u2(method("Processor", "rlo", "()Z"));
+            out.emit(0x36, RLO);
         }
         int end = code.size() + (loop ? 7 : 0);
         for (int exit : exits) code.patch(exit, end - exit);
@@ -370,6 +379,11 @@ final class BlockCode {
         }
         if (flags) {
             out.emit(0x2b, 0x10, mask, 0x16, FLAGS, 0x10, 32, 0x7d, 0x88, 0xb6);
+            out.u2(method("Processor", "flags", "(II)V"));
+        }
+        if (rlo) {
+            // flags(RLO, bit << 5)
+            out.emit(0x2b, 0x10, Arithmetic.RLO, 0x15, RLO, 0x08, 0x78, 0xb6);
             out.u2(method("Processor", "flags", "(II)V"));
         }
         out.emit(0x15, COUNT, 0xac);

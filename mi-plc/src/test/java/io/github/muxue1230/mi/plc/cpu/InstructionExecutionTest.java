@@ -107,6 +107,24 @@ class InstructionExecutionTest {
     }
 
     @Test
+    void fullWidthBlockHelpersMatchTheInterpreterAcrossCarryOverflowAndParity() {
+        int[] edges = {0, 1, -1, 127, 128, 255, 256, 0xffff, Integer.MIN_VALUE, Integer.MAX_VALUE};
+        for (int a : edges) for (int b : edges) checkAlu32(a, b);
+        var random = new java.util.SplittableRandom(0x43505533);
+        for (int i = 0; i < 16384; i++) checkAlu32(random.nextInt(), random.nextInt());
+    }
+
+    private static void checkAlu32(int a, int b) {
+        assertEquals(Arithmetic.add(a, b, 0, 32), Arithmetic.add32(a, b));
+        assertEquals(Arithmetic.subtract(a, b, 0, 32, true), Arithmetic.subtract32(a, b, true));
+        assertEquals(Arithmetic.subtract(a, b, 0, 32, false), Arithmetic.subtract32(a, b, false));
+        assertEquals(Arithmetic.logic(a, 32), Arithmetic.logic32(a));
+        long previous = (long) b << 32 | 0xffff_ffffL;
+        assertEquals(Arithmetic.increment(a, 32, true, previous), Arithmetic.increment32(a, true, previous));
+        assertEquals(Arithmetic.increment(a, 32, false, previous), Arithmetic.increment32(a, false, previous));
+    }
+
+    @Test
     void exhaustsEightBitInputsAndBothBorrowConventions() {
         for (int a = 0; a < 256; a++) for (int b = 0; b < 256; b++) for (int c = 0; c <= 1; c++) {
             var add = Arithmetic.add(a, b, c, 8);

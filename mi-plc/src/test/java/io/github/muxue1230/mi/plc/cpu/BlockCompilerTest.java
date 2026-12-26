@@ -36,6 +36,74 @@ class BlockCompilerTest {
     }
 
     @Test
+    void repeatedReadsSurviveFloatScratchButNotStoresThroughAliasesOrBaseChanges()
+            throws ReflectiveOperationException {
+        String source = """
+                MOV EAX, [ECX]
+                MOV EDX, [EBX]
+                FADD EAX, [ECX]
+                MOV EDI, [ECX]
+                MOV [EBX], ESI
+                MOV EAX, [ECX]
+                MOV EDX, [ECX]
+                MOV ECX, [ECX]
+                MOV EBX, [ECX]
+                HLT
+                """;
+        var ref = load(C3, source);
+        var jit = load(C3, source);
+        ref.acceleration(false);
+        assertEquals(9, prime(jit).at(jit.pc()).layout.symbols().size());
+        for (var cpu : new Processor[]{ref, jit}) {
+            cpu.setRegister(1, 0x8000);
+            cpu.setRegister(3, 0x8000);
+            cpu.setRegister(6, 0x8004);
+            cpu.bus().supply(0x8000, 4, 0x3f800000);
+            cpu.bus().supply(0x8004, 4, -1);
+        }
+        assertEquals(ref.run(256), jit.run(256));
+        JitDifferential.compare(ref, jit);
+        assertEquals(9, jit.compiledInstructions());
+        assertEquals(0x3f800000, jit.register(7));
+        assertEquals(0x8004, jit.register(0));
+        assertEquals(0x8004, jit.register(2));
+        assertEquals(-1, jit.register(3));
+    }
+
+    @Test
+    void repeatedRamReadsRespectWidthOverlapsAndObservers() throws ReflectiveOperationException {
+        String source = """
+                LDR R0, [R8]
+                LDRB R1, [R8]
+                LDR R2, [R8]
+                STRB R3, [R8, #1]
+                LDR R4, [R8]
+                LDR R5, [R8]
+                HLT
+                """;
+        for (boolean observed : new boolean[]{false, true}) {
+            var cpu = load(R3, source);
+            cpu.setRegister(3, 0x87);
+            cpu.setRegister(8, 0x8000);
+            cpu.bus().supply(0x8000, 4, 0x12345678);
+            var reads = new AtomicInteger();
+            if (observed) cpu.bus().bindScanIo((pc, type, address, width, data) -> {
+                if (address == 0x8000 && type == io.github.muxue1230.mi.plc.bus.MemoryBus.Access.READ)
+                    reads.incrementAndGet();
+            });
+            assertEquals(6, prime(cpu).at(cpu.pc()).layout.symbols().size());
+            cpu.run(256);
+            assertEquals(Processor.Status.HALTED, cpu.status());
+            assertEquals(observed ? 5 : 0, reads.get());
+            if (!observed) assertEquals(6, cpu.compiledInstructions());
+            assertEquals(0x78, cpu.register(1));
+            assertEquals(0x12345678, cpu.register(2));
+            assertEquals(0x12348778, cpu.register(4));
+            assertEquals(0x12348778, cpu.register(5));
+        }
+    }
+
+    @Test
     void forwardedLoadsKeepTheStoredWidthAndInvalidateOverlapsAliasesAndChangedBases()
             throws ReflectiveOperationException {
         String source = """
@@ -257,6 +325,27 @@ class BlockCompilerTest {
                 assertEquals(ref.run(80), jit.run(80));
                 JitDifferential.compare(ref, jit);
             }
+        }
+    }
+
+    @Test
+    void conditionBitCommitsOnlyWhenSetccRetiresBeforeTheFault() throws ReflectiveOperationException {
+        String source = "RLO.ST AL\nMOV EBX, [ECX]\nSETCC E\nMOV EBX, [EDX]\nRLO.ST AH\nHLT";
+        for (int fail = 0; fail < 3; fail++) for (int old = 0; old < 2; old++) {
+            var ref = load(C3, source);
+            var jit = load(C3, source);
+            ref.acceleration(false);
+            assertEquals(5, prime(jit).at(jit.pc()).layout.symbols().size());
+            for (var cpu : new Processor[]{ref, jit}) {
+                cpu.flags(63, old == 0 ? Arithmetic.Z : Arithmetic.RLO);
+                cpu.setRegister(1, fail == 0 ? -1 : 0x8000);
+                cpu.setRegister(2, fail == 1 ? -1 : 0x8000);
+            }
+            assertEquals(ref.run(256), jit.run(256));
+            JitDifferential.compare(ref, jit);
+            assertEquals(fail * 2 + 1, jit.compiledInstructions());
+            assertEquals(fail == 0 ? old == 1 : old == 0, jit.rlo());
+            assertEquals(old, jit.register(0) & 255);
         }
     }
 
