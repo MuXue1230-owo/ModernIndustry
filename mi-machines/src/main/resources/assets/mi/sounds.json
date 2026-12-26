@@ -98,7 +98,10 @@
   "machine.rolling_mill": {
     "subtitle": "subtitles.mi.machine.rolling_mill",
     "sounds": [
-      "mi:machine/rolling_mill"
+      {
+        "name": "mi:machine/rolling_mill",
+        "preload": true
+      }
     ]
   },
   "machine.machining": {
@@ -397,6 +400,78 @@
     "sounds": [
       {
         "name": "mi:machine/steam_engine_stop",
+        "preload": true
+      }
+    ]
+  },
+  "machine.rolling_mill_start": {
+    "subtitle": "subtitles.mi.machine.rolling_mill_start",
+    "sounds": [
+      {
+        "name": "mi:machine/rolling_mill_start",
+        "preload": true
+      }
+    ]
+  },
+  "machine.rolling_mill_stop": {
+    "subtitle": "subtitles.mi.machine.rolling_mill_stop",
+    "sounds": [
+      {
+        "name": "mi:machine/rolling_mill_stop",
+        "preload": true
+      }
+    ]
+  },
+  "machine.hydraulic_press": {
+    "subtitle": "subtitles.mi.machine.hydraulic_press",
+    "sounds": [
+      {
+        "name": "mi:machine/hydraulic_press",
+        "preload": true
+      }
+    ]
+  },
+  "machine.hydraulic_press_start": {
+    "subtitle": "subtitles.mi.machine.hydraulic_press_start",
+    "sounds": [
+      {
+        "name": "mi:machine/hydraulic_press_start",
+        "preload": true
+      }
+    ]
+  },
+  "machine.hydraulic_press_stop": {
+    "subtitle": "subtitles.mi.machine.hydraulic_press_stop",
+    "sounds": [
+      {
+        "name": "mi:machine/hydraulic_press_stop",
+        "preload": true
+      }
+    ]
+  },
+  "machine.shear": {
+    "subtitle": "subtitles.mi.machine.shear",
+    "sounds": [
+      {
+        "name": "mi:machine/shear",
+        "preload": true
+      }
+    ]
+  },
+  "machine.shear_start": {
+    "subtitle": "subtitles.mi.machine.shear_start",
+    "sounds": [
+      {
+        "name": "mi:machine/shear_start",
+        "preload": true
+      }
+    ]
+  },
+  "machine.shear_stop": {
+    "subtitle": "subtitles.mi.machine.shear_stop",
+    "sounds": [
+      {
+        "name": "mi:machine/shear_stop",
         "preload": true
       }
     ]
