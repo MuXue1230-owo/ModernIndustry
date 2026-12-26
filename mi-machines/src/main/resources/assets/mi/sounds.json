@@ -29,13 +29,19 @@
   "machine.furnace_roar": {
     "subtitle": "subtitles.mi.machine.furnace_roar",
     "sounds": [
-      "mi:machine/furnace_roar"
+      {
+        "name": "mi:machine/furnace_roar",
+        "preload": true
+      }
     ]
   },
   "machine.arc_furnace": {
     "subtitle": "subtitles.mi.machine.arc_furnace",
     "sounds": [
-      "mi:machine/arc_furnace"
+      {
+        "name": "mi:machine/arc_furnace",
+        "preload": true
+      }
     ]
   },
   "machine.steam_turbine": {
@@ -59,7 +65,10 @@
   "machine.gas_turbine": {
     "subtitle": "subtitles.mi.machine.gas_turbine",
     "sounds": [
-      "mi:machine/gas_turbine"
+      {
+        "name": "mi:machine/gas_turbine",
+        "preload": true
+      }
     ]
   },
   "machine.transformer_hum": {
@@ -271,6 +280,60 @@
     "sounds": [
       {
         "name": "mi:machine/chemical_loop_stop",
+        "preload": true
+      }
+    ]
+  },
+  "machine.furnace_roar_start": {
+    "subtitle": "subtitles.mi.machine.furnace_roar_start",
+    "sounds": [
+      {
+        "name": "mi:machine/furnace_roar_start",
+        "preload": true
+      }
+    ]
+  },
+  "machine.furnace_roar_stop": {
+    "subtitle": "subtitles.mi.machine.furnace_roar_stop",
+    "sounds": [
+      {
+        "name": "mi:machine/furnace_roar_stop",
+        "preload": true
+      }
+    ]
+  },
+  "machine.arc_furnace_start": {
+    "subtitle": "subtitles.mi.machine.arc_furnace_start",
+    "sounds": [
+      {
+        "name": "mi:machine/arc_furnace_start",
+        "preload": true
+      }
+    ]
+  },
+  "machine.arc_furnace_stop": {
+    "subtitle": "subtitles.mi.machine.arc_furnace_stop",
+    "sounds": [
+      {
+        "name": "mi:machine/arc_furnace_stop",
+        "preload": true
+      }
+    ]
+  },
+  "machine.gas_turbine_start": {
+    "subtitle": "subtitles.mi.machine.gas_turbine_start",
+    "sounds": [
+      {
+        "name": "mi:machine/gas_turbine_start",
+        "preload": true
+      }
+    ]
+  },
+  "machine.gas_turbine_stop": {
+    "subtitle": "subtitles.mi.machine.gas_turbine_stop",
+    "sounds": [
+      {
+        "name": "mi:machine/gas_turbine_stop",
         "preload": true
       }
     ]

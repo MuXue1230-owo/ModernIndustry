@@ -13,7 +13,10 @@ enum MachineTrack {
     BLOWER(MiSounds.BLOWER_SOUNDS, 0.42f, 1f),
     TRANSFORMER_HUM(MiSounds.TRANSFORMER_HUM_SOUNDS, 0.38f, 1f),
     CLEAN_HUM(MiSounds.CLEAN_HUM_SOUNDS, 0.37f, 1f),
-    CHEMICAL_LOOP(MiSounds.CHEMICAL_LOOP_SOUNDS, 0.44f, 1f);
+    CHEMICAL_LOOP(MiSounds.CHEMICAL_LOOP_SOUNDS, 0.44f, 1f),
+    FURNACE_ROAR(MiSounds.FURNACE_ROAR_SOUNDS, 0.61f, 1f),
+    ARC_FURNACE(MiSounds.ARC_FURNACE_SOUNDS, 0.63f, 1f),
+    GAS_TURBINE(MiSounds.GAS_TURBINE_SOUNDS, 0.63f, 1f);
 
     final MiSounds.Cycle cycle;
     final float volume, pitch;
@@ -33,6 +36,9 @@ enum MachineTrack {
             case ELECTRIC -> TRANSFORMER_HUM;
             case CLEAN -> CLEAN_HUM;
             case CHEMICAL -> CHEMICAL_LOOP;
+            case FURNACE -> FURNACE_ROAR;
+            case ARC -> ARC_FURNACE;
+            case GAS_TURBINE -> GAS_TURBINE;
             default -> null;
         };
     }

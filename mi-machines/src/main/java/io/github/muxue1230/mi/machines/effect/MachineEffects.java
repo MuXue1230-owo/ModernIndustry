@@ -146,11 +146,8 @@ public final class MachineEffects {
 
     private static Ambient ambientOf(Kind kind) {
         return switch (kind) {
-            case FURNACE -> amb(MiSounds.FURNACE_ROAR, 2, 0.8f, 1f);
-            case ARC -> amb(MiSounds.ARC_FURNACE, 1, 1f, 1f);
             case BOILER -> amb(MiSounds.FURNACE_ROAR, 2, 0.7f, 0.85f);
             case STEAM -> amb(MiSounds.STEAM_TURBINE, 2, 0.6f, 1f);
-            case GAS_TURBINE -> amb(MiSounds.GAS_TURBINE, 1, 0.8f, 1f);
             case MECHANICAL -> amb(MiSounds.ROLLING_MILL, 2, 0.7f, 1f);
             default -> null;
         };
