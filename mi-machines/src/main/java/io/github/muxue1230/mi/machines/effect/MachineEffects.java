@@ -134,10 +134,8 @@ public final class MachineEffects {
     }
 
     private static final Map<String, Ambient> AMBIENT_BY_NAME = Map.ofEntries(
-            Map.entry("jaw_crusher_controller", amb(MiSounds.CRUSHER, 1, 0.9f, 1f)),
             Map.entry("machining_center_controller", amb(MiSounds.MACHINING, 2, 0.7f, 1f)),
-            Map.entry("assembly_station_controller", amb(MiSounds.MACHINING, 2, 0.6f, 1.2f)),
-            Map.entry("oil_pump_controller", amb(MiSounds.PUMPJACK, 2, 0.8f, 1f)));
+            Map.entry("assembly_station_controller", amb(MiSounds.MACHINING, 2, 0.6f, 1.2f)));
 
     private static Ambient ambientOf(Kind kind) {
         return switch (kind) {

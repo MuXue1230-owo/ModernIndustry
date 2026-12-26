@@ -23,6 +23,9 @@ enum MachineTrack {
     ROLLING_MILL(MiSounds.ROLLING_MILL_SOUNDS, 0.57f, 1f),
     HYDRAULIC_PRESS(MiSounds.HYDRAULIC_PRESS_SOUNDS, 0.66f, 1f),
     SHEAR(MiSounds.SHEAR_SOUNDS, 0.59f, 1f),
+    CRUSHER(MiSounds.CRUSHER_SOUNDS, 0.64f, 1f),
+    MINING_DRILL(MiSounds.MINING_DRILL_SOUNDS, 0.61f, 1f),
+    PUMPJACK(MiSounds.PUMPJACK_SOUNDS, 0.56f, 1f),
     DRAWING(MiSounds.ROLLING_MILL_SOUNDS, 0.44f, 1.19f);
 
     final MiSounds.Cycle cycle;
@@ -40,16 +43,16 @@ enum MachineTrack {
         if (block instanceof AirBlowerBlock) return BLOWER;
         if (!(block instanceof MachineControllerBlock controller)) return null;
         return switch (controller.machineName()) {
+            case "oil_pump_controller" -> PUMPJACK;
+            case "jaw_crusher_controller" -> CRUSHER;
             case "flying_shear_controller" -> SHEAR;
+            case "mining_rig_controller" -> MINING_DRILL;
             case "forge_press_controller" -> HYDRAULIC_PRESS;
             case "steam_hammer_controller" -> STEAM_HAMMER;
             case "steam_engine_controller" -> STEAM_ENGINE;
             case "drawing_bench_controller" -> DRAWING;
-            case "oil_pump_controller" -> null;
-            case "jaw_crusher_controller" -> null;
             case "machining_center_controller" -> null;
             case "assembly_station_controller" -> null;
-            case "mining_rig_controller" -> null;
             default -> switch (controller.kind()) {
                 case ELECTRIC -> TRANSFORMER_HUM;
                 case CLEAN -> CLEAN_HUM;

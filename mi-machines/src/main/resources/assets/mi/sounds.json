@@ -92,7 +92,10 @@
   "machine.crusher": {
     "subtitle": "subtitles.mi.machine.crusher",
     "sounds": [
-      "mi:machine/crusher"
+      {
+        "name": "mi:machine/crusher",
+        "preload": true
+      }
     ]
   },
   "machine.rolling_mill": {
@@ -113,7 +116,10 @@
   "machine.pumpjack": {
     "subtitle": "subtitles.mi.machine.pumpjack",
     "sounds": [
-      "mi:machine/pumpjack"
+      {
+        "name": "mi:machine/pumpjack",
+        "preload": true
+      }
     ]
   },
   "machine.clean_hum": {
@@ -472,6 +478,69 @@
     "sounds": [
       {
         "name": "mi:machine/shear_stop",
+        "preload": true
+      }
+    ]
+  },
+  "machine.crusher_start": {
+    "subtitle": "subtitles.mi.machine.crusher_start",
+    "sounds": [
+      {
+        "name": "mi:machine/crusher_start",
+        "preload": true
+      }
+    ]
+  },
+  "machine.crusher_stop": {
+    "subtitle": "subtitles.mi.machine.crusher_stop",
+    "sounds": [
+      {
+        "name": "mi:machine/crusher_stop",
+        "preload": true
+      }
+    ]
+  },
+  "machine.mining_drill": {
+    "subtitle": "subtitles.mi.machine.mining_drill",
+    "sounds": [
+      {
+        "name": "mi:machine/mining_drill",
+        "preload": true
+      }
+    ]
+  },
+  "machine.mining_drill_start": {
+    "subtitle": "subtitles.mi.machine.mining_drill_start",
+    "sounds": [
+      {
+        "name": "mi:machine/mining_drill_start",
+        "preload": true
+      }
+    ]
+  },
+  "machine.mining_drill_stop": {
+    "subtitle": "subtitles.mi.machine.mining_drill_stop",
+    "sounds": [
+      {
+        "name": "mi:machine/mining_drill_stop",
+        "preload": true
+      }
+    ]
+  },
+  "machine.pumpjack_start": {
+    "subtitle": "subtitles.mi.machine.pumpjack_start",
+    "sounds": [
+      {
+        "name": "mi:machine/pumpjack_start",
+        "preload": true
+      }
+    ]
+  },
+  "machine.pumpjack_stop": {
+    "subtitle": "subtitles.mi.machine.pumpjack_stop",
+    "sounds": [
+      {
+        "name": "mi:machine/pumpjack_stop",
         "preload": true
       }
     ]
