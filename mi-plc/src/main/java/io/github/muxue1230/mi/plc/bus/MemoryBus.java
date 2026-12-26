@@ -70,6 +70,7 @@ public final class MemoryBus {
     // Ordinary CPUs always have the full low bank. A service view can bank-switch this
     // address range and must go through the segment lookup even for stack accesses.
     private final byte[] lowRam;
+    private final RamPort directPort = new RamPort(true), checkedPort = new RamPort(false);
     private final NavigableMap<Integer, Segment> memory = new TreeMap<>();
     // Keep both sides of a firmware call hot. A hit never bypasses the requested width,
     // address limit or access policy. MMIO is resolved separately and always runs its callbacks.
@@ -288,6 +289,35 @@ public final class MemoryBus {
         var bank = memory.get(base);
         if (service || bank == null || !bank.executable || bank.writable) return new byte[0];
         return java.util.Arrays.copyOfRange(bank.data, bank.offset, bank.offset + bank.length);
+    }
+
+    /** Borrow only for one guarded CPU block. Its instructions cannot touch MMIO,
+     * change the address limit, call observers or move the MMU aperture. An
+     * incomplete window still uses the full per-access checks below. */
+    public RamPort blockRam() {
+        return lowRam != null && addressLimit >= LOW_RAM.end - 1 && observer == null
+                && (scanIo == null || !scanIo.observesRam()) && bridge.direct(LOW_RAM.base, LOW_RAM.size())
+                ? directPort : checkedPort;
+    }
+
+    public final class RamPort {
+        private static final int WORD_MASK = ~(LOW_RAM.size() - Integer.BYTES); // 16 KiB, four-byte aligned
+        private final boolean direct;
+
+        private RamPort(boolean direct) { this.direct = direct; }
+
+        public long readWord(int address) {
+            if (!direct) return tryReadRam(address, 4);
+            if ((address & WORD_MASK) != LOW_RAM.base) return -1L;
+            return Integer.toUnsignedLong((int) WORD.get(lowRam, address - LOW_RAM.base));
+        }
+
+        public boolean writeWord(int address, int value) {
+            if (!direct) return tryWriteRam(address, 4, value);
+            if ((address & WORD_MASK) != LOW_RAM.base) return false;
+            WORD.set(lowRam, address - LOW_RAM.base, value);
+            return true;
+        }
     }
 
     public boolean plainRam(int address, int bytes) {

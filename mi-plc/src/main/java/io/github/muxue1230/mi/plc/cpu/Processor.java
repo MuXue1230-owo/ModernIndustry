@@ -570,10 +570,14 @@ public final class Processor {
         // A pure block cannot touch device registers, IRQ enables or the clock.
         // With all interrupts masked, additive clocks need only see the elapsed
         // total. Otherwise keep the per-edge poll. Tasks always stop on edge one.
+        var port = block.touchesRam ? bus.blockRam() : null;
         boolean batch = repeat && block.layout.backEdge() == entry && (irq.mask() == 0 || flag(I) || frame != null);
         do {
-            int admitted = batch ? (int) Math.min(1024, available / block.last.elapsed()) : 1;
-            int count = block.run(this, r, admitted);
+            // Short initial calls let the host compiler see a hot method before
+            // a fast board finishes its first scan. The cap never changes guest time.
+            int cap = compiledInstructions < 131_072 ? 4 : 1024;
+            int admitted = batch ? (int) Math.min(cap, available / block.last.elapsed()) : 1;
+            int count = block.run(this, r, admitted, (ScanCancellation) cancelled, port);
             if (count == 0) return retired;
             int whole = count == size * admitted ? admitted - 1 : (count - 1) / size;
             int tail = count - whole * size;
@@ -598,8 +602,6 @@ public final class Processor {
     }
 
     // Entry points called only by the fixed templates in BlockCode.
-    boolean jitCancelled() { return cancelled.getAsBoolean(); }
-
     long jitRead(int address, int width) { return bus.tryReadRam(address, width); }
     boolean jitWrite(int address, int width, int value) { return bus.tryWriteRam(address, width, value); }
 

@@ -1,7 +1,9 @@
 package io.github.muxue1230.mi.plc.cpu;
 
+import io.github.muxue1230.mi.plc.bus.MemoryBus;
 import io.github.muxue1230.mi.plc.cisc.CiscCondition;
 import io.github.muxue1230.mi.plc.risc.RiscCondition;
+import io.github.muxue1230.mi.plc.runtime.ScanCancellation;
 
 import java.io.ByteArrayOutputStream;
 import java.io.DataOutputStream;
@@ -22,9 +24,10 @@ import java.util.Map;
 final class BlockCode {
     static final int MAX_BYTES = 1200;
     private static final String PKG = Processor.class.getPackageName().replace('.', '/') + "/";
-    private static final MethodType TYPE = MethodType.methodType(int.class, Processor.class, int[].class, int.class);
-    // this, Processor, int[], host repeat count, then the locals promoted by this block.
-    private static final int REPEATS = 3, COUNT = 4, FLAGS = 5, SCRATCH = 7, FIRST = 8;
+    private static final MethodType TYPE = MethodType.methodType(int.class, Processor.class, int[].class, int.class,
+            ScanCancellation.class, MemoryBus.RamPort.class);
+    // this, Processor, int[], admitted count, token and port, then the promoted locals.
+    private static final int REPEATS = 3, TOKEN = 4, RAM = 5, COUNT = 6, FLAGS = 7, SCRATCH = 9, FIRST = 10;
     private static final int CONSTRUCTOR_BYTES = 6;
     private static final int SAVED = FIRST + 16, WORDS = 4;
     private static final int LOCALS = SAVED + WORDS;
@@ -101,6 +104,24 @@ final class BlockCode {
         code.write(0xb6);
         code.u2(method("Processor", name, descriptor));
     }
+    private void invoke(Class<?> owner, String name, String descriptor) {
+        code.write(0xb6);
+        code.u2(entry(10, clazz(owner.getName().replace('.', '/')), entry(12, utf(name), utf(descriptor))));
+    }
+
+    void loadWord() {
+        code.emit(0x19, RAM);
+        scratch();
+        invoke(MemoryBus.RamPort.class, "readWord", "(I)J");
+    }
+
+    void storeWord(int register) {
+        code.emit(0x19, RAM);
+        scratch();
+        read(register);
+        invoke(MemoryBus.RamPort.class, "writeWord", "(II)Z");
+    }
+
     void arithmetic(String name, String descriptor) {
         code.write(0xb8);
         code.u2(method("Arithmetic", name, descriptor));
@@ -290,8 +311,8 @@ final class BlockCode {
 
     Mark start() {
         var m = new Mark(code.size(), reads, writes, flags, exits.size());
-        cpu();
-        call("jitCancelled", "()Z");
+        code.emit(0x19, TOKEN);
+        invoke(ScanCancellation.class, "getAsBoolean", "()Z");
         exitIf(0x9a);
         return m;
     }

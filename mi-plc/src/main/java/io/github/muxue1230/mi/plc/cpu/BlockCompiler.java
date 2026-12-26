@@ -75,20 +75,26 @@ final class BlockCompiler {
     // aliases, unaligned addresses and address-limit failures exit before any effect.
     private void load(int bytes) {
         out.saveScratch();
-        out.cpu();
-        out.scratch();
-        out.number(bytes);
-        out.call("jitRead", "(II)J");
+        if (bytes == 4) out.loadWord();
+        else {
+            out.cpu();
+            out.scratch();
+            out.number(bytes);
+            out.call("jitRead", "(II)J");
+        }
         out.guardRead();
     }
 
     private void store(int register, int bytes) {
         out.saveScratch();
-        out.cpu();
-        out.scratch();
-        out.number(bytes);
-        out.read(register);
-        out.call("jitWrite", "(III)Z");
+        if (bytes == 4) out.storeWord(register);
+        else {
+            out.cpu();
+            out.scratch();
+            out.number(bytes);
+            out.read(register);
+            out.call("jitWrite", "(III)Z");
+        }
         out.guard();
     }
 
