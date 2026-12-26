@@ -69,6 +69,9 @@ neoForge {
             def plcTicks = project.findProperty('mi_plc_ticks')
             def plcRoom = project.hasProperty('mi_plc_room')
             def plcCpu = project.findProperty('mi_plc_cpu')
+            def plcClock = project.hasProperty('mi_plc_clock')
+            if (plcClock && (plcTicks == null || plcRoom || project.hasProperty('mi_plc_terms')))
+                throw new GradleException('Use -Pmi_plc_clock with -Pmi_plc_ticks alone or add -Pmi_plc_cpu=risc_3|cisc_3')
             if (plcCpu != null && plcTicks == null) throw new GradleException('Use -Pmi_plc_cpu with -Pmi_plc_ticks=<ticks>')
             if (plcRoom && plcTicks == null) throw new GradleException('Use -Pmi_plc_room with -Pmi_plc_ticks=<ticks>')
             if (plcTicks != null) {
@@ -76,6 +79,8 @@ neoForge {
                 if (!(cpu in ['risc_1', 'risc_2', 'risc_3', 'cisc_2', 'cisc_3'])) {
                     throw new GradleException("Unknown mi_plc_cpu: " + cpu)
                 }
+                if (plcClock && !cpu.endsWith('_3')) throw new GradleException('The 16 MHz sample requires a tier III CPU')
+                systemProperty 'mi.plcLoadClock', plcClock.toString()
                 def defaults = plcRoom ? (cpu == 'risc_1' ? '8' : '16') :
                         (cpu == 'risc_1' ? '4' : cpu.endsWith('_2') ? '16' : '512')
                 def terms = project.findProperty('mi_plc_terms') ?: defaults

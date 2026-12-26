@@ -41,15 +41,17 @@ import java.util.function.Consumer;
  * Opt-in level ticks. -Pmi_plc_ticks=1200 runs the original 0/1/5/10 controller load.
  * Select the actual installed CPU and a sum from the player's SCAN 1 example with
  * -Pmi_plc_cpu=cisc_3 -Pmi_plc_terms=1190. The default remains 512 terms on RISC III.
+ * Use -Pmi_plc_clock on a single tier III board for a 16 MHz C program and 64 MiB SRAM.
  * Add -Pmi_plc_room for 64 T5 stations. In a room only, 1 uses a counter, 16 sums 1..16.
  */
 @GameTestHolder("mi_soak")
 public final class PlcLoadGameTests {
     private PlcLoadGameTests() {}
 
+    private static final boolean CLOCK = Boolean.getBoolean("mi.plcLoadClock");
     private static final boolean ROOM = Boolean.getBoolean("mi.plcLoadRoom");
     private static final int STATIONS = 64;
-    private static final int[] COUNTS = ROOM ? new int[]{0, STATIONS} : new int[]{0, 1, 5, 10};
+    private static final int[] COUNTS = CLOCK ? new int[]{0, 1} : ROOM ? new int[]{0, STATIONS} : new int[]{0, 1, 5, 10};
     private static final CpuModel MODEL = CpuModel.fromId(
             System.getProperty("mi.plcLoadCpu", ROOM ? "risc_2" : "risc_3"));
     private static final int PERIOD = ROOM ? 5 : 1;
@@ -61,6 +63,27 @@ public final class PlcLoadGameTests {
                 sum := sum + i;
             END_FOR;
             frames := frames + 1;
+            """;
+
+    // Keep both variants above 99.9% of a tick on the stock tier III profiles.
+    // The first scan changes the oscillator, so charge full work starting at scan 2.
+    private static final String MHZ = """
+            #!MI-PLC 2
+            #@language c
+            #@target central
+            #include <miplcstd.h>
+            MI_SCAN(1);
+            int frames, sum;
+            void scan(void) {
+                frames++;
+                if (!mi_reg_read(MI_CPU_HZ)) {
+                    mi_reg_write(MI_CPU_HZ, 16000000);
+                    return;
+                }
+                sum = 0;
+                int i;
+                for (i = 1; i <= %d; i++) sum = sum + i;
+            }
             """;
 
     private static ItemStack processor() {
@@ -194,6 +217,7 @@ public final class PlcLoadGameTests {
         PlcScans.Sample batch;
         FactorySamples warmup, measured;
         int phase, checked;
+        long minCycles, maxCycles;
         byte[] program;
         Room room;
 
@@ -201,8 +225,8 @@ public final class PlcLoadGameTests {
             this.helper = helper;
             this.level = helper.getLevel();
             this.ticks = ticks;
-            this.terms = terms;
-            source = ROOM && terms == 1
+            this.terms = CLOCK ? (MODEL == CpuModel.RISC_3 ? 19500 : 22200) : terms;
+            source = CLOCK ? MHZ.formatted(this.terms) : ROOM && terms == 1
                     ? "SCAN " + PERIOD + "\nVAR frames : INT; END_VAR\nframes := frames + 1;\n"
                     : String.format(Locale.ROOT, ST, PERIOD, ROOM ? "VAR sum, i, frames : INT; END_VAR\n" : "", terms);
         }
@@ -219,6 +243,8 @@ public final class PlcLoadGameTests {
         private void setup() {
             for (var board : boards) level.setBlockAndUpdate(board.getBlockPos(), Blocks.AIR.defaultBlockState());
             boards.clear();
+            minCycles = Long.MAX_VALUE;
+            maxCycles = 0;
             int count = COUNTS[phase];
             String label = count == 0 ? "idle" : "plc-" + count;
             if (ROOM && count > 0) room = new Room(level, source, boards);
@@ -237,7 +263,7 @@ public final class PlcLoadGameTests {
                 level.setBlockAndUpdate(pos, MiControl.FACTORY_CONTROLLER.get().defaultBlockState());
                 var board = (PlcBlockEntity) level.getBlockEntity(pos);
                 board.setItem(board.mainRomSlot(), new ItemStack(MiItems.ROM_2.get()));
-                board.setItem(board.ramSlot1(), new ItemStack(MiItems.RAM_2.get()));
+                board.setItem(board.ramSlot1(), new ItemStack((CLOCK ? MiItems.RAM_64M : MiItems.RAM_2).get()));
                 board.setItem(board.cpuSlot(), processor());
                 board.accept(20_000, 0);
                 if (!board.writeProgramToRom(source)) throw new IllegalStateException("Cannot compile " + board.buildError());
@@ -250,7 +276,7 @@ public final class PlcLoadGameTests {
         private void verifyBoard(PlcBlockEntity board) {
             var image = board.installedImage();
             var firmware = Mirm.read(image);
-            if (board.model() != MODEL || board.romCapacity() != 32768 || board.ramCapacity() != 65536
+            if (board.model() != MODEL || board.romCapacity() != 32768 || board.ramCapacity() != (CLOCK ? 64 << 20 : 65536)
                     || board.scanTicks() != PERIOD || !board.running() || firmware.arch() != MODEL.hardware.isa().id
                     || !firmware.text(MODEL.hardware.isa()).target().equals(MODEL.hardware)) {
                 throw new IllegalStateException("Unexpected load fixture at " + board.getBlockPos());
@@ -282,6 +308,11 @@ public final class PlcLoadGameTests {
                 boolean warming = warmup.count() < WARMUP;
                 var current = warming ? warmup : measured;
                 current.record(event.getServer(), batch);
+                if (CLOCK && !warming && !boards.isEmpty()) {
+                    long cycles = batch == null ? 0 : batch.cycles();
+                    minCycles = Math.min(minCycles, cycles);
+                    maxCycles = Math.max(maxCycles, cycles);
+                }
                 if (batch != null && batch.failed() != 0) {
                     // Correlate misses with -Xlog:gc,safepoint:stdout:timemillis,tags without
                     // adding a clock read per instruction or changing the recorded tick.
@@ -332,11 +363,18 @@ public final class PlcLoadGameTests {
                         + " last=" + board.lastUsed() + "/" + board.instructionLimit() + " fault=" + board.fault();
                 checks.add(line);
                 if (board.scans() != expected || !board.running() || board.fault() != null
+                        || (CLOCK && (board.instructionLimit() != 800_000 || board.lastUsed() < 799_200
+                            || board.lastUsed() > 800_000 || board.compiledInstructions() == 0))
                         || ((!ROOM || terms != 1) && memory.getOrDefault("sum", -1d) != sum)
                         || memory.getOrDefault("frames", -1d) != expected)
                     failures.add(line);
             }
             // Include idle ticks in the simulated rate and exclude failed scans.
+            if (CLOCK && !boards.isEmpty()) {
+                checks.add("min_cycles=" + minCycles + " max_cycles=" + maxCycles);
+                if (minCycles < 799_200 || maxCycles > 800_000)
+                    failures.add("CPU did not sustain 99.9% simulated load on every tick");
+            }
             if (failures.size() == before && measured.jobs() > 0) {
                 long cycles = measured.cycles();
                 checks.add(String.format(Locale.ROOT,
@@ -352,7 +390,7 @@ public final class PlcLoadGameTests {
                 trace.close();
                 level.setChunkForced(0, 0, false);
                 var dir = Files.createDirectories(Path.of(System.getProperty("mi.plcLoadSamples")));
-                var text = new StringBuilder("cpu=" + MODEL.id + " ram=RAM_2 rom=ROM_2 period=" + PERIOD + " seed=" + level.getSeed()
+                var text = new StringBuilder("cpu=" + MODEL.id + (CLOCK ? " ram=RAM_64M clock=16000000" : " ram=RAM_2") + " rom=ROM_2 period=" + PERIOD + " seed=" + level.getSeed()
                         + " terms=" + terms + " warmup=" + WARMUP + " samples=" + ticks
                         + " host_cpus=" + Runtime.getRuntime().availableProcessors() + "\n");
                 text.append("java=").append(Runtime.version()).append(" max_heap=").append(Runtime.getRuntime().maxMemory())
@@ -371,7 +409,7 @@ public final class PlcLoadGameTests {
                 for (var line : failures) text.append("FAIL ").append(line).append('\n');
                 if (failure == null && !failures.isEmpty()) failure = new AssertionError(failures.getFirst());
                 text.append(failure == null ? "PASS" : "FAIL " + failure).append('\n');
-                Files.writeString(dir.resolve("input.st"), source);
+                Files.writeString(dir.resolve(CLOCK ? "input.c" : "input.st"), source);
                 Files.writeString(dir.resolve("report.txt"), text);
                 System.out.println("[MI-PLC-LOAD] " + text);
             } catch (Exception e) {
