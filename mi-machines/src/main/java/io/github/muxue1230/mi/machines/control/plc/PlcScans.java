@@ -65,18 +65,55 @@ public final class PlcScans {
                     END_FOR;
                     passes := passes + 1;
                     """, terms));
-            var vm = PlcRuntime.boot(Hardware.minimum(model.hardware), true, profiles, program.image(), null, "", null);
-            for (int tick = 1; tick <= scans; tick++) {
-                var work = vm.prepare(tick, Map.of(), profiles, 0, List.of());
-                var result = work.run(ScanCancellation.NONE);
-                if (!result.success()) throw new IllegalStateException("PLC self-test " + model + " " + result.fault());
-                vm.accept(work, result);
-            }
-            if (vm.memory().get("square") != terms * terms || vm.memory().get("passes") != scans)
-                throw new IllegalStateException("PLC self-test failed for " + model);
+            var values = exercise(model, profiles, program.image(), scans);
+            if (values.get("square") != terms * terms || values.get("passes") != scans)
+                throw new IllegalStateException("PLC floating-point self-test failed for " + model);
+            if (model.tier == 3) primeIntegers(model, profiles);
         }
         primed = true;
         com.mojang.logging.LogUtils.getLogger().info("PLC interpreters ready in {} ms", (System.nanoTime() - start) / 1_000_000);
+    }
+
+    private static Map<String, Double> exercise(CpuModel model, CpuProfiles profiles, byte[] image, int scans) {
+        var vm = PlcRuntime.boot(Hardware.minimum(model.hardware), true, profiles, image, null, "", null);
+        for (int tick = 1; tick <= scans; tick++) {
+            var work = vm.prepare(tick, Map.of(), profiles, 0, List.of());
+            var result = work.run(ScanCancellation.NONE);
+            if (!result.success()) throw new IllegalStateException("PLC self-test " + model + " " + result.fault());
+            vm.accept(work, result);
+        }
+        return vm.memory();
+    }
+
+    // The floating-point exercise never leaves the low SRAM fast path for a
+    // device register. Cover that exit and the 32-bit integer helpers before
+    // a real board first runs a long scan on a worker.
+    private static void primeIntegers(CpuModel model, CpuProfiles profiles) {
+        var program = PlcToolchain.compile(model.hardware, """
+                #!MI-PLC 2
+                #@language c
+                #@target central
+                #include <miplcstd.h>
+                MI_SCAN(1);
+                int checksum, capacity, passes;
+                void scan(void) {
+                    capacity = mi_reg_read(MI_RAM_BYTES);
+                    int sample = 0;
+                    int i;
+                    checksum = 0;
+                    for (i = 0; i < 257; i++) {
+                        sample = (sample + 17) & 255;
+                        checksum += sample;
+                    }
+                    passes++;
+                }
+                """);
+        int scans = 128;
+        var values = exercise(model, profiles, program.image(), scans);
+        // A stride of 17 visits every byte once, then wraps to 17.
+        if (values.get("checksum") != 255 * 256 / 2 + 17 || values.get("passes") != scans
+                || values.get("capacity") != Hardware.minimum(model.hardware).layout().ramBytes())
+            throw new IllegalStateException("PLC integer self-test failed for " + model);
     }
 
     public static void register() {
