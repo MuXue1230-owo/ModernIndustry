@@ -20,7 +20,7 @@ public final class BoardBridge {
     public static final int SRC = 0xf360, DST = 0xf364, DMA = 0xf368, GO = 0xf36c;
     public static final int VIDEO = 0xf370, FRAME = 0xf374;
     public static final int CPU_HZ = 0xf380, CPU_MAX = 0xf384, RAM_HZ = 0xf388, RAM_SIZE = 0xf38c;
-    public static final int CONTROL = 0xf390;
+    public static final int CONTROL = 0xf390, PANEL_PINS = 0xf394;
     public static final int RESIDENT = 1, KEEP_BOARD = 2;
     public static final int MEDIA_LENGTH = 0xf3a0;
     public static final int MAIN = 0x0100_0000, LIB = 0x0104_0000, BOOT = 0x0108_0000, RESCUE = 0x010c_0000;
@@ -31,6 +31,7 @@ public final class BoardBridge {
     private static final int COUNT = (CONTROL - MMU) / 4 + 1;
     private final int[] state = new int[COUNT];
     private final MemoryBus bus;
+    private int panelPins;
     private int maxHz;
     private int ramHz = 1_000_000;
     private IntConsumer irq = ignored -> {};
@@ -60,6 +61,7 @@ public final class BoardBridge {
         bus.register(RAM_HZ, 4, 0, () -> ramHz, null);
         bus.register(RAM_SIZE, 4, 0, () -> bus.layout().ramBytes(), null);
         latch(CONTROL);
+        bus.register(PANEL_PINS, 4, 0, () -> panelPins, null);
         for (int i = 0; i < 4; i++) {
             int bar = MAIN + i * CHIP_SIZE;
             bus.register(MEDIA_LENGTH + i * 4, 4, 0, () -> bus.mediaLength(bar), null);
@@ -113,7 +115,15 @@ public final class BoardBridge {
         System.arraycopy(data, 0, state, 0, COUNT);
         if (clock() < 0 || clock() > maxHz) throw new IllegalArgumentException("Invalid oscillator");
     }
-    void copyFrom(BoardBridge other) { restore(other.state); }
+    /** Physical inputs are sampled, never persisted as guest control latches. */
+    public void panel(boolean connected, boolean debug) {
+        panelPins = (connected ? 1 : 0) | (debug ? 2 : 0);
+    }
+
+    void copyFrom(BoardBridge other) {
+        restore(other.state);
+        panelPins = other.panelPins;
+    }
 
     int bytes() { return COUNT * Integer.BYTES; }
     void save(ByteBuffer buffer) { for (int value : state) buffer.putInt(value); }

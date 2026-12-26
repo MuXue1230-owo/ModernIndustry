@@ -21,7 +21,7 @@ import java.util.Map;
 import static io.github.muxue1230.mi.plc.bios.BiosDisplay.HEIGHT;
 import static io.github.muxue1230.mi.plc.bios.BiosDisplay.WIDTH;
 
-/** The monitor only converts a latched bit to a phosphor colour. Both views use the same upload. */
+/** The block face and the full-screen view share one mono or GBR888 upload. */
 final class MatrixTexture {
     private static final Map<Panel, MatrixTexture> LIVE = new IdentityHashMap<>();
     private static final BitSet SLOTS = new BitSet();
@@ -83,9 +83,9 @@ final class MatrixTexture {
             if (image != null) {
                 for (int y = 0; y < HEIGHT; y++) {
                     for (int x = 0; x < WIDTH; x++) {
-                        boolean on = frame.lit(x, y);
-                        if (slot.previous == null || on != slot.previous.lit(x, y)) {
-                            image.setPixelRGBA(x, y, on ? 0xffa2ff87 : 0xff10190b);
+                        int pixel = frame.abgr(x, y);
+                        if (slot.previous == null || pixel != slot.previous.abgr(x, y)) {
+                            image.setPixelRGBA(x, y, pixel);
                         }
                     }
                 }

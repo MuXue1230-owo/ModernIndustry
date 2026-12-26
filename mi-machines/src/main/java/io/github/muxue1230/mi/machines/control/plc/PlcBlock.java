@@ -2412,7 +2412,7 @@ public class PlcBlock extends Block implements EntityBlock {
                 if (startup != null) tag.putString("bios_digest", startup.identity());
                 BinaryTags.put(tag, "plc_boundary", runtime.machine().save(), runtime.machine().snapshotLimit());
                 if (videoRegisters != null) tag.putByteArray("video_regs", videoRegisters);
-                else if (display != null && display.active()) tag.putByteArray("video_regs", display.registers());
+                else if (display != null && display.active() && !display.direct()) tag.putByteArray("video_regs", display.registers());
                 requests.save(tag);
             } else if (requests.hasTransactions()) tag.putBoolean("plc_review", true);
             if (!forced().isEmpty()) {

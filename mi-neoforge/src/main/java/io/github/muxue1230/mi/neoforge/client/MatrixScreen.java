@@ -229,7 +229,7 @@ public final class MatrixScreen extends Screen {
             toolbar(graphics, mouseX, mouseY);
             return;
         }
-        var hint = Component.translatable("mi.matrix.help");
+        var hint = Component.translatable(panel.frame().direct() ? "mi.matrix.direct" : "mi.matrix.help");
         if (v.top > 14 && font.width(hint) < width - 6)
             graphics.drawCenteredString(font, hint, width / 2, height - 12, 0xc8d1cd);
     }

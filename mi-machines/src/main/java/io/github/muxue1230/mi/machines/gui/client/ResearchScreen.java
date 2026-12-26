@@ -426,9 +426,9 @@ public final class ResearchScreen extends Screen {
             toggleRoutes();
             return true;
         }
-        if (key >= GLFW.GLFW_KEY_1 && key < GLFW.GLFW_KEY_1 + Subject.values().length) {
+        if (key >= GLFW.GLFW_KEY_0 && key <= GLFW.GLFW_KEY_9) {
             routes = false;
-            select(Subject.values()[key - GLFW.GLFW_KEY_1]);
+            select(key == GLFW.GLFW_KEY_0 ? Subject.MEMORY : Subject.values()[key - GLFW.GLFW_KEY_1]);
             return true;
         }
         if (routes || !started()) return false;

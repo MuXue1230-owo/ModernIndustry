@@ -46,6 +46,7 @@ neoForge {
             }
             if (System.getenv('MI_GUICHECK_SCENE') == 'matrix') {
                 gameDirectory = layout.buildDirectory.dir('matrix-client')
+                systemProperty 'mi.gbrExample', rootProject.file('mi-plc/examples/boot-gbr.c').absolutePath
             }
             if (System.getenv('MI_GUICHECK_SCENE') == 'manual') {
                 // Keep optional-dependency tests and generated gifts out of the shared GUI test world.
@@ -499,10 +500,16 @@ if (guiScene == 'matrix_input' || (guiScene == 'plc_editor' && System.getenv('MI
     }
 }
 def biosCheck = guiScene == 'matrix' && System.getenv('MI_GUICHECK_BIOS') == '1'
-if (guiScene in ['lab', 'plc_room'] || biosCheck) {
+def gbrCheck = guiScene == 'matrix' && System.getenv('MI_GUICHECK_GBR') == '1'
+def memoryCheck = guiScene == 'lab' && System.getenv('MI_GUICHECK_MEMORY') == '1'
+if (guiScene in ['lab', 'plc_room'] || biosCheck || gbrCheck) {
     def directory = guiScene == 'plc_room' ? 'room' : guiScene
     def shots = layout.buildDirectory.dir(directory + '-client/screenshots')
-    def expected = biosCheck ? ['bios_basic', 'bios_hub', 'bios_source', 'bios_saved', 'bios_fault',
+    def expected = gbrCheck ? ['matrix_gbr_block', 'matrix_gbr_full'] :
+            memoryCheck ? ['lab_memory_sample', 'lab_memory_fault', 'lab_memory_verified',
+                    'lab_memory_8_verified', 'lab_memory_64_tree', 'lab_memory_64_confirm',
+                    'lab_memory_64_verified', 'lab_tree_completed', 'lab_output'] :
+            biosCheck ? ['bios_basic', 'bios_hub', 'bios_source', 'bios_saved', 'bios_fault',
             'bios_confirm', 'bios_binary', 'bios_scroll_start', 'bios_scroll_end', 'bios_recovery'] :
             guiScene == 'lab' ? ['lab_cell', 'lab_verified', 'lab_cpu', 'lab_network', 'lab_radio', 'lab_radio_adjusted',
                     'lab_casting_verified', 'lab_polymer_verified', 'lab_wire_verified', 'lab_recovery_verified',

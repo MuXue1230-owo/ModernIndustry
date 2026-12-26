@@ -78,8 +78,10 @@ public final class DotMatrixBlock extends Block implements EntityBlock {
                         || !server.mayInteract(player, host.getBlockPos())) return InteractionResult.FAIL;
                 host.setDebugEnabled(!host.debugEnabled());
                 panel.sample(server, host);
-                player.displayClientMessage(Component.translatable(host.debugEnabled()
-                        ? "mi.matrix.enabled" : "mi.matrix.disabled"), true);
+                String status = panel.frame.direct()
+                        ? (host.debugEnabled() ? "mi.matrix.pin_on" : "mi.matrix.pin_off")
+                        : (host.debugEnabled() ? "mi.matrix.enabled" : "mi.matrix.disabled");
+                player.displayClientMessage(Component.translatable(status), true);
             } else {
                 panel.sample(server, host);
                 if (!panel.frame.connected()) player.displayClientMessage(Component.translatable(

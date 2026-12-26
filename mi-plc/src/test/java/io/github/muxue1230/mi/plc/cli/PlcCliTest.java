@@ -29,6 +29,15 @@ class PlcCliTest {
     }
 
     @Test
+    void gbrExampleRunsFromResetWithoutAMainImage() {
+        String src = Path.of("examples", "boot-gbr.c").toString();
+        String result = run(0, "test", src, "--cpu", "risc_3", "--ram", "1048576", "--scans", "24",
+                "--expect", "@RESIDENT=1", "--expect", "@CPU_HZ=16000000", "--expect", "@VIDEO_FORMAT=2");
+        assertTrue(result.contains("POST=RESIDENT"));
+        run(0, "test", src, "--cpu", "risc_3", "--ram", "65536", "--expect", "@HOLD=1");
+    }
+
+    @Test
     void cFirmwareControlsClockAndPagesOnTheActualCli() throws IOException {
         var source = dir.resolve("board.c");
         Files.writeString(source, """

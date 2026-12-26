@@ -340,15 +340,16 @@ public final class DevGuiCheck {
         }
     }
 
-    /** Exercise the real lab menu, paid trials and all nine subject tabs. */
+    /** Exercise the real lab menu, paid trials and all ten subject tabs. */
     private static void labScene(Minecraft mc) {
         mc.getToasts().clear();
         var screen = mc.screen;
         int w = Math.min(mc.getWindow().getGuiScaledWidth() - 6, 500);
         int h = Math.min(mc.getWindow().getGuiScaledHeight() - 6, 344);
         int x = (mc.getWindow().getGuiScaledWidth() - w) / 2, y = (mc.getWindow().getGuiScaledHeight() - h) / 2;
-        if (tick >= 362) {
-            DevGuiCheckLab.tick(mc, base, tick - 362, x, y, w, h);
+        int start = DevGuiCheckLab.RAM ? 86 : 362;
+        if (tick >= start) {
+            DevGuiCheckLab.tick(mc, base, tick - start, x, y, w, h);
             return;
         }
         switch (tick) {
@@ -366,6 +367,13 @@ public final class DevGuiCheck {
                 if (!be.tryForm(null, true)) throw new IllegalStateException(be.lastErrors().toString());
                 ((io.github.muxue1230.mi.machines.power.EnergyPortBlockEntity) level.getBlockEntity(at)).buffer().insert(3_400_000, false);
                 var lab = (io.github.muxue1230.mi.machines.logic.ResearchLabLogic) be.logic();
+                if (DevGuiCheckLab.RAM) {
+                    var storage = io.github.muxue1230.mi.machines.logic.FacilityStorage.of(level, base);
+                    storage.itemIn().clearContent();
+                    storage.itemOut().clearContent();
+                    ControllerBlockEntity.menuOpener.accept(sp, be);
+                    return;
+                }
                 for (var s : io.github.muxue1230.mi.machines.research.Prototype.Subject.values()) {
                     if (s.ordinal() != 0 && !s.industrial()) lab.project(s).start();
                 }
@@ -941,8 +949,11 @@ public final class DevGuiCheck {
     }
 
     /** A single board drives all four panel rotations. Capture the live ROM and a real C program. */
+    private static int waitForPanel;
+
     private static void matrixScene(Minecraft mc) {
-        boolean bios = "1".equals(System.getenv("MI_GUICHECK_BIOS"));
+        boolean gbr = "1".equals(System.getenv("MI_GUICHECK_GBR"));
+        boolean bios = !gbr && "1".equals(System.getenv("MI_GUICHECK_BIOS"));
         if (tick == 20) {
             mc.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
             mc.getToasts().clear();
@@ -965,10 +976,22 @@ public final class DevGuiCheck {
                             .setValue(HorizontalDirectionalBlock.FACING, face), 3);
                 }
                 var plc = (io.github.muxue1230.mi.machines.control.plc.PlcBlock.PlcBlockEntity) level.getBlockEntity(base);
-                plc.setItem(plc.mainRomSlot(), new ItemStack(MiItems.ROM_2.get()));
-                plc.setItem(plc.ramSlot1(), new ItemStack(MiItems.RAM_2.get()));
                 plc.setItem(plc.cpuSlot(), new ItemStack(MiItems.RISC_CPU_3.get()));
                 plc.accept(20000, 0);
+                if (gbr) {
+                    plc.setItem(plc.ramSlot1(), new ItemStack(MiItems.RAM_1M.get()));
+                    plc.setItem(plc.biosSlot(), new ItemStack(MiItems.ROM_2.get()));
+                    try {
+                        var path = java.nio.file.Path.of(System.getProperty("mi.gbrExample"));
+                        String result = plc.installBios(java.nio.file.Files.readString(path));
+                        if (!result.isEmpty()) throw new IllegalStateException("B firmware " + result);
+                    } catch (java.io.IOException missing) {
+                        throw new IllegalStateException(missing);
+                    }
+                    return;
+                }
+                plc.setItem(plc.mainRomSlot(), new ItemStack(MiItems.ROM_2.get()));
+                plc.setItem(plc.ramSlot1(), new ItemStack(MiItems.RAM_2.get()));
                 if (bios) {
                     plc.setItem(plc.biosSlot(), new ItemStack(MiItems.ROM_1.get()));
                     if (!plc.writeProgramToRom("""
@@ -1021,6 +1044,35 @@ public final class DevGuiCheck {
         }
         if (bios) {
             biosScene(mc);
+            return;
+        }
+        if (gbr) {
+            // Test the actual client data, not a second renderer or a prefilled image.
+            if (tick == 52 && !(mc.level.getBlockEntity(base.north()) instanceof
+                    io.github.muxue1230.mi.machines.control.plc.DotMatrixBlock.Panel panel && panel.frame().color())) {
+                if (++waitForPanel > 240) throw new IllegalStateException("No GBR signal from B");
+                tick--;
+                return;
+            }
+            switch (tick) {
+                case 54 -> {
+                    var panel = (io.github.muxue1230.mi.machines.control.plc.DotMatrixBlock.Panel)
+                            mc.level.getBlockEntity(base.north());
+                    var frame = panel.frame();
+                    if (frame.abgr(0, 0) != 0xff00ff00 || frame.abgr(80, 0) != 0xffff0000
+                            || frame.abgr(160, 0) != 0xff0000ff || frame.abgr(639, 359) != 0xffffffff
+                            || frame.abgr(0, 240) != 0xff000000) throw new IllegalStateException("GBR bars");
+                    shot("matrix_gbr_block");
+                }
+                case 62 -> {
+                    mc.options.hideGui = false;
+                    if (mc.level.getBlockEntity(base.north()) instanceof
+                            io.github.muxue1230.mi.machines.control.plc.DotMatrixBlock.Panel panel)
+                        mc.setScreen(new MatrixScreen(panel));
+                }
+                case 76 -> shot("matrix_gbr_full");
+                case 82 -> mc.stop();
+            }
             return;
         }
         switch (tick) {

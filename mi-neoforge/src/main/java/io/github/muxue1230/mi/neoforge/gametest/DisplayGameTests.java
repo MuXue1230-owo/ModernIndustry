@@ -117,6 +117,84 @@ public final class DisplayGameTests {
     }
 
     @GameTest(template = TEMPLATE)
+    public static void gbrScanoutUsesTheActualSramOfAPlayerProgram(GameTestHelper h) {
+        var level = h.getLevel();
+        var regs = level.registryAccess();
+        var at = h.absolutePos(new BlockPos(2, 1, 2));
+        put(h, at, MiControl.PLC.get().defaultBlockState());
+        var host = (PlcBlockEntity) level.getBlockEntity(at);
+        PlcGameTests.equipStandard(host);
+        host.setItem(host.ramSlot1(), new ItemStack(MiItems.RAM_1M.get()));
+        host.setItem(host.cpuSlot(), new ItemStack(MiItems.RISC_CPU_3.get()));
+        check(h, host.writeProgramToRom("""
+                #!MI-PLC 2
+                #@language c
+                #include <miplcstd.h>
+                static int phase;
+                void scan(void) {
+                    uint32_t frame = MI_RAM_BASE + 65536;
+                    mi_reg_write(0x9000, frame + 3);
+                    mi_reg_write(MI_MMU, 0x9000);
+                    mi_reg_write(MI_MMU + MI_PAGE_FIRST, 0xa000);
+                    mi_reg_write(MI_MMU + MI_PAGE_COUNT, 1);
+                    volatile uint8_t *p = (volatile uint8_t *)0xa000;
+                    if (phase == 0) {
+                        p[0] = 255;
+                        p[4] = 255;
+                        p[8] = 255;
+                        p[9] = 125;
+                        p[10] = 36;
+                        p[11] = 249;
+                        mi_reg_write(MI_VIDEO_BASE, frame);
+                        mi_reg_write(MI_VIDEO_FORMAT, MI_VIDEO_GBR888);
+                    } else {
+                        p[4] = 0;
+                        mi_reg_write(0x9000, frame + 0xa8000 + 3);
+                        p[0xbff] = 201;
+                    }
+                    phase = phase + 1;
+                }
+                """), host.buildError());
+        host.setRunning(false);
+        var front = panel(h, at, Direction.NORTH);
+        var side = panel(h, at, Direction.EAST);
+        var seen = new DisplayFrame[]{DisplayFrame.DARK};
+        h.runAfterDelay(8, () -> {
+            check(h, front.frame().connected() && !front.frame().color(), "Stock video mode");
+            check(h, host.step(level) && host.fault() == null, "Select direct video " + host.bootFault());
+        });
+        h.runAfterDelay(15, () -> {
+            var key = front.getUpdateTag(regs);
+            var frame = seen[0] = DisplayFrame.DARK.receive(key);
+            check(h, host.videoBytes() == 691200 && frame.color() && side.frame().color()
+                    && frame.abgr(0, 0) == 0xff00ff00 && frame.abgr(1, 0) == 0xffff0000
+                    && frame.abgr(2, 0) == 0xff0000ff && frame.abgr(3, 0) == 0xff247df9
+                    && frame.abgr(639, 359) == 0xff000000, "G, B, R raster " + host.fault());
+            var broken = key.copy();
+            broken.remove("plane");
+            check(h, !frame.receive(broken).connected(), "Reject a truncated color keyframe");
+            check(h, host.step(level) && host.fault() == null, "Draw bottom-right pixel " + host.bootFault());
+        });
+        h.runAfterDelay(21, () -> {
+            var delta = front.getUpdatePacket().getTag();
+            var now = seen[0].receive(delta);
+            check(h, delta.getIntArray("patch").length == 2 && !now.lit(1, 0)
+                    && now.abgr(639, 359) == 0xff0000c9 && side.frame().abgr(639, 359) == 0xff0000c9,
+                    "Color erasure and last channel in a live patch");
+            delta.putIntArray("patch", new int[]{BiosDisplay.COLOR_BYTES << 8});
+            check(h, !now.receive(delta).connected(), "Malformed patches are never partially applied");
+            var saved = host.saveWithFullMetadata(regs);
+            host.loadWithComponents(saved, regs);
+        });
+        h.runAfterDelay(32, () -> {
+            var now = DisplayFrame.DARK.receive(front.getUpdateTag(regs));
+            check(h, now.color() && now.abgr(639, 359) == 0xff0000c9 && now.abgr(3, 0) == 0xff247df9
+                    && !now.lit(1, 0), "One shared saved SRAM for both panels");
+            h.succeed();
+        });
+    }
+
+    @GameTest(template = TEMPLATE)
     public static void stackReachesThePhysicalPanelBeforeTheBusFault(GameTestHelper h) {
         var level = h.getLevel();
         var at = h.absolutePos(new BlockPos(2, 1, 2));

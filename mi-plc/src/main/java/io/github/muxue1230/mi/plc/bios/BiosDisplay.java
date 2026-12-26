@@ -17,6 +17,8 @@ import static io.github.muxue1230.mi.plc.bus.Region.*;
  */
 public final class BiosDisplay {
     public static final int WIDTH = 640, HEIGHT = 360, BYTES = WIDTH * HEIGHT / 8;
+    /** Row-major, left to right, then top to bottom. One byte each G, B, R. */
+    public static final int COLOR_BYTES = WIDTH * HEIGHT * 3;
     public static final int TTY = 0x10, VIDEO = 0x12;
     static final int APERTURE = 0x4000;
     private static final int PAGE = 128;
@@ -39,6 +41,7 @@ public final class BiosDisplay {
     private final int lowStart, highEnd, minRam, highStart;
     private MemoryBus physical;
     private Plane plane = Plane.OFF;
+    private boolean direct;
     private long cycles;
 
     public BiosDisplay(Bios boot) {
@@ -83,6 +86,7 @@ public final class BiosDisplay {
     public Plane plane() { return plane; }
     public long cycles() { return cycles; }
     public boolean active() { return plane.bytes() != 0; }
+    public boolean direct() { return direct; }
 
     /** Firmware writes page counts to the hardware descriptors and strobes the latch.
      * Bounds here describe installed chips and panel resolution only, never program ownership. */
@@ -108,6 +112,10 @@ public final class BiosDisplay {
     /** Raw scanout in raster order. No reads from the program, stack or other banks outside the descriptors. */
     public byte[] pixels() {
         byte[] image = new byte[plane.bytes()];
+        if (direct && image.length != 0) {
+            physical.bridge().scanout(image);
+            return image;
+        }
         if (plane.highBytes != 0) service.copy(APERTURE, image, 0, plane.highBytes);
         if (plane.lowBytes != 0) service.copy(APERTURE + plane.highBytes, image, plane.highBytes, plane.lowBytes);
         return image;
@@ -123,7 +131,25 @@ public final class BiosDisplay {
         if (cpu != null && physical != cpu.bus()) {
             if (!hardware.equals(cpu.boot().hardware())) throw new IllegalArgumentException("Video hardware changed");
             physical = cpu.bus();
-            map();
+            if (!direct) map();
+        }
+        // An explicit display register takes the video ROM off the bus. No
+        // reservations or writes, even when a debug pin or TTY event changes.
+        physical.bridge().panel(pins.connected, pins.debug);
+        int mode = physical.bridge().video();
+        if (mode != 0) {
+            if (!direct && active()) latch(0);
+            direct = true;
+            int bytes = !pins.connected || mode == 3 ? 0 : mode == 2 ? COLOR_BYTES : BYTES;
+            plane = bytes == 0 ? Plane.OFF : new Plane(physical.bridge().frame(), bytes, 0, 0);
+            cycles = 0;
+            if (boot != null) boot.video(plane);
+            return;
+        }
+        // The stock ROM and its TTY/SVC interface only drive the 1-bit plane.
+        if (direct) {
+            direct = false;
+            plane = Plane.OFF;
         }
         var stop = cpu == null ? null : cpu.fault();
         pin(0, pins.connected ? 1 : 0);

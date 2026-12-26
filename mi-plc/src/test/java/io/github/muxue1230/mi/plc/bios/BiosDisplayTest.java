@@ -43,6 +43,73 @@ class BiosDisplayTest {
         return events;
     }
 
+    @Test void rawScanoutReadsTheSameSramWithoutRunningTheConsoleRom() {
+        var bios = boot(RISC_3, "HLT", 1 << 20);
+        var display = new BiosDisplay(bios);
+        var bus = bios.cpu().bus();
+        display.present(bios, Pins.ON, List.of());
+        assertEquals(BYTES, display.plane().bytes());
+        int first = 0x1001_0000;
+        bus.write(0xf374, 4, first);
+        bus.write(0xf370, 4, 2);
+        bus.write(0x9000, 4, first | 3);
+        bus.write(0x9004, 4, first + (COLOR_BYTES - 1 & -4096) | 3);
+        bus.write(0xf300, 4, 0x9000);
+        bus.write(0xf304, 4, 0xa000);
+        bus.write(0xf308, 4, 2);
+        bus.write(0xa000, 4, 0x6e1f7bff);
+        bus.write(0xb000 + (COLOR_BYTES - 1 & 4095), 1, 205);
+        display.present(bios, Pins.ON, text("raw output belongs to firmware"));
+        assertEquals(0, display.cycles());
+        assertEquals(new Plane(first, COLOR_BYTES, 0, 0), bios.video());
+        var pixels = display.pixels();
+        assertArrayEquals(new byte[]{-1, 123, 31, 110}, Arrays.copyOf(pixels, 4));
+        assertEquals(205, pixels[COLOR_BYTES - 1] & 255);
+        // Remap the display without changing the CPU's translation. The final
+        // page is missing, so the entire frame (even its first pixel) is black.
+        bus.write(0xf320, 4, 0x9000);
+        bus.write(0xf324, 4, first);
+        bus.write(0xf328, 4, 2);
+        assertArrayEquals(new byte[COLOR_BYTES], display.pixels());
+        assertEquals(first + 8192, bus.read(0xf350, 4));
+        assertEquals(2, bus.read(0xf354, 4) >>> 16);
+        assertEquals(0x6e1f7bff, bus.read(0xa000, 4));
+        bus.write(0xf328, 4, 0);
+        bus.write(0xf370, 4, 1);
+        display.present(bios, Pins.ON, List.of());
+        assertEquals(BYTES, display.pixels().length);
+        assertEquals(-1, display.pixels()[0]);
+        bus.write(0xf370, 4, 3);
+        display.present(bios, Pins.ON, List.of());
+        assertFalse(display.active());
+        assertEquals(0x6e1f7bff, bus.read(0xa000, 4));
+        bus.write(0xf370, 4, 0);
+        display.present(bios, Pins.ON, List.of());
+        assertEquals(BYTES, display.plane().bytes());
+        assertTrue(display.cycles() > 0);
+    }
+
+    @Test void stockConsoleOnlyEverClocksOneBitPerDotEvenWithFourLargeBanks() {
+        for (var model : values()) {
+            var bios = boot(model, "HLT", 64 << 20, 64 << 20, 64 << 20, 64 << 20);
+            var display = new BiosDisplay(bios);
+            var bus = bios.cpu().bus();
+            for (int line = 0; line < 25; line++) {
+                display.present(bios, Pins.ON, text("MI " + line + "\n"));
+                assertFalse(display.direct());
+                assertEquals(0, bus.bridge().video());
+                assertEquals(28_800, display.plane().bytes());
+            }
+            assertEquals(28_800, display.pixels().length);
+            assertEquals(3, bus.read(0xf394, 4));
+            display.present(bios, new Pins(true, false, false, 0, 0, 0, 0, 0, 0, 0, 0), List.of());
+            assertEquals(1, bus.read(0xf394, 4));
+            assertEquals(0, display.plane().bytes());
+            display.present(bios, Pins.ON, List.of());
+            assertEquals(28_800, display.pixels().length);
+        }
+    }
+
     @Test void bootAndSwitchUseTheInstalledChips() {
         for (var model : values()) {
             for (var ram : List.of(new int[]{16384}, new int[]{32768}, new int[]{32768, 16384}, new int[]{65536})) {
