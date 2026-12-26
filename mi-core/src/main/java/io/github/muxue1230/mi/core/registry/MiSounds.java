@@ -40,6 +40,8 @@ public final class MiSounds {
     public static final Cycle CRUSHER_SOUNDS = cycle("machine.crusher", 12);
     public static final Cycle MINING_DRILL_SOUNDS = cycle("machine.mining_drill", 13);
     public static final Cycle PUMPJACK_SOUNDS = cycle("machine.pumpjack", 11);
+    public static final Cycle MACHINING_SOUNDS = cycle("machine.machining", 12);
+    public static final Cycle ASSEMBLY_SOUNDS = cycle("machine.assembly", 5);
 
     // Keep the original run-event references available to callers.
     public static final RegistryRef<SoundEvent> MOTOR_RUN = MOTOR_RUN_SOUNDS.run();
@@ -60,7 +62,8 @@ public final class MiSounds {
     public static final RegistryRef<SoundEvent> CRUSHER = CRUSHER_SOUNDS.run();
     public static final RegistryRef<SoundEvent> MINING_DRILL = MINING_DRILL_SOUNDS.run();
     public static final RegistryRef<SoundEvent> PUMPJACK = PUMPJACK_SOUNDS.run();
-    public static final RegistryRef<SoundEvent> MACHINING = register("machine.machining");
+    public static final RegistryRef<SoundEvent> MACHINING = MACHINING_SOUNDS.run();
+    public static final RegistryRef<SoundEvent> ASSEMBLY = ASSEMBLY_SOUNDS.run();
     public static final RegistryRef<SoundEvent> HAND_CRUSHER = register("machine.hand_crusher");
     public static final RegistryRef<SoundEvent> STRUCTURE_FORMED = register("machine.structure_formed");
     public static final RegistryRef<SoundEvent> ARM_MOVE = register("machine.arm_move");

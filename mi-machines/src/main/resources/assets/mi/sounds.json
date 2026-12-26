@@ -110,7 +110,10 @@
   "machine.machining": {
     "subtitle": "subtitles.mi.machine.machining",
     "sounds": [
-      "mi:machine/machining"
+      {
+        "name": "mi:machine/machining",
+        "preload": true
+      }
     ]
   },
   "machine.pumpjack": {
@@ -541,6 +544,51 @@
     "sounds": [
       {
         "name": "mi:machine/pumpjack_stop",
+        "preload": true
+      }
+    ]
+  },
+  "machine.machining_start": {
+    "subtitle": "subtitles.mi.machine.machining_start",
+    "sounds": [
+      {
+        "name": "mi:machine/machining_start",
+        "preload": true
+      }
+    ]
+  },
+  "machine.machining_stop": {
+    "subtitle": "subtitles.mi.machine.machining_stop",
+    "sounds": [
+      {
+        "name": "mi:machine/machining_stop",
+        "preload": true
+      }
+    ]
+  },
+  "machine.assembly": {
+    "subtitle": "subtitles.mi.machine.assembly",
+    "sounds": [
+      {
+        "name": "mi:machine/assembly",
+        "preload": true
+      }
+    ]
+  },
+  "machine.assembly_start": {
+    "subtitle": "subtitles.mi.machine.assembly_start",
+    "sounds": [
+      {
+        "name": "mi:machine/assembly_start",
+        "preload": true
+      }
+    ]
+  },
+  "machine.assembly_stop": {
+    "subtitle": "subtitles.mi.machine.assembly_stop",
+    "sounds": [
+      {
+        "name": "mi:machine/assembly_stop",
         "preload": true
       }
     ]
