@@ -183,6 +183,7 @@ public final class PlcRuntime {
         if (work.cpu == machine || !work.cpu.identity().equals(machine.identity())) {
             throw new IllegalStateException("Unexpected PLC scan result");
         }
+        work.cpu.bios().cpu().bus().bridge().mergeScanout(machine.bios().cpu().bus().bridge());
         spare = machine;
         machine = work.cpu;
         last = result;

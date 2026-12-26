@@ -195,6 +195,93 @@ public final class DisplayGameTests {
     }
 
     @GameTest(template = TEMPLATE)
+    public static void removingAResidentColorBChipRestoresTheMonochromeStockRom(GameTestHelper h) {
+        var level = h.getLevel();
+        var at = h.absolutePos(new BlockPos(4, 1, 4));
+        put(h, at, MiControl.PLC.get().defaultBlockState());
+        var host = (PlcBlockEntity) level.getBlockEntity(at);
+        host.setItem(host.cpuSlot(), new ItemStack(MiItems.RISC_CPU_3.get()));
+        host.setItem(host.ramSlot1(), new ItemStack(MiItems.RAM_1M.get()));
+        host.setItem(host.biosSlot(), new ItemStack(MiItems.ROM_2.get()));
+        host.accept(20_000, 0);
+        var error = host.installBios("""
+                #!MI-PLC 2
+                #@language c
+                #@target bios
+                #include <miplcstd.h>
+                void scan(void) {
+                    mi_reg_write(MI_BOARD_CONTROL, MI_RESIDENT);
+                    mi_reg_write(0x9000, 0x00fa160d);
+                    mi_reg_write(MI_VIDEO_BASE, MI_RAM_BASE + 0x1000);
+                    mi_reg_write(MI_VIDEO_FORMAT, MI_VIDEO_GBR888);
+                }
+                """);
+        check(h, error.isEmpty(), error);
+        var screen = panel(h, at, Direction.WEST);
+        h.runAfterDelay(14, () -> {
+            check(h, host.booting() && host.runtime() == null && screen.frame().color()
+                            && screen.frame().abgr(0, 0) == 0xff160dfa,
+                    "B should output its own GBR pixel without MAIN " + displayStatus(host, screen));
+            host.removeItem(host.biosSlot(), 1);
+        });
+        h.runAfterDelay(28, () -> {
+            check(h, !host.booting() && host.runtime() == null && screen.frame().connected()
+                            && !screen.frame().color() && host.videoBytes() == 28800,
+                    "Stock BIOS did not reclaim its one-bit plane " + displayStatus(host, screen));
+            host.setDebugEnabled(false);
+        });
+        h.runAfterDelay(38, () -> {
+            check(h, !screen.frame().connected() && host.videoBytes() == 0, "Stock debug output retained a plane");
+            h.succeed();
+        });
+    }
+
+    @GameTest(template = TEMPLATE)
+    public static void continuousScansReceiveDisplayDmaFaultsAndCanAcknowledgeThem(GameTestHelper h) {
+        var level = h.getLevel();
+        var at = h.absolutePos(new BlockPos(4, 1, 4));
+        put(h, at, MiControl.PLC.get().defaultBlockState());
+        var host = (PlcBlockEntity) level.getBlockEntity(at);
+        PlcGameTests.equipStandard(host);
+        host.setItem(host.ramSlot1(), new ItemStack(MiItems.RAM_1M.get()));
+        host.setItem(host.cpuSlot(), new ItemStack(MiItems.RISC_CPU_3.get()));
+        check(h, host.writeProgramToRom("""
+                #!MI-PLC 2
+                #@language c
+                #include <miplcstd.h>
+                MI_SCAN(1);
+                int seen, reason, address;
+                void scan(void) {
+                    if (mi_reg_read(0xf024) & 8192) {
+                        seen++;
+                        reason = mi_reg_read(MI_FAULT_INFO);
+                        address = mi_reg_read(MI_FAULT_ADDR);
+                        mi_reg_write(0xf024, 8192);
+                        mi_reg_write(MI_VIDEO_FORMAT, MI_VIDEO_OFF);
+                    } else if (!seen) {
+                        mi_reg_write(0x9000, MI_RAM_BASE + 65536 + MI_PAGE_W);
+                        mi_reg_write(MI_IOMMU_DISPLAY + MI_PAGE_TABLE, 0x9000);
+                        mi_reg_write(MI_IOMMU_DISPLAY + MI_PAGE_FIRST, 0x200000);
+                        mi_reg_write(MI_IOMMU_DISPLAY + MI_PAGE_COUNT, 8);
+                        mi_reg_write(MI_VIDEO_BASE, 0x200000);
+                        mi_reg_write(MI_VIDEO_FORMAT, MI_VIDEO_MONO);
+                    }
+                }
+                """), host.buildError());
+        var screen = panel(h, at, Direction.NORTH);
+        host.setRunning(true);
+        h.runAfterDelay(26, () -> {
+            var vars = host.variables();
+            check(h, host.running() && host.scans() > 12 && host.fault() == null, "Continuous scans " + host.fault());
+            check(h, vars.getOrDefault("seen", -1d) == 1 && vars.getOrDefault("reason", -1d) == 0x20103
+                            && vars.getOrDefault("address", -1d) == 0x200000,
+                    "IRQ 13, display master, read denied or duplicate event " + vars);
+            check(h, !screen.frame().connected() && host.videoBytes() == 0, "Guest turned off scanout");
+            h.succeed();
+        });
+    }
+
+    @GameTest(template = TEMPLATE)
     public static void stackReachesThePhysicalPanelBeforeTheBusFault(GameTestHelper h) {
         var level = h.getLevel();
         var at = h.absolutePos(new BlockPos(2, 1, 2));

@@ -140,6 +140,32 @@ class BoardBridgeTest {
     }
 
     @Test
+    void onlyNewPanelFaultsCrossTheWorkerBoundaryEvenWhenTheyHaveTheSameAddress() {
+        var host = board();
+        var worker = board();
+        var irq = new InterruptController();
+        worker.bridge().connect(irq::latch, 65536, 32);
+        host.write(FRAME, 4, 16);
+        map(host, DISPLAY, 0xa000, 0, 0x8002);
+        var pixels = new byte[]{1, 2};
+        for (int frame = 0; frame < 2; frame++) {
+            worker.copyBanksFrom(host);
+            worker.write(0xa000, 4, 0x8001); // the scan repaired its own next frame
+            assertFalse(host.bridge().scanout(pixels));
+            assertArrayEquals(new byte[2], pixels);
+            assertEquals(0, irq.pending());
+            worker.bridge().mergeScanout(host.bridge());
+            assertEquals(1 << IRQ_IO_FAULT, irq.pending());
+            assertEquals(16, worker.read(FAULT_ADDR, 4));
+            assertEquals(0x20103, worker.read(FAULT_INFO, 4));
+            assertEquals(0x8001, worker.read(0xa000, 4));
+            irq.clear(1 << IRQ_IO_FAULT);
+            worker.bridge().mergeScanout(host.bridge());
+            assertEquals(0, irq.pending(), "Duplicate IRQ from the preceding sample");
+        }
+    }
+
+    @Test
     void spiAndScanoutHaveIndependentFailClosedDomains() {
         var b = board();
         var irq = new InterruptController();

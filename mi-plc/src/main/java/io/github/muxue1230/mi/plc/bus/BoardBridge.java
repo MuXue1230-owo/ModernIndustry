@@ -32,6 +32,10 @@ public final class BoardBridge {
     private final int[] state = new int[COUNT];
     private final MemoryBus bus;
     private int panelPins;
+    // An immutable event shared only at the worker boundary. Identity distinguishes
+    // consecutive failed frames even if both attempted exactly the same address.
+    private record DisplayFault(int address, int reason) {}
+    private DisplayFault lastDisplayFault;
     private int maxHz;
     private int ramHz = 1_000_000, waitStates;
     private IntConsumer irq = ignored -> {};
@@ -146,6 +150,18 @@ public final class BoardBridge {
     void copyFrom(BoardBridge other) {
         restore(other.state);
         panelPins = other.panelPins;
+        lastDisplayFault = other.lastDisplayFault;
+    }
+
+    /** Panel DMA samples the committed board while its private worker runs.
+     * After joining, deliver only events newer than the worker's input snapshot.
+     * An IRQ acknowledged by the guest without a new bad frame stays cleared. */
+    public void mergeScanout(BoardBridge committed) {
+        var event = committed.lastDisplayFault;
+        if (event != null && event != lastDisplayFault) {
+            lastDisplayFault = event;
+            fault(DISPLAY, event.address, READ, event.reason);
+        }
     }
 
     int bytes() { return COUNT * Integer.BYTES; }
@@ -246,6 +262,7 @@ public final class BoardBridge {
             bus.deviceRead(DISPLAY, frame(), frame);
             return true;
         } catch (MemoryBus.Fault fault) {
+            lastDisplayFault = new DisplayFault(get(FAULT_ADDR), get(FAULT_INFO) & 255);
             java.util.Arrays.fill(frame, (byte) 0);
             return false;
         }
