@@ -17,11 +17,11 @@
     },
     {
       "type": "patchouli:text",
-      "text": "$(l)RISC CPU III (32-bit High-Throughput FPU · up to 16 MHz)$()$(br2)Install $(#155A63)risc_3$() in a Factory Controller and run the order-book or GBR888 color bar tutorials from $(l)PLC Advanced Control$(). Default budgets reach 196,608 cycles/scan in a central controller (49,152 in a plain PLC) with hardware FPU at just 3,000 W full load (600 W idle)."
+      "text": "$(l)RISC CPU III (32-bit High-Throughput FPU · 15 MHz rated · 16 MHz max)$()$(br2)Install $(#155A63)risc_3$() in a Factory Controller and run the order-book or GBR888 color bar tutorials from $(l)PLC Advanced Control$(). Default budgets reach 196,608 cycles/scan in a central controller (49,152 in a plain PLC) with hardware FPU at 3,000 W rated full load (600 W idle)."
     },
     {
       "type": "patchouli:text",
-      "text": "Clocks scale up to 16 MHz; combined with four 64 MiB (256 MiB) 16 MHz SRAM chips and board DMA, it drives 640×360 true-color displays, resident BIOS firmware and 64-station PLC rooms. Note that upgrading a plain PLC CPU never adds an order book or X0/X1 slots."
+      "text": "Clocks scale up to 16 MHz; combined with four 64 MiB (256 MiB) 16 MHz SRAM chips and board DMA, it drives 640×360 true-color displays, resident BIOS firmware and 64-station PLC rooms. Note that upgrading a plain PLC CPU never adds an order book or X0/X1 slots.$(br2)At 16 MHz, sustained full load draws about 3.23 kW with the default profile."
     }
   ]
 }

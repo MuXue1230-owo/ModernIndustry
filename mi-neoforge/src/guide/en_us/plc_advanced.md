@@ -324,6 +324,8 @@ It raises `MI_CPU_HZ` to 16 MHz, places a page table at `0x9000`, maps virtual `
   1. Inside `[0xA000, 0xB000)` → `idx = (0xA3FC - 0xA000) >> 12 = 0`, page offset `off = 0xA3FC & 0xFFF = 0x3FC`.
   2. Read `PTE[0] = 0x100FF003` → `R` bit (bit 0) = 1 → permitted!
   3. Combine `(0x100FF003 & ~0xFFF) | 0x3FC =` **`0x100FF3FC`**!
+Write `mi_reg_read(MI_CPU_RATED)` to `MI_CPU_HZ` to start at the fitted chip’s rated frequency (register `0xF398`). Check `POWER` and `TEMP` before trying `MI_CPU_MAX`. Overclocking raises voltage, power and heat. Above 85 °C the scan budget halves. Check cooling before trying again. Write 0 to restore the original cycle table.
+
 - **Clock & Wait-State Wall math:** Tier I/II/III max clocks are **1 / 4 / 16 MHz**; budget = `clock_hz × scan_ticks ÷ 20`. Wait cycles per SRAM beat = `max(0, ceil(cpu_hz / slowest_ram_hz) - 1)`. Running a 16 MHz CPU on legacy 1 MHz SRAM adds **15 wait cycles per beat** (16× memory slowdown!); upgrading to 16 MHz 64 MiB SRAM drops waits to **0 cycles**—a textbook demonstration of the Memory Wall.
 
 ### bridge mi:plc_backplane Board Bridge & IOMMU Map

@@ -17,11 +17,11 @@
     },
     {
       "type": "patchouli:text",
-      "text": "$(l)RISC CPU II (16-bit Efficient RISC · up to 4 MHz)$()$(br2)Flash the FBD delay drain program from $(l)PLC Fundamentals$() onto $(#155A63)risc_2$() at $(#155A63)SCAN 4$(). Pulse flooding for two scans to verify $(#155A63)RUN$() stays 0, then hold five scans so the 1 s delay turns the pump on at scan 5 and clears on drying.$(br2)Compared to $(#155A63)cisc_2$(), $(#155A63)risc_2$() "
+      "text": "$(l)RISC CPU II (16-bit Efficient RISC · 3.5 MHz rated · 4 MHz max)$()$(br2)Flash the FBD delay drain program from $(l)PLC Fundamentals$() onto $(#155A63)risc_2$() at $(#155A63)SCAN 4$(). Pulse flooding for two scans to verify $(#155A63)RUN$() stays 0, then hold five scans so the 1 s delay turns the pump on at scan 5 and clears on drying.$(br2)Compared to $(#155A63)cisc_2$(), $(#155A63)risc_2$() "
     },
     {
       "type": "patchouli:text",
-      "text": "offers 50%% more default cycles (12,288 PLC / 49,152 central) at less than half the wattage (200 W idle / 800 W full), leaving generous thermal headroom.$(br2)Dynamic clocks reach 4 MHz; paired with 4 MHz+ SRAM it is the best all-around production-line CPU."
+      "text": "offers 50%% more default cycles (12,288 PLC / 49,152 central) at less than half the wattage (200 W idle / 800 W at rated full load), leaving generous thermal headroom.$(br2)Pair this CPU with SRAM rated for at least 4 MHz to avoid extra wait states.$(br2)At 4 MHz, sustained full load draws about 0.93 kW with the default profile."
     }
   ]
 }

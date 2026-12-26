@@ -28,7 +28,11 @@
     },
     {
       "type": "patchouli:text",
-      "text": "page offset $(#155A63)off = 0xA3FC & 0xFFF = 0x3FC$(). 2. Read $(#155A63)PTE[0] = 0x100FF003$() → $(#155A63)R$() bit (bit 0) = 1 → permitted! 3. Combine $(#155A63)(0x100FF003 & ~0xFFF) | 0x3FC =$() $(l)$(#155A63)0x100FF3FC$()$()!"
+      "text": "page offset $(#155A63)off = 0xA3FC & 0xFFF = 0x3FC$(). 2. Read $(#155A63)PTE[0] = 0x100FF003$() → $(#155A63)R$() bit (bit 0) = 1 → permitted! 3. Combine $(#155A63)(0x100FF003 & ~0xFFF) | 0x3FC =$() $(l)$(#155A63)0x100FF3FC$()$()! Write $(#155A63)mi_reg_read(MI_CPU_RATED)$() to $(#155A63)MI_CPU_HZ$() to start at the fitted chip’s rated frequency (register $(#155A63)0xF398$()). Check $(#155A63)POWER$() and $(#155A63)TEMP$() before trying $(#155A63)MI_CPU_MAX$(). Overclocking raises voltage, power and heat. Above 85 °C the scan budget halves. "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Check cooling before trying again. Write 0 to restore the original cycle table."
     },
     {
       "type": "patchouli:text",

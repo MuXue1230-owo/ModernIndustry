@@ -17,11 +17,15 @@
     },
     {
       "type": "patchouli:text",
-      "text": "$(l)CPU I (8-bit Starter RISC · up to 1 MHz)$()$(br2)Fit main ROM and S1 SRAM in a plain PLC, wire the pit drain bench from $(l)PLC Fundamentals$(), and flash $(#155A63)drain.st$() for $(#155A63)risc_1$(). Leave one bucket free in the receiving tank before single-stepping.$(br2)Step with flooding active and verify $(#155A63)RUN = 1$(); once dry, step again for $(#155A63)0$(). "
+      "text": "$(l)CPU I (8-bit Starter RISC · 0.8 MHz rated · 1 MHz max)$()$(br2)Fit main ROM and S1 SRAM in a plain PLC, wire the pit drain bench from $(l)PLC Fundamentals$(), and flash $(#155A63)drain.st$() for $(#155A63)risc_1$(). Leave one bucket free in the receiving tank before single-stepping.$(br2)Step with flooding active and verify $(#155A63)RUN = 1$(); once dry, step again for $(#155A63)0$(). "
     },
     {
       "type": "patchouli:text",
       "text": "Missing-device faults come from wiring or bindings—faster chips will not fix a broken cable.$(br2)Its 8-bit bus fetches 4 beats per word, ideal for simple interlocks and counters. $(#155A63)MI_CPU_HZ$() scales up to 1 MHz (50,000 cycles/tick). Upgrade to Tier II/III for heavy float math or strings."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "At 1 MHz, sustained full load draws about 0.65 kW with the default profile."
     }
   ]
 }
