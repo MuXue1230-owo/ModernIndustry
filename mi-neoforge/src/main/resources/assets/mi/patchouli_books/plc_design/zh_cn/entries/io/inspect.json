@@ -2,7 +2,7 @@
   "name": "联调一组副机",
   "icon": "mi:factory_controller",
   "category": "mi:io",
-  "sortnum": 6,
+  "sortnum": 8,
   "pages": [
     {
       "type": "patchouli:text",

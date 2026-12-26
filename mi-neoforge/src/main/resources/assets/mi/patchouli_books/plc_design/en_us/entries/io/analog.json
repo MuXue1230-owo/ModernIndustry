@@ -2,7 +2,7 @@
   "name": "Wire an ADC and PWM",
   "icon": "mi:spi_analog_card",
   "category": "mi:io",
-  "sortnum": 9,
+  "sortnum": 11,
   "pages": [
     {
       "type": "patchouli:text",

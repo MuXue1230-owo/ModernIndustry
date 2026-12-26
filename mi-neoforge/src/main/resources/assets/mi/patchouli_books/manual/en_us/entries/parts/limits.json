@@ -2,7 +2,7 @@
   "name": "A Sudden Stop",
   "icon": "mi:programmable_controller",
   "category": "mi:parts",
-  "sortnum": 3,
+  "sortnum": 4,
   "pages": [
     {
       "type": "patchouli:text",

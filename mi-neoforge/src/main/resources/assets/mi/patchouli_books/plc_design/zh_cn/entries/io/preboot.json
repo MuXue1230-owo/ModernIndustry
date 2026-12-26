@@ -2,7 +2,7 @@
   "name": "冷启动时互发数据",
   "icon": "mi:network_card",
   "category": "mi:io",
-  "sortnum": 10,
+  "sortnum": 12,
   "pages": [
     {
       "type": "patchouli:text",

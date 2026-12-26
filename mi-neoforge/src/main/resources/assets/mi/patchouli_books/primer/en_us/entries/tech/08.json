@@ -50,19 +50,31 @@
     },
     {
       "type": "patchouli:text",
-      "text": "The dossier stays intact. Making new tier III processors requires a stress trial with no extra star or sample. Existing parts and hardware still work. A paid, unfinished job becomes an open project. Completed jobs awaiting output deliver once when an internal slot is free. Keep a backup before upgrading.$(br2)All nine projects work without a PLC. "
+      "text": "The dossier stays intact. Making new tier III processors requires a stress trial with no extra star or sample. Existing parts and hardware still work. A paid, unfinished job becomes an open project. Completed jobs awaiting output deliver once when an internal slot is free. Keep a backup before upgrading.$(br2)All ten projects work without a PLC. "
     },
     {
       "type": "patchouli:text",
-      "text": "A PLC can repeat virtual tests and log readings.$(br2)#### Expanding an existing plant$(br2)Start with whichever supply is tightest in your factory. $(l)All four samples can still be made on the original lines.$() These projects are independent and require no processor research. Press T in the lab, select $(l)Plant$() and click a trial on the tree. "
+      "text": "A PLC can repeat virtual tests and log readings.$(br2)#### Project 10, the memory bus$(br2)Disassemble a RAM III chip and clone the prototype. Compare the near and far ends of the eye diagram. Tune drive and termination to widen the open interval, center your strobe and trim the far end. Keep at least one unit of margin on every one of the 16 steps. "
     },
     {
       "type": "patchouli:text",
-      "text": "Green marks local passes. Borrowed dossiers work too. You can also use $(l)Plant >$() or keys 6 through 9. Opening a project consumes one Nether Star and one whole sample from the first column. Set aside the trial materials separately."
+      "text": "Increase burst length and bank count, then replay the first step where heat or routing cost exceeds the limit.$(li)$(l)4 MHz, 1 MiB$(): 2 silicon wafers, 3 integrated circuits, 2 gold bonding wires; 1$(li)$(l)8 MHz, 8 MiB$(): 3 wafers, 4 integrated circuits, 3 gold bonding wires, 1 ender frequency reference; 2"
     },
     {
       "type": "patchouli:text",
-      "text": "$(li)$(l)6 Superalloy turbine blade$(): Clone the original. Watch A stop filling and check B for spill in the first two steps. Keep A open longer, then adjust the late split.; 2 superalloy ingots, 2 ceramic shell moulds, 1 alumina"
+      "text": "$(li)$(l)16 MHz, 64 MiB$(): 4 wafers, 5 integrated circuits, 4 gold bonding wires, 1 ender frequency reference, 1 superconducting wire; 3$(br2)Validate in order. Leave the dossier in a wafer fab at cleanliness 4 to upgrade the previous chip. A backplane and four 64 MiB chips give you 256 MiB. Mixed banks run at the slowest installed speed."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Try clock-page.c on a spare RISC III with one 1 MiB chip. Step twice. Both passes and echo should reach 2. The test maps the last 4 KiB through a window at 0xA000 and writes the final word. Check cpu_hz and ram_hz for 16000000 and 4000000. At 20 TPS, selecting 16 MHz allows up to 800,000 cycles for a scan each tick. Write zero to MI_CPU_HZ to return to the default budget."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "#### Expanding an existing plant$(br2)Start with whichever supply is tightest in your factory. $(l)All four samples can still be made on the original lines.$() These projects are independent and require no processor research. Press T in the lab, select $(l)Plant$() and click a trial on the tree. Green marks local passes. Borrowed dossiers work too. You can also use $(l)Plant >$() or keys 6 through 9. "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Opening a project consumes one Nether Star and one whole sample from the first column. Set aside the trial materials separately.$(li)$(l)6 Superalloy turbine blade$(): Clone the original. Watch A stop filling and check B for spill in the first two steps. Keep A open longer, then adjust the late split.; 2 superalloy ingots, 2 ceramic shell moulds, 1 alumina"
     },
     {
       "type": "patchouli:text",

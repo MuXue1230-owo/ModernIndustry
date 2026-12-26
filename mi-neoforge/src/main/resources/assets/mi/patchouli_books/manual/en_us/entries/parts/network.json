@@ -2,7 +2,7 @@
   "name": "Read a Chest",
   "icon": "mi:data_cable",
   "category": "mi:parts",
-  "sortnum": 4,
+  "sortnum": 5,
   "pages": [
     {
       "type": "patchouli:text",

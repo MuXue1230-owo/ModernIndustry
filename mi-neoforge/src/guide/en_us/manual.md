@@ -72,11 +72,31 @@ Fit a CPU, main ROM and S1 memory to a PLC. Choose small chips that fit the test
 
 Sneak and right-click with a ROM in hand to switch its role. Check the mark before refitting it.
 
-B takes a removable BIOS on a factory controller. Leave it empty to use built-in firmware. To add a boot check, back up your work and insert a blank ROM. Choose BIOS and follow Write a BIOS in the purple guide. A regular PLC has no B slot.
+Both the regular PLC and the factory controller have a B socket. Leave it empty for the stock monochrome BIOS. Back up your work, insert a blank ROM and select BIOS. Follow Write a BIOS in the purple book.
 
 **Short of data space.** Try a larger S1. For a second chip on a PLC, fit a backplane in `BP` first. A central unit needs one from S3 up. Remove the dependent chips before taking the backplane out.
 
-ROM and SRAM come in 16, 32, 64, 128 and 256 KiB sizes. S1 to S4 allow 656 KiB total. Two 256s, a 128 and a 16 fill that limit exactly. Retained data uses the N slots.
+Main ROMs and early SRAM come in 16, 32, 64, 128 and 256 KiB sizes. Research unlocks 1, 8 and 64 MiB SRAM. Four slots hold 256 MiB in total. Use the N sockets for retained data.
+
+### memory_bus mi:ram_64m Tune the Memory Bus
+
+Bring RAM III and a nether star to the Reverse Engineering Lab. Select the memory bus project. Clone the prototype so you can compare it with each change.
+
+**Find a safe sampling point**
+
+Read the open interval on the eye diagram. Change drive strength once, then termination. Which widened the opening? Put the strobe near the center. If the far end fails first, adjust its offset.
+
+**Raise throughput**
+
+Increase burst length or the number of banks. If margin falls to zero on a turnaround, undo the last change. Check heat and routing cost before reading the final word count.
+
+Virtual tests are free. Review the kit list before a physical trial. Pass or fail, the lab consumes the entire batch. A pass gives you production data. Take the next challenge on the same prototype.
+
+**Try it in the rack**
+
+Leave the data in a wafer fab at cleanliness 4. Upgrade RAM III to 1, 8 and 64 MiB in sequence. With a backplane, four 64 MiB chips fill S1 through S4 for a total of 256 MiB.
+
+Swap one for an early SRAM chip. All slots now run at the slowest installed speed. Follow Read the Last Page in the purple book to compare the clock and scan time.
 
 ### display mi:dot_matrix_display Light a Display
 
@@ -106,7 +126,7 @@ The rear connector wins. If it is empty, place just one controller against any o
 
 **Check a diagnostic chip**
 
-Put a blank ROM in B on a factory controller. Choose BIOS, then Diagnostics and Burn BIOS. On a 64 KiB board look for `00010000` beside SRAM and `00007080` beside VRAM. Both use hexadecimal. Stop and remove B to restore the short self-test page.
+Put a blank ROM in B. Choose BIOS, then Diagnostics and Burn BIOS. On a 64 KiB board look for `00010000` beside SRAM and `00007080` beside VRAM. Both use hexadecimal. Stop and remove B to restore the short self-test page.
 
 ### retained mi:fram_1 Cut the Power
 

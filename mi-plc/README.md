@@ -132,7 +132,7 @@ java -jar build/libs/mi-plc-cli.jar test tank.mirm --input tank.LEVEL=22 --expec
 | `short`、`unsigned short` | 2 字节 |
 | `int`、`long`、枚举、`float`、指针 | 4 字节，浮点为 binary32，指针保存 24 位客户机总线地址 |
 
-小端存储。结构体成员按自然边界排列，末尾补齐到最大成员对齐。联合体成员共享起点。指针仅能解引用 RAM 与保持区，CPU 实际可达范围仍取决于型号。已知长度的数组会检查下标。退化为指针后，调用者负责传递和校验元素个数。
+小端存储。结构体成员按自然边界排列，末尾补齐到最大成员对齐。联合体成员共享起点。可用指针访问 CPU 可达的内存和已装设备，访问寄存器时应加 volatile。CPU 仍须遵守有效映射，ROM 只读。已知长度的数组会检查下标。退化为指针后，调用者负责传递和校验元素个数。
 
 ### 复用汇编模块
 
@@ -170,9 +170,28 @@ main:
 - **CISC**　调用者从右向左压入参数并负责清栈。CISC II 的首参在入口 SP + 2，结果用 DX:AX。CISC III 的首参在 ESP + 4，结果用 EAX。保留 BP、SP 及其 32 位对应寄存器。
 - **参数**　每个槽 4 字节，窄整数先扩展，浮点传原始位。传值的结构体或联合体由调用者复制后传地址。返回聚合值时第一个参数为调用者提供的结果地址。可变实参按标量提升后放进连续槽，固定参数之后追加槽首地址和个数。`va_arg` 按提升后的类型取值，浮点仍取 `float`。
 
+## 调频、分页与显存
+
+把 [clock-page.c](examples/clock-page.c) 烧进一台专用试验机的主片。它会覆盖页表地址 `0x9000` 和最后一个物理字，并将 `0xA000` 暂时映射到最后一页。先在离线环境验证两个档位，命令在 `mi-plc` 目录执行。
+
+```sh
+java -jar build/libs/mi-plc-cli.jar test examples/clock-page.c --cpu "risc_3,cisc_3" --ram 1048576 --scans 2 --expect "echo=2" --expect "ram_hz=4000000" --expect "cpu_hz=16000000"
+java -jar build/libs/mi-plc-cli.jar test examples/clock-page.c --cpu "risc_3,cisc_3" --ram "67108864,67108864,67108864,67108864" --scans 2 --expect "echo=2" --expect "capacity=268435456" --expect "ram_hz=16000000"
+```
+
+`--ram` 可以填总字节数，也可用逗号分隔的 1 至 4 个实际芯片容量。混插时总线以最慢的芯片为准。第一次扫描选频后，第二次扫描应显示 `/800000` 的周期预算。写 `MI_CPU_HZ=0` 可恢复机型默认预算。
+
+原厂 BIOS 只输出单色。要试自制固件的彩色直出，运行以下命令。它用 B 片和 1 MiB SRAM 独立生成 640 × 360 的画面，无需主片。
+
+```sh
+java -jar build/libs/mi-plc-cli.jar test examples/boot-gbr.c --cpu risc_3 --ram 1048576 --scans 24 --expect "@RESIDENT=1" --expect "@VIDEO_FORMAT=2" --expect "@VIDEO_BASE=268500992"
+```
+
+`@VIDEO` 检查是否登记了自定义显示例程，`@VIDEO_FORMAT` 读取硬件格式。0 交给 BIOS，1 单色，2 每像素依次写绿、蓝、红，3 关闭。彩色帧占 691,200 字节。要核对实际颜色，请在游戏里烧录 [boot-gbr.c](examples/boot-gbr.c)，观察从左起的绿、蓝、红三条和下方灰阶。寄存器和中断用法见[固件教程](../docs/plc.md#对照寄存器检查页表和外设)。
+
 ## 试启动一片 BIOS
 
-工厂中控的 B 槽可装自制固件。源码头写 `#@target bios`，入口在开机自检时运行。自制固件还可登记键鼠服务，在主片发起输入请求时再次运行入口。下面用 [boot.c](examples/boot.c) 生成双架构镜像，分两次给它不同的 SRAM。
+普通 PLC 和工厂中控的 B 槽都可装自制固件。源码头写 `#@target bios`，入口在开机自检时运行。自制固件还可登记键鼠服务，在主片发起输入请求时再次运行入口。下面用 [boot.c](examples/boot.c) 生成双架构镜像，分两次给它不同的 SRAM。
 
 ```sh
 java -jar build/libs/mi-plc-cli.jar build examples/boot.c --cpu "risc_2,cisc_2" --rom 16384 -o boot.mirm
@@ -198,7 +217,7 @@ java -jar build/libs/mi-plc-cli.jar test console.mirm --expect "@VIDEO=1" --expe
 
 `@VIDEO=1` 表示固件登记了自制显示入口。工具会分别试接和断开屏幕。`@TTY_BYTES` 可检查启动时输出的文本字节数。启动检查不执行主片中的控制程序。要看画面，在游戏里将 `console.mirm` 拖入[中控 BIOS 编辑器](../docs/plc.md#写自己的-bios)，在普通编辑器运行 [scroll.c](examples/scroll.c)。
 
-要找启动超时的位置，运行 `simulate console.mrasm --cpu risc_3 --central --ram 65536`。保留源文件和引用的头文件时，诊断会带上文件、行、列和处理器停机时的 PC。直接运行无源码的 `.mirm` 时，用 PC 和原构建的符号表排查。
+要检查固件执行位置，运行 `simulate console.mrasm --cpu risc_3 --central --ram 65536 --scans 8`。常驻程序会按通电刻数继续执行，用 `--scans` 控制观察长度，可通过 `@PC` 核对结束时的程序计数器。保留源文件和引用的头文件时，诊断会带上文件、行、列和处理器停机时的 PC。直接运行无源码的 `.mirm` 时，用 PC 和原构建的符号表排查。
 
 ### 离线检查开机时的网卡和模拟量卡
 

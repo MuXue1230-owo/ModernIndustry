@@ -62,8 +62,10 @@ final class BiosPreview {
             return true;
         }
         int clocks = opts.scanCountSpecified ? opts.scans : BoardBios.MAX_FRAMES;
+        int transactions = 0;
         while (result.waiting() && result.frames() < clocks) {
             if (!result.pendingTx() && !opts.scanCountSpecified && result.frames() > 0) break;
+            if (result.pendingTx()) transactions++;
             int tick = result.frames() + 1;
             for (int i = 0; i < cards.length; i++) {
                 var spec = opts.sockets[i];
@@ -71,13 +73,21 @@ final class BiosPreview {
             }
             result = result.resume(tick);
         }
-        if (result.frames() > 0) out.println((result.waiting() ? "Board ticks=" : "SPI frames=") + result.frames() + " (isolated)");
+        if (result.frames() > 0) out.println("Board ticks=" + result.frames() + " (isolated)");
+        if (transactions > 0) out.println("SPI frames=" + transactions + " (isolated)");
         BoardBios.checkConsole(board, result);
-        out.printf(Locale.ROOT, "%s MIRM=%d B TEXT=%d B user=%d B BIOS cycles=%d hold=%d video=%s main=%d/%d B peakStack=%d B inputMask=%d%n",
+        var bridge = loaded.cpu().bus().bridge();
+        String video = switch (bridge.video()) {
+            case 1 -> "mono";
+            case 2 -> "gbr888";
+            case 3 -> "off";
+            default -> result.video() == null ? "basic" : "custom";
+        };
+        out.printf(Locale.ROOT, "%s MIRM=%d B TEXT=%d B user=%d B BIOS cycles=%d hold=%d video=%s main=%d/%d B peakStack=%d B inputMask=%d PC=0x%X cpuHz=%d ramHz=%d%n",
                 model.id, image.length, boot.firmware().text(model.hardware.isa()).size(), loaded.layout().programBytes(),
                 result.cycles(),
-                result.hold(), result.video() == null ? "basic" : "custom", main.length, capacity, result.stackPeak(),
-                result.inputMask());
+                result.hold(), video, main.length, capacity, result.stackPeak(),
+                result.inputMask(), loaded.cpu().pc(), bridge.clock(), bridge.ramClock());
         if (action.equals("build") || action.equals("check") || action.equals("verify")) return true;
 
         // Never forward firmware control sequences to the user's terminal.
@@ -99,10 +109,12 @@ final class BiosPreview {
             }
             int actual = switch (e.getKey()) {
                 case "@RESIDENT" -> result.waiting() ? 1 : 0;
-                case "@CPU_HZ" -> loaded.cpu().bus().bridge().clock();
-                case "@RAM_HZ" -> loaded.cpu().bus().bridge().ramClock();
+                case "@PC" -> loaded.cpu().pc();
+                case "@CPU_HZ" -> bridge.clock();
+                case "@RAM_HZ" -> bridge.ramClock();
                 case "@RAM_BYTES" -> loaded.cpu().bus().layout().ramBytes();
-                case "@VIDEO_FORMAT" -> loaded.cpu().bus().bridge().video();
+                case "@VIDEO_FORMAT" -> bridge.video();
+                case "@VIDEO_BASE" -> bridge.frame();
                 case "@HOLD" -> result.hold();
                 case "@INPUT_MASK" -> result.inputMask();
                 case "@FRAMES" -> result.frames();

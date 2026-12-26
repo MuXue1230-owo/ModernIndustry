@@ -2,7 +2,7 @@
   "name": "Take Three Ingots",
   "icon": "mi:inventory_sensor",
   "category": "mi:io",
-  "sortnum": 4,
+  "sortnum": 6,
   "pages": [
     {
       "type": "patchouli:text",

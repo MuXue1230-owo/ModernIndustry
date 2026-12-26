@@ -244,6 +244,8 @@ Windows 控制台需要先设 `PYTHONIOENCODING=utf-8`。改数值时改脚本�
 
 ## 可编程控制器
 
+普通 PLC 和工厂中控都能装自制 BIOS。原厂 BIOS 只用单色输出。用 [GBR 彩条](mi-plc/examples/boot-gbr.c) 试彩屏，或用 [末页读写](mi-plc/examples/clock-page.c) 核对分页和时钟。III 级 CPU 可选到 16 MHz，研发高速 SRAM 后每台最多装 256 MiB。[上手教程和寄存器表](docs/plc.md#从-b-片接管主板)
+
 给**可编程控制器**装好 CPU、ROM 和 RAM。编辑器支持混写 LD、FBD、SFC、ST，也可选 [C 和共享头文件](docs/plc.md#用-c-编写控制程序)、RISC ASM 或 CISC ASM。按 Ctrl+S 把程序编译成二进制镜像并烧录到 ROM。[排水联锁与 CPU 选型](docs/plc.md)介绍了接线、单步和镜像导入。
 
 ```

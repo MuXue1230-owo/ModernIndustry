@@ -2,7 +2,7 @@
   "name": "Inspect a Group",
   "icon": "mi:factory_controller",
   "category": "mi:io",
-  "sortnum": 6,
+  "sortnum": 8,
   "pages": [
     {
       "type": "patchouli:text",

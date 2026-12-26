@@ -10,15 +10,15 @@
     },
     {
       "type": "patchouli:text",
-      "text": "Fit a larger main ROM and burn for the same model. The central controller's $(#155A63)LIB$() slot holds a library or recovery chip. It adds no space to the main chip.$(br2)Sneak and right-click with a ROM in hand to switch its role. Check the mark before refitting it.$(br2)B takes a removable BIOS on a factory controller. Leave it empty to use built-in firmware. "
+      "text": "Fit a larger main ROM and burn for the same model. The central controller's $(#155A63)LIB$() slot holds a library or recovery chip. It adds no space to the main chip.$(br2)Sneak and right-click with a ROM in hand to switch its role. Check the mark before refitting it.$(br2)Both the regular PLC and the factory controller have a B socket. "
     },
     {
       "type": "patchouli:text",
-      "text": "To add a boot check, back up your work and insert a blank ROM. Choose BIOS and follow Write a BIOS in the purple guide. A regular PLC has no B slot.$(br2)$(l)Short of data space.$() Try a larger S1. For a second chip on a PLC, fit a backplane in $(#155A63)BP$() first. A central unit needs one from S3 up. Remove the dependent chips before taking the backplane out."
+      "text": "Leave it empty for the stock monochrome BIOS. Back up your work, insert a blank ROM and select BIOS. Follow Write a BIOS in the purple book.$(br2)$(l)Short of data space.$() Try a larger S1. For a second chip on a PLC, fit a backplane in $(#155A63)BP$() first. A central unit needs one from S3 up. Remove the dependent chips before taking the backplane out."
     },
     {
       "type": "patchouli:text",
-      "text": "ROM and SRAM come in 16, 32, 64, 128 and 256 KiB sizes. S1 to S4 allow 656 KiB total. Two 256s, a 128 and a 16 fill that limit exactly. Retained data uses the N slots."
+      "text": "Main ROMs and early SRAM come in 16, 32, 64, 128 and 256 KiB sizes. Research unlocks 1, 8 and 64 MiB SRAM. Four slots hold 256 MiB in total. Use the N sockets for retained data."
     }
   ]
 }

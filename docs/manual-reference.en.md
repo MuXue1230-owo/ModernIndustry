@@ -380,6 +380,9 @@ Puts parts and electronics together into control boards, motors, pumps and other
 | Paper ×8 + Ink Sac ×1 + Advanced Control Board ×1 + Technical Dossier (High-Power IGBT Module) (not consumed) ×1 | Technical Dossier ×1 (High-Power IGBT Module) | 4 s | 4 kW electric | — |
 | Paper ×8 + Ink Sac ×1 + Advanced Control Board ×1 + Technical Dossier (High-power IGBT · Economy) (not consumed) ×1 | Technical Dossier ×1 (High-power IGBT · Economy) | 4 s | 4 kW electric | — |
 | Paper ×8 + Ink Sac ×1 + Advanced Control Board ×1 + Technical Dossier (High-power IGBT · High throughput) (not consumed) ×1 | Technical Dossier ×1 (High-power IGBT · High throughput) | 4 s | 4 kW electric | — |
+| Paper ×8 + Ink Sac ×1 + Advanced Control Board ×1 + Technical Dossier (4 MHz Memory Bus) (not consumed) ×1 | Technical Dossier ×1 (4 MHz Memory Bus) | 4 s | 4 kW electric | — |
+| Paper ×8 + Ink Sac ×1 + Advanced Control Board ×1 + Technical Dossier (16 MHz Memory Bus) (not consumed) ×1 | Technical Dossier ×1 (16 MHz Memory Bus) | 4 s | 4 kW electric | — |
+| Paper ×8 + Ink Sac ×1 + Advanced Control Board ×1 + Technical Dossier (8 MHz Memory Bus) (not consumed) ×1 | Technical Dossier ×1 (8 MHz Memory Bus) | 4 s | 4 kW electric | — |
 | Paper ×8 + Ink Sac ×1 + Advanced Control Board ×1 + Technical Dossier (High-Speed Wired Network) (not consumed) ×1 | Technical Dossier ×1 (High-Speed Wired Network) | 4 s | 4 kW electric | — |
 | Paper ×8 + Ink Sac ×1 + Advanced Control Board ×1 + Technical Dossier (High-Speed Radio Bridge) (not consumed) ×1 | Technical Dossier ×1 (High-Speed Radio Bridge) | 4 s | 4 kW electric | — |
 | Paper ×8 + Ink Sac ×1 + Advanced Control Board ×1 + Technical Dossier (Staged polymerization) (not consumed) ×1 | Technical Dossier ×1 (Staged polymerization) | 4 s | 4 kW electric | — |
@@ -584,9 +587,12 @@ Builds integrated circuits, LED chips and high-speed processors on silicon wafer
 | Power Valve ×1 + Silicon Wafer ×1 + Copper Plate ×1 + Technical Dossier (High-power IGBT · High throughput) (not consumed) ×1 | High-Power IGBT Valve ×1 | 24 s | 25 kW electric | — |
 | Silicon Wafer ×1 + Copper Ingot ×1 + Gold Bonding Wire ×1 + Photoresist 50 mB + Sulfuric Acid 50 mB | Integrated Circuit ×4 | 30 s | 20 kW electric | — |
 | Silicon Wafer ×2 + Integrated Circuit ×3 + Gold Bonding Wire ×2 | 128 KiB SRAM ×1 | 36 s | 32 kW electric | — |
+| RAM III (Data Memory) ×1 + Silicon Wafer ×3 + Gold Bonding Wire ×3 + Ti-Sn Superconducting Wire ×1 + Technical Dossier (4 MHz Memory Bus) (not consumed) ×1 | 1 MiB High-Speed SRAM ×1 | 48 s | 40 kW electric | — |
 | Silicon Wafer ×1 + Integrated Circuit ×2 + Gold Bonding Wire ×1 | RAM II (Data Memory) ×1 | 25 s | 24 kW electric | — |
 | Advanced Control Board ×1 + Silicon Wafer ×2 + Integrated Circuit ×3 + Ti-Sn Superconducting Wire ×1 | RAM III (Data Memory) ×1 | 45 s | 40 kW electric | — |
 | Silicon Wafer ×1 + Integrated Circuit ×1 + Gold Bonding Wire ×1 | 32 KiB SRAM ×1 | 15 s | 18 kW electric | — |
+| 8 MiB High-Speed SRAM ×1 + Silicon Wafer ×5 + Gold Bonding Wire ×7 + Ti-Sn Superconducting Wire ×3 + Technical Dossier (16 MHz Memory Bus) (not consumed) ×1 | 64 MiB High-Speed SRAM ×1 | 84 s | 48 kW electric | — |
+| 1 MiB High-Speed SRAM ×1 + Silicon Wafer ×4 + Gold Bonding Wire ×5 + Ti-Sn Superconducting Wire ×2 + Technical Dossier (8 MHz Memory Bus) (not consumed) ×1 | 8 MiB High-Speed SRAM ×1 | 66 s | 44 kW electric | — |
 | Silicon Wafer ×2 + Polysilicon ×2 + Integrated Circuit ×1 + Gold Bonding Wire ×2 + Technical Dossier (Processor II) (not consumed) ×1 | RISC CPU II ×1 | 50 s | 28 kW electric | — |
 | Silicon Wafer ×8 + Polysilicon ×8 + Integrated Circuit ×4 + Gold Bonding Wire ×7 + Technical Dossier (Processor II · Economy) (not consumed) ×1 | RISC CPU II ×4 | 200 s | 28 kW electric | — |
 | Advanced Control Board ×1 + Silicon Wafer ×3 + Polysilicon ×4 + Ti-Sn Superconducting Wire ×2 + Technical Dossier (Processor III) (not consumed) ×1 | RISC CPU III ×1 | 70 s | 44 kW electric | — |

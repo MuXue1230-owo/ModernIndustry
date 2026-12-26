@@ -2,7 +2,7 @@
   "name": "Scans & Images",
   "icon": "mi:ram_2",
   "category": "mi:io",
-  "sortnum": 0,
+  "sortnum": 2,
   "pages": [
     {
       "type": "patchouli:text",

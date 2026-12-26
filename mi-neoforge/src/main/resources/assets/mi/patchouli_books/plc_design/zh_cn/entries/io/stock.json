@@ -2,7 +2,7 @@
   "name": "从箱子取三件",
   "icon": "mi:inventory_sensor",
   "category": "mi:io",
-  "sortnum": 4,
+  "sortnum": 6,
   "pages": [
     {
       "type": "patchouli:text",

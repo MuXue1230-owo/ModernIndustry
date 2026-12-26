@@ -2,7 +2,7 @@
   "name": "用 BIOS 把 A 改成 B",
   "icon": "mi:spi_hid_card",
   "category": "mi:io",
-  "sortnum": 13,
+  "sortnum": 15,
   "pages": [
     {
       "type": "patchouli:text",

@@ -424,9 +424,9 @@ Writes to mapped SRAM can change pixels. Continuing into unmapped memory trigger
 
 ### bios mi:factory_controller Write a BIOS
 
-Run a simple program on a factory controller. Stop it and back up its source. Leave the main ROM in place. Fit 64 KiB of SRAM and a display. Place a blank 16 KiB ROM in B. A regular PLC has no B socket.
+Run a simple program on a factory controller. Stop it and back up its source. Leave the main ROM in place. Fit 64 KiB of SRAM and a display. Place a blank 16 KiB ROM in B. You can do this on a regular PLC too.
 
-Choose BIOS and C. Use Copy on the code page and paste the whole program. Choose Full to see the `#@target bios` line. Keep it. Press Burn BIOS. The controller stops and repeats its self-test. The entry runs once per cold boot.
+Choose BIOS and C. Use Copy on the code page and paste the whole program. Choose Full to see the `#@target bios` line. Keep it. Press Burn BIOS. The controller stops and repeats its self-test. This example runs once per cold boot.
 
 @example boot.c
 
@@ -448,11 +448,11 @@ In debug_console, change the value 13 to 14. Leave the address alone. This moves
 
 Burn the edit. In the main editor, run the scrolling exercise from the C display lesson. Expect T through Z and a blank line. Change 14 back to 13 and try again. S should now appear at the top.
 
-**Find a boot loop**
+**Hand control to MAIN**
 
-On a spare CISC III controller, flash the diagnostics example. Note the ROM[B] size. Replace the first MOV under main with `JMP main` and flash again.
+By default, returning or executing HLT hands off to MAIN. Write MI_KEEP_BOARD to MI_BOARD_CONTROL first to keep memory and page mappings. Reserve any live ranges in the main program.
 
-The watchdog stops the trial. Press F8 to locate the loop. B still holds the previous program. Load the example again to restore the MOV, then flash it.
+For a standalone B chip, write MI_RESIDENT. The firmware keeps running across powered ticks without MAIN. An endless loop has no overall time limit. Stop and remove B to recover.
 
 **Backup and recovery**
 
@@ -473,6 +473,44 @@ To compare programs, record cycles and the share of the scan budget for the same
 ## io mi:factory_controller Scans & Devices
 
 Start with one scan and an image. Use actual readings for maintenance, experiments and orders. Check the result before acting on it.
+
+### last_page mi:ram_1m Read the Last Page
+
+Use a spare PLC with a RISC III CPU, one 1 MiB SRAM chip and a main ROM. Leave room for a table at 0x9000 and a temporary window at 0xA000. The C program writes the last four bytes of physical memory.
+
+@example clock-page.c
+
+**Step twice**
+
+Check passes and echo. Both should go from 1 to 2. Look for 1048576 in capacity, 16000000 in cpu_hz and 4000000 in ram_hz.
+
+A normal pointer cannot reach the end of 256 MiB. The program maps virtual page 0xA000 to the final 4 KiB with read and write access. A read at 0xAFFC gets the last word. Set the page count last. Zero turns the mapping off.
+
+**Swap a chip**
+
+Stop and fit a 64 MiB chip. Its 16 MHz bus removes three wait cycles per transfer beat. Add one early chip and repeat the test. Which chip sets ram_hz now?
+
+**Set a cycle budget**
+
+Write zero to MI_CPU_HZ for the default profile. Tiers I, II and III top out at 1, 4 and 16 MHz. At 16 MHz a scan every tick gets 800000 cycles. Above 85 °C the budget halves.
+
+### gbr mi:dot_matrix_display Draw Color Bars
+
+The stock BIOS always uses monochrome output. For color, fit a spare PLC with RISC III, at least 1 MiB of SRAM, a blank B chip and a dot matrix display. Leave MAIN empty. Open BIOS, choose C and burn this program.
+
+@example boot-gbr.c
+
+**Read the bars**
+
+The first three bars should be green, blue and red. Zoom in on the lower ramp. It runs from black on the left to white on the right. The firmware fills one row and uses DMA to copy it to the following rows.
+
+Starting at MI_VIDEO_BASE, write three bytes per pixel in green, blue, red order. A row uses 1920 bytes and a full frame takes 691200 bytes of SRAM. Try changing one bar. Pure blue is 0, 255, 0.
+
+**If the screen stays dark**
+
+Check that the full frame fits. The CPU and display have separate address windows. If the display IOMMU is active, give it read access to every page of the frame. Look at interrupt 13 and MI_FAULT_ADDR for a failed transfer.
+
+MI_RESIDENT keeps B in charge after the program returns. Stop and remove B to restore the stock monochrome screen.
 
 ### runtime mi:ram_2 Scans & Images
 
@@ -531,6 +569,7 @@ Change one wire and rerun the same case. If the first breach moved, compare the 
 - Use 14 for wired networks and 15 for radio.
 - Use 16, 17, 18 for casting and 19, 20, 21 for polymer. Each group runs standard, economy and fast in that order.
 - Use 22, 23, 24 for wire and 25, 26, 27 for dust recovery in the same order.
+- Use 28, 29 and 30 for 1, 8 and 64 MiB memory. Metrics 32 through 35 report margin, words delivered, heat and routing cost.
 
 Save the original wire design and change the example to test 22. Wait for the run counter to advance. Check for a value of 20 at step 4 on probe 2. Replay the full trace. Heat A peaks at 67. The PLC reports the first violation.
 

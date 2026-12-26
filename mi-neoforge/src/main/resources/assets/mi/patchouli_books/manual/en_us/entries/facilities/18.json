@@ -99,7 +99,11 @@
     },
     {
       "type": "patchouli:text",
-      "text": "$(li)Paper ×8 + Ink Sac ×1 + Advanced Control Board ×1 + Technical Dossier (High-power IGBT · High throughput) (not consumed) ×1 → Technical Dossier ×1 (High-power IGBT · High throughput) (4 s, 4 kW electric)"
+      "text": "$(li)Paper ×8 + Ink Sac ×1 + Advanced Control Board ×1 + Technical Dossier (High-power IGBT · High throughput) (not consumed) ×1 → Technical Dossier ×1 (High-power IGBT · High throughput) (4 s, 4 kW electric)$(li)Paper ×8 + Ink Sac ×1 + Advanced Control Board ×1 + Technical Dossier (4 MHz Memory Bus) (not consumed) ×1 → Technical Dossier ×1 (4 MHz Memory Bus) (4 s, 4 kW electric)"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)Paper ×8 + Ink Sac ×1 + Advanced Control Board ×1 + Technical Dossier (16 MHz Memory Bus) (not consumed) ×1 → Technical Dossier ×1 (16 MHz Memory Bus) (4 s, 4 kW electric)$(li)Paper ×8 + Ink Sac ×1 + Advanced Control Board ×1 + Technical Dossier (8 MHz Memory Bus) (not consumed) ×1 → Technical Dossier ×1 (8 MHz Memory Bus) (4 s, 4 kW electric)"
     },
     {
       "type": "patchouli:text",

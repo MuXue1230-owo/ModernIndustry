@@ -32,9 +32,32 @@ class PlcCliTest {
     void gbrExampleRunsFromResetWithoutAMainImage() {
         String src = Path.of("examples", "boot-gbr.c").toString();
         String result = run(0, "test", src, "--cpu", "risc_3", "--ram", "1048576", "--scans", "24",
-                "--expect", "@RESIDENT=1", "--expect", "@CPU_HZ=16000000", "--expect", "@VIDEO_FORMAT=2");
+                "--expect", "@RESIDENT=1", "--expect", "@CPU_HZ=16000000", "--expect", "@VIDEO_FORMAT=2",
+                "--expect", "@VIDEO_BASE=268500992");
         assertTrue(result.contains("POST=RESIDENT"));
+        assertTrue(result.contains("video=gbr888"));
+        assertTrue(result.contains("PC=0x"));
+        assertTrue(result.contains("Board ticks=24"));
+        assertFalse(result.contains("SPI frames="));
         run(0, "test", src, "--cpu", "risc_3", "--ram", "65536", "--expect", "@HOLD=1");
+    }
+
+    @Test
+    void lastPageExampleChecksEachSkuBothAtCapacityAndWithMixedMemory() {
+        String src = Path.of("examples", "clock-page.c").toString();
+        for (var cpu : CpuModel.values()) {
+            int hz = switch (cpu) {
+                case RISC_1 -> 1_000_000;
+                case RISC_2, CISC_2 -> 4_000_000;
+                case RISC_3, CISC_3 -> 16_000_000;
+            };
+            run(0, "test", src, "--cpu", cpu.id, "--ram", "268435456", "--scans", "2",
+                    "--expect", "capacity=268435456", "--expect", "passes=2", "--expect", "echo=2",
+                    "--expect", "cpu_hz=" + hz, "--expect", "ram_hz=16000000");
+            run(0, "test", src, "--cpu", cpu.id, "--ram", "67108864,8388608,1048576,262144", "--scans", "2",
+                    "--expect", "capacity=76808192", "--expect", "echo=2",
+                    "--expect", "cpu_hz=" + hz, "--expect", "ram_hz=1000000");
+        }
     }
 
     @Test

@@ -2,7 +2,7 @@
   "name": "Build a PLC Room",
   "icon": "mi:factory_controller",
   "category": "mi:io",
-  "sortnum": 5,
+  "sortnum": 7,
   "pages": [
     {
       "type": "patchouli:text",

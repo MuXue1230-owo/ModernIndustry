@@ -288,7 +288,21 @@ Fast production of battery modules, IGBT valves and spindles takes 20% less time
 
 Both architectures share each tier. **Existing worlds** can use the old high-speed processor dossier in internal input with **Load II** to restore a working prototype. The dossier stays intact. Making new tier III processors requires a stress trial with no extra star or sample. Existing parts and hardware still work. A paid, unfinished job becomes an open project. Completed jobs awaiting output deliver once when an internal slot is free. Keep a backup before upgrading.
 
-All nine projects work without a PLC. A PLC can repeat virtual tests and log readings.
+All ten projects work without a PLC. A PLC can repeat virtual tests and log readings.
+
+#### Project 10, the memory bus
+
+Disassemble a RAM III chip and clone the prototype. Compare the near and far ends of the eye diagram. Tune drive and termination to widen the open interval, center your strobe and trim the far end. Keep at least one unit of margin on every one of the 16 steps. Increase burst length and bank count, then replay the first step where heat or routing cost exceeds the limit.
+
+| Target | Materials per kit | Kits per physical trial |
+|---|---|---:|
+| 4 MHz, 1 MiB | 2 silicon wafers, 3 integrated circuits, 2 gold bonding wires | 1 |
+| 8 MHz, 8 MiB | 3 wafers, 4 integrated circuits, 3 gold bonding wires, 1 ender frequency reference | 2 |
+| 16 MHz, 64 MiB | 4 wafers, 5 integrated circuits, 4 gold bonding wires, 1 ender frequency reference, 1 superconducting wire | 3 |
+
+Validate in order. Leave the dossier in a wafer fab at cleanliness 4 to upgrade the previous chip. A backplane and four 64 MiB chips give you 256 MiB. Mixed banks run at the slowest installed speed.
+
+Try [clock-page.c](../mi-plc/examples/clock-page.c) on a spare RISC III with one 1 MiB chip. Step twice. Both passes and echo should reach 2. The test maps the last 4 KiB through a window at 0xA000 and writes the final word. Check cpu_hz and ram_hz for 16000000 and 4000000. At 20 TPS, selecting 16 MHz allows up to 800,000 cycles for a scan each tick. Write zero to MI_CPU_HZ to return to the default budget.
 
 #### Expanding an existing plant
 
@@ -467,7 +481,9 @@ Change `Tag('水泵')` to `Tag()` to use its default. Recompile and step again. 
 
 To watch program output, place the **Dot Matrix Display** with its back against a powered PLC or factory controller. Start with a 64 KiB SRAM chip. Right-click to zoom in. Sneak and right-click with an empty hand to release the 28,800 bytes of shared display memory. Extra panels mirror the same frame.
 
-The built-in BIOS shows boot status and 20 scrolling log rows. To see registers, memory use and fault addresses, fit a blank ROM in slot B on a factory controller. Choose BIOS, Diagnostics and Burn BIOS. Run [scroll.c](../mi-plc/examples/scroll.c) on the main chip. After Z, look for S through Z and a blank line. Stop the controller and remove B to return to the built-in console.
+The stock BIOS uses monochrome output for boot status and 20 scrolling log rows. To see registers, memory use and fault addresses, fit a blank ROM in slot B on either type of PLC. Choose BIOS, Diagnostics and Burn BIOS. Run [scroll.c](../mi-plc/examples/scroll.c) on the main chip. After Z, look for S through Z and a blank line. Stop the controller and remove B to return to the built-in console.
+
+To try color, fit a spare PLC with RISC III and at least 1 MiB of SRAM. Open BIOS and burn [the color bar program](../mi-plc/examples/boot-gbr.c) to B. MAIN can stay empty. The first three bars are green, blue and red. Each pixel uses three bytes in that order. The 640 × 360 frame occupies 691,200 bytes in the same SRAM as the program. Stop and remove B to restore the stock monochrome BIOS.
 
 To test the screen, choose C and step through this program twice. Watch for READY below the BIOS readout, then a horizontal line with one missing dot. Change `false` to `true` to fill the gap. The origin is at the top left. Both endpoints of the line are included.
 

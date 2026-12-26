@@ -20,15 +20,19 @@
     },
     {
       "type": "patchouli:text",
-      "text": "To watch program output, place the $(l)Dot Matrix Display$() with its back against a powered PLC or factory controller. Start with a 64 KiB SRAM chip. Right-click to zoom in. Sneak and right-click with an empty hand to release the 28,800 bytes of shared display memory. Extra panels mirror the same frame.$(br2)The built-in BIOS shows boot status and 20 scrolling log rows. "
+      "text": "To watch program output, place the $(l)Dot Matrix Display$() with its back against a powered PLC or factory controller. Start with a 64 KiB SRAM chip. Right-click to zoom in. Sneak and right-click with an empty hand to release the 28,800 bytes of shared display memory. Extra panels mirror the same frame."
     },
     {
       "type": "patchouli:text",
-      "text": "To see registers, memory use and fault addresses, fit a blank ROM in slot B on a factory controller. Choose BIOS, Diagnostics and Burn BIOS. Run scroll.c on the main chip. After Z, look for S through Z and a blank line. Stop the controller and remove B to return to the built-in console.$(br2)To test the screen, choose C and step through this program twice. Watch for READY below the BIOS readout, "
+      "text": "The stock BIOS uses monochrome output for boot status and 20 scrolling log rows. To see registers, memory use and fault addresses, fit a blank ROM in slot B on either type of PLC. Choose BIOS, Diagnostics and Burn BIOS. Run scroll.c on the main chip. After Z, look for S through Z and a blank line. Stop the controller and remove B to return to the built-in console."
     },
     {
       "type": "patchouli:text",
-      "text": "then a horizontal line with one missing dot. Change $(#155A63)false$() to $(#155A63)true$() to fill the gap. The origin is at the top left. Both endpoints of the line are included."
+      "text": "To try color, fit a spare PLC with RISC III and at least 1 MiB of SRAM. Open BIOS and burn the color bar program to B. MAIN can stay empty. The first three bars are green, blue and red. Each pixel uses three bytes in that order. The 640 × 360 frame occupies 691,200 bytes in the same SRAM as the program. Stop and remove B to restore the stock monochrome BIOS."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "To test the screen, choose C and step through this program twice. Watch for READY below the BIOS readout, then a horizontal line with one missing dot. Change $(#155A63)false$() to $(#155A63)true$() to fill the gap. The origin is at the top left. Both endpoints of the line are included."
     },
     {
       "type": "mi:plc_code",

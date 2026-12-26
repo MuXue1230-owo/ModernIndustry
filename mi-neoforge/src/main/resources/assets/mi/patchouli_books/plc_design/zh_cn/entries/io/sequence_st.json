@@ -2,7 +2,7 @@
   "name": "用 ST 做一次启停试车",
   "icon": "mi:rom_1",
   "category": "mi:io",
-  "sortnum": 12,
+  "sortnum": 14,
   "pages": [
     {
       "type": "patchouli:text",

@@ -2,7 +2,7 @@
   "name": "Run a Start and Stop Test in ST",
   "icon": "mi:rom_1",
   "category": "mi:io",
-  "sortnum": 12,
+  "sortnum": 14,
   "pages": [
     {
       "type": "patchouli:text",

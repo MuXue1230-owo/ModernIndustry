@@ -1,0 +1,24 @@
+{
+  "name": "Tune the Memory Bus",
+  "icon": "mi:ram_64m",
+  "category": "mi:parts",
+  "sortnum": 1,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Bring RAM III and a nether star to the Reverse Engineering Lab. Select the memory bus project. Clone the prototype so you can compare it with each change.$(br2)$(l)Find a safe sampling point$()$(br2)Read the open interval on the eye diagram. Change drive strength once, "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "then termination. Which widened the opening? Put the strobe near the center. If the far end fails first, adjust its offset.$(br2)$(l)Raise throughput$()$(br2)Increase burst length or the number of banks. If margin falls to zero on a turnaround, undo the last change. Check heat and routing cost before reading the final word count."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Virtual tests are free. Review the kit list before a physical trial. Pass or fail, the lab consumes the entire batch. A pass gives you production data. Take the next challenge on the same prototype.$(br2)$(l)Try it in the rack$()$(br2)Leave the data in a wafer fab at cleanliness 4. Upgrade RAM III to 1, 8 and 64 MiB in sequence. With a backplane, "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "four 64 MiB chips fill S1 through S4 for a total of 256 MiB.$(br2)Swap one for an early SRAM chip. All slots now run at the slowest installed speed. Follow Read the Last Page in the purple book to compare the clock and scan time."
+    }
+  ]
+}

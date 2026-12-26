@@ -2,7 +2,7 @@
   "name": "Labels & Fields",
   "icon": "mi:data_cable",
   "category": "mi:io",
-  "sortnum": 1,
+  "sortnum": 3,
   "pages": [
     {
       "type": "patchouli:text",
