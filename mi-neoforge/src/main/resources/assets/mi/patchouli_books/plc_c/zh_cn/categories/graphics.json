@@ -1,0 +1,6 @@
+{
+  "name": "图形渲染：单色显存与 GBR888",
+  "description": "既会用 BIOS 控制台高效出字，也会直写双段单色显存与 DMA 驱动 640×360 真彩屏。",
+  "icon": "mi:dot_matrix_display",
+  "sortnum": 4
+}

@@ -1,0 +1,22 @@
+{
+  "name": "从零吃透指针：地址、& 与 *",
+  "icon": "mi:ram_1m",
+  "category": "mi:memory",
+  "sortnum": 0,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "忘记教科书绕口令，用一句话彻底看懂指针：$(l)内存是一排按字节编号的格子，指针变量里存的就是某个格子的门牌号（总线地址）$()。$(li)$(l)$(#155A63)&x$()（取地址）$()：问「变量 $(#155A63)x$() 住在几号门牌？」（例如 $(#155A63)0x8020$()）。$(li)$(l)$(#155A63)int *p = &x;$()$()：声明指针 $(#155A63)p$() 记住门牌 $(#155A63)0x8020$()。"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)$(#155A63)*p = 99;$()（解引用）$()：顺着门牌 $(#155A63)0x8020$() 走过去，把格子里的内容直接改成 $(#155A63)99$()！$(li)$(l)指针算术$()：若 $(#155A63)p$() 是 $(#155A63)uint32_t *$()（指向 4 字节整数）且值为 $(#155A63)0x8020$()，则 $(l)$(#155A63)p + 1$() 的值是 $(#155A63)0x8024$()（加 $(#155A63)sizeof(*p)$() = 4 字节）$()，恰好指向下一只 32 位整数！$(li)$(l)$(#155A63)const$() 保护与 $(#155A63)NULL$()$()：只读入参写 $(#155A63)const int *p$() 防止误写；使用可能为空的指针前先判 $(#155A63)if (!p) return;$()。"
+    },
+    {
+      "type": "mi:plc_code",
+      "language": "c",
+      "source": "#include <miplcstd.h>\nMI_SCAN(2);\n\nstatic void swap_i(int *a, int *b) {\n    int tmp = *a;\n    *a = *b;\n    *b = tmp;\n}\n\nint lo_v, hi_v;\n\nvoid scan(void) {\n    lo_v = mi_valid(\"a.TEMP\") ? mi_read_i32(\"a.TEMP\") : 0;\n    hi_v = mi_valid(\"b.TEMP\") ? mi_read_i32(\"b.TEMP\") : 0;\n    if (lo_v > hi_v) swap_i(&lo_v, &hi_v);\n}",
+      "trace": ""
+    }
+  ]
+}

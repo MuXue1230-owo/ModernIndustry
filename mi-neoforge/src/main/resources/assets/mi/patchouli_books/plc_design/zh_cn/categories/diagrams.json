@@ -1,6 +1,6 @@
 {
   "name": "触点、功能块与步",
-  "description": "先在同一口矿坑试三种控制方式。涌水一闪而过时，哪一种会开泵？",
+  "description": "从同一口矿坑排水试验起步，亲手比较梯形图、功能块图与顺序功能图在涌水一闪而过时的不同动作。",
   "icon": "mi:programmable_controller",
-  "sortnum": 0
+  "sortnum": 1
 }

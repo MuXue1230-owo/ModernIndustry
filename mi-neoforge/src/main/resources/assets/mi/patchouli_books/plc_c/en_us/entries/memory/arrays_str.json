@@ -1,0 +1,22 @@
+{
+  "name": "Arrays, Pointer Decay & C Strings",
+  "icon": "mi:ram_1m",
+  "category": "mi:memory",
+  "sortnum": 1,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)Decay & bounds:$() $(#155A63)uint16_t buf[8];$() occupies 16 contiguous bytes and $(#155A63)buf[i]$() equals $(#155A63)*(buf + i)$(). Known-size arrays get automatic bounds checks; once passed as $(#155A63)const uint16_t *p$(), an array decays to a bare pointer—$(l)always pass $(#155A63)int count$() alongside it$()."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)C strings:$() null-terminated $(#155A63)char$() arrays ending with $(#155A63)'\\0'$() ($(#155A63)\"OK\"$() takes 3 bytes: $(#155A63)'O', 'K', 0$()). Writing $(#155A63)my_strlen$() and $(#155A63)zero_buf$() by hand:"
+    },
+    {
+      "type": "mi:plc_code",
+      "language": "c",
+      "source": "#include <miplcstd.h>\n#include <stdint.h>\nMI_SCAN(4);\n\nstatic int my_strlen(const char *s) {\n    int n = 0;\n    while (s[n] != '\\0') n++;\n    return n;\n}\n\nstatic void zero_buf(uint32_t *dst, int count) {\n    for (int i = 0; i < count; i++) dst[i] = 0;\n}\n\nstatic uint32_t hist[4];\nint msg_len;\n\nvoid scan(void) {\n    msg_len = my_strlen(\"MI-PLC\");\n    zero_buf(hist, 4);\n}",
+      "trace": ""
+    }
+  ]
+}

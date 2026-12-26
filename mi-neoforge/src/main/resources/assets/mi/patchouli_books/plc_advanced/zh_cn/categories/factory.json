@@ -1,0 +1,6 @@
+{
+  "name": "工厂中控、订单与事务",
+  "description": "工厂中控在同款 CPU 下默认扫描与调用预算为普通 PLC 的 4 倍，自带订单簿、LIB 槽与 X0/X1 扩展槽，是整厂调度的核心。",
+  "icon": "mi:factory_controller",
+  "sortnum": 0
+}

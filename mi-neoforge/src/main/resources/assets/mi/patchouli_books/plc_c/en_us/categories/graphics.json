@@ -1,0 +1,6 @@
+{
+  "name": "Graphics: Monochrome & GBR888",
+  "description": "Drive the BIOS console, plot directly into split monochrome VRAM, and blast 640×360 true-color frames via DMA.",
+  "icon": "mi:dot_matrix_display",
+  "sortnum": 4
+}

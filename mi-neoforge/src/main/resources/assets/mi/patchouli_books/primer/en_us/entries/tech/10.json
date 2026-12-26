@@ -1,0 +1,40 @@
+{
+  "name": "Milestones (advancements)",
+  "icon": "mi:blast_furnace_controller",
+  "category": "mi:tech",
+  "sortnum": 10,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Vanilla advancements include 7 Modern Industry tabs (T0–T6) as a progression checklist with no locks or rewards:$(br2)<!-- milestones:start -->"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)T0$(): Modern Industry: Before Power (Get a hand crusher, a brick furnace or coke oven bricks); Crank It (Crush iron ore by hand); Brick by Brick (Form a brick furnace); Dry Distillation (Form a coke oven); Better Than Coal (Get coke)"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)T1$(): Iron and Steam (Make a blast furnace or boiler controller); Hot Metal (Form a blast furnace); Let There Be Power (Form a steam turbine); Full Steam Ahead (Form a small steam engine); Step Down (Form a substation); Froth (Form a flotation plant)"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)T2$(): The Steel Age (Get a steel ingot); Blow Oxygen (Form a converter); Continuous (Form a continuous caster); Chips Fly (Form a machining center); Nonferrous (Form a copper-zinc plant); Crack It (Form a petrochemical plant); Solid Electricity (Get an aluminum ingot)"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)T3$(): A Reason to Go to the Nether (Make rock wool from basalt); No Coke Needed (Form a direct reduction furnace); High Voltage (Form an HV substation)"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)T4$(): Wafer Thin (Slice a silicon wafer); Grow a Crystal (Form a crystal puller); Chip Off the Old Block (Make an integrated circuit); Stored Away (Form a battery bank); Automate Everything (Make a programmable controller)"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)T5$(): Pressure Makes Diamonds (Make an industrial diamond); Six Anvils (Form a cubic press); Combined Cycle (Form a gas turbine); Single Crystal Blades (Form a precision casting furnace); Failure Analysis (Form a reverse engineering lab); What Was It Made Of? (Write your first technical dossier)"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)T6$(): Plant Manager (Make a factory controller); Control Room (Make a telemetry board)$(br2)<!-- milestones:end -->"
+    }
+  ]
+}

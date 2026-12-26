@@ -1,0 +1,28 @@
+{
+  "name": "16 位与 32 位排水实战",
+  "icon": "mi:water_pump",
+  "category": "mi:native",
+  "sortnum": 0,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "编写独立汇编程序时，文件头声明 $(#155A63)#@language cisc_asm$()、$(#155A63)#@isa cisc$()，并用 $(#155A63)#@input <槽号> <测点> <类型>$()、$(#155A63)#@output <槽号> <测点> <类型>$() 绑定硬件槽位。程序从 $(#155A63).global main$() 与 $(#155A63)main:$() 进入，每次扫描结束必须执行 $(l)$(#155A63)HLT$()$()。$(br2)因为 $(#155A63)rig.FLOODED$() 是 32 位 IEEE 754 浮点数（$(#155A63)+0.0$() "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "与 $(#155A63)-0.0$() 仅符号位不同，低 31 位全 0），下面两份排水程序分别展示 $(l)CISC II（16 位 $(#155A63)AX$() 分读两半字）$() 与 $(l)CISC III（32 位 $(#155A63)EAX$() 一次掩码）$() 如何用 $(#155A63)SETCC NE$() + $(#155A63)RLO.ST AL$() 驱动输出槽 $(#155A63)59392$()（$(#155A63)0xE800$()）："
+    },
+    {
+      "type": "mi:plc_code",
+      "language": "cisc_2_asm",
+      "source": "#!MI-PLC 2\n#@language cisc_asm\n#@isa cisc\n#@name 排水联锁\n#@target plc\n#@bind rig : mi:mining_rig\n#@bind drain : pump\n#@input 0 rig.FLOODED REAL\n#@output 0 drain.RUN BOOL\n\n.global main\nmain:\n    MOV AX, [57346]\n    AND AX, 32767\n    OR AX, [57344]\n    SETCC NE\n    MOV AX, 0\n    RLO.ST AL\n    MOV [59392], AX\n    HLT\n",
+      "trace": "0111110001111100"
+    },
+    {
+      "type": "mi:plc_code",
+      "language": "cisc_3_asm",
+      "source": "#!MI-PLC 2\n#@language cisc_asm\n#@isa cisc\n#@name 排水联锁 32\n#@target plc\n#@bind rig : mi:mining_rig\n#@bind drain : pump\n#@input 0 rig.FLOODED REAL\n#@output 0 drain.RUN BOOL\n\n.global main\nmain:\n    MOV EAX, [57344]\n    AND EAX, 2147483647\n    SETCC NE\n    MOV EAX, 0\n    RLO.ST AL\n    MOV [59392], EAX\n    HLT\n",
+      "trace": "0111110001111100"
+    }
+  ]
+}

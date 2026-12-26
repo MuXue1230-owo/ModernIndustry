@@ -1,0 +1,26 @@
+{
+  "name": "用PLC自动驱动实验台",
+  "icon": "mi:reverse_engineering_lab_controller",
+  "category": "mi:tooling",
+  "sortnum": 0,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "将已立项的逆向工程实验室命名 $(#155A63)bench$() 并接入数据网，每刻最多触发 1 次虚拟试验（完全免料，写 0 停测；实体验证仍须在工作台手动确认）："
+    },
+    {
+      "type": "mi:plc_code",
+      "language": "st",
+      "source": "SCAN 2\nVAR\n  run_id : INT;\n  fault_step : INT;\n  observed : INT;\nEND_VAR\nbench.LAB_TEST := 1;\nrun_id := bench.LAB_RUN;\nfault_step := bench.LAB_STEP;\nobserved := bench.LAB_VALUE;",
+      "trace": ""
+    },
+    {
+      "type": "patchouli:text",
+      "text": "等 $(#155A63)LAB_RUN$() 递增后读 $(#155A63)LAB_PASS$()、$(#155A63)LAB_STEP$()（首次越限拍）、$(#155A63)LAB_PROBE$()、$(#155A63)LAB_METRIC$() 与 $(#155A63)LAB_VALUE$()（电芯端压按半单位记，136 即 68）。$(br2)$(l)全部 30 个工况编号 ($(#155A63)LAB_TEST$())$()：$(li)1–3 电芯、4–6 IGBT、7–9 主轴（各依次标准/省料/高吞吐）。$(li)10–13 处理器（10 II 标、11 III 标、12 II 省、13 III 省）；14–15 网络（有线/无线）。"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)16–18 叶片精铸、19–21 橡胶聚合、22–24 超导线、25–27 电炉灰（各标/省/快）。$(li)28–30 内存总线（1 / 8 / 64 MiB；指标 32–35 依次为采样余量、传输字数、热量、布线）。工业指标 16–31 依次对应四课题各自的 4 个探针。"
+    }
+  ]
+}

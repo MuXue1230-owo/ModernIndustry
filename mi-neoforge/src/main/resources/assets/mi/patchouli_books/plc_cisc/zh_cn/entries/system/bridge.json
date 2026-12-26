@@ -1,0 +1,26 @@
+{
+  "name": "MMIO.R32 与主板桥寄存器",
+  "icon": "mi:ram_64m",
+  "category": "mi:system",
+  "sortnum": 2,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)CISC III 访桥$()：$(#155A63)0xF300–0xF3AC$() 的 32 位主板桥寄存器既可用 $(#155A63)MOV EAX, [0xF38C]$() 直接读写，也可用显式 $(l)$(#155A63)MMIO.R32 r32, m$()$()（$(#155A63)64$()）与 $(l)$(#155A63)MMIO.W32 m, r32$()$()（$(#155A63)65$()）标明强顺序 MMIO 访问。"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)CISC II 访桥（16 位半字规则）$()：写 $(#155A63)0xF300$() 等 32 位控制寄存器时，必须$(l)先写低 16 位地址（$(#155A63)addr$()），紧接着写高 16 位地址（$(#155A63)addr+2$()）完成原子提交$()，两条写指令之间不得穿插其他桥写操作。$(li)$(l)CISC III 直驱 0xF300 升频示例$()：用 $(#155A63)MMIO.R32$() 读 $(#155A63)MI_CPU_MAX$()（$(#155A63)0xF384 = 62340$()）并用 $(#155A63)MMIO.W32$() 写入 $(#155A63)MI_CPU_HZ$()（$(#155A63)0xF380 = 62336$()）拉满 16 MHz："
+    },
+    {
+      "type": "mi:plc_code",
+      "language": "cisc_3_asm",
+      "source": ".global main\nmain:\n    MMIO.R32 EAX, [62340]\n    MMIO.W32 [62336], EAX\n    HLT",
+      "trace": ""
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)性能与 JIT 建议$()：热点循环优先把指针放进 $(#155A63)EBX$()/$(#155A63)ESI$()/$(#155A63)EDI$()，用 $(#155A63)LEA$() 取代小常数乘法、用 $(#155A63)LOOP$() 或 $(#155A63)REP$()/$(#155A63)ARR_*$() 批量处理；在「CISC 指令」附录的 204 条编码速查与 5 组实战自测里，可随时查核每条机器码的标志位、周期与故障检查条件。"
+    }
+  ]
+}

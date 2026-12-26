@@ -6,19 +6,11 @@
   "pages": [
     {
       "type": "patchouli:text",
-      "text": "$(li)$(l)Energy$(): connect IE connectors and capacitors through the grid-tie converter (capacitors take input on the top face by default).$(li)$(l)Materials$(): steel, aluminum, lead, silver, nickel, uranium, constantan and so on are shared through common tags. "
+      "text": "$(li)$(l)Interop & Fuels$(): crusher, metal press and arc furnace process MI materials; diesel generators burn MI diesel/fuel oil; MI boilers/gas turbines burn biodiesel (36 kJ/mB); coal tar joins $(#155A63)c:creosote$() and coke shares $(#155A63)c:coal_coke$()."
     },
     {
       "type": "patchouli:text",
-      "text": "The crusher breaks Modern Industry ore blocks (1 + 50%%) and can stand in for the jaw crusher on sphalerite, bauxite, pentlandite and chromite. The metal press makes plates, rods and gears of Modern Industry's own alloys (stainless steel, alloy steel, superalloy). Galena concentrate gives lead dust in the crusher and lead ingots in the arc furnace."
-    },
-    {
-      "type": "patchouli:text",
-      "text": "$(li)$(l)Fuels$(): the diesel generator burns Modern Industry diesel and fuel oil; Modern Industry boilers and the gas turbine burn IE biodiesel (36 kJ/mB); Modern Industry coal tar counts as creosote, so it can treat wood.$(li)$(l)Excavator$(): IE mineral veins already deplete by default (server config excavator_yield), matching Modern Industry's finite deposits, so nothing is changed."
-    },
-    {
-      "type": "patchouli:text",
-      "text": "$(li)$(l)MI Balanced$(): crusher and arc furnace ore processing gives 1.5 per ore (1 + 50%%), raw ore 1:1 and raw blocks 1:9; unrelated byproducts (such as nickel dust from iron ore) stay."
+      "text": "$(li)$(l)Balance$(): MI Balance caps ore crushing to 1.5× (raw ore 1:1) while preserving byproducts and finite veins."
     }
   ]
 }

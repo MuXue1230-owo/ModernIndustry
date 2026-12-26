@@ -1,0 +1,6 @@
+{
+  "name": "RISC 架构与谓词模型",
+  "description": "从零基础精简指令集思想与 32 位定长机器码位域出发，深入掌握 MI-RISC 三代硬件、16 寄存器与全指令条件执行。",
+  "icon": "mi:risc_cpu_3",
+  "sortnum": 0
+}

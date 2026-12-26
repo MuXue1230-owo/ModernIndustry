@@ -1,0 +1,6 @@
+{
+  "name": "Paged SRAM, Clocks, DMA & IRQs",
+  "description": "Master the 0.8.0 board bridge ($(#155A63)0xF300–0xF3AC$()), MMU/IOMMU paging, 16 MHz clocking, DMA and on-chip peripherals.",
+  "icon": "mi:ram_64m",
+  "sortnum": 4
+}

@@ -1,0 +1,26 @@
+{
+  "name": "嵌入式灵魂：位运算与寄存器解包",
+  "icon": "mi:integrated_circuit",
+  "category": "mi:c",
+  "sortnum": 3,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "硬件寄存器、状态字与事件包都把多个开关和小字段压进一个 16/32 位整数里。熟练掌握位运算是从入门迈向硬件工程师的分水岭：$(li)$(l)按位与 $(#155A63)&$()$()：$(#155A63)reg & 0xFF$()；掩码提取低 8 位；测试第 $(#155A63)k$() 位 $(#155A63)(reg & (1u << k)) != 0$()$(li)$(l)按位或 $(#155A63)$()：$()；$(#155A63)reg；= (1u << k)$()；原子把第 $(#155A63)k$() 位置 $(#155A63)1$()，不碰其余位"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)取反与清零 $(#155A63)~$()$()：$(#155A63)reg &= ~(1u << k)$()；原子把第 $(#155A63)k$() 位清 $(#155A63)0$()$(li)$(l)异或 $(#155A63)^$()$()：$(#155A63)reg ^= (1u << k)$()；翻转第 $(#155A63)k$() 位；或计算校验和$(li)$(l)左移/右移 $(#155A63)<< >>$()$()：$(#155A63)val >> 12$()；无符号右移提取高位字段；左移 $(#155A63)k$() 相当于乘 $(#155A63)2^k$()$(br2)$(l)手算拆包实例$()：假设读主板故障寄存器 $(#155A63)MI_FAULT_INFO$() 得到 $(#155A63)0x00020103$()。按手册定义：低字节 $(#155A63)info & 0xFF = 0x03$()（权限错）；"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "次字节 $(#155A63)(info >> 8) & 0xFF = 0x01$()（读操作）；高半字 $(#155A63)info >> 16 = 0x0002$()（显示器域出错）——一行位运算瞬间破案！"
+    },
+    {
+      "type": "mi:plc_code",
+      "language": "c",
+      "source": "#include <miplcstd.h>\n#include <stdint.h>\nMI_SCAN(2);\n\nuint32_t fault_code, fault_op, fault_domain;\n\nvoid scan(void) {\n    uint32_t info = mi_reg_read(MI_FAULT_INFO);\n    fault_code   = info & 0xFFu;\n    fault_op     = (info >> 8) & 0xFFu;\n    fault_domain = info >> 16;\n}",
+      "trace": ""
+    }
+  ]
+}

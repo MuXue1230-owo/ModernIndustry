@@ -1,0 +1,6 @@
+{
+  "name": "SVC, BIOS & 0xF300 Bridge",
+  "description": "Drive BIOS display calls, interrupts, dynamic clocks, MMU paging, DMA, and GBR888 directly from RISC assembly.",
+  "icon": "mi:rom_3",
+  "sortnum": 4
+}

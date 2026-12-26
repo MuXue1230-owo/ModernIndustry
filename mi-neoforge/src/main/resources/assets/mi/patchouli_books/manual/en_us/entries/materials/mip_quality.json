@@ -1,0 +1,28 @@
+{
+  "name": "Properties & Production Quality",
+  "icon": "mi:forge_press_controller",
+  "category": "mi:materials",
+  "sortnum": 1,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Hold $(l)Shift$() over any item, block or fluid bucket to view built-in density, specific heat, hardness, strength, toughness, thermal/electrical conductivity and phase temperatures.$(br2)With optional $(l)MI-P$() installed, supported mining, crushing, smelting, chemical, rolling, machining, "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "assembly and wafer processes sample each batch across 8 positions ($(#155A63)g = 0..8$(); legacy items count as 8):$(br2)$(l)Heat-treatment metallurgy:$() heating steel to 820–950 °C and quenching forms hard martensite—water quench + temper (level 1, hardness +2, life ×1.5) balances toughness and wear; untempered brine quench (level 3, +3, ×1.25) maximizes hardness; sand annealing (level 2, −1, ×0.8) relieves stress. "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Pair purity, speed, coolant and heat treatment to hold all 8 strip positions at grade 8.$(br2)$(l)Worked grade math:$() with $(#155A63)d = 8 - g$(), strength, toughness, electrical and thermal conductivity retain $(#155A63)(100-5d)%%$(), $(#155A63)(100-6d)%%$(), $(#155A63)(100-4d)%%$() and $(#155A63)(100-3d)%%$(); spare base life scales by $(#155A63)(8+g)/16$() alongside heat treatment. Example: copper wire ($(#155A63)59,600 kS/m$() nominal) drops to $(#155A63)84%% = 50,064 kS/m$() "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "at grade 4 and $(#155A63)68%% = 40,528 kS/m$() at grade 0—spiking grid I²R losses and heating!$(li)$(l)Multi-slot outputs:$() graded stacks share the item ID but split by grade—leave spare output slots. Hover the yield line in the screen for pass rate, root defect and suggested adjustment."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)Forge Press die mode:$() place a reusable MI-P precision die in a 3×3×3 Forge Press (rated 60 rpm) to stamp structural plates with matching scrap returns (8 scrap re-form on the forming bench); remove the die to return to standard plates."
+    }
+  ]
+}

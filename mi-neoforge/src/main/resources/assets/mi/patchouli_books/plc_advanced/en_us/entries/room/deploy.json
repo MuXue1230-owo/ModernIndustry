@@ -1,0 +1,22 @@
+{
+  "name": "Automated Flashing & Start/Stop",
+  "icon": "mi:rom_2",
+  "category": "mi:room",
+  "sortnum": 2,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "On a safe bench with a NIC in X0, master ROM in LIB and $(#155A63)line$() granted $(l)Allow program flash & start/stop$(), run an automated deploy-and-test state machine:"
+    },
+    {
+      "type": "mi:plc_code",
+      "language": "st",
+      "source": "SCAN 2\nVAR stage : INT; END_VAR\ns := CALL(\"mi:plc_status\", DEVICE := \"line\");\nIF s.OK AND s.CONTROL AND NOT s.TRANSFERRING AND NOT s.FAILED THEN\n  IF stage = 0 AND NOT s.CURRENT AND NOT s.RUNNING THEN\n    w := CALL(\"mi:plc_flash\", DEVICE := \"line\");\n    IF w.OK AND w.ACCEPTED THEN stage := 1; END_IF;\n  ELSIF stage = 1 AND s.CURRENT AND NOT s.RUNNING THEN\n    a := CALL(\"mi:plc_start\", DEVICE := \"line\");\n    IF a.OK AND a.RUNNING THEN stage := 2; END_IF;\n  ELSIF stage = 2 AND s.RUNNING THEN\n    b := CALL(\"mi:plc_stop\", DEVICE := \"line\");\n    IF b.OK AND NOT b.RUNNING THEN stage := 3; END_IF;\n  END_IF;\nEND_IF;",
+      "trace": ""
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(l)Reply fields:$() $(#155A63)OK$(), $(#155A63)CURRENT$() (matches LIB), $(#155A63)ACCEPTED$(), $(#155A63)TRANSFERRING$(), $(#155A63)RUNNING$(), $(#155A63)FAULT$(), $(#155A63)GROUP$(), $(#155A63)ENABLED$() (flash permission), $(#155A63)CONTROL$() (flash + start/stop), $(#155A63)RATE$() (bytes/tick), $(#155A63)WIRELESS$(), $(#155A63)SENT$(), $(#155A63)TOTAL$(), $(#155A63)TICKS$(), $(#155A63)FAILED$(). C provides $(#155A63)mi_plc_status$(), $(#155A63)mi_plc_flash$(), $(#155A63)mi_plc_start$() and $(#155A63)mi_plc_stop$()."
+    }
+  ]
+}

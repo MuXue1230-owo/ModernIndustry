@@ -378,10 +378,10 @@ public final class PlcNetworkGameTests {
     }
 
     private static void coldBoot(GameTestHelper h, boolean binary) throws java.io.IOException {
-        var loader = ManualGameTests.program("zh_cn", "io/preboot", "c", 0);
-        var firmware = ManualGameTests.program("zh_cn", "io/preboot", "c", 1);
-        check(h, loader.equals(ManualGameTests.program("en_us", "io/preboot", "c", 0))
-                && firmware.equals(ManualGameTests.program("en_us", "io/preboot", "c", 1)), "Tutorials disagree");
+        var loader = ManualGameTests.program("plc_advanced", "zh_cn", "bios/preboot", "c", 0);
+        var firmware = ManualGameTests.program("plc_advanced", "zh_cn", "bios/preboot", "c", 1);
+        check(h, loader.equals(ManualGameTests.program("plc_advanced", "en_us", "bios/preboot", "c", 0))
+                && firmware.equals(ManualGameTests.program("plc_advanced", "en_us", "bios/preboot", "c", 1)), "Tutorials disagree");
         byte[] packed = binary ? dualImage(loader) : null;
         var a = coldBoard(h, 1, true, loader, packed);
         var b = coldBoard(h, 7, false, loader, packed);

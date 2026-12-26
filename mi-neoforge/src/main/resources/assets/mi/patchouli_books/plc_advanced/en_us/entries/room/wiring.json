@@ -1,0 +1,20 @@
+{
+  "name": "Copper, Wireless & Fiber Trunks",
+  "icon": "mi:network_switch",
+  "category": "mi:room",
+  "sortnum": 3,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Use data cables for small benches; scale up with $(l)Network Ports$() flush against PLCs, straight trunks, 6-sided $(l)Switches$() at corners/branches and facing $(l)Microwave Relays$() or $(l)Fast Wireless Bridges$() across buildings (256-block line of sight; opaque blocks or unloaded chunks break links)."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)Base copper / radio$(): 1 KiB/t; Data cable, base NIC, copper port/switch/trunk, microwave relay (craftable)$(li)$(l)Fast wireless bridge$(): 4 KiB/t; Research Network project → wireless validation$(li)$(l)Fast optical fiber$(): 8 KiB/t; Research Network project → wired validation (fast NIC/port/switch/fiber)"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)A Fast NIC inside a Factory Controller connects straight to fast switches/fiber; plain PLCs use external Fast Network Ports.$(li)$(l)Bottleneck rule:$() a single copper/data-cable block throttles the entire path down to 1 KiB/t. Concurrent transfers share bandwidth; uncontested time = $(#155A63)ceil(image_bytes ÷ rate) + 1$() ticks (final tick verifies & writes)."
+    }
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "name": "Pointers Demystified: Address, & and *",
+  "icon": "mi:ram_1m",
+  "category": "mi:memory",
+  "sortnum": 0,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "One mental model explains every pointer: $(l)memory is an array of numbered byte boxes, and a pointer simply holds a box's street address$().$(li)$(l)$(#155A63)&x$() (address-of):$() returns the SRAM address where $(#155A63)x$() lives (e.g. $(#155A63)0x8020$()).$(li)$(l)$(#155A63)int *p = &x;$():$() stores $(#155A63)0x8020$() in pointer $(#155A63)p$()."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)$(#155A63)*p = 99;$() (dereference):$() walks to $(#155A63)0x8020$() and writes $(#155A63)99$() straight into $(#155A63)x$().$(li)$(l)Pointer arithmetic:$() for $(#155A63)uint32_t *p$() at $(#155A63)0x8020$(), $(l)$(#155A63)p + 1$() equals $(#155A63)0x8024$() (+ $(#155A63)sizeof(*p)$() = 4 bytes)$()—pointing to the next 32-bit word!$(li)$(l)Safety:$() use $(#155A63)const int *p$() for read-only parameters and guard nullable pointers with $(#155A63)if (!p) return;$()."
+    },
+    {
+      "type": "mi:plc_code",
+      "language": "c",
+      "source": "#include <miplcstd.h>\nMI_SCAN(2);\n\nstatic void swap_i(int *a, int *b) {\n    int tmp = *a;\n    *a = *b;\n    *b = tmp;\n}\n\nint lo_v, hi_v;\n\nvoid scan(void) {\n    lo_v = mi_valid(\"a.TEMP\") ? mi_read_i32(\"a.TEMP\") : 0;\n    hi_v = mi_valid(\"b.TEMP\") ? mi_read_i32(\"b.TEMP\") : 0;\n    if (lo_v > hi_v) swap_i(&lo_v, &hi_v);\n}",
+      "trace": ""
+    }
+  ]
+}

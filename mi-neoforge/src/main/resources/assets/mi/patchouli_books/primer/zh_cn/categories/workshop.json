@@ -1,6 +1,6 @@
 {
-  "name": "PLC 实操",
-  "description": "从一台泵开始，练习接线、单步和断电测试，再接管整条钢板线。",
-  "icon": "mi:programmable_controller",
+  "name": "零基础工程启蒙与建厂",
+  "description": "哪怕你从未学过热工学、电路、力学或化工，先学完前三节带手算例题的物理基础课，再按五张核对表搭第一座钢厂——你会彻底理解每台设备背后的真实规律，而不是死记配方。",
+  "icon": "mi:blast_furnace_controller",
   "sortnum": 7
 }

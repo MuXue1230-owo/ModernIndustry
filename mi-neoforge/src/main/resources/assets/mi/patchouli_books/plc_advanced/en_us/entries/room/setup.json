@@ -1,0 +1,24 @@
+{
+  "name": "Pairing 64 Stations & Flashing",
+  "icon": "mi:factory_controller",
+  "category": "mi:room",
+  "sortnum": 0,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)Stage the master image:$() compile, flash and single-step on a compatible test PLC, then move that plain ROM into the central controller's $(l)$(#155A63)LIB$()$() slot (keep the central program in Main; swapping chips stops the controller)."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)Three-tier slave consent:$() on each slave PLC open $(l)Room Pairing$(), select the central controller and choose:$(li2)$(l)Manual management only:$() UI stop, flash, step and live inspection.$(li2)$(l)Allow current program to flash:$() binds to the central program's digest for stopped remote flashing (revoked automatically if the central program changes)."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li2)$(l)Allow program flash & start/stop:$() adds $(#155A63)plc_start$() / $(#155A63)plc_stop$() authority.$(li)$(l)Group & flash:$() assign groups 1–8 and operate up to 16 stations at a time. Stop first, then $(l)Flash ROM$(): transfers carry compiled $(#155A63).mirm$() only (preserving local bindings; no source/debug maps). New images replace old chips only after passing POST; "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "interrupted transfers leave finished units untouched and aborted units on their previous image. Use dual-ISA FAT images for mixed RISC/CISC racks."
+    }
+  ]
+}

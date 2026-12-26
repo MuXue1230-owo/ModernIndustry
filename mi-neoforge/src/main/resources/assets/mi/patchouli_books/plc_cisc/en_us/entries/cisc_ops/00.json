@@ -1,0 +1,185 @@
+{
+  "name": "00 ADD.M8 – ADC.I8",
+  "icon": "mi:cisc_cpu_3",
+  "category": "mi:cisc_ops",
+  "sortnum": 0,
+  "pages": [
+    {
+      "type": "mi:opcodes",
+      "isa": "CISC",
+      "instructions": [
+        {
+          "opcode": "00",
+          "mnemonic": "ADD.M8",
+          "form": "M8",
+          "args": "r/m8, r8",
+          "flags": "SZPCO",
+          "cycles": "1",
+          "checks": [
+            "address"
+          ]
+        },
+        {
+          "opcode": "01",
+          "mnemonic": "ADD.MW",
+          "form": "MW",
+          "args": "r/mW, rW",
+          "flags": "SZPCO",
+          "cycles": "1",
+          "checks": [
+            "address"
+          ]
+        },
+        {
+          "opcode": "02",
+          "mnemonic": "ADD.R8",
+          "form": "R8",
+          "args": "r8, r/m8",
+          "flags": "SZPCO",
+          "cycles": "1",
+          "checks": [
+            "address"
+          ]
+        },
+        {
+          "opcode": "03",
+          "mnemonic": "ADD.RW",
+          "form": "RW",
+          "args": "rW, r/mW",
+          "flags": "SZPCO",
+          "cycles": "1",
+          "checks": [
+            "address"
+          ]
+        },
+        {
+          "opcode": "04",
+          "mnemonic": "ADD.A8",
+          "form": "A8",
+          "args": "AL, imm8",
+          "flags": "SZPCO",
+          "cycles": "1",
+          "checks": []
+        }
+      ]
+    },
+    {
+      "type": "mi:opcodes",
+      "isa": "CISC",
+      "instructions": [
+        {
+          "opcode": "05",
+          "mnemonic": "ADD.AW",
+          "form": "AW",
+          "args": "AccW, immW",
+          "flags": "SZPCO",
+          "cycles": "1",
+          "checks": []
+        },
+        {
+          "opcode": "06",
+          "mnemonic": "ADD.I8",
+          "form": "I8",
+          "args": "r8, imm8",
+          "flags": "SZPCO",
+          "cycles": "1",
+          "checks": []
+        },
+        {
+          "opcode": "07",
+          "mnemonic": "ADD.IW",
+          "form": "IW",
+          "args": "rW, immW",
+          "flags": "SZPCO",
+          "cycles": "1",
+          "checks": []
+        },
+        {
+          "opcode": "08",
+          "mnemonic": "ADC.M8",
+          "form": "M8",
+          "args": "r/m8, r8",
+          "flags": "SZPCO",
+          "cycles": "1",
+          "checks": [
+            "address"
+          ]
+        },
+        {
+          "opcode": "09",
+          "mnemonic": "ADC.MW",
+          "form": "MW",
+          "args": "r/mW, rW",
+          "flags": "SZPCO",
+          "cycles": "1",
+          "checks": [
+            "address"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "mi:opcodes",
+      "isa": "CISC",
+      "instructions": [
+        {
+          "opcode": "0A",
+          "mnemonic": "ADC.R8",
+          "form": "R8",
+          "args": "r8, r/m8",
+          "flags": "SZPCO",
+          "cycles": "1",
+          "checks": [
+            "address"
+          ]
+        },
+        {
+          "opcode": "0B",
+          "mnemonic": "ADC.RW",
+          "form": "RW",
+          "args": "rW, r/mW",
+          "flags": "SZPCO",
+          "cycles": "1",
+          "checks": [
+            "address"
+          ]
+        },
+        {
+          "opcode": "0C",
+          "mnemonic": "ADC.A8",
+          "form": "A8",
+          "args": "AL, imm8",
+          "flags": "SZPCO",
+          "cycles": "1",
+          "checks": []
+        },
+        {
+          "opcode": "0D",
+          "mnemonic": "ADC.AW",
+          "form": "AW",
+          "args": "AccW, immW",
+          "flags": "SZPCO",
+          "cycles": "1",
+          "checks": []
+        },
+        {
+          "opcode": "0E",
+          "mnemonic": "ADC.I8",
+          "form": "I8",
+          "args": "r8, imm8",
+          "flags": "SZPCO",
+          "cycles": "1",
+          "checks": []
+        }
+      ]
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(l)Check which operand changes—and watch C$()$(br2)Compare $(#155A63)00 ADD.M8$() ($(#155A63)r/m8, r8$()) with $(#155A63)02 ADD.R8$() ($(#155A63)r8, r/m8$()). Both add bytes, and the $(l)left (first) operand$() receives the sum: with 3 in memory and 2 in a register, $(#155A63)ADD.M8$() updates memory to 5 while $(#155A63)ADD.R8$() updates the register.$(br2)Now compare $(#155A63)08 ADC.M8$(): $(#155A63)ADC$() adds carry $(#155A63)C$() as well, so 3 + 2 yields 6 when $(#155A63)C=1$(). "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "If a running total is off by one, trace the last instruction that touched $(#155A63)C$() (remember $(#155A63)INC$()/$(#155A63)DEC$() preserve $(#155A63)C$())."
+    }
+  ]
+}

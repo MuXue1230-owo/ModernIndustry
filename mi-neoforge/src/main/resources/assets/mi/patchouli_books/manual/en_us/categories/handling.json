@@ -1,6 +1,6 @@
 {
-  "name": "Handling & Service",
-  "description": "Move iron between two chests. Then arrange a supply of spare parts and a return route for scrap.",
-  "icon": "mi:item_funnel",
-  "sortnum": 4
+  "name": "Logistics, Maintenance & Mining",
+  "description": "Solid logistics rules, unattended maintenance across 13 wearing plants, mining rig pit drainage, whole-line blueprints and pollution control.",
+  "icon": "mi:maintenance_port",
+  "sortnum": 5
 }

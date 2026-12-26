@@ -1,0 +1,6 @@
+{
+  "name": "运算、控制流、栈帧与 FPU",
+  "description": "系统掌握整数算术、移位、条件转移、CISC II/III 调用约定以及 CISC III 硬件浮点引擎。",
+  "icon": "mi:cisc_cpu_3",
+  "sortnum": 2
+}

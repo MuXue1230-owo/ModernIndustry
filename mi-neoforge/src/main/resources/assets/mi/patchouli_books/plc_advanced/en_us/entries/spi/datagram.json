@@ -1,0 +1,24 @@
+{
+  "name": "Raw NIC Datagrams Between Hubs",
+  "icon": "mi:network_card",
+  "category": "mi:spi",
+  "sortnum": 1,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Beyond room telemetry ($(#155A63)0x1000$() rate, $(#155A63)0x2000$() members, $(#155A63)0x3000$() pending, $(#155A63)0x4000/5000$() sent bytes), base ($(#155A63)0x2101$()) and fast ($(#155A63)0x2102$()) NICs exchange raw datagrams up to $(l)256 bytes$() (4-packet RX FIFO):"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)$(#155A63)0x6nnn$() / $(#155A63)0x7nnn$()$(): $(#155A63)MI_NIC_ADDRESS$() / $(#155A63)MI_NIC_PEER$(); Set local/peer 12-bit address (1–4095, 0 disables; clears buffers)$(li)$(l)$(#155A63)0x80bb$()$(): $(#155A63)MI_NIC_PUSH$(); Append 1 byte to TX buffer, returns current length$(li)$(l)$(#155A63)0x9000$() / $(#155A63)0xd000$()$(): $(#155A63)MI_NIC_SEND$() / $(#155A63)MI_NIC_ABORT$(); Send packet (0 = undelivered, keeps buffer) / drop TX buffer"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)$(#155A63)0xa000$() / $(#155A63)0xb000$()$(): $(#155A63)MI_NIC_LENGTH$() / $(#155A63)MI_NIC_POP$(); Query head RX bytes left / pop 1 byte$(li)$(l)$(#155A63)0xc000$() / $(#155A63)0xe000$()$(): $(#155A63)MI_NIC_DROP$() / $(#155A63)MI_NIC_COUNT$(); Drop rest of head packet / queued RX packets (0–4)$(br2)Example: Board A sends $(#155A63)0x6001$(), $(#155A63)0x7002$(); Board B sends $(#155A63)0x6002$(), $(#155A63)0x7001$(); A pushes $(#155A63)0x8000$(), $(#155A63)0x80ff$() and sends $(#155A63)0x9000$() (returns 2); B reads $(#155A63)0xa000$() and pops 0 and 255. If $(#155A63)SEND$() returns 0, "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "retry $(#155A63)0x9000$() alone without re-pushing bytes. Datagrams never grant flashing or run authority."
+    }
+  ]
+}

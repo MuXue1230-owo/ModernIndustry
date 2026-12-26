@@ -1,0 +1,22 @@
+{
+  "name": "中断、SVC 与诊断屏幕",
+  "icon": "mi:dot_matrix_display",
+  "category": "mi:system",
+  "sortnum": 0,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)软中断与服务$()：$(#155A63)INT imm8$()（$(#155A63)CA$()）与 $(#155A63)SVC imm8$()（$(#155A63)CD$()）均耗 4 周期。常用屏幕与硬件服务：$(#155A63)INT 16$()（打印 $(#155A63)AX$()/$(#155A63)EAX$() 单字节）、$(#155A63)INT 18$()（$(#155A63)AX,CX,DX,BX$() 或 $(#155A63)EAX,ECX,EDX,EBX$() 传命令与坐标画点/画线/清屏）、$(#155A63)INT 21$()（查 SRAM/VRAM/外设）、$(#155A63)INT 24$()（B 槽登记自定义显示入口）。"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)异常与休眠$()：$(#155A63)IRET$()（$(#155A63)CB$()）恢复标志并返回中断前现场；$(#155A63)WFI$()（$(#155A63)CE$()）在常驻 BIOS 中挂起等待中断；$(#155A63)TRAP$()（$(#155A63)CC$()）触发调试陷阱；$(#155A63)PROBE imm16$()（$(#155A63)0FF0$()）零周期打硬件性能探针；$(#155A63)HLT$()（$(#155A63)F4$()）结束本轮扫描。"
+    },
+    {
+      "type": "mi:plc_code",
+      "language": "cisc_2_asm",
+      "source": ".global main\nmain:\n    MOV AX, 79\n    INT 16\n    MOV AX, 75\n    INT 16\n    MOV AX, 10\n    INT 16\n    HLT",
+      "trace": ""
+    }
+  ]
+}

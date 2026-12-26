@@ -1,6 +1,6 @@
 {
-  "name": "Power & Drives",
-  "description": "Test an isolated branch. Measure the load first, then try storage, gearing and chunk loading.",
+  "name": "Power, AC/DC & Synchronization",
+  "description": "Start with a dedicated LV feeder, then master five voltage tiers, AC/DC conversion, grid synchronization, energy storage and shaft torque.",
   "icon": "mi:lv_cable",
   "sortnum": 2
 }

@@ -6,15 +6,15 @@
   "pages": [
     {
       "type": "patchouli:text",
-      "text": "The blast furnace is 5×5×11 and built from fire bricks. Iron concentrate or raw iron, coke and limestone go into the item inputs; molten pig iron, slag and blast furnace gas come out. Take the pig iron out through a fluid output into a tank or the next facility; the slag makes slag cement."
+      "text": "Build a $(l)5×5×11 Blast Furnace$() from refractory bricks (ports fit on bottom, tuyere and top layers)."
     },
     {
       "type": "patchouli:text",
-      "text": "Start without hot blast. Load eight raw iron, four coke and two limestone. Reserve more coke for heating. At 1200 °C check that molten pig iron reaches the receiving port. Make sure slag and gas also have somewhere to go. Collect gas before starting the hot blast stove.$(br2)Build a hot blast stove beside it and pipe the blast furnace gas in; "
+      "text": "$(li)$(l)First run without hot blast$(): load 8 raw iron (or iron concentrate), 4 coke and 2 limestone, plus heating coke. Above $(l)1200 °C$(), molten pig iron exits the fluid output, slag exits the item output and blast furnace gas leaves a second fluid output."
     },
     {
       "type": "patchouli:text",
-      "text": "it burns the gas and blows hot air back into the furnace, so the same charge runs half again as fast and uses one less coke. The refractory lining wears out; watch its life in Jade or the controller screen and keep bricks ready."
+      "text": "$(li)$(l)Add a Hot Blast Stove$() (3×3×7): pipe blast furnace gas into the stove to blow $(l)1000 °C hot blast$() back into the blast furnace, cutting batch time from 10 s to 6.7 s and coke from 4 to 3.$(li)Watch refractory lining life (100 running hours, faster wear above 1800 °C) and keep 32 refractory bricks on hand."
     }
   ]
 }

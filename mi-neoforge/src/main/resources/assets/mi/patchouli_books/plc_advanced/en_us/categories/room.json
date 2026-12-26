@@ -1,0 +1,6 @@
+{
+  "name": "PLC Server Rooms & Fast Trunks",
+  "description": "One Factory Controller manages up to $(l)64 paired PLCs across 8 groups$() with staged testing, remote LIB flashing and synchronized frame debugging.",
+  "icon": "mi:factory_controller",
+  "sortnum": 1
+}

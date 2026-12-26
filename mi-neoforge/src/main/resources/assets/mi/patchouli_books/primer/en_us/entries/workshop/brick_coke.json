@@ -1,0 +1,20 @@
+{
+  "name": "Brick Furnace & Coke Pitfalls",
+  "icon": "mi:brick_furnace_controller",
+  "category": "mi:workshop",
+  "sortnum": 5,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Two mistakes account for almost every stalled $(l)Brick Furnace$() (3×3×3): putting fuel coal in the material input slot instead of the fuel slot, or letting a single-metal recipe grab copper before tin finishes loading.$(li)Load fuel coal first and watch temperature climb past 1100 °C."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)For bronze, turn the furnace off, load 3 crushed copper + 1 crushed tin, lock the bronze recipe in the screen, then turn it on.$(li)Without item ports, insert and collect everything on the Internal page.$(br2)On your $(l)Coke Oven$() (3×1×5 head + 1–2 sections), preheat with 4 coal until temperature passes 1000 °C, "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "and always attach two separate fluid outputs for coal tar and coke oven gas—otherwise batch two immediately blocks on output full. Store coal tar for electrodes and anodes, and dry-distill logs for charcoal plus pine oil (early flotation reagent)."
+    }
+  ]
+}

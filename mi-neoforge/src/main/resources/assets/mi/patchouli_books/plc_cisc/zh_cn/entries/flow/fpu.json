@@ -1,0 +1,22 @@
+{
+  "name": "CISC III 硬件浮点单元",
+  "icon": "mi:cisc_cpu_3",
+  "category": "mi:flow",
+  "sortnum": 3,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "仅 $(l)CISC III$() 配备硬件单精度 FPU（编码 $(#155A63)0F10–0F18$()），直接操作 $(#155A63)EAX..EDI$() 与 32 位内存单元中的 IEEE 754 binary32 比特位：$(li)$(l)$(#155A63)0F10$() / $(#155A63)0F11$()$()：$(#155A63)FADD$() / $(#155A63)FSUB$()；4；$(#155A63)r32 = r32 ± r/m32$()$(li)$(l)$(#155A63)0F12$() / $(#155A63)0F13$()$()：$(#155A63)FMUL$() / $(#155A63)FDIV$()；5 / 12；$(#155A63)r32 = r32 ×/÷ r/m32$()"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)$(#155A63)0F14$()$()：$(#155A63)FSQRT$()；16；$(#155A63)r32 = sqrt(r/m32)$()$(li)$(l)$(#155A63)0F15$()$()：$(#155A63)FCMP$()；4；比较浮点并设置 $(#155A63)SZPCO$() 标志$(li)$(l)$(#155A63)0F16$() / $(#155A63)0F17$() / $(#155A63)0F18$()$()：$(#155A63)I2F$() / $(#155A63)F2I$() / $(#155A63)FROUND$()；4；整数转浮点 / 截断转整 / 四舍五入"
+    },
+    {
+      "type": "mi:plc_code",
+      "language": "cisc_3_asm",
+      "source": ".global main\nmain:\n    MOV EAX, [57344]\n    I2F EBX, EAX\n    MOV ECX, 2\n    I2F EDX, ECX\n    FDIV EBX, EDX\n    FROUND EAX, EBX\n    F2I EAX, EAX\n    MOV [59392], EAX\n    HLT",
+      "trace": ""
+    }
+  ]
+}

@@ -1,0 +1,6 @@
+{
+  "name": "分页SRAM、调频、DMA与中断",
+  "description": "全面掌握 0.8.0 主板桥寄存器 $(#155A63)0xF300–0xF3AC$()、MMU/IOMMU 分页、16 MHz 调频、DMA 搬运与完整片上外设。",
+  "icon": "mi:ram_64m",
+  "sortnum": 4
+}

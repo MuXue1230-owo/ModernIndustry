@@ -1,12 +1,12 @@
 {
-  "name": "Structured Text",
+  "name": "Structured Text (ST)",
   "icon": "mi:program_card",
   "category": "mi:text",
-  "sortnum": 0,
+  "sortnum": 1,
   "pages": [
     {
       "type": "patchouli:text",
-      "text": "Read $(#155A63):=$() from right to left. $(#155A63)<> 0$() asks whether the reading is nonzero. The pump receives the answer.$(br2)Flash this $(#155A63).st$() file. Step once dry and once wet. RUN rises in column 2. When water recedes, the same line stops the pump."
+      "text": "Structured Text resembles industrial Pascal and handles complex branches, loops, math and state machines cleanly. Read $(#155A63):=$() right-to-left:"
     },
     {
       "type": "mi:plc_code",
@@ -16,7 +16,7 @@
     },
     {
       "type": "patchouli:text",
-      "text": "$(l)Require permission$()$(br2)Keep the header and replace the body. Let $(#155A63)permit$() read redstone at the controller. With the lever off, the pump must be off even in a flooded pit."
+      "text": "$(l)Exercise: redstone master permit$()$(br2)Keep the header and replace the body with an $(#155A63)IF$()/$(#155A63)ELSE$() permit gate wired to a lever next to the PLC:"
     },
     {
       "type": "mi:plc_code",
@@ -26,7 +26,7 @@
     },
     {
       "type": "patchouli:text",
-      "text": "Flip the lever while the pit is flooded. Step after each change. Check permit first, then RUN. With the lever off, permit should read 0. If the pump stays on, check the ELSE assignment and any output forces."
+      "text": "Always write an explicit $(#155A63)ELSE$() turn-off; if the pump stays on when the lever drops, check for a missing $(#155A63)ELSE$() or an active output force."
     }
   ]
 }

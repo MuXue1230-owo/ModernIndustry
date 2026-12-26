@@ -6,11 +6,15 @@
   "pages": [
     {
       "type": "patchouli:text",
-      "text": "For the first line connect just the caster and flying shear. Feed 1,296 mB of pig iron at 1200 °C or hotter and 4,000 mB of compressed air to separate converter inlets. Make room for steel slag. Collect 1,296 mB of molten steel.$(br2)Give the caster a separate cooling water supply. "
+      "text": "$(li)Build a $(l)5×5×6 Converter$() (autothermal, no fuel). Feed 1,296 mB of molten pig iron (≥ 1200 °C) and 4,000 mB compressed air into separate inlets (plus 0–2 scrap steel for bonus yield) to blow 1,296 mB molten steel and 1 steel slag in 20 s."
     },
     {
       "type": "patchouli:text",
-      "text": "Each ingot takes 144 mB of molten steel and 50 mB of water. Prepare 450 mB of water, watch the shear deliver the first ingot and count to nine. If the line reports no water, check the inlet for another fluid.$(br2)Add rolling when you need plates. Put a flat-roll stand between caster and shear. A forge press or steam hammer can also form plates from ingots. A drawing bench makes rods and wire."
+      "text": "$(li)Build a minimal casting line: place a $(l)Continuous Caster$() (3×3×4) with its output link port flush against a $(l)Flying Shear$() (3×3×4) input link port.$(li)Supply LV power (8 kW) and dedicated cooling water (144 mB steel + 50 mB water per ingot) and collect 9 steel ingots."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)Insert $(l)1–6 Rolling Stands$() (fitted with rolls) between caster and shear/coiler for shapes: 1/2 flat stands → 1/2 plates; 3 groove stands → 2 rods; 4 groove stands + coiler → 4 wires; 2 piercing stands → 1 pipe. For small batches, use a $(l)Forge Press$() (3×3×3) for plates and $(l)Drawing Bench$() (5×3×2) for rods/wire."
     }
   ]
 }

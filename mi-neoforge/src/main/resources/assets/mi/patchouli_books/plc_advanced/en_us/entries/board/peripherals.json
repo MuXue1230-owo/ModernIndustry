@@ -1,0 +1,24 @@
+{
+  "name": "Memory Map, IVT & Peripherals",
+  "icon": "mi:data_cable",
+  "category": "mi:board",
+  "sortnum": 2,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "$(l)24-bit physical map:$()$(li)$(#155A63)0x000000–0x00003F$() IVT (16 × 4 B); $(#155A63)0x000040–0x0007FF$() stock BIOS; $(#155A63)0x000800–0x000FFF$() mask ROM; $(#155A63)0x001000–0x007FFF$() user ROM ($(#155A63)0x0B0000–0x0FFFFF$() ext ROM)."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(#155A63)0x008000–0x00BFFF$() low SRAM (16 KiB, stack down from $(#155A63)0xC000$()); $(#155A63)0x00C000–0x00DFFF$() NVRAM (up to 8 KiB); $(#155A63)0x010000–0x0AFFFF$() legacy ext SRAM (640 KiB).$(li)$(#155A63)0x00E000–0x00E7FF$() 512 input slots (4 B each); $(#155A63)0x00E800–0x00EFFF$() 512 output slots (4 B each).$(li)$(#155A63)0x00F000$() SYS ($(#155A63)0xF020$() IRQ mask, $(#155A63)0xF024$() IRQ pending, $(#155A63)0xF040–0xF04C$() VRAM segments); $(#155A63)0x00F100$() MBOX; $(#155A63)0x00F200$() PROBE."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)$(#155A63)0x00F240$() 32-bit GPIO (IRQ 6):$() +0 dir, +4 pins, +8 out, +12 set, +16 clear, +20 irqEn, +24 rising, +28 falling, +32 w1c pending.$(li)$(l)$(#155A63)0x00F280$() Dual 32-bit Timers (IRQ 7):$() 16 B/ch (+0 count, +4 reload, +8 ctrl: 1 en / 2 periodic / 4 irq, +12 w1c expired)."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)$(#155A63)0x00F2C0$() 8N1 UART (16 B FIFO, RX IRQ 8 / TX IRQ 9):$() +0 data, +4 status, +8 en, +12 divisor ($(#155A63)divisor×10$() cycles/frame), +16 irqEn, +20 w1c events.$(br2)IRQ priority (vectors 0 RESET, 4 FAULT, 5 SVC are synchronous): $(#155A63)2 > 1 > 3 > 6(GPIO) > 7(Timer) > 8(UART RX) > 9(UART TX) > 10(X0) > 11(X1) > 12(DMA) > 13(IO Fault) > 14 > 15$()."
+    }
+  ]
+}

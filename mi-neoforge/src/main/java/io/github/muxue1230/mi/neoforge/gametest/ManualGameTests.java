@@ -29,12 +29,22 @@ public final class ManualGameTests {
 
     /** Test what the copy button actually provides, including the target, bindings and I/O layout. */
     static String program(String entry, String language) throws java.io.IOException {
-        return program("en_us", entry, language, -1);
+        return program("plc_design", "en_us", entry, language, -1);
+    }
+
+    /** Select an example from a specific Patchouli book. */
+    static String program(String book, String entry, String language) throws java.io.IOException {
+        return program(book, "en_us", entry, language, -1);
     }
 
     /** A nonnegative ordinal selects the exact copyable page in a multi-program tutorial. */
     static String program(String locale, String entry, String language, int ordinal) throws java.io.IOException {
-        var path = "/assets/mi/patchouli_books/plc_design/" + locale + "/entries/" + entry + ".json";
+        return program("plc_design", locale, entry, language, ordinal);
+    }
+
+    /** A nonnegative ordinal selects the exact copyable page in a multi-program tutorial in any guide book. */
+    static String program(String book, String locale, String entry, String language, int ordinal) throws java.io.IOException {
+        var path = "/assets/mi/patchouli_books/" + book + "/" + locale + "/entries/" + entry + ".json";
         try (var stream = ManualGameTests.class.getResourceAsStream(path)) {
             if (stream == null) throw new IllegalStateException("Missing guide entry " + path);
             var reader = new java.io.InputStreamReader(stream, java.nio.charset.StandardCharsets.UTF_8);
@@ -52,21 +62,29 @@ public final class ManualGameTests {
     }
 
     @GameTest(template = MvpGameTests.TEMPLATE)
-    public static void starterGiftAndThreeGuideRecipes(GameTestHelper h) {
+    public static void starterGiftAndSevenGuideRecipes(GameTestHelper h) {
         var level = h.getLevel();
         var server = level.getServer();
         var installed = ModList.get().isLoaded("patchouli");
         var join = server.getAdvancements().get(MiConstants.id("guides/first_join"));
         check(h, installed == (join != null), "First-join reward must follow the optional Patchouli dependency");
         var component = BuiltInRegistries.DATA_COMPONENT_TYPE.get(ResourceLocation.parse("patchouli:book"));
-        var materials = Map.of("primer", Items.STICK, "manual", Items.FLINT, "plc_design", Items.REDSTONE);
-        for (var entry : materials.entrySet()) {
+        var recipes = Map.of(
+                "primer", List.of(Items.BOOK, Items.STICK),
+                "manual", List.of(Items.BOOK, Items.FLINT),
+                "plc_design", List.of(Items.BOOK, Items.REDSTONE),
+                "plc_advanced", List.of(Items.BOOK, Items.REDSTONE, Items.REPEATER),
+                "plc_c", List.of(Items.BOOK, Items.REDSTONE, Items.COPPER_INGOT),
+                "plc_cisc", List.of(Items.BOOK, Items.REDSTONE, Items.IRON_INGOT),
+                "plc_risc", List.of(Items.BOOK, Items.REDSTONE, Items.GOLD_INGOT));
+        for (var entry : recipes.entrySet()) {
             var id = MiConstants.id(entry.getKey());
             var recipe = level.getRecipeManager().byKey(id);
             check(h, installed == recipe.isPresent(), "Unexpected recipe availability " + id);
             if (!installed) continue;
             check(h, join.value().rewards().recipes().contains(id), "Missing recipe unlock " + id);
-            var input = CraftingInput.of(2, 1, List.of(new ItemStack(entry.getValue()), new ItemStack(Items.BOOK)));
+            var stacks = entry.getValue().stream().map(ItemStack::new).toList();
+            var input = CraftingInput.of(stacks.size(), 1, stacks);
             var crafted = level.getRecipeManager().getRecipeFor(RecipeType.CRAFTING, input, level).orElseThrow();
             var result = crafted.value().assemble(input, level.registryAccess());
             check(h, id.equals(crafted.id()) && result.getCount() == 1 && id.equals(result.get(component)),

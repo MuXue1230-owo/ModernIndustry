@@ -1,0 +1,24 @@
+{
+  "name": "扫描周期、镜像与进阶",
+  "icon": "mi:ram_2",
+  "category": "mi:points",
+  "sortnum": 2,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "控制器每轮扫描严格执行「冻结全部输入快照 → 按预算执行本轮代码 → 仅在无故障完成时原子提交全部输出」。"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(#155A63)SCAN 4$() 表示每 4 游戏刻扫描一次（20 TPS 下每秒 5 次）。缩短间隔不会增加单轮预算；触发看门狗时先优化循环，或翻阅紫皮《PLC高阶控制指南》学习后台 $(#155A63)TASK$() 与动态升频至 16 MHz。$(li)编译时工具链会把 LD/FBD/SFC/ST 转成目标架构汇编并链接为 $(#155A63).mirm$() 二进制。单架构镜像不能跨 RISC/CISC 运行；离线工具可一次编译双架构 FAT 镜像。"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)掌握本书后，按需继续进阶：$(li2)紫皮$(l)《PLC高阶控制指南》$()：工厂中控订单簿、64 站 PLC 机房、SPI 外设/键鼠、点阵屏/GBR888、自制 BIOS、MMU 分页与 DMA。$(li2)青皮$(l)《PLC编程：MI-C语言精通》$()：系统精通 MI-C 与裸机外设开发。"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li2)棕皮$(l)《PLC编程：MI-CISC语言精通》$() & 灰皮$(l)《PLC编程：MI-RISC语言精通》$()：深入双架构汇编、硬件工业块与完整指令速查表。"
+    }
+  ]
+}

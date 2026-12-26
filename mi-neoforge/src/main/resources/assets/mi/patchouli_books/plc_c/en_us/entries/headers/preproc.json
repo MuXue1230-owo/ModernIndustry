@@ -1,0 +1,26 @@
+{
+  "name": "Preprocessor, Macro Traps & Target Flags",
+  "icon": "mi:circuit_board",
+  "category": "mi:headers",
+  "sortnum": 0,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Supports $(#155A63)#define$(), $(#155A63)#undef$(), $(#155A63)#if$()/$(#155A63)#elif$()/$(#155A63)#else$()/$(#155A63)#endif$(), $(#155A63)#ifdef$()/$(#155A63)#ifndef$(), $(#155A63)#error$(), $(#155A63)#pragma once$(), $(#155A63)#pragma mi scan N$(), $(#155A63)#$() stringize, and $(#155A63)##$() paste.$(br2)$(l)Three macro hygiene rules:$()$(li)$(l)Parenthesize every argument and the whole expression:$() $(#155A63)#define MUL(a, b) ((a) * (b))$() so $(#155A63)MUL(1+2, 3)$() evaluates to $(#155A63)9$(), not $(#155A63)7$()."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)Avoid double evaluation:$() $(#155A63)MAX(i++, 5)$() increments $(#155A63)i$() twice—prefer $(#155A63)static inline$() functions whenever expressions have side effects.$(li)$(l)Wrap multi-statement macros in $(#155A63)do { ... } while (0)$()$() so $(#155A63)if (ok) MACRO(); else ...$() always parses cleanly."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(l)Predefined target macros:$() $(#155A63)__MI_PLC__$() (1), $(#155A63)__STDC_HOSTED__$() (0), $(#155A63)__MI_RISC__$() / $(#155A63)__MI_CISC__$(), $(#155A63)__MI_BITS__$() (8/16/32), $(#155A63)__MI_FPU__$() (0/1):"
+    },
+    {
+      "type": "mi:plc_code",
+      "language": "c",
+      "source": "#include <miplcstd.h>\n#define CLAMP_HI(x, hi) ((x) > (hi) ? (hi) : (x))\n#if __MI_FPU__\n#define LOOP_STEPS 32\n#else\n#define LOOP_STEPS 8\n#endif\nMI_SCAN(2);\nint cap_out;\nvoid scan(void) {\n    int v = mi_valid(\"line.LOAD\") ? mi_read_i32(\"line.LOAD\") : 0;\n    cap_out = CLAMP_HI(v, LOOP_STEPS * 10);\n}",
+      "trace": ""
+    }
+  ]
+}

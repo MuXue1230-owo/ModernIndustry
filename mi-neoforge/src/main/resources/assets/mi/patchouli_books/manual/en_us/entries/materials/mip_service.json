@@ -1,0 +1,32 @@
+{
+  "name": "Re-Coring Cables, Pipes & Drives",
+  "icon": "mi:lv_cable",
+  "category": "mi:materials",
+  "sortnum": 2,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "With an MI-P build providing $(#155A63)mi_physics:service/v1$(), electrical, thermal and mechanical lines compute real loss, heat, torque and lifetime from their fitted parts:"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)Cables (LV–UHV):$() craft 6 LV cables from 3 matching metal wires between insulation rows. Empty-hand right-click live cables for segment resistance, current, local/network loss, temperature and remaining life; right-click with another wire to swap the core (consumes 1). Overheating throttles, trips and auto-resets after cooling."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)Heat Pipes & Heaters:$() craft or right-click with metal pipes to swap material; higher conductivity moves more heat while losing more through insulation."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)Shafts & Gearboxes:$() craft or right-click with metal rods/gears; gearboxes also accept $(l)bronze bushings$() to preserve shaft condition. Strength/toughness set max torque and stall limits. Exposes $(#155A63)EFFICIENCY$(), $(#155A63)MAX_TORQUE$(), $(#155A63)PART_TEMP$(), $(#155A63)PART_LIFE$()."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)Motors & Turbines:$() re-wind motors with wires or copper coils; turbines swap blades/coils via maintenance ports and expose $(#155A63)blades.grade$()/$(#155A63)flow_factor$()/$(#155A63)efficiency_factor$() and $(#155A63)generator.grade$()/$(#155A63)efficiency_factor$()."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)Heat & Recovery:$() temperature sensors read part temperature; adjacent thermoelectric generators convert 6%% of waste heat to DC. Swapping keeps residual heat; breaking preserves fitted parts and wear; Shift shows the active material."
+    }
+  ]
+}

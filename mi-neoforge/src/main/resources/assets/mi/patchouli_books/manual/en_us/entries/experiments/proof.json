@@ -1,0 +1,16 @@
+{
+  "name": "13 Physical Trials & Copying",
+  "icon": "mi:technical_dossier",
+  "category": "mi:experiments",
+  "sortnum": 13,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Once simulation passes, verify the selected tier, load trial materials into Internal input with an empty Internal output slot, and confirm $(l)Physical Trial$().$(br2)$(l)Every confirmed trial consumes the full batch$() whether it passes or fails (100 kJ/set). "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Click failed receipt numbers to inspect that attempt.$(br2)Keep earned dossiers in the target machine input or line head (never consumed). Copy dossiers with 8 paper + 1 ink sac + 1 advanced control board."
+    }
+  ]
+}

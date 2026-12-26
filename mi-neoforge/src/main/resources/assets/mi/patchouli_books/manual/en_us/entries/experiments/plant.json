@@ -1,0 +1,16 @@
+{
+  "name": "6 Process R&D Roadmap",
+  "icon": "mi:technical_dossier",
+  "category": "mi:experiments",
+  "sortnum": 6,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Press $(l)T$() for the Process R&D tree (or keys 6–9). Green nodes are qualified at this bench; dossiers copied from other players also work immediately.$(br2)All four branches are independent and legacy recipes keep making every sample: pick ceramic shells (casting), butadiene (rubber), "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "copper (superconducting wire) or acid (EAF dust) based on your bottleneck. Pass Standard (1 set) before optional Saving or Throughput (3 sets each). Lock the recipe in the machine so low stock never falls back to the base recipe."
+    }
+  ]
+}

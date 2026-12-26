@@ -1,0 +1,6 @@
+{
+  "name": "PLC机房与分级骨干网",
+  "description": "单台工厂中控可统一配对管理 8 个分组共 $(l)64 台普通 PLC$()，先在单台试验机验证母片，再分级批量刷写与同帧联调。",
+  "icon": "mi:factory_controller",
+  "sortnum": 1
+}

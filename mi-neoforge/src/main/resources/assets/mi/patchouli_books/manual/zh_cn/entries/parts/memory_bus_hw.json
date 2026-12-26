@@ -1,0 +1,16 @@
+{
+  "name": "四档内存总线与混插",
+  "icon": "mi:ram_64m",
+  "category": "mi:parts",
+  "sortnum": 1,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "不同容量 SRAM 对应四档总线速度：$(li)16–256 KiB：1 MHz（CPU 跑 16 MHz 时每拍额外等 15 周期）$(li)1 MiB：4 MHz（16 MHz CPU 每拍等 3 周期）$(li)8 MiB：8 MHz（16 MHz CPU 每拍等 1 周期）$(li)64 MiB：16 MHz（16 MHz CPU $(l)0 额外等待$()）"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(l)混插法则$()：同一机箱多槽混插不同规格 SRAM 时，整机总线自动降频至$(l)最慢那一片$()的速度（等待周期 = $(#155A63)ceil(CPU频率 ÷ 内存频率) - 1$()）。升频后若程序未见提速，优先读 $(#155A63)MI_RAM_HZ$() 排查是否残留了一片早期 1 MHz 内存条。"
+    }
+  ]
+}

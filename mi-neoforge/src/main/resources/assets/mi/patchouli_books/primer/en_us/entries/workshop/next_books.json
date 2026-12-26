@@ -1,0 +1,28 @@
+{
+  "name": "Zero-to-Expert 7-Book Roadmap",
+  "icon": "minecraft:book",
+  "category": "mi:workshop",
+  "sortnum": 8,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "All seven guides form one continuous curriculum from first ore to bare-metal systems engineering:"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)Hardware & Process Engineering:$() craft the blue $(l)Senior Engineer’s Guide$() (book + flint) for 55 3D layouts, HV/HVDC grid math, AC sync control, MI-P metallurgy & service parts, and all 10 R&D labs (including signal integrity)."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)Digital Logic & Control:$() craft the red $(l)PLC Fundamentals$() (book + redstone) for binary/hex/Boolean math, deterministic scan cycles, PID tuning, LD/FBD/SFC/ST and F8 debugging."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)Systems & OS Architecture:$() craft the purple $(l)PLC Advanced Control$() (book + redstone + repeater) for two-phase inventory commits, 64-PLC rooms, reliable NIC protocols, SPI/HID, GBR888 displays, 4 KiB MMU paging, DMA+IOMMU and RAM chainloaders."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)Embedded C & Dual Assembly:$() combine book + redstone with copper, iron or gold ingots for full zero-to-expert textbooks on $(l)MI-C$(), $(l)MI-CISC$() and $(l)MI-RISC$()."
+    }
+  ]
+}

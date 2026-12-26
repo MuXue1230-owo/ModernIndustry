@@ -1,0 +1,20 @@
+{
+  "name": "CISC II vs. CISC III",
+  "icon": "mi:high_speed_processor",
+  "category": "mi:arch",
+  "sortnum": 1,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "MI-CISC is a variable-length (1–7 bytes/instruction) ISA optimized for code density and hardware industrial acceleration:$(li)$(l)Native width / default mode$(): 16-bit ($(#155A63)CR0 = 1$()); 32-bit ($(#155A63)CR0 = 2$())$(li)$(l)General registers$(): $(#155A63)AX..DI$() (16b), $(#155A63)AL..BH$() (8b); $(#155A63)EAX..EDI$() (32b), $(#155A63)AL..BH$() (8b)"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)Direct bus reach$(): 16-bit ($(#155A63)0x0000–0xFFFF$()); 24-bit flat ($(#155A63)0x000000–0xFFFFFF$())$(li)$(l)Hardware FPU ($(#155A63)0F10–0F18$())$(): None (illegal instruction fault); IEEE 754 binary32 FPU$(li)$(l)Default budget (PLC / Center)$(): 8,192 / 32,768; 32,768 / 131,072$(li)$(l)Dynamic clock limit$(): 4 MHz; 16 MHz"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Both CPUs share the signature industrial extensions: $(l)hardware RLO ladder ops$() ($(#155A63)0F80–0F8D$()), $(l)16 hardware function blocks$() ($(#155A63)0F90–0F9F$()), $(l)atomic array ops$() ($(#155A63)61–63$()), and $(l)$(#155A63)REP MOVSD$()/$(#155A63)STOSD$()$(). All $(l)204 opcodes$() are indexed in the *CISC Opcodes* appendix."
+    }
+  ]
+}

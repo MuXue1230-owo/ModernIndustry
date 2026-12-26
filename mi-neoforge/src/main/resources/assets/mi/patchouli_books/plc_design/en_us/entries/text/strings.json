@@ -1,12 +1,12 @@
 {
-  "name": "Functions and strings",
+  "name": "Functions, Strings & Libraries",
   "icon": "mi:rom_1",
   "category": "mi:text",
-  "sortnum": 1,
+  "sortnum": 4,
   "pages": [
     {
       "type": "patchouli:text",
-      "text": "Use a CISC III or RISC III. Flash the program on the next page and step once. Look for A-水泵 in name. Both n and pos should be 4. The first character is at position 1."
+      "text": "Flash the listing below on CISC III or RISC III and step once: $(#155A63)name$() reads $(#155A63)A-水泵$(), $(#155A63)n$() is 4, and $(#155A63)pos$() is 4 (1-based indexing)."
     },
     {
       "type": "mi:plc_code",
@@ -16,15 +16,15 @@
     },
     {
       "type": "patchouli:text",
-      "text": "Replace Tag('水泵') with Tag(). The default input '01' gives A-01. Try Tag('') to pass an empty string. RETURN exits the function early with ---. FIND now returns 0.$(br2)$(l)Budget memory$()$(br2)STRING[8] reserves 36 bytes. The length and each of the eight Unicode code points take four bytes each. Local copies use the stack. Try LEFT(name, 2) "
+      "text": "$(l)Functions, strings & $(#155A63)#@use$() libraries:$()$(li)$(l)Early return, defaults & named arguments:$() $(#155A63)Tag()$() defaults to $(#155A63)'01'$() ($(#155A63)A-01$()); $(#155A63)Tag('')$() hits early $(#155A63)RETURN '---'$(); place positional arguments before named arguments ($(#155A63)PercentOf(15, full := 20)$()). $(#155A63)FUNCTION_BLOCK$() keeps per-instance state."
     },
     {
       "type": "patchouli:text",
-      "text": "before writing to a shorter variable. An overflow stops the scan.$(br2)$(l)Share the function$()$(br2)Move the function to data/plant/mi/plc_library/tag.mipl in a data pack. Put #!MI-PLC 2, #@kind library and #@license followed by your license name on separate lines at the top. Reload the pack and add #@use plant:tag to the main header. "
+      "text": "$(li)$(l)Bounded Unicode $(#155A63)STRING[N]$():$() default length 32, selectable $(#155A63)1..255$() ($(#155A63)STRING[8]$() or $(#155A63)STRING(8)$()). Stores 4-byte length + 4 bytes per code point (36 B for $(#155A63)STRING[8]$()). Double single quotes to escape ($(#155A63)'it''s'$()). Supports $(#155A63)LEN$(), $(#155A63)FIND$(), $(#155A63)LEFT$(), $(#155A63)RIGHT$(), $(#155A63)MID$(), $(#155A63)CONCAT$(), $(#155A63)+$(), $(#155A63)CHR$(), $(#155A63)CODE_AT$() and case-sensitive code-point comparisons. Truncate with $(#155A63)LEFT$() before assigning into smaller strings to avoid overflow faults."
     },
     {
       "type": "patchouli:text",
-      "text": "Flash again and repeat all three tests.$(br2)Libraries can import libraries too. Try #@use mi:st/percent and put pct := PercentOf(15, 20); in the body. Look for 75. This imports ClampInt from mi:st/interval. For a circular import, check the module and line in the diagnostic."
+      "text": "$(li)$(l)Data-pack $(#155A63)#@use$() libraries:$() place $(#155A63)#!MI-PLC 2$(), $(#155A63)#@kind library$(), $(#155A63)#@license ...$() and your functions in $(#155A63)data/<ns>/mi/plc_library/<path>.mipl$(), then add $(#155A63)#@use ns:path$() in the program header (built-ins: $(#155A63)mi:st/percent$() and $(#155A63)mi:st/interval$()). Deduplicated automatically (up to 64 libs, depth 16, 256 uses)."
     }
   ]
 }

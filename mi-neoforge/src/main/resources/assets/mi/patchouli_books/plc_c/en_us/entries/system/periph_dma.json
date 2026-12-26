@@ -1,0 +1,26 @@
+{
+  "name": "DMA, IOMMU & On-Chip Drivers",
+  "icon": "mi:plc_backplane",
+  "category": "mi:system",
+  "sortnum": 1,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "$(#155A63)mi_reg_read$() / $(#155A63)mi_reg_write$() ($(#155A63)*(volatile uint32_t *)addr$()) give C direct control over all on-chip hardware:"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)DMA & IOMMU verification:$() write $(#155A63)MI_DMA_SRC$(), $(#155A63)MI_DMA_DST$(), $(#155A63)MI_DMA_DESC$() ($(#155A63)1..4096$() B or $(#155A63)MI_DMA_X0_TX/RX$()), then $(#155A63)MI_DMA_GO = 1$() (reads $(#155A63)1$() ok / $(#155A63)2$() fault). Removing $(#155A63)W$() from a $(#155A63)MI_IOMMU_COPY$() destination page immediately yields $(#155A63)GO == 2$() and pinpoints the blocked address in $(#155A63)MI_FAULT_ADDR$()."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)On-chip GPIO ($(#155A63)0xF240$()), Timers ($(#155A63)0xF280$()), UART ($(#155A63)0xF2C0$()):$() 32-bit aligned registers with write-1-to-clear ($(#155A63)w1c$()) status flags. Pure C periodic Timer 0 driver:"
+    },
+    {
+      "type": "mi:plc_code",
+      "language": "c",
+      "source": "#include <miplcstd.h>\n#include <stdint.h>\nMI_SCAN(1);\n\n#define TMR0_BASE 0xF280\nint ticks_fired;\n\nvoid scan(void) {\n    if (mi_reg_read(TMR0_BASE + 4) == 0) {\n        mi_reg_write(TMR0_BASE + 4, 4000);\n        mi_reg_write(TMR0_BASE + 8, 3);\n    }\n    if (mi_reg_read(TMR0_BASE + 12) & 1u) {\n        mi_reg_write(TMR0_BASE + 12, 1);\n        ticks_fired++;\n    }\n}",
+      "trace": ""
+    }
+  ]
+}

@@ -1,0 +1,6 @@
+{
+  "name": "语法、装数、移位与寻址",
+  "description": "从跨三代通用的排水联锁入手，掌握 MI-RISC 的伪指令展开、桶形移位器与宽/窄地址运算。",
+  "icon": "mi:program_card",
+  "sortnum": 1
+}

@@ -1,0 +1,16 @@
+{
+  "name": "10 Dust Recovery: Backwash",
+  "icon": "mi:eaf_dust",
+  "category": "mi:experiments",
+  "sortnum": 10,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Press 9 and strip EAF dust. Raise acid dosing and filtration grade, comparing impurity vs pressure drop—finer beds catch more impurity but clog faster.$(br2)Tune backwash period and phase so washing fires right before pressure trips (phase 0 washes beat 1; "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "phase 1 waits until end of first period; each wash loses 1 zinc). Increase recycle loop for acid-saving while watching returned impurities.$(br2)Trial set: 4 EAF dust, 1 limestone, 1 zinc dust. Standard in heated 3×3×4 reactor: 8 dust + 450 mB acid → 4 zinc dust + 2 slag (360 t). Saving drops acid to 350 mB (400 t); Throughput 500 mB in 280 t."
+    }
+  ]
+}

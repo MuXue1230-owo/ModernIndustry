@@ -6,11 +6,11 @@
   "pages": [
     {
       "type": "patchouli:text",
-      "text": "Make coke oven bricks from vanilla materials and build a coke oven. It turns coal into coke with coal tar and coke oven gas on the side, and dry-distills logs into charcoal and pine oil. It's modular, and more sections mean faster coking; one or two sections are enough to start."
+      "text": "Craft coke oven bricks from bricks and sand and build a modular $(l)Coke Oven$() (head 3×1×5; 1–2 sections are plenty to start) with at least 1 item input, 1 item output and 2 fluid outputs (coal tar and coke oven gas).$(li)Preheat above $(l)1000 °C$() using 4 coal before coking begins."
     },
     {
       "type": "patchouli:text",
-      "text": "Prepare eight coal for the batch and separate coal for heating. Leave an outlet each for tar and gas. At 1000 °C expect six coke, 250 mB of tar and 600 mB of coke oven gas. If the next batch stalls, check byproduct space before adding more coal.$(br2)The blast furnace burns nothing but coke, so start the coke oven first and keep it running to build up a stock."
+      "text": "$(li)Each section turns $(l)8 coal → 6 coke + 250 mB coal tar + 600 mB coke oven gas$() every 60 s (bituminous coal yields 7 coke). Logs dry-distill into charcoal and pine oil (an early flotation reagent substitute).$(li)If batch two stalls, make sure tar and gas outlets have space. Blast furnaces burn coke only, so keep the coke oven running early."
     }
   ]
 }

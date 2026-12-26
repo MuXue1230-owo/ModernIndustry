@@ -1,0 +1,24 @@
+{
+  "name": "Assembly Basics: Bits, Endian, Float",
+  "icon": "mi:integrated_circuit",
+  "category": "mi:arch",
+  "sortnum": 0,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Four hardware concepts turn assembly from magic into crystal-clear engineering:$(li)$(l)Fetch–Decode–Execute:$() the CPU fetches bytes from $(#155A63)PC$(), decodes opcode and addressing mode, executes in registers/ALU, and advances $(#155A63)PC$(). Assembly mnemonics map 1-to-1 to those hardware bytes."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)Two's Complement:$() negative integers are encoded as $(#155A63)~x + 1$(): $(#155A63)-1$() flips $(#155A63)0x0001$() → $(#155A63)0xFFFE$() + 1 = $(l)$(#155A63)0xFFFF$()$() (32-bit $(l)$(#155A63)0xFFFFFFFF$()$()); signed 8-bit spans $(#155A63)-128$() ($(#155A63)0x80$()) to $(#155A63)+127$() ($(#155A63)0x7F$()). One hardware adder handles signed and unsigned math identically!"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)Little-Endian Order:$() least-significant byte lives at the lowest address—$(#155A63)0x12345678$() sits in RAM as $(l)$(#155A63)78 56 34 12$()$() ($(#155A63)+0=0x78, +1=0x56, +2=0x34, +3=0x12$()). That is why 16-bit CISC II reads a 32-bit slot's low half at $(#155A63)[57344]$() and high half at $(#155A63)[57346]$()."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)IEEE 754 binary32 anatomy:$() $(#155A63)1 sign | 8 biased exp (+127) | 23 mantissa$(). Worked $(#155A63)1.0f$(): sign $(#155A63)0$(), exp $(#155A63)0+127=127$() ($(#155A63)01111111₂$()), mantissa $(#155A63)0$() → $(l)$(#155A63)0x3F800000$()$()! Both $(#155A63)+0.0$() ($(#155A63)0x00000000$()) and $(#155A63)-0.0$() ($(#155A63)0x80000000$()) have all low 31 bits clear—so $(#155A63)AND EAX, 2147483647$() ($(#155A63)0x7FFFFFFF$()) tests float zero in 1 cycle!"
+    }
+  ]
+}

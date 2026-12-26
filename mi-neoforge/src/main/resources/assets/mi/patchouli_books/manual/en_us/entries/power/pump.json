@@ -1,16 +1,12 @@
 {
-  "name": "Time One Bucket",
+  "name": "Pump Speed & Seawater Fouling",
   "icon": "mi:water_pump",
   "category": "mi:power",
-  "sortnum": 3,
+  "sortnum": 5,
   "pages": [
     {
       "type": "patchouli:text",
-      "text": "Put a standard pump beside a still water source and an empty fluid inlet. Connect LV AC. Use normal mode at 100%%. Expect 1,000 mB in about 20 ticks. The source stays in place.$(br2)Each mB takes 4 J. At 4 kW the pump moves up to 50 mB per tick. Label it $(#155A63)pump$() and connect a test PLC. "
-    },
-    {
-      "type": "patchouli:text",
-      "text": "Step this ST program once. Now a bucket should take about 40 ticks. Let the 1,000 mB buffer drain before timing."
+      "text": "Place a water pump between a still water source and an empty fluid input on LV AC (4 J/mB, 50 mB/tick max, 4 kW, preserves water source). Label it $(#155A63)pump$() and step this ST line; emptying the 1,000 mB buffer first, the next bucket should take 40 ticks instead of 20:"
     },
     {
       "type": "mi:plc_code",
@@ -20,7 +16,11 @@
     },
     {
       "type": "patchouli:text",
-      "text": "Change 50 back to 100, burn and step again. Check that flow recovers. Leave enough room in the inlet and use a test line.$(br2)$(l)To remove a source$(), see First Pump Test in the green guide. Choose an intake face and authorize drainage at the pump. Keep room for a whole bucket. Check that the source vanishes and $(#155A63)DRAINED$() rises even if $(#155A63)RUN$() already reads one."
+      "text": "For pit drainage that actually removes water sources, see \"Mining Rig & Pit Drainage\" under Logistics & Maintenance.$(br2)$(l)Seawater & fouling:$() ocean/beach $(l)Seawater Pumps$() concentrate 4:1 into brine in a heated reactor. Over ~3 in-game days marine fouling halves flow ($(#155A63)FOULING$()); scrub with a brush or fit a $(l)Prismarine Intake Screen$() ($(#155A63)SCREEN$()) for permanent protection. For bulk intake, "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "build a $(l)3×3×3 Seawater Intake$() (9 submerged screens, up to 4,500 mB/s at 3 J/mB, halts at moderate water pollution)."
     }
   ]
 }

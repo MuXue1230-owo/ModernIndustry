@@ -1,0 +1,26 @@
+{
+  "name": "MMIO.R32 & 16-bit Bridge Writes",
+  "icon": "mi:ram_64m",
+  "category": "mi:system",
+  "sortnum": 2,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)CISC III$(): access $(#155A63)0xF300–0xF3AC$() with $(#155A63)MOV EAX, [0xF38C]$() or explicitly ordered $(l)$(#155A63)MMIO.R32 r32, m$()$() ($(#155A63)64$()) and $(l)$(#155A63)MMIO.W32 m, r32$()$() ($(#155A63)65$())."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)CISC II halfword commit$(): when writing a 32-bit bridge register from 16-bit code, always write the $(l)low 16 bits ($(#155A63)addr$()) first, followed immediately by the high 16 bits ($(#155A63)addr+2$())$() with no intervening bridge writes.$(li)$(l)CISC III $(#155A63)0xF300$() clock boost:$() read $(#155A63)MI_CPU_MAX$() ($(#155A63)0xF384 = 62340$()) via $(#155A63)MMIO.R32$() and write $(#155A63)MI_CPU_HZ$() ($(#155A63)0xF380 = 62336$()) via $(#155A63)MMIO.W32$():"
+    },
+    {
+      "type": "mi:plc_code",
+      "language": "cisc_3_asm",
+      "source": ".global main\nmain:\n    MMIO.R32 EAX, [62340]\n    MMIO.W32 [62336], EAX\n    HLT",
+      "trace": ""
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)Optimization & reference:$() keep hot pointers in $(#155A63)EBX$()/$(#155A63)ESI$()/$(#155A63)EDI$(), replace small multiplies with $(#155A63)LEA$(), batch transfers with $(#155A63)LOOP$()/$(#155A63)REP$()/$(#155A63)ARR_*$(), and consult the *CISC Opcodes* appendix for all 204 opcodes and drills."
+    }
+  ]
+}

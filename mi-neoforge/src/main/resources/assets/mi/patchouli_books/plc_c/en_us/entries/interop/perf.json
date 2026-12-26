@@ -1,0 +1,20 @@
+{
+  "name": "Cycle, Memory-Wall & ROM Tuning",
+  "icon": "mi:cisc_cpu_3",
+  "category": "mi:interop",
+  "sortnum": 1,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Five practices that separate senior embedded engineers on 1–16 MHz boards:$(li)$(l)Eliminate accidental soft-float:$() even $(#155A63)x * 0.5f$() pulls in soft-float routines on CPU I / RISC II / CISC II—stick to fixed-point and shifts on Tier I/II, and unleash hardware $(#155A63)float$() on Tier III."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)Strength reduction & ROM LUTs:$() replace power-of-two divides with $(#155A63)>> k$(), and store nonlinear curves in $(#155A63)static const$() $(#155A63).rodata$() tables.$(li)$(l)Hardware block copies:$() use $(#155A63)MI_DMA_*$() (or CISC $(#155A63)REP MOVSD$()/$(#155A63)ARR_*$()) instead of byte loops for multi-KiB transfers."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)Beat the Memory Wall:$() one legacy 1 MHz SRAM stick forces 15 wait cycles per beat on a 16 MHz CPU—keep hot variables in locals/registers and match SRAM speed across all slots.$(li)$(l)Slice heavy tasks:$() keep safety interlocks in fast $(#155A63)scan()$() and spread large inventories or frame renders across scans."
+    }
+  ]
+}

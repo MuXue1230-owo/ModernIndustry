@@ -1,24 +1,20 @@
 {
-  "name": "One-Way Transfer",
+  "name": "Belts, Arms & Chest Rule",
   "icon": "mi:robotic_arm",
   "category": "mi:handling",
   "sortnum": 0,
   "pages": [
     {
       "type": "patchouli:text",
-      "text": "Leave a few blocks between two chests. Place a funnel against the first chest with its back on the chest. Run a belt from its front toward the other chest. Place the receiving funnel on the second chest so the belt feeds its front."
+      "text": "Attach a $(l)Logistics Funnel$() to a source chest (back against chest), run conveyors to a receiving funnel on the destination chest. Redstone pauses extraction; set item filters in the screen (up to 16 items per 8 ticks)."
     },
     {
       "type": "patchouli:text",
-      "text": "Power the first funnel with redstone to pause extraction. Set its filter to an iron ingot. Put 17 iron and one copper ingot into the source chest. Remove the signal. It can move 16 items every 8 ticks. Once the belt clears, expect 17 iron at the far end and only copper left.$(br2)$(l)Items on the ground?$() Check the first block in front of the source funnel. $(l)Blocked at the end?$() "
+      "text": "$(li)$(l)Golden Rule:$() inserting into ordinary chests/barrels $(l)requires a Logistics Funnel$()—belts and arms cannot push straight into chests. Multiblock item outputs push directly into adjacent chests.$(li)$(l)Belts:$() Standard 2.5, Fast 5, Express 10 blocks/s—unpowered and mixable.$(li)$(l)Sorter:$() right-click with filter item (matches go left, others straight); networked $(#155A63).divert$() / $(#155A63).filter$()."
     },
     {
       "type": "patchouli:text",
-      "text": "Inspect the receiver's filter and the space in the chest behind it. The belt must point into the funnel to keep it working as an inlet."
-    },
-    {
-      "type": "patchouli:text",
-      "text": "Try an arm instead of the first funnel. Put the source behind it and keep the belt in front. Supply LV AC and filter for iron. Each transfer moves up to a stack for 500 J. Arms can also feed a funnel or a machine's item inlet. Keep the receiving funnel for the chest."
+      "text": "$(li)$(l)Robotic Arm:$() LV powered (500 J/move), grabs a stack behind and places ahead."
     }
   ]
 }

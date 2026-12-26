@@ -1,0 +1,22 @@
+{
+  "name": "状态机、环形队列与定点数学",
+  "icon": "mi:factory_controller",
+  "category": "mi:control",
+  "sortnum": 1,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "高水平嵌入式固件的三大基石：$(li)$(l)带超时保护的状态机（FSM）$()：每个等待状态都带 $(#155A63)hold$() 计数上限，阀门卡滞或断线绝不永久锁死。$(li)$(l)2 次幂环形缓冲（Ring Buffer）$()：长度取 8/16/32/64，索引按 $(#155A63)(idx + 1) & (N - 1)$() 零除法回绕，常数 O(1) 耗时。"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)无 FPU 定点数技巧（Q8 / 毫单位）$()：在 CPU I / RISC II / CISC II 上，把 $(#155A63)0.15 × x$() 改写成整数 $(#155A63)(x * 38) >> 8$()（$(#155A63)38/256 ≈ 0.148$()），彻底绕开昂贵的软浮点除法，速度提升十倍！"
+    },
+    {
+      "type": "mi:plc_code",
+      "language": "c",
+      "source": "#include <miplcstd.h>\n#include <stdint.h>\nMI_SCAN(2);\n\n#define RING_N 8\nstatic int ring[RING_N];\nstatic uint8_t wr;\nenum { ST_IDLE, ST_RUN, ST_FAULT };\nstatic int state = ST_IDLE;\nstatic int hold;\n\nvoid scan(void) {\n    if (!mi_valid(\"tank.LEVEL\")) { state = ST_FAULT; }\n    else {\n        ring[wr] = mi_read_i32(\"tank.LEVEL\");\n        wr = (uint8_t)((wr + 1) & (RING_N - 1));\n    }\n    int latest = ring[(wr - 1) & 7];\n    if (state == ST_IDLE && latest < 2000) {\n        state = ST_RUN; hold = 0;\n    } else if (state == ST_RUN) {\n        hold++;\n        if (latest > 7000 || hold > 200) state = ST_IDLE;\n    }\n    mi_write_bool(\"pump.RUN\", state == ST_RUN);\n}",
+      "trace": ""
+    }
+  ]
+}

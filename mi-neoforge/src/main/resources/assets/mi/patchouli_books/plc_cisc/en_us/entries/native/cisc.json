@@ -1,0 +1,28 @@
+{
+  "name": "16-bit & 32-bit Drain",
+  "icon": "mi:water_pump",
+  "category": "mi:native",
+  "sortnum": 0,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Declare $(#155A63)#@language cisc_asm$(), $(#155A63)#@isa cisc$(), and $(#155A63)#@input$() / $(#155A63)#@output$() bindings in the header. Execution enters at $(#155A63).global main$() / $(#155A63)main:$() and ends each scan with $(l)$(#155A63)HLT$()$().$(br2)Since $(#155A63)rig.FLOODED$() is an IEEE 754 float (zero has its low 31 bits clear regardless of sign), compare $(l)CISC II$() "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "(splitting the 32-bit slot with 16-bit $(#155A63)AX$()) against $(l)CISC III$() (one 32-bit $(#155A63)EAX$() read), both writing $(#155A63)RLO$() via $(#155A63)SETCC NE$() + $(#155A63)RLO.ST AL$() to slot $(#155A63)59392$() ($(#155A63)0xE800$()):"
+    },
+    {
+      "type": "mi:plc_code",
+      "language": "cisc_2_asm",
+      "source": "#!MI-PLC 2\n#@language cisc_asm\n#@isa cisc\n#@name 排水联锁\n#@target plc\n#@bind rig : mi:mining_rig\n#@bind drain : pump\n#@input 0 rig.FLOODED REAL\n#@output 0 drain.RUN BOOL\n\n.global main\nmain:\n    MOV AX, [57346]\n    AND AX, 32767\n    OR AX, [57344]\n    SETCC NE\n    MOV AX, 0\n    RLO.ST AL\n    MOV [59392], AX\n    HLT\n",
+      "trace": "0111110001111100"
+    },
+    {
+      "type": "mi:plc_code",
+      "language": "cisc_3_asm",
+      "source": "#!MI-PLC 2\n#@language cisc_asm\n#@isa cisc\n#@name 排水联锁 32\n#@target plc\n#@bind rig : mi:mining_rig\n#@bind drain : pump\n#@input 0 rig.FLOODED REAL\n#@output 0 drain.RUN BOOL\n\n.global main\nmain:\n    MOV EAX, [57344]\n    AND EAX, 2147483647\n    SETCC NE\n    MOV EAX, 0\n    RLO.ST AL\n    MOV [59392], EAX\n    HLT\n",
+      "trace": "0111110001111100"
+    }
+  ]
+}

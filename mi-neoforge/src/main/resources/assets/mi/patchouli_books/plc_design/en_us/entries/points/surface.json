@@ -1,0 +1,20 @@
+{
+  "name": "Default Control Surface",
+  "icon": "mi:valve",
+  "category": "mi:points",
+  "sortnum": 0,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Every facility with a built-in loop (furnace thermostats, petrochem tower/coil, tank heating jacket, turbine governors, small steam engine, gas turbine, copper-zinc smelter) exposes three unified points:$(li)$(l)$(#155A63).sp$():$() target setpoint (petrochem splits $(#155A63).tower_sp$() and $(#155A63).coil_sp$())."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)Actuator ($(#155A63).heat$() / $(#155A63).open$() / $(#155A63).fuel$()):$() write $(#155A63)0–100$() (%%) for manual PLC takeover; write $(l)$(#155A63)-1$()$() to return control to the built-in controller.$(li)$(l)$(#155A63).auto$():$() read-only ($(#155A63)1$() auto, $(#155A63)0$() manual). Server config $(#155A63)controllers.defaultMode = NEW_OFF$() starts newly formed facilities in manual mode at 0%%."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(l)Safety limit tuning (always active, clamped to safe max):$() $(#155A63).relief$() (bar) on tanks/valved plants and $(#155A63).overspeed$() (rpm, ≤ 3,300) on turbines."
+    }
+  ]
+}

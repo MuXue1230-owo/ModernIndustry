@@ -45,7 +45,7 @@ public final class DevManualCheck {
             var layouter = BookTextRenderer.class.getDeclaredField("layouter");
             field.setAccessible(true);
             layouter.setAccessible(true);
-            for (String id : List.of("primer", "manual", "plc_design")) {
+            for (String id : List.of("primer", "manual", "plc_design", "plc_advanced", "plc_c", "plc_cisc", "plc_risc")) {
                 var book = BookRegistry.INSTANCE.books.get(MiConstants.id(id));
                 var contents = book.getContents();
                 if (contents.getException() != null) throw new IllegalStateException(id, contents.getException());

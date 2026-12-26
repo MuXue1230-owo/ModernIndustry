@@ -1,0 +1,22 @@
+{
+  "name": "ST Basics: Vars, Loops & Arrays",
+  "icon": "mi:program_card",
+  "category": "mi:text",
+  "sortnum": 2,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Master four core constructs to handle almost any text-based industrial controller:$(li)$(l)Variables ($(#155A63)VAR ... END_VAR$()):$() $(#155A63)BOOL$(), $(#155A63)INT$() (32-bit), $(#155A63)REAL$() (float), $(#155A63)STRING[N]$() and 1D arrays $(#155A63)ARRAY[0..7] OF INT$(). Globals persist across scans; $(#155A63)VAR RETAIN$() survives power loss."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)Multi-way $(#155A63)CASE$():$() cleaner than deep $(#155A63)IF$() ladders for state machines: $(#155A63)CASE state OF 0: ... 1, 2: ... ELSE ... END_CASE$().$(li)$(l)Three loops:$() $(#155A63)FOR i := 0 TO 7 DO ... END_FOR$() (optional $(#155A63)BY$()), $(#155A63)WHILE cond DO ... END_WHILE$(), and $(#155A63)REPEAT ... UNTIL cond END_REPEAT$(), with $(#155A63)EXIT;$() to break early (keep loop bounds well within scan budget).$(li)$(l)Worked example: 8-sample sliding average filter:$()"
+    },
+    {
+      "type": "mi:plc_code",
+      "language": "st",
+      "source": "SCAN 4\nVAR\n  buf : ARRAY[0..7] OF INT;\n  idx, i, sum, avg_lvl : INT;\nEND_VAR\nbuf[idx] := tank.LEVEL;\nidx := (idx + 1) MOD 8;\nsum := 0;\nFOR i := 0 TO 7 DO\n  sum := sum + buf[i];\nEND_FOR\navg_lvl := sum / 8;\npump.RUN := avg_lvl < 4000;",
+      "trace": ""
+    }
+  ]
+}

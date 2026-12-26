@@ -1,0 +1,26 @@
+{
+  "name": "SPI Analog Card (ADC & PWM)",
+  "icon": "mi:spi_analog_card",
+  "category": "mi:spi",
+  "sortnum": 0,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "$(l)Register windows:$() 16-bit base X0 = $(#155A63)0xF400$(), X1 = $(#155A63)0xF800$() (+0 ID, +2 TX, +4 RX, +6 status/write-1-clear, +8 IRQ enable; IRQ 10/11); 32-bit stride-4 windows at $(#155A63)0xF500$()/$(#155A63)0xF900$(). Never mix raw TX writes and $(#155A63)CALL(\"mi:spi\")$() on the same slot in one scan."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Install an $(l)SPI Analog Card ($(#155A63)0x1101$())$() in X0 (world North redstone input, West PWM output; X1 uses South in, East out). Place a redstone block north and dust west, then flash:"
+    },
+    {
+      "type": "mi:plc_code",
+      "language": "st",
+      "source": "SCAN 1\nv := CALL(\"mi:spi\", SLOT := 0, FRAME := 4096);\np := CALL(\"mi:spi\", SLOT := 0, FRAME := 8196);\nd := CALL(\"mi:spi\", SLOT := 0, FRAME := 14335);",
+      "trace": ""
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(#155A63)0x0000$() ID; $(#155A63)0x1000$() (4096) ADC ($(#155A63)redstone × 273$(), 0–4095); $(#155A63)0x2nnn$() (8192 + 2..4095) PWM period ticks; $(#155A63)0x3nnn$() (12288 + 0..4095) duty; $(#155A63)0x4000$()/$(#155A63)0x5000$() read back period/duty.$(li)Here $(#155A63)p = 8196$() sets a 4-tick period and $(#155A63)d = 14335$() sets 50%% duty (2 ticks on, 2 off); stopping or pulling the card clears output."
+    }
+  ]
+}

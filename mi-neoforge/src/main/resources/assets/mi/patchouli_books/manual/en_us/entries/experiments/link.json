@@ -1,0 +1,20 @@
+{
+  "name": "5 Network: Wired & Wireless",
+  "icon": "mi:network_card",
+  "category": "mi:experiments",
+  "sortnum": 5,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Open with one intact SPI Network Card. Wired target: deliver 64 KiB lossless in ≤ 12 beats, cost ≤ 14. Click Dropped to hit beat 1 overflow (8 KiB/beat ingress into a 4 KiB buffer). Enable $(l)flow control$() first, speed up egress, inspect beats 5 and 10 stalls, then step buffer size up until zero drops meet the deadline."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Wired trial (1 set): 1 advanced control board, 2 ICs, 2 gold bonding wires. Unlocks 8 KiB/t fast NIC, port, switch and optical trunk.$(br2)$(l)Networking principle (Bufferbloat & Diversity):$() unchecked ingress overflows queues instantly, while oversized buffers waste area without fixing egress bottlenecks; radio diversity combines independent fade paths to survive deep multipath dips."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Switch to $(l)Wireless$() on the same project (cost ≤ 10, ≤ 18 beats, 4 KiB/beat cap): inspect fading on beats 3–6 and 11–14, enable $(l)diversity$(), and trim extra ingress/egress cost. Requires passing wired first; costs 3 sets (+1 ender frequency reference/set) and unlocks 4 KiB/t fast wireless bridges."
+    }
+  ]
+}

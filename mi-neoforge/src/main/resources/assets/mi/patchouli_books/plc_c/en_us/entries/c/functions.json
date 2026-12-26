@@ -1,0 +1,22 @@
+{
+  "name": "Functions, Value Pass & Stack Safety",
+  "icon": "mi:program_card",
+  "category": "mi:c",
+  "sortnum": 4,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Break repeated logic into clean helper functions:$(li)$(l)Prototypes & $(#155A63)static$():$() declare helpers before callers (or write prototypes at file top). Mark file-private helpers $(l)$(#155A63)static$()$() to prevent name clashes and aid inlining."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)Pass by value:$() calling $(#155A63)f(x)$() copies $(#155A63)x$(), so modifying the parameter never changes the caller's variable—use pointers ($(#155A63)&x$(), next chapter) when a function must update caller state.$(li)$(l)Stack discipline:$() each call pushes return address and locals onto the downward stack from $(#155A63)0xC000$(). Avoid deep recursion and large stack-allocated arrays."
+    },
+    {
+      "type": "mi:plc_code",
+      "language": "c",
+      "source": "#include <miplcstd.h>\nMI_SCAN(2);\n\nstatic int clamp_i(int v, int lo, int hi) {\n    if (v < lo) return lo;\n    if (v > hi) return hi;\n    return v;\n}\n\nvoid scan(void) {\n    int raw = mi_valid(\"kiln.TEMP\") ? mi_read_i32(\"kiln.TEMP\") : 0;\n    int pct = clamp_i((raw - 200) / 10, 0, 100);\n    mi_write_i32(\"valve.OPEN\", pct);\n}",
+      "trace": ""
+    }
+  ]
+}

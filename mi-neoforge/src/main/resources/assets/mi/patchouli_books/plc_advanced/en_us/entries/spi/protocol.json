@@ -1,0 +1,26 @@
+{
+  "name": "Reliable Protocols Over Raw NIC",
+  "icon": "mi:network_card",
+  "category": "mi:spi",
+  "sortnum": 2,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Raw NIC frames deliver best-effort 256-byte datagrams. Build dependable multi-factory SCADA by layering a compact transport frame on top:$(li)$(l)Packet layout:$() $(#155A63)[magic 0xA5, type, seq, len, payload..., xor_checksum]$()."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)Idempotency & ACK:$() track $(#155A63)last_seq$() on the receiver so retries resend the ACK without double-dispatching orders or inventory commits.$(li)$(l)Retry state machine:$() hold $(#155A63)WAIT_ACK$() with a tick timeout; if $(#155A63)MI_NIC_SEND$() returns 0, the NIC retains your TX buffer so retry $(#155A63)0x9000$() directly without re-pushing bytes."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)Non-blocking 1-frame/scan TX state machine (C):$() pushes one byte per scan ($(#155A63)step 0..5$(): magic, type, seq, len, payload, XOR checksum; $(#155A63)step 6$(): $(#155A63)MI_NIC_SEND$()) so safety interlocks never stall:"
+    },
+    {
+      "type": "mi:plc_code",
+      "language": "c",
+      "source": "#include <miplcstd.h>\n#include <stdint.h>\nMI_SCAN(2);\n\nstatic uint8_t seq, step, payload;\n\nvoid scan(void) {\n    if (step == 0) {\n        if (!mi_valid(\"tank.LEVEL\")) return;\n        payload = (uint8_t)(mi_read_i32(\"tank.LEVEL\") >> 8);\n    }\n    if (step < 6) {\n        uint8_t c = (uint8_t)(0xA5 ^ 1 ^ seq ^ 1 ^ payload);\n        uint8_t b = step == 0 ? 0xA5 : step == 1 ? 1 : step == 2 ? seq\n                  : step == 3 ? 1 : step == 4 ? payload : c;\n        if (mi_spi(0, MI_NIC_PUSH | b).ok) step++;\n    } else {\n        mi_spi_reply r = mi_spi(0, MI_NIC_SEND);\n        if (r.ok && r.rx > 0) { step = 0; seq++; }\n    }\n}",
+      "trace": ""
+    }
+  ]
+}

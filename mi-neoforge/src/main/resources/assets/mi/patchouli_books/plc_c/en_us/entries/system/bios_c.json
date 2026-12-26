@@ -1,0 +1,26 @@
+{
+  "name": "B-Slot C BIOS & Board Handoff",
+  "icon": "mi:rom_3",
+  "category": "mi:system",
+  "sortnum": 2,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Add $(#155A63)#@target bios$() to flash C firmware into the B slot (runs at reset before MAIN):$(li)$(l)POST guard:$() check $(#155A63)mi_bios_info(MI_HW_INSTALLED_RAM)$() and call $(#155A63)mi_bios_hold(reason)$() on failure ($(#155A63)boot.c$())."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)Zero-rebuild clock boost:$() raise $(#155A63)MI_CPU_HZ$() with $(#155A63)MI_BOARD_CONTROL = MI_KEEP_CLOCK$() so MAIN keeps clean initializers at full clock:"
+    },
+    {
+      "type": "mi:plc_code",
+      "language": "c",
+      "source": "#!MI-PLC 2\n#@target bios\n#@language c\n#include <miplcstd.h>\n\n// Player firmware for a spare B chip. MAIN keeps its own initial data.\n// Other clock values in Hz are allowed. Zero restores the stock budget.\nvoid scan(void) {\n    mi_reg_write(MI_CPU_HZ, mi_reg_read(MI_CPU_MAX));\n    mi_reg_write(MI_BOARD_CONTROL, MI_KEEP_CLOCK);\n}\n",
+      "trace": ""
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)Resident ($(#155A63)MI_RESIDENT$()) & full handoff ($(#155A63)MI_KEEP_BOARD$()):$() run standalone kernels across ticks or hand live IVT, page tables and peripherals directly to MAIN.$(li)$(l)Pre-boot links & HID:$() see $(#155A63)boot-link.c$() and $(#155A63)boot-input.c$() in purple *PLC Advanced Control*."
+    }
+  ]
+}

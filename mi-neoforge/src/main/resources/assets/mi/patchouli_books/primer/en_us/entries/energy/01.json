@@ -6,43 +6,19 @@
   "pages": [
     {
       "type": "patchouli:text",
-      "text": "Each grid (a stretch of cable separated by transformers, converters and open breakers) takes its type from its sources: AC, DC, or undetermined when it has none. Cable works for both."
+      "text": "Each electrically isolated cable network takes its current type (AC, DC or undetermined) from attached sources; cables carry either:$(li)$(l)Sources & Loads$(): steam/gas turbines are AC grid-forming; batteries, flow batteries, DC generators and thermoelectric generators are DC; "
     },
     {
       "type": "patchouli:text",
-      "text": "$(li)$(l)Sources$(): steam and gas turbines are grid-forming AC sources; battery banks, flow batteries and the DC generator are DC. Grid-following inverters and the AC side of the grid-tie converter only follow: they output nothing unless the AC grid has a grid-forming source (a generator, a grid-forming inverter or a substation output)."
+      "text": "grid-following inverters require an existing AC grid-forming source. Motors, blowers, pumps, arms and general plants need AC; electrolysis, aluminum potlines, copper-zinc plants and battery charging need DC; resistive loads (heat tracing, LED lamps) accept either."
     },
     {
       "type": "patchouli:text",
-      "text": "$(li)$(l)Loads$(): motors, air blowers, water pumps, robotic arms and most facilities need AC. The electrolysis plant, aluminum smelter and copper-zinc plant (electrochemistry) and battery charging need DC. Resistive devices such as heat tracing work on both."
+      "text": "$(li)$(l)Faults & DC Breakers$(): wrong current type causes near-short trips/burnout on coils/batteries or zero output on electrochemical plants. Joining live AC and DC nets trips a $(l)DC breaker$() at the junction or burns out the meeting cable. Ordinary breakers cannot interrupt DC—always use $(l)DC Breakers$() (LV–EHV, work on both AC and DC)."
     },
     {
       "type": "patchouli:text",
-      "text": "$(li)$(l)Wrong current$(): coil or transformer devices and batteries on the wrong current are close to a short circuit. A working breaker trips; without one the device burns out. Electrochemical facilities on AC produce nothing and only heat up. The AC side of a rectifier on DC works normally. Screens and Jade show a red \"Current type mismatch\"."
-    },
-    {
-      "type": "patchouli:text",
-      "text": "$(li)$(l)AC/DC short circuit$(): when live AC and DC grids are joined by cable, a DC breaker at the junction trips; without one the cable block at the junction burns (dropping a copper scrap) and the grids separate."
-    },
-    {
-      "type": "patchouli:text",
-      "text": "$(li)$(l)DC circuit breakers$(): LV to EHV, crafted from a breaker of the same tier and 4 copper plates. An ordinary breaker gives no protection on a DC grid (DC has no zero crossing to interrupt); a DC breaker works on both.$(li)$(l)Conversion devices$():$(li)$(l)Rectifier Cabinet$(): T2; LV single block, input at the back, output at the front; AC → DC; 96%%"
-    },
-    {
-      "type": "patchouli:text",
-      "text": "$(li)$(l)Inverter Cabinet$(): T3; LV single block; DC → AC (grid-following); 96%%$(li)$(l)DC Generator$(): T1–T2; single block, shaft at the back; mechanical → DC, 16 kW; 90%%$(li)$(l)Rectifier Station$(): T2; 3×3×4 multiblock, MV and up; AC → DC, same tier on both sides; 97%%$(li)$(l)Inverter Station$(): T3; 3×3×4 multiblock; DC → AC (grid-following); 96%%"
-    },
-    {
-      "type": "patchouli:text",
-      "text": "$(li)$(l)Grid-Forming Inverter$(): T4; 3×3×4 multiblock; DC → AC, can run an island on its own; 96%%$(li)$(l)DC-DC Converter$(): T4; 3×3×4 multiblock; between DC voltage tiers; 96%%$(li)$(l)HVDC Converter Station$(): T5; 5×3×5 multiblock, EHV; one at each end; wrench right-click switches rectifying / inverting; 98.5%%"
-    },
-    {
-      "type": "patchouli:text",
-      "text": "$(li)$(l)DC transmission$(): AC line loss is multiplied by a length factor 1 + L / 1000 (L is the number of line blocks in the grid); DC lines are not. Above about 2000 blocks of EHV line, HVDC converter stations pay off.$(li)$(l)Grid-tie converter$(): its screen switches the Modern Industry side between AC (grid-following) and DC."
-    },
-    {
-      "type": "patchouli:text",
-      "text": "$(li)$(l)Creative generator$(): right-click with an empty hand to cycle universal, AC and DC; universal does not set the grid type."
+      "text": "$(li)$(l)Conversion Stations$(): single-block Rectifier (96%%), Inverter (96%%), DC Generator (16 kW, 90%%); Rectifier Station (3×3×4, 97%%), Inverter Station (3×3×4, 96%%), $(l)Grid-Forming Inverter$() (3×3×4, 96%%, islanded AC grids), DC-DC Converter (3×3×4, 96%%); and $(l)HVDC Converter Station$() (5×3×5, EHV 200 MW, 98.5%%, wrench/PLC flips rectify/invert; beats AC losses beyond ~2,000 blocks)."
     }
   ]
 }

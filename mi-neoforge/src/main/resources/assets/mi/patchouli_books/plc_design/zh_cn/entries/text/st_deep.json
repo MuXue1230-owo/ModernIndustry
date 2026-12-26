@@ -1,0 +1,30 @@
+{
+  "name": "ST完整语法与内置库",
+  "icon": "mi:program_card",
+  "category": "mi:text",
+  "sortnum": 3,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "一份完整的 ST 程序按「$(#155A63)SCAN$() 间隔 → 函数/功能块声明 → $(#155A63)VAR$() 变量声明 → 主体语句」组织：$(li)$(l)扫描间隔$()：$(#155A63)SCAN 1$() 至 $(#155A63)SCAN 20$()（刻），默认 4 刻；时间字面量支持 $(#155A63)500ms$()、$(#155A63)5s$()、$(#155A63)2m$()。"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)变量与保持$()：$(#155A63)VAR x : INT; t : REAL := 1.5; END_VAR$() 存在易失 SRAM；$(#155A63)VAR RETAIN cnt : INT := 0; END_VAR$() 存在 N1–N4 保持芯片（FRAM/EEPROM），断电不丢。$(li)$(l)数组$()：可直接用 $(#155A63)arr[i]$()（默认 0–63 格），或在 $(#155A63)VAR$() 中声明 $(#155A63)ARRAY[0..31] OF REAL$()。运行时对下标做严格越界检查，越界立即中止扫描并报「下标越界」。"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)控制流$()：$(#155A63)IF ... THEN ... ELSIF ... ELSE ... END_IF$()、$(#155A63)CASE v OF 1: ... 2..5, 8: ... ELSE ... END_CASE$()、$(#155A63)FOR i := 1 TO 10 BY 2 DO ... END_FOR$()、$(#155A63)WHILE cond DO ... END_WHILE$()、$(#155A63)REPEAT ... UNTIL cond END_REPEAT$()、$(#155A63)EXIT$() 跳出最内层循环。"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)内置函数$()：算术 $(#155A63)+ - * / %%$()、逻辑 $(#155A63)AND / OR / XOR / NOT$()、$(#155A63)MIN$()、$(#155A63)MAX$()、$(#155A63)LIMIT(lo, x, hi)$()、$(#155A63)ABS$()、$(#155A63)SQRT$()、$(#155A63)ROUND$()、$(#155A63)SEL(g, in0, in1)$()、$(#155A63)MUX(k, v0, v1, ...)$()、$(#155A63)IF(c, a, b)$()、$(#155A63)SCALE(x, inLo, inHi, outLo, outHi)$()。$(br2)$(l)实用示例：多档温度分段控制$()"
+    },
+    {
+      "type": "mi:plc_code",
+      "language": "st",
+      "source": "SCAN 4\nVAR\n  t : REAL;\n  valve : INT;\nEND_VAR\nt := boiler.temperature;\nIF t < 200 THEN\n  valve := 100;\nELSIF t < 350 THEN\n  valve := 60;\nELSE\n  valve := 0;\nEND_IF;\nfuel.open := valve;",
+      "trace": ""
+    }
+  ]
+}

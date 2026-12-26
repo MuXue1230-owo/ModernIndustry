@@ -1,0 +1,6 @@
+{
+  "name": "Ten Reverse Engineering Labs",
+  "description": "Start from a failing pulse trace. Jump to the first red violation, clone a reference, tweak one variable and validate physically only after all bars go green.",
+  "icon": "mi:reverse_engineering_lab_controller",
+  "sortnum": 4
+}

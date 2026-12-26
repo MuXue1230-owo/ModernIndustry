@@ -1,8 +1,15 @@
-"""生成三本帕秋莉手册（可选前置）。
+"""生成七本帕秋莉手册（可选前置）。
 
 在仓库根目录运行 python tools/gen_patchouli.py。入门路线和设施参考分别取自
 docs/manual*.md、docs/manual-reference*.md，专用章节取自 mi-neoforge/src/guide。
-工程师手册保留原 mi:manual 标识，已合成的书和结构书签继续有效。
+七本书依次对应：
+  primer       《工业基础入门》        绿皮，开局赠送，书 + 木棍补做
+  manual       《高级工程师指南》      蓝皮，书 + 燧石（保留 mi:manual 标识与设施书签）
+  plc_design   《PLC基础入门》         红皮，书 + 红石粉（保留 mi:plc_design 标识）
+  plc_advanced 《PLC高阶控制指南》     紫皮，书 + 红石粉 + 红石中继器
+  plc_c        《PLC编程：MI-C语言精通》    青皮，书 + 红石粉 + 铜锭
+  plc_cisc     《PLC编程：MI-CISC语言精通》 棕皮，书 + 红石粉 + 铁锭
+  plc_risc     《PLC编程：MI-RISC语言精通》 灰皮，书 + 红石粉 + 金锭
 """
 import argparse
 import csv
@@ -20,7 +27,15 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "mi-neoforge", "src", "main", "resources")
 BOOKS = Path(OUT, "assets", "mi", "patchouli_books")
 SOURCE = Path(ROOT, "mi-neoforge", "src", "guide")
-COVERS = {"primer": "green", "manual": "blue", "plc_design": "purple"}
+COVERS = {
+    "primer": "green",
+    "manual": "blue",
+    "plc_design": "red",
+    "plc_advanced": "purple",
+    "plc_c": "cyan",
+    "plc_cisc": "brown",
+    "plc_risc": "gray",
+}
 WRITTEN = set()
 CHECK = False
 STALE = []
@@ -398,14 +413,25 @@ def primer(code):
     manual = Path(ROOT, "docs", T["manual"]).read_text(encoding="utf8")
     zh = code == "zh_cn"
     write(lang_dir / "entries/basics/books.json", {
-        "name": "三本手册" if zh else "Three Guides", "icon": "minecraft:book",
+        "name": "七本手册" if zh else "Seven Guides", "icon": "minecraft:book",
         "category": "mi:basics", "sortnum": -1,
         "pages": [
             {"type": "patchouli:crafting", "recipe": "mi:primer", "recipe2": "mi:manual",
-             "title": "入门与工程" if zh else "Guides & Hardware"},
-            {"type": "patchouli:crafting", "recipe": "mi:plc_design", "title": "PLC 设计" if zh else "PLC Design",
-             "text": ("绿色查步骤，蓝色查设备和投影，紫色查编程语言与接口。首次进入世界时会收到一本绿色手册。"
-                      if zh else "Green covers setup. Blue has hardware and projections. Purple covers PLC languages. Each player receives the green guide on joining a world.")}
+             "title": "工业入门与工程" if zh else "Foundations & Engineering",
+             "text": ("绿皮开局赠送（书+木棍可补做），蓝皮查 55 座设施投影、电网、研发与维护（书+燧石）。"
+                      if zh else "Green is gifted on first join (book + stick). Blue covers all 55 3D layouts, grids, R&D and maintenance (book + flint).")},
+            {"type": "patchouli:crafting", "recipe": "mi:plc_design", "recipe2": "mi:plc_advanced",
+             "title": "PLC 入门与高阶" if zh else "PLC Basics & Advanced",
+             "text": ("红皮教基础规则、LD/FBD/SFC/ST（书+红石）；紫皮教中控机房、SPI、BIOS、分页与调频（书+红石+中继器）。"
+                      if zh else "Red teaches basic rules and LD/FBD/SFC/ST (book + redstone). Purple covers PLC rooms, SPI, BIOS, paging and clocks (book + redstone + repeater).")},
+            {"type": "patchouli:crafting", "recipe": "mi:plc_c", "recipe2": "mi:plc_cisc",
+             "title": "MI-C 与 MI-CISC" if zh else "MI-C & MI-CISC",
+             "text": ("青皮精讲 MI-C 语言与裸机系统编程（书+红石+铜锭）；棕皮精讲 MI-CISC 汇编与 204 条指令表（书+红石+铁锭）。"
+                      if zh else "Cyan is the complete MI-C textbook (book + redstone + copper ingot). Brown covers MI-CISC assembly and all 204 opcodes (book + redstone + iron ingot).")},
+            {"type": "patchouli:crafting", "recipe": "mi:plc_risc",
+             "title": "MI-RISC 语言精通" if zh else "Mastering MI-RISC",
+             "text": ("灰皮精讲 MI-RISC 三档精简架构、条件执行、混编与全部 53 条指令表（书+红石+金锭）。首次进入世界会自动解锁全部七本手册配方。"
+                      if zh else "Gray covers MI-RISC tiers, predication, C interop and all 53 opcodes (book + redstone + gold ingot). All seven recipes unlock automatically on first join.")}
         ]})
     chapters = sections(manual, 2)
     for sort, ((cid, icon, nums), cname) in enumerate(zip(CATEGORIES, T["cats"])):
@@ -522,30 +548,28 @@ def processors(code, lang):
 def assembly_tables(code):
     """Give the client structured rows from the published ISA tables, balanced across pages."""
     zh = code == "zh_cn"
-    folder = BOOKS / "plc_design" / code
     drills = lessons(code, "opcode_drills")
     lang = json.loads(Path(LANG_DIR, code + ".json").read_text(encoding="utf8"))
     tables = dict(sections(Path(ROOT, "docs/plc-asm.md").read_text(encoding="utf8"), 2))
-    write(folder / "templates/opcodes.json", {"components": [{
-        "type": "patchouli:custom", "x": 0, "y": 0,
-        "class": "io.github.muxue1230.mi.neoforge.compat.patchouli.OpcodeComponent"
-    }]})
-    starts = {
-        "RISC": ["00", "10", "20", "28", "31"],
-        "CISC": ["00", "10", "20", "30", "40", "50", "60", "70", "86", "C2",
-                 "0F01", "0F70", "0F80", "0F90", "0FF0"],
+    targets = {
+        "RISC": (BOOKS / "plc_risc" / code, ["00", "10", "20", "28", "31"], 53, "mi:risc_cpu_3", 10),
+        "CISC": (BOOKS / "plc_cisc" / code, ["00", "10", "20", "30", "40", "50", "60", "70", "86", "C2",
+                                             "0F01", "0F70", "0F80", "0F90", "0FF0"], 204, "mi:cisc_cpu_3", 10),
     }
-    for n, (isa, groups) in enumerate(starts.items()):
+    for isa, (folder, groups, expected_count, icon, sortnum) in targets.items():
+        write(folder / "templates/opcodes.json", {"components": [{
+            "type": "patchouli:custom", "x": 0, "y": 0,
+            "class": "io.github.muxue1230.mi.neoforge.compat.patchouli.OpcodeComponent"
+        }]})
         cid = isa.lower() + "_ops"
-        icon = "mi:risc_cpu_3" if isa == "RISC" else "mi:cisc_cpu_3"
         write(folder / "categories" / (cid + ".json"), {
-            "name": isa + (" 指令" if zh else " Opcodes"), "icon": icon, "sortnum": n + 5,
-            "description": ("按十六进制编码排列。右上角为执行周期。鼠标悬停查看格式和检查项。" if zh
-                            else "Sorted by hex opcode. Cycles appear at the upper right. Hover for format and checks.")})
+            "name": isa + (" 指令速查表" if zh else " Opcode Table"), "icon": icon, "sortnum": sortnum,
+            "description": ("按十六进制编码排列。右上角为执行周期。鼠标悬停查看编码格式、操作数、标志位和检查项。" if zh
+                            else "Sorted by hex opcode. Execution cycles appear at the upper right. Hover for encoding, operands, flags and checks.")})
         rows = [[field.strip() for field in line.strip("|").split("|")]
                 for line in tables[isa].splitlines() if re.match(r"^\| [0-9A-F]{2,4} \|", line)]
         opcodes = [r[0] for r in rows]
-        if len(set(opcodes)) != (53, 204)[n] or len(set(opcodes)) != len(rows):
+        if len(set(opcodes)) != expected_count or len(set(opcodes)) != len(rows):
             raise ValueError(f"Missing or duplicate {isa} instruction")
         cuts = [opcodes.index(op) for op in groups] + [len(rows)]
         for order, (first, end) in enumerate(zip(cuts, cuts[1:])):
@@ -579,8 +603,11 @@ def assembly_tables(code):
 def chapters(code, book):
     """Guide headings carry a stable entry id, item icon (or - to inherit), and localized title."""
     folder = BOOKS / book / code
-    source = (SOURCE / code / (book + ".md")).read_text(encoding="utf8")
-    first = {"primer": len(CATEGORIES), "manual": 2, "plc_design": 0}[book]
+    path = SOURCE / code / (book + ".md")
+    if not path.is_file():
+        return
+    source = path.read_text(encoding="utf8")
+    first = {"primer": len(CATEGORIES), "manual": 2}.get(book, 0)
     for index, (title, body) in enumerate(sections(source, 2), first):
         cid, icon, name = title.split(" ", 2)
         write(folder / "categories" / (cid + ".json"), {

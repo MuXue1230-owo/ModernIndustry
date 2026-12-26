@@ -1,0 +1,20 @@
+{
+  "name": "Mass Balance & Closed Loops",
+  "icon": "mi:blast_furnace_controller",
+  "category": "mi:workshop",
+  "sortnum": 3,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Real factories obey mass and energy conservation—nothing appears from thin air:"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)Iron yield progression:$() vanilla furnace gives $(#155A63)1 ingot/raw iron$(); hand crushing averages $(#155A63)1.5 ingots$(); jaw crusher ($(#155A63)1 → 2$() crushed) + reagent flotation ($(#155A63)2 → 2.5$() concentrate) + blast furnace yields $(l)$(#155A63)2.5 ingots$() per raw iron$() (+150%% over vanilla!)."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)Closing heat and byproduct loops:$() burn blast furnace gas in a hot blast stove to cut coke by 25%% and boost speed by 50%%, send surplus gas to boilers, grind slag into cement, pipe smelter SO₂ into a sulfuric acid plant, and settle tailings to reclaim clean water. Engineering rule: $(l)there is no waste—only an unconnected downstream line.$()"
+    }
+  ]
+}

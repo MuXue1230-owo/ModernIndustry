@@ -1,0 +1,26 @@
+{
+  "name": "Variables, Math & Int-Div Trap",
+  "icon": "mi:program_card",
+  "category": "mi:c",
+  "sortnum": 1,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Every C variable declares a $(l)type$() and $(l)name$(), and statements end with $(#155A63);$() ($(#155A63)//$() line comment, $(#155A63)/* ... */$() block comment):"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)Classic beginner trap—integer division:$() dividing two $(#155A63)int$()s truncates decimals! $(#155A63)3 / 4$() evaluates to $(l)$(#155A63)0$()$(), not $(#155A63)0.75$(). Compute percentages via multiply-first $(#155A63)(level * 100) / capacity$() (watching overflow), or cast explicitly $(#155A63)(float)level / (float)capacity$().$(li)$(l)Modulo & shorthand:$() $(#155A63)%%$() gives integer remainder; $(#155A63)n += 5$() equals $(#155A63)n = n + 5$(); $(#155A63)n++$() increments by 1."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)Comparisons & short-circuiting:$() $(#155A63)==$() tests equality ($(l)never confuse $(#155A63)==$() with assignment $(#155A63)=$()$()), $(#155A63)!=$() tests inequality, $(#155A63)&&$() / $(#155A63)||$() / $(#155A63)!$() evaluate left-to-right and stop early—making $(#155A63)mi_valid(\"a.X\") && mi_read_bool(\"a.X\")$() completely safe when disconnected."
+    },
+    {
+      "type": "mi:plc_code",
+      "language": "c",
+      "source": "#include <miplcstd.h>\nMI_SCAN(4);\n\nint pct_int;\nfloat ratio_f;\n\nvoid scan(void) {\n    if (!mi_valid(\"tank.LEVEL\")) return;\n    int lvl = mi_read_i32(\"tank.LEVEL\");\n    pct_int = (lvl * 100) / 16000;\n    ratio_f = (float)lvl / 16000.0f;\n    mi_write_bool(\"pump.RUN\", pct_int < 25);\n}",
+      "trace": ""
+    }
+  ]
+}

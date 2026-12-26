@@ -6,115 +6,43 @@
   "pages": [
     {
       "type": "patchouli:text",
-      "text": "Build the 5×3×3 lab with a precision sectioning stage, a microscopy station and a composition spectrometer. Fit two roof filters or enclose it in a clean room to reach cleanliness 2. Connect an MV or higher energy port."
+      "text": "Build a $(l)5×3×3 Reverse Engineering Lab$() fitted with a precision sectioning stage, microscopy station and composition spectrometer, MV+ power and cleanliness ≥ $(l)2$() (roof filters or cleanroom)."
     },
     {
       "type": "patchouli:text",
-      "text": "$(li)Put one Nether Star and one intact sample in the controller's $(l)internal input$(). Open $(l)Lab$(), select a project and preview the cost. Confirm to dismantle the sample once for 100 kJ. The lab does not take materials from external ports."
+      "text": "$(li)$(l)Strip a sample$(): place 1 nether star + 1 intact sample in the controller's $(l)Internal$() input, open the Workbench, press $(l)T$() for the roadmap and confirm teardown (once per project, 100 kJ; external ports are never consumed)."
     },
     {
       "type": "patchouli:text",
-      "text": "$(li)Click a red reading to jump to the first failure. Switch between the three instruments for clues. Left- and right-click parts to cycle in either direction. Select a probe, drag through the trace, use the arrow keys to step or press Space to play. $(l)Clone$() keeps an amber reference. Simulation, undo and imported designs are free."
+      "text": "$(li)$(l)Free virtual simulation$(): click any red failed metric to jump to the first limit violation, step with Left/Right, inspect all three instruments, click $(l)Clone$() for a yellow reference trace and tweak one parameter at a time. Simulation, undo and sharing layout codes are $(l)100%% free$()."
     },
     {
       "type": "patchouli:text",
-      "text": "$(li)Place the trial materials in internal storage. Select $(l)Test kit$() to see the cost and prediction. A base trial requires one kit. Economy and fast trials require three each. Each kit costs 100 kJ. $(l)All trial materials are destroyed on success or failure.$() A pass delivers one matching dossier in the internal output. Click the receipt number to replay the last trial."
+      "text": "$(li)$(l)Paid physical validation$(): load trial materials in Internal input with an empty Internal output slot and click $(l)Physical Trial$(). Standard takes 1 set, material-saving or high-throughput takes 3 sets (memory bus tiers 2 & 3 take 2 and 3 sets), plus 100 kJ/set. $(l)Pass and fail both consume the full batch.$() Passing awards 1 reusable $(l)technical dossier$()."
     },
     {
       "type": "patchouli:text",
-      "text": "$(li)Recipes stay visible. Leave the dossier in the listed machine or at the first assembly station. Collect finished goods from the production line. Copies cost 8 paper, 1 ink sac and 1 advanced control board. The original stays in place. Repeat the physical trial to replace a lost dossier."
+      "text": "$(li)$(l)Mass production & copying$(): keep the dossier in the machine's item input or assembly line head (it is $(l)never consumed$()). Copy a dossier with 8 paper + 1 ink sac + 1 advanced control board.$(br2)All $(l)10 R&D Lab Projects$() (step-by-step tuning in the $(l)Senior Engineer’s Guide$() and PLC lab automation):"
     },
     {
       "type": "patchouli:text",
-      "text": "$(li)$(l)Cell · Battery module$(): Trace pulse voltage drops and redistribute load; 1 battery module, 2 nickel plates, 2 graphite, 1 advanced control board$(li)$(l)IGBT · Power valve$(): Eliminate switch overlap and keep enough active ticks; 1 power valve, 1 silicon wafer, 1 copper plate"
+      "text": "$(li)$(l)1 Battery Cell$(): Battery Module; High-density battery module (counts as 2 in a bank); saving / throughput$(li)$(l)2 IGBT Valve$(): Power Valve; IGBT valve (halves converter station losses); saving / throughput$(li)$(l)3 5-Axis Spindle$(): Milling Machine; 5-axis spindle (counts as 2 mills); saving / throughput"
     },
     {
       "type": "patchouli:text",
-      "text": "$(li)$(l)Spindle · Milling machine$(): Avoid collisions within tolerance and time; 1 milling machine, 2 bearings, 2 alloy steel gears, 1 advanced control board$(li)$(l)CPU II · Integrated circuit$(): Write orders back on time and in order; 1 silicon wafer, 2 integrated circuits, 2 gold bonding wires"
+      "text": "$(li)$(l)4 Processor II / III$(): Integrated Circuit; RISC/CISC Tier II & III CPUs (shared across ISAs; Tier III needs no 2nd star); saving$(li)$(l)5 Network (Wired / Wireless)$(): SPI Network Card; Wired unlocks 8 KiB/t fast NIC/port/switch/fiber; wireless unlocks 4 KiB/t radio bridge"
     },
     {
       "type": "patchouli:text",
-      "text": "$(li)$(l)CPU III · Reuse the II prototype$(): Handle bursts and blocked writes; 1 advanced control board, 3 silicon wafers, 4 integrated circuits, 2 superconducting wires$(li)$(l)Wired · SPI Network Card$(): Deliver 64 KiB without loss in 12 steps despite output stalls at steps 5 and 10; 1 advanced control board, 2 integrated circuits, 2 gold bonding wires"
+      "text": "$(li)$(l)6 Blade Casting$(): Superalloy Blade; Doubled casting batch; saving (1 shell / 4 blades) & throughput (560 t)$(li)$(l)7 Rubber Polymer$(): Synthetic Rubber; 12 rubber / 1,000 mB butadiene (80%% catalyst return); saving (900 mB) & throughput (560 t)$(li)$(l)8 Wire Stability$(): Ti-Sn Wire; 8 wires/batch in EAF; saving (3 Cu → 16 wires) & throughput (840 t)"
     },
     {
       "type": "patchouli:text",
-      "text": "$(li)$(l)Radio · Reuse the wired prototype$(): Finish in 18 steps through two periods of fading; Wired kit plus 1 Ender Frequency Reference per kit. A trial takes 3 kits.$(br2)Start with flow control. Watch the loss curve, then adjust the buffer and output until the last packet arrives on time. Use the wired dossier to build faster cards, ports, switches and fiber links. For radio, "
+      "text": "$(li)$(l)9 Dust Recovery$(): EAF Dust; 8 dust → 4 zinc dust + 2 slag; saving (350 mB acid) & throughput (280 t)$(li)$(l)10 Memory Bus$(): RAM III (256 KiB); Unlocks $(l)4 MHz 1 MiB$(), $(l)8 MHz 8 MiB$() & $(l)16 MHz 64 MiB$() high-speed SRAM (upgraded in cleanliness-4 Wafer Fab; up to $(l)256 MiB$() total)"
     },
     {
       "type": "patchouli:text",
-      "text": "compare the same trace with diversity enabled. A radio tops out at 4 KiB per step. Trim excess capacity to stay within the parts limit. After a successful trial you can upgrade both microwave relays to high-speed bridges.$(br2)Fast production of battery modules, IGBT valves and spindles takes 20%% less time per operation at 25%% more power. "
-    },
-    {
-      "type": "patchouli:text",
-      "text": "Economy routes make four per batch and save one nickel plate, copper plate or alloy steel gear respectively. CPU II saves one gold bonding wire and CPU III saves one superconducting wire. Each route has a separate dossier.$(br2)Both architectures share each tier. $(l)Existing worlds$() can use the old high-speed processor dossier in internal input with $(l)Load II$() to restore a working prototype. "
-    },
-    {
-      "type": "patchouli:text",
-      "text": "The dossier stays intact. Making new tier III processors requires a stress trial with no extra star or sample. Existing parts and hardware still work. A paid, unfinished job becomes an open project. Completed jobs awaiting output deliver once when an internal slot is free. Keep a backup before upgrading.$(br2)All ten projects work without a PLC. "
-    },
-    {
-      "type": "patchouli:text",
-      "text": "A PLC can repeat virtual tests and log readings.$(br2)#### Project 10, the memory bus$(br2)Disassemble a RAM III chip and clone the prototype. Compare the near and far ends of the eye diagram. Tune drive and termination to widen the open interval, center your strobe and trim the far end. Keep at least one unit of margin on every one of the 16 steps. "
-    },
-    {
-      "type": "patchouli:text",
-      "text": "Increase burst length and bank count, then replay the first step where heat or routing cost exceeds the limit.$(li)$(l)4 MHz, 1 MiB$(): 2 silicon wafers, 3 integrated circuits, 2 gold bonding wires; 1$(li)$(l)8 MHz, 8 MiB$(): 3 wafers, 4 integrated circuits, 3 gold bonding wires, 1 ender frequency reference; 2"
-    },
-    {
-      "type": "patchouli:text",
-      "text": "$(li)$(l)16 MHz, 64 MiB$(): 4 wafers, 5 integrated circuits, 4 gold bonding wires, 1 ender frequency reference, 1 superconducting wire; 3$(br2)Validate in order. Leave the dossier in a wafer fab at cleanliness 4 to upgrade the previous chip. A backplane and four 64 MiB chips give you 256 MiB. Mixed banks run at the slowest installed speed."
-    },
-    {
-      "type": "patchouli:text",
-      "text": "Try clock-page.c on a spare RISC III with one 1 MiB chip. Step twice. Both passes and echo should reach 2. The test maps the last 4 KiB through a window at 0xA000 and writes the final word. Check cpu_hz and ram_hz for 16000000 and 4000000. At 20 TPS, selecting 16 MHz allows up to 800,000 cycles for a scan each tick. Write zero to MI_CPU_HZ to return to the default budget."
-    },
-    {
-      "type": "patchouli:text",
-      "text": "#### Expanding an existing plant$(br2)Start with whichever supply is tightest in your factory. $(l)All four samples can still be made on the original lines.$() These projects are independent and require no processor research. Press T in the lab, select $(l)Plant$() and click a trial on the tree. Green marks local passes. Borrowed dossiers work too. You can also use $(l)Plant >$() or keys 6 through 9. "
-    },
-    {
-      "type": "patchouli:text",
-      "text": "Opening a project consumes one Nether Star and one whole sample from the first column. Set aside the trial materials separately.$(li)$(l)6 Superalloy turbine blade$(): Clone the original. Watch A stop filling and check B for spill in the first two steps. Keep A open longer, then adjust the late split.; 2 superalloy ingots, 2 ceramic shell moulds, 1 alumina"
-    },
-    {
-      "type": "patchouli:text",
-      "text": "$(li)$(l)7 Synthetic rubber$(): Click the peak temperature to find the first hot step. Reduce early feed, check the final two drain steps, then add boost cooling where needed.; 2 synthetic rubber, 1 polymerization catalyst, 1 stainless steel plate"
-    },
-    {
-      "type": "patchouli:text",
-      "text": "$(li)$(l)8 Ti-Sn superconducting wire$(): Compare the two heat peaks. Rebalance coolant before bypassing the largest pulse. Check delivered charge again.; 2 superconducting wires, 2 copper wires, 1 titanium sponge"
-    },
-    {
-      "type": "patchouli:text",
-      "text": "$(li)$(l)9 Arc furnace dust$(): Compare accumulated dirt with peak filter pressure. Try finer mesh, schedule a wash before the filter clogs, then recycle more liquor to save acid.; 4 arc furnace dust, 1 limestone, 1 zinc dust$(br2)$(l)Try the casting bench first.$() In the original design A reaches 35 on step 7 and stays there. Set A heat to 2 to keep it open through step 9. "
-    },
-    {
-      "type": "patchouli:text",
-      "text": "Raise B heat to 1 and leave the other settings alone. On step 10 the lower fill should read 45 and spill should fall to 7. Check all four limits before spending a kit. A fast pour ends after eight steps, so try increasing flow when you switch to that test.$(br2)Pass the $(l)standard physical trial$() first. Economy and fast trials then open independently. Each costs three kits, "
-    },
-    {
-      "type": "patchouli:text",
-      "text": "with no extra star or sample. Keep the dossier for your chosen route in the machine. Times below are nominal recipe ticks at 20 ticks per second.$(li)$(l)Precision casting, 576 mB molten superalloy for 4 blades$(): 2 shells, 720 ticks, 22 kW; 1 shell, 800 ticks, 20 kW; 2 shells, 560 ticks, 30 kW"
-    },
-    {
-      "type": "patchouli:text",
-      "text": "$(li)$(l)Reactor with agitator and cooling coil, 12 rubber$(): 1,000 mB butadiene, 720 ticks, 14 kW; 900 mB, 800 ticks, 12 kW; 1,000 mB, 560 ticks, 18 kW$(li)$(l)Arc furnace, Ti-Sn wire$(): 2 copper for 8 wires, 1,080 ticks, 650 kW; 3 copper for 16 wires, 2,400 ticks, 600 kW; 2 copper for 8 wires, 840 ticks, 900 kW"
-    },
-    {
-      "type": "patchouli:text",
-      "text": "$(li)$(l)Reactor with heating jacket, 8 dust for 4 zinc dust and 2 slag$(): 450 mB sulfuric acid, 360 ticks, 7 kW; 350 mB, 400 ticks, 6 kW; 500 mB, 280 ticks, 9 kW$(br2)Each rubber batch takes one catalyst with an 80%% chance of returning it during production. Allow four titanium sponge and two tin ingots per eight wires. "
-    },
-    {
-      "type": "patchouli:text",
-      "text": "Auto selection tries recipes with a matching dossier first. It can fall back to the ordinary recipe if supplies run short. Pin the desired recipe to prevent this. Existing machine and PLC recipe numbers stay the same."
-    },
-    {
-      "type": "patchouli:text",
-      "text": "$(l)Using two dossiers together$()$(li)$(l)Powder coating$() uses the shared-shell casting and fast recovery dossiers. Put both in a reactor with a heating jacket. Eight steel plates and one zinc dust give eight galvanized plates in 320 ticks. Skip smelting the dust into an ingot."
-    },
-    {
-      "type": "patchouli:text",
-      "text": "$(li)$(l)Superconducting cable$() uses the rapid wire stabilization and lean polymerization dossiers. Feed both to the first assembly robot with five wires and eight insulation. Supply the second robot with two synthetic rubber. The test bench outputs eight cables. Both dossiers stay at the first station."
+      "text": "$(l)Joint Dossier Routes$(): placing two specialized dossiers together in one station unlocks cross-line shortcuts—$(l)Powder Galvanizing$() (casting saving + recovery throughput: 8 steel plates + 1 zinc dust → 8 galvanized plates in a heated reactor) and $(l)Superconducting Cable$() (polymer saving + wire throughput: 2 robot stations + test bench → 8 cables)."
     }
   ]
 }

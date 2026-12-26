@@ -1,0 +1,26 @@
+{
+  "name": "Hardware FBs I: Timers & Counters",
+  "icon": "mi:sync_check_relay",
+  "category": "mi:industrial",
+  "sortnum": 1,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Opcodes $(#155A63)0F90–0F9F$() update an entire PLC function block in one instruction and $(l)copy $(#155A63)x[1] != 0$() into $(#155A63)RLO$()$(). Every instance must be $(l)4-byte aligned$() ($(#155A63).align 4$()) in SRAM (misalignment faults with $(#155A63)SEGFAULT$()), laid out as consecutive 32-bit words $(#155A63)x[0..n-1]$():"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)$(#155A63)HW.TRIGP$() ($(#155A63)0F90$()) / $(#155A63)HW.TRIGN$() ($(#155A63)0F91$())$(): 3 (12 B); 2; $(#155A63)0:IN$(), $(#155A63)1:Q$(), $(#155A63)2:prev$()$(li)$(l)$(#155A63)HW.SR$() ($(#155A63)0F9E$()) / $(#155A63)HW.RS$() ($(#155A63)0F9F$())$(): 3 (12 B); 2; $(#155A63)0:S$(), $(#155A63)1:Q$(), $(#155A63)2:R$() ($(#155A63)SR$() set-dom, $(#155A63)RS$() reset-dom)$(li)$(l)$(#155A63)HW.TON$() ($(#155A63)0F92$()) / $(#155A63)HW.TOF$() ($(#155A63)0F93$()) / $(#155A63)HW.TP$() ($(#155A63)0F94$())$(): 7 (28 B); 4; $(#155A63)0:IN$(), $(#155A63)1:Q$(), $(#155A63)2:PT(ms)$(), $(#155A63)3:ET(ms)$(), $(#155A63)4:prev$(), $(#155A63)5..6:64b scan$()"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)$(#155A63)HW.CTU$() ($(#155A63)0F95$()) / $(#155A63)HW.CTD$() ($(#155A63)0F96$()) / $(#155A63)HW.CTUD$() ($(#155A63)0F9D$())$(): 10 (40 B); 4; $(#155A63)0:CU(CD)$(), $(#155A63)1:Q$(), $(#155A63)2:CD$(), $(#155A63)3:R$(), $(#155A63)4:LD$(), $(#155A63)5:PV$(), $(#155A63)6:CV$(), $(#155A63)7:pCU$(), $(#155A63)8:pCD$(), $(#155A63)9:QD$()"
+    },
+    {
+      "type": "mi:plc_code",
+      "language": "cisc_3_asm",
+      "source": ".bss\n.align 4\nton_box: .space 28\n.text\n.global main\nmain:\n    MOV EBX, ton_box\n    MOV EAX, [57344]\n    MOV [EBX], EAX\n    MOV EAX, 1000\n    MOV [EBX+8], EAX\n    HW.TON [EBX]\n    MOV EAX, 0\n    RLO.ST AL\n    MOV [59392], EAX\n    HLT",
+      "trace": ""
+    }
+  ]
+}

@@ -6,11 +6,15 @@
   "pages": [
     {
       "type": "patchouli:text",
-      "text": "Build a 3×3×3 brick furnace. Center the controller on the front. Add two item ports or use internal storage. Heat with coal or charcoal. Above 1100 °C one crushed iron takes about 10 seconds to smelt.$(br2)Put coal in the fuel slot and verify that the temperature rises. "
+      "text": "Smelt 4 iron ingots in a vanilla furnace to craft a $(l)wrench$(). Craft the $(l)Brick Furnace Controller$() (furnace + 7 brick blocks) and build a $(l)3×3×3$() shell with 24 more brick blocks (solid base, controller centered on front, hollow center on upper two layers). Right-click the controller with the wrench to form."
     },
     {
       "type": "patchouli:text",
-      "text": "Load just one crushed iron and start timing at 1100 °C. After collecting the iron, load copper and tin together in a three-to-one ratio. Expect four bronze ingots. If single-metal ingots appear, stop, prepare both inputs and select the bronze recipe explicitly.$(br2)The goal here is a stock of iron and bronze ingots: the coke oven and blast furnace need a lot of casings and ports."
+      "text": "$(li)Fit 1–2 item ports on the front or use internal storage directly.$(li)Add coal or charcoal to the fuel slot and wait for temperature to climb past $(l)1100 °C$(); crushed iron smelts in ~10 s per ingot.$(li)Next load $(l)3 crushed copper + 1 crushed tin$() together to smelt $(l)4 bronze ingots$() (if a single-metal recipe triggers first, stop and lock the bronze recipe)."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)Stockpile iron and bronze ingots for casings, ports, the coke oven and the blast furnace."
     }
   ]
 }

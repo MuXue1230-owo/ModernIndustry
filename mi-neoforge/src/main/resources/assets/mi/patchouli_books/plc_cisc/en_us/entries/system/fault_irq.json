@@ -1,0 +1,26 @@
+{
+  "name": "Writing IVT & Fault Handlers",
+  "icon": "mi:plc_backplane",
+  "category": "mi:system",
+  "sortnum": 1,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "To handle hardware IRQs or page faults (IVT $(#155A63)0x10$() vector 4 = access fault, $(#155A63)0x14$() vector 5 = sync service, IRQ 6–13 at $(#155A63)0x18..0x34$()) in bare-metal firmware, obey three rules:"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)Preserve all touched registers:$() $(#155A63)PUSH$() every modified register on entry, $(#155A63)POP$() in reverse order, and finish with $(l)$(#155A63)IRET$()$() ($(#155A63)CB$()) to restore flags and return to $(#155A63)MI_EPC$().$(li)$(l)Clear w1c status bits:$() acknowledge GPIO/Timer/UART/SPI IRQ flags by writing $(#155A63)1$(), or the IRQ re-fires immediately after $(#155A63)IRET$()."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)Fault retry:$() read $(#155A63)MI_FAULT_ADDR$() ($(#155A63)0xF350$()) and $(#155A63)MI_FAULT_INFO$() ($(#155A63)0xF354$()), fix the PTE, and $(#155A63)IRET$() to re-execute the faulting instruction."
+    },
+    {
+      "type": "mi:plc_code",
+      "language": "cisc_3_asm",
+      "source": ".global main\nmain:\n    MOV EAX, isr_stub\n    MOV [28], EAX\n    HLT\nisr_stub:\n    PUSH EAX\n    MOV EAX, 1\n    MOV [62092], EAX\n    POP EAX\n    IRET",
+      "trace": ""
+    }
+  ]
+}

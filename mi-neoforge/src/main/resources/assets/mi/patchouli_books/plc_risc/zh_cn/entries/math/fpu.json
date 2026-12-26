@@ -1,0 +1,26 @@
+{
+  "name": "RISC III 硬件 FPU 与优化",
+  "icon": "mi:risc_cpu_3",
+  "category": "mi:math",
+  "sortnum": 1,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "$(l)RISC III$() 内置完整单精度硬件 FPU（编码 $(#155A63)28–30$()，直接读写普通寄存器 $(#155A63)R0–R12$() 中的 binary32 位模式；在 CPU I / RISC II 上执行会触发非法指令故障）：$(li)$(l)$(#155A63)28$() / $(#155A63)29$()$()：$(#155A63)FADD$() / $(#155A63)FSUB Rd, Rn, Rm$()；4；单精度加 / 减$(li)$(l)$(#155A63)2A$() / $(#155A63)2B$()$()：$(#155A63)FMUL$() / $(#155A63)FDIV Rd, Rn, Rm$()；5 / 12；单精度乘 / 除"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)$(#155A63)2C$()$()：$(#155A63)FSQRT Rd, Rm$()；16；单精度开方$(li)$(l)$(#155A63)2D$()$()：$(#155A63)FCMP Rn, Rm$()；4；浮点比较，直接更新 $(#155A63)NZCV$()$(li)$(l)$(#155A63)2E$() / $(#155A63)2F$() / $(#155A63)30$()$()：$(#155A63)I2F$() / $(#155A63)F2I$() / $(#155A63)FROUND Rd, Rm$()；4；整转浮 / 截断转整 / 四舍五入"
+    },
+    {
+      "type": "mi:plc_code",
+      "language": "risc_3_asm",
+      "source": ".global main\nmain:\n    MOV R4, #57344\n    LDR R0, [R4]\n    I2F R1, R0\n    MOVW R2, #2\n    I2F R2, R2\n    FDIV R1, R1, R2\n    FROUND R1, R1\n    F2I R0, R1\n    STR R0, [R4, #2048]\n    HLT",
+      "trace": ""
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(l)RISC 调优口诀$()：用条件谓词取代短 $(#155A63)if/else$() 消除跳转惩罚；善用桶形移位器把乘 2/4/8 融进 $(#155A63)ADD$()/$(#155A63)SUB$()；把外设或 I/O 基址常驻在 $(#155A63)R4–R11$() 中，用 $(#155A63)[Rn, #offset]$() 单指令直达相邻槽位。"
+    }
+  ]
+}

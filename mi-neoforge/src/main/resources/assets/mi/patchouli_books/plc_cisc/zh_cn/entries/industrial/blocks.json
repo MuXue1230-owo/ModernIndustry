@@ -1,0 +1,26 @@
+{
+  "name": "原子数组块与 REP 串指令",
+  "icon": "mi:ram_1m",
+  "category": "mi:industrial",
+  "sortnum": 3,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "MI-CISC 提供两类高频数据搬运与批处理指令（均在首次写前预检完整边界与预算，$(l)不可操作 MMIO 地址$()）：$(li)$(l)原子数组块$()：$(#155A63)ARR_SUM$()（$(#155A63)61$()）、$(#155A63)ARR_FIND$()（$(#155A63)62$()）、$(#155A63)ARR_COPY$()（$(#155A63)63$()），无操作数，执行费仅 $(l)$(#155A63)2 + ceil(N/2)$()$() 周期。$(#155A63)ESI$()/$(#155A63)SI$() 指向 16 字节描述符：$(li2)$(#155A63)+0$()：$(#155A63)src$() 源地址（32 位）"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li2)$(#155A63)+4$()：$(#155A63)ARR_FIND$() 为查找值、$(#155A63)ARR_COPY$() 为目标地址、$(#155A63)ARR_SUM$() 忽略$(li2)$(#155A63)+8$()：$(#155A63)N$() 元素个数（$(#155A63)0..256$()）$(li2)$(#155A63)+12$()：$(#155A63)width$() 元素字节宽（$(#155A63)1$()、$(#155A63)2$() 或 $(#155A63)4$()）$(li2)$(#155A63)ARR_SUM$() 将总和写进 $(#155A63)EAX$()/$(#155A63)AX$()；$(#155A63)ARR_FIND$() 返回首个匹配下标（未找到返回 $(#155A63)-1$()）；$(#155A63)ARR_COPY$() 先暂存再写回，支持源目重叠！$(li)$(l)双字串指令$()（执行费 $(l)$(#155A63)2 + N$()$() 周期）："
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li2)$(#155A63)REP MOVSD$()（$(#155A63)F3A5$()）：从 $(#155A63)ESI$()/$(#155A63)SI$() 向 $(#155A63)EDI$()/$(#155A63)DI$() 拷贝 $(#155A63)ECX$()/$(#155A63)CX$() 个 32 位双字，并推进双指针、清零 $(#155A63)ECX$()。$(li2)$(#155A63)REP STOSD$()（$(#155A63)F3AB$()）：用 $(#155A63)EAX$() 填充 $(#155A63)EDI$()/$(#155A63)DI$() 起 $(#155A63)ECX$()/$(#155A63)CX$() 个双字。"
+    },
+    {
+      "type": "mi:plc_code",
+      "language": "cisc_3_asm",
+      "source": ".data\n.align 4\nvals: .word 10, 20, 30, 40\ndesc: .word 0, 0, 4, 4\n.bss\n.align 4\nscratch: .space 16\n.text\n.global main\nmain:\n    MOV EDI, scratch\n    MOV ECX, 4\n    MOV EAX, 0\n    REP STOSD\n    MOV EAX, vals\n    MOV [desc], EAX\n    MOV ESI, desc\n    ARR_SUM\n    MOV [59392], EAX\n    HLT",
+      "trace": ""
+    }
+  ]
+}

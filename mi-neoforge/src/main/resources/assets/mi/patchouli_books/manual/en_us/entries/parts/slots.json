@@ -1,24 +1,20 @@
 {
-  "name": "Fit ROM and SRAM",
+  "name": "ROM, SRAM & Backplane",
   "icon": "mi:rom_1",
   "category": "mi:parts",
   "sortnum": 0,
   "pages": [
     {
       "type": "patchouli:text",
-      "text": "Fit a CPU, main ROM and S1 memory to a PLC. Choose small chips that fit the test program. Connect LV power. Burn the example from Wire a Test Bench in the purple guide. Note the image size and data usage.$(br2)$(l)Image too large.$() Stop and save your source. "
+      "text": "Both PLCs and Factory Controllers require a CPU, main ROM and S1 SRAM.$(li)$(l)Main ROM & LIB slot:$() 16 / 32 / 64 / 128 / 256 KiB. Factory Controllers add a $(l)LIB$() slot for libraries, room master images or rescue ROMs (sneak-right-click a ROM to toggle role; LIB never expands main capacity)."
     },
     {
       "type": "patchouli:text",
-      "text": "Fit a larger main ROM and burn for the same model. The central controller's $(#155A63)LIB$() slot holds a library or recovery chip. It adds no space to the main chip.$(br2)Sneak and right-click with a ROM in hand to switch its role. Check the mark before refitting it.$(br2)Both the regular PLC and the factory controller have a B socket. "
+      "text": "$(li)$(l)B slot:$() present on both chassis; leave blank for stock monochrome BIOS or insert a blank ROM for custom boot/input/display firmware.$(li)$(l)Backplane (BP):$() required from S2+ on PLCs, S3+ on Factory Controllers, and for N1–N4 retention slots. Remove expanded chips before pulling BP."
     },
     {
       "type": "patchouli:text",
-      "text": "Leave it empty for the stock monochrome BIOS. Back up your work, insert a blank ROM and select BIOS. Follow Write a BIOS in the purple book.$(br2)$(l)Short of data space.$() Try a larger S1. For a second chip on a PLC, fit a backplane in $(#155A63)BP$() first. A central unit needs one from S3 up. Remove the dependent chips before taking the backplane out."
-    },
-    {
-      "type": "patchouli:text",
-      "text": "Main ROMs and early SRAM come in 16, 32, 64, 128 and 256 KiB sizes. Research unlocks 1, 8 and 64 MiB SRAM. Four slots hold 256 MiB in total. Use the N sockets for retained data."
+      "text": "$(li)$(l)SRAM:$() 16–256 KiB standard, or 1 / 8 / 64 MiB researched high-speed sticks (up to $(l)256 MiB$() across S1–S4)."
     }
   ]
 }

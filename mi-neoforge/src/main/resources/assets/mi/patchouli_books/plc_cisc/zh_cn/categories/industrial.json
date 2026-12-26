@@ -1,0 +1,6 @@
+{
+  "name": "工业硬件加速器（CISC 专属）",
+  "description": "MI-CISC 的灵魂所在：单条指令直驱梯形 RLO 逻辑、16 种硬件工业功能块以及原子块搬运。",
+  "icon": "mi:sync_check_relay",
+  "sortnum": 3
+}

@@ -1,0 +1,28 @@
+{
+  "name": "执行器与设施数据点",
+  "icon": "mi:conveyor",
+  "category": "mi:points",
+  "sortnum": 1,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "接入数据线缆并命名后，常用读写字段速查："
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)通用工艺设施$()：读 $(#155A63).temperature$()、$(#155A63).pressure$()、$(#155A63).status$()（0–5）、$(#155A63).batches$()、$(#155A63).maint$()（0–3）、$(#155A63).<部件>.remaining$()/$(#155A63).spares$()/$(#155A63).swapping$()；写 $(#155A63).run$()（0/1）、$(#155A63).recipe$()（配方序号，0 自动）、$(#155A63).quota$()（再做几批停机，-1 不限）、$(#155A63).<部件>.replace$()（1 触发维护口换件）。"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)物流执行器$()：传送带/分拣器/机械臂/漏斗统一写 $(#155A63).run$()，读 $(#155A63).count$()；传送带读 $(#155A63).speed$()；分拣器写 $(#155A63).divert$()（0 过滤/1 直行/2 分出）；漏斗/分拣器/机械臂写 $(#155A63).filter$()（配合 $(#155A63)CALL(\"mi:item_id\")$() 换算数字 ID，0 清除）。"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)流体与能源设备$()：水泵写 $(#155A63).run$()/$(#155A63).speed$()（0–100），排水模式读 $(#155A63)DRAIN_ARMED$()/$(#155A63)DRAIN_BLOCKED$()/$(#155A63)DRAINED$()/$(#155A63)DRY$()；阀门写 $(#155A63).open$()（0–100，-1 自动）；气体压缩机写 $(#155A63).pressure$()（2–250 bar）；齿轮箱写 $(#155A63).ratio$()（0–3）；断路器读 $(#155A63).closed$()/$(#155A63).tripped$()/$(#155A63).setting$()/$(#155A63).power$()，写 $(#155A63).close$()/$(#155A63).open$()/$(#155A63).setting$()（0–3）；直流换流站写 $(#155A63).inverting$()（0/1）；变电站跳闸后写 $(#155A63)RECLOSE$()。"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)同步表与 PMU$()：读 $(#155A63)FREQ_A$()/$(#155A63)FREQ_B$()/$(#155A63)DF$()/$(#155A63)DV$()/$(#155A63)PHASE$()（0.1°）/$(#155A63)ALLOW$()/$(#155A63)BREAKER$()，写 $(#155A63)CLOSE$()/$(#155A63)OPEN$()。$(li)$(l)互读 PLC 变量$()：任意 PLC 可用 $(#155A63)其他PLC标签.变量名$() 只读同网另一台 PLC 的标量变量，并可读 $(#155A63)SCAN_USED$() / $(#155A63)SCAN_CAP$()。"
+    }
+  ]
+}

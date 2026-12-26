@@ -1,0 +1,32 @@
+{
+  "name": "子程序、栈帧与 C 混编",
+  "icon": "mi:program_card",
+  "category": "mi:flow",
+  "sortnum": 2,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "MI-CISC 通过 $(#155A63)CALL$()（$(#155A63)C4$() 相对 / $(#155A63)C5$() 间接）将返回地址压栈，子程序以 $(#155A63)RET$()（$(#155A63)C3$()）或带平栈字节数的 $(#155A63)RET imm16$()（$(#155A63)C2$()）返回。与 MI-C 混编时必须遵守标准调用约定：$(li)$(l)硬件栈帧在 RAM 里的逐字节布局（以 CISC III 为例，栈自高地址向低地址生长）$()："
+    },
+    {
+      "type": "mi:plc_code",
+      "language": "text",
+      "source": "高地址  [EBP+12]  第 2 个参数 arg1\n        [EBP+8]   第 1 个参数 arg0\n        [EBP+4]   CALL 压入的返回地址\n  EBP → [EBP+0]   被调方保存的旧 EBP\n        [EBP-4]   第 1 个局部变量\n低地址  [ESP]     当前栈顶",
+      "trace": ""
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)传参$()：调用方按从右到左依次 $(#155A63)PUSH$()，调用返回后由调用方清理参数栈（$(#155A63)CISC II$() 每槽 2 字节，首参位于入口 $(#155A63)SP+2$()；$(#155A63)CISC III$() 每槽 4 字节，首参位于入口 $(#155A63)ESP+4$()）。$(li)$(l)返回值$()：CISC III 放 $(#155A63)EAX$()；CISC II 16 位放 $(#155A63)AX$()，32 位放 $(#155A63)DX:AX$()（$(#155A63)DX$() 高半字、$(#155A63)AX$() 低半字）。"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)寄存器保护$()：$(#155A63)EAX$()/$(#155A63)ECX$()/$(#155A63)EDX$()（$(#155A63)AX$()/$(#155A63)CX$()/$(#155A63)DX$()）为调用者保存；$(#155A63)EBX$()/$(#155A63)ESI$()/$(#155A63)EDI$()/$(#155A63)EBP$()（$(#155A63)BX$()/$(#155A63)SI$()/$(#155A63)DI$()/$(#155A63)BP$()）与 $(#155A63)ESP$()/$(#155A63)SP$() 必须由被调者压栈保护。"
+    },
+    {
+      "type": "mi:plc_code",
+      "language": "cisc_3_asm",
+      "source": ".global main\nmain:\n    MOV EAX, [57344]\n    PUSH EAX\n    CALL clamp_pos\n    ADD ESP, 4\n    MOV [59392], EAX\n    HLT\nclamp_pos:\n    PUSH EBP\n    MOV EBP, ESP\n    MOV EAX, [EBP+8]\n    CMP EAX, 0\n    JGE.S done\n    MOV EAX, 0\ndone:\n    POP EBP\n    RET",
+      "trace": ""
+    }
+  ]
+}

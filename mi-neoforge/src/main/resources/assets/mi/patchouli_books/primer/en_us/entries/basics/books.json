@@ -1,5 +1,5 @@
 {
-  "name": "Three Guides",
+  "name": "Seven Guides",
   "icon": "minecraft:book",
   "category": "mi:basics",
   "sortnum": -1,
@@ -8,13 +8,28 @@
       "type": "patchouli:crafting",
       "recipe": "mi:primer",
       "recipe2": "mi:manual",
-      "title": "Guides & Hardware"
+      "title": "Foundations & Engineering",
+      "text": "Green is gifted on first join (book + stick). Blue covers all 55 3D layouts, grids, R&D and maintenance (book + flint)."
     },
     {
       "type": "patchouli:crafting",
       "recipe": "mi:plc_design",
-      "title": "PLC Design",
-      "text": "Green covers setup. Blue has hardware and projections. Purple covers PLC languages. Each player receives the green guide on joining a world."
+      "recipe2": "mi:plc_advanced",
+      "title": "PLC Basics & Advanced",
+      "text": "Red teaches basic rules and LD/FBD/SFC/ST (book + redstone). Purple covers PLC rooms, SPI, BIOS, paging and clocks (book + redstone + repeater)."
+    },
+    {
+      "type": "patchouli:crafting",
+      "recipe": "mi:plc_c",
+      "recipe2": "mi:plc_cisc",
+      "title": "MI-C & MI-CISC",
+      "text": "Cyan is the complete MI-C textbook (book + redstone + copper ingot). Brown covers MI-CISC assembly and all 204 opcodes (book + redstone + iron ingot)."
+    },
+    {
+      "type": "patchouli:crafting",
+      "recipe": "mi:plc_risc",
+      "title": "Mastering MI-RISC",
+      "text": "Gray covers MI-RISC tiers, predication, C interop and all 53 opcodes (book + redstone + gold ingot). All seven recipes unlock automatically on first join."
     }
   ]
 }

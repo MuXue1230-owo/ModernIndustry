@@ -1,0 +1,26 @@
+{
+  "name": "常驻固件与三种交接",
+  "icon": "mi:cpu_1",
+  "category": "mi:bios",
+  "sortnum": 4,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "通过写主板控制寄存器 $(#155A63)MI_BOARD_CONTROL$()（$(#155A63)0xF390$()），B 槽固件可灵活控制主板移交行为：$(li)$(l)默认交接（0）$()：返回或 $(#155A63)HLT$() 放行主片，仅保留 $(#155A63)mi_bios_keep$() 指定的单一连续区。"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)仅保留时钟（$(#155A63)MI_KEEP_CLOCK = 4$()）$()：先设 $(#155A63)MI_CPU_HZ$()，再写 $(#155A63)MI_KEEP_CLOCK$()——主片从首轮起享受高频预算，且自身全局变量初值不受破坏（见下页 $(#155A63)boot-clock.c$()）。$(li)$(l)整板交接（$(#155A63)MI_KEEP_BOARD = 2$()，优先级高于仅留时钟）$()：主片继承完整 IVT、SRAM、NVRAM、页表、桥寄存器与外设状态，但会跳过常规清零并覆盖主片初值，双方须约定好内存布局。"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)常驻模式（$(#155A63)MI_RESIDENT = 1$()）$()：上电后即使无主片也在 B 槽持续跨刻执行，$(#155A63)HLT$() 仍留在 B 片，$(#155A63)WFI$() 等待外设中断；要放行须在中断外清零常驻位再 $(#155A63)HLT$()。若误入死循环，断载停机拔出 B 片即恢复。$(li)$(l)RAM 链式加载$()：向已赋予 $(#155A63)X$() 权限的 RAM 页写入匹配目标 CPU 的纯机器码（注意 $(#155A63).mirm$() 带文件头，不可直接跳到文件头 0 偏移），再跳转到对齐入口执行。"
+    },
+    {
+      "type": "mi:plc_code",
+      "language": "c",
+      "source": "#!MI-PLC 2\n#@target bios\n#@language c\n#include <miplcstd.h>\n\n// Player firmware for a spare B chip. MAIN keeps its own initial data.\n// Other clock values in Hz are allowed. Zero restores the stock budget.\nvoid scan(void) {\n    mi_reg_write(MI_CPU_HZ, mi_reg_read(MI_CPU_MAX));\n    mi_reg_write(MI_BOARD_CONTROL, MI_KEEP_CLOCK);\n}\n",
+      "trace": ""
+    }
+  ]
+}

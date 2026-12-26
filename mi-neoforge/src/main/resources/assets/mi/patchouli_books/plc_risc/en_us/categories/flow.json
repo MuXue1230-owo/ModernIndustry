@@ -1,0 +1,6 @@
+{
+  "name": "Branches, Calls & RISC ABI",
+  "description": "Write clean leaf and nested subroutines, multi-register prologues, and C-callable $(#155A63)--module$() kernels.",
+  "icon": "mi:program_card",
+  "sortnum": 2
+}

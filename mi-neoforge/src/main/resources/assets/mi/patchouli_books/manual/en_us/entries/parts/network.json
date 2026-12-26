@@ -1,20 +1,20 @@
 {
-  "name": "Read a Chest",
+  "name": "Sensors & Network Monitor",
   "icon": "mi:data_cable",
   "category": "mi:parts",
   "sortnum": 5,
   "pages": [
     {
       "type": "patchouli:text",
-      "text": "Click an empty chest's side to place an inventory sensor. Open it with an empty hand and label it $(#155A63)stock$(). Connect data cable to a controller. Read the sensor locally, then right-click the cable with a network monitor to find that label.$(br2)Put in 8 iron ingots and 3 copper. "
+      "text": "Mount any of the 14 sensors facing the target block, label it, and wire into the data cable network (max 4,096 cable blocks per search; bridge distant buildings with facing 256-block Microwave Relays)."
     },
     {
       "type": "patchouli:text",
-      "text": "The count should be 11. Remove 2 iron. Expect 9 in both places. To count copper alone use an item query on a central controller, or sort it into its own chest.$(br2)$(l)No local reading?$() Check that the sensor faces the chest. $(l)Missing on the network?$() Check for cable gaps, duplicate labels and wrong bindings. Test one device with one cable first, then restore one section at a time. "
+      "text": "$(li)$(l)Blank local reading:$() check sensor facing, range (plain temp 600 °C / high-range 1300 °C / Pt-Rh 1800 °C / optical pyrometer 1300 °C facilities only) and container state.$(li)$(l)Missing on network:$() right-click a data cable with a $(l)Network Monitor$() to list every device and primary reading; sneak-right-click a facility controller to dump all exposed data point names."
     },
     {
       "type": "patchouli:text",
-      "text": "Each search covers up to 4,096 cable blocks.$(br2)Try level, temperature and pressure sensors on a fluid inlet. Give each a distinct label. Add a bucket of water. The level should rise by 1,000 mB. For the amount delivered per second add a flow sensor."
+      "text": "$(li)Inventory sensors sum total item counts (including AE2, RS2, Functional/Sophisticated Storage); use Factory Controller $(#155A63)CALL(\"mi:inventory_...\")$() for item-specific counts and reservations."
     }
   ]
 }

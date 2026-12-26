@@ -1,0 +1,6 @@
+{
+  "name": "RISC Architecture & Predicates",
+  "description": "Start from zero-basis load/store philosophy and exact 32-bit machine encoding, then master all three MI-RISC tiers, registers, and full predication.",
+  "icon": "mi:risc_cpu_3",
+  "sortnum": 0
+}

@@ -1,250 +1,121 @@
-## workshop mi:programmable_controller PLC Workshop
+## workshop mi:blast_furnace_controller Zero-Basis Physics & First Plant
 
-Start with a pump, try a power cut and take a steel line from ore to orders.
+Even with zero background in thermodynamics, circuits or mechanics, work through the first three hands-on physics lessons—with real calculations—before building your first steelworks.
 
-### pump mi:water_pump First Pump Test
+### thermo mi:small_boiler_controller Thermodynamics & Fluid Basics
 
-Place a pump beside a single water source. The opposite side must touch the fluid inlet of a formed tank with room for a bucket. Supply the pump and PLC with LV AC.
+**1. Energy (J), Power (W) and Ticks**
 
-1. Link the mining rig, pump and PLC with data cable. Name the rig `rig` and the pump `drain`.
-2. Select drainage mode and the intake face. Authorize drainage. Let the rig stop at the flooded pit.
-3. Fit a CPU, ROM and RAM in the PLC. Select ST, keep the header and enter this statement.
+- **Joules (J)** measure total stored energy or work; **Watts (W)** measure rate (`1 W = 1 J/s`, `1 kW = 1,000 W`, `1 MJ = 1,000,000 J`).
+- Minecraft runs at 20 ticks/s (0.05 s/tick), so a `1 kW` machine draws `1000 ÷ 20 = 50 J/tick`.
+- **Worked example:** how long does a `100 MJ` (`100,000 kJ`) battery module run a `10 kW` motor? `100,000 ÷ 10 = 10,000 s` (~2.78 h). How long does a `500 kJ` LV supercapacitor back up a `2 kW` chunk loader? `500 ÷ 2 = 250 s` (slightly less with self-discharge).
 
-```st
-drain.RUN := rig.FLOODED <> 0;
-```
+**2. Temperature (°C) ≠ Heat Energy (J)**
 
-Burn with Ctrl+S. With the PLC stopped, step once. At full speed the pump moves a bucket in 20 ticks. Look for a rise in `DRAINED` and a bucket at the inlet. Step again to check that the pump stops.
+- **Temperature** decides *whether* a reaction can proceed (brick furnaces require 1100 °C for iron; blast furnaces need 1200 °C); **heat** decides *how much* mass heats up.
+- Higher specific heat (`J/(kg·K)`) and larger shells warm slowly yet hold temperature steadily. Every `2 kJ` lost along a steam pipe condenses `1 mB` of steam back to water—use **insulated steel pipe** on long steam runs.
 
-### trouble mi:data_cable Water in the Pit
+**3. Pressure (bar) and Pipe Rules**
 
-- When `DRAIN_ARMED` is zero, check the pump type and intake face. A face change or pasted configuration needs fresh authorization.
-- For `DRAIN_BLOCKED`, check power, inlet space, pollution and claim permissions. The pump must touch the fluid inlet.
-- Block any incoming flow. Drainage removes individual water sources. Flowing water and waterlogged blocks stay in place.
-- Watch `DRAINED` for new buckets. `DRY` turns on after six dry ticks at the intake.
+- Flow scales with pressure drop: `flow = min_pipe_rating × √(ΔP / 1 bar)` (capped at 4×). If a gas receiver's backpressure meets or exceeds source pressure, flow halts completely.
+- **Match the pipe:** 10 bar LP steam fits copper (16 bar / 250 °C); 40 bar HP steam from a large boiler bursts copper instantly—use steel (64 bar / 600 °C); 1500 °C molten iron needs refractory-lined pipe (1800 °C / 6 bar); acids/chlorine corrode non-resistant pipe every 8 m³ until it leaks at level 3.
+- **Tank stratification:** fluid tanks hold up to 4 fluids layered by density (heavy liquid on bottom, gas on top); lower outlets draw bottom layers and upper outlets draw top layers.
 
-### retain mi:fram_1 Power Cut Test
+### circuits mi:lv_cable Circuits, Ohm's Law & Line Loss
 
-Stop the PLC. Fit a backplane in BP and FRAM in N1. Burn this ST program.
+**1. Voltage (V), Current (A) and Resistance (Ω)**
 
-```st
-VAR RETAIN
-  n : INT := 5;
-END_VAR
-n := n + 1;
-temp := temp + 1;
-```
+Picture a cable network as water pipes: **voltage U** is electrical pressure, **current I** is flow rate, **resistance R** is narrowness. Three formulas explain every grid in the mod:
 
-Step twice. Check that n is 7 and temp is 2. Disconnect power. Let any backup run down, wait for the power fault and reconnect. With the PLC stopped, n should still be 7 and temp should be 0. Reloading a save preserves memory.
+- Ohm's law: `I = U ÷ R`
+- Power: `P = U × I` (so `I = P ÷ U`)
+- Cable heat loss: `P_loss = I² × R`
 
-### headers mi:program_card Sharing C Headers
+**2. Worked calculation: why step up voltage for long spans?**
 
-Select C and open Headers. Insert the built-in `miplcstd.h`. Each scan calls `scan` once.
+Transmit **32 kW** across **20 blocks** of copper cable:
 
-Drop a UTF-8 `plant.h` file into the editor. Insert it from the header list. Dropping it again updates the attachment. Remove private files before sharing.
+- **Plan A (LV 400 V, 0.8 mΩ/block):** `R = 20 × 0.0008 = 0.016 Ω`, `I = 32000 ÷ 400 = 80 A`, heat loss `80² × 0.016 = 102.4 W` (at 200 blocks, > 1 kW wasted plus AC length factor!).
+- **Plan B (MV 10,000 V, 0.5 mΩ/block):** `R = 20 × 0.0005 = 0.010 Ω`, `I = 32000 ÷ 10000 = 3.2 A`, heat loss `3.2² × 0.010 = 0.102 W`—**1,000× less waste!**
 
-For a server library, put `pumps.h` under `data/factory/mi/plc_include/` in a world data pack. Run `/reload` and refresh the list. Everyone can read and include it. The purple book lists the include forms.
+**3. Why AC and DC never mix directly**
 
-### backup mi:rom_1 Move a Program
+- **AC** reverses at 50/60 Hz, steps cleanly through transformers, drives AC induction motors (pumps, blowers, arms), and crosses zero 100 times/s so ordinary breakers extinguish arcs cleanly.
+- **DC** flows steadily for electrolysis (aluminum, chlor-alkali, copper-zinc) and battery charging. With no zero-crossings, ordinary AC breakers cannot clear DC arcs—**always fit DC Breakers** on DC grids, and never short live AC straight to live DC.
 
-Use Copy Package or a share code for editable source. Check the new CPU and bindings before burning. To send a runnable copy, export the image. Look for a `.mirm` file under `mi-plc` in the game folder.
+### mechanics mi:electric_motor Mechanics, Torque & Stall Math
 
-For offline trials, install ModernIndustry PLC in VS Code. Create a project with the same CPU. Fill in `inputs` and `expect`. Test normal operation and a disconnected input before building a ROM.
+**1. Rigid Shafts and Torque**
 
-Back up the destination program. Stop the controller, drop in the image, save the local bindings and step once before starting.
+Connected shafts form one rigid body sharing one **RPM**. Angular velocity `ω = 2π × rpm ÷ 60` (`120 rpm ≈ 12.57 rad/s`), giving:
 
-### mill mi:factory_controller Steel to Order
+- `P = T × ω`, so `load torque T = P ÷ ω`
 
-Connect the mine, crusher, flotation, direct reduction, arc furnace, caster, flat rolls and flying shear. Send plates to an empty barrel. Aim an inventory sensor at it. Enable the built-in `mi_examples` data pack.
+**2. Worked calculation: why a ×4 gearbox stalls a jaw crusher**
 
-Load each example on a separate PLC. Bind its aliases to your devices.
+Plug in real MI numbers:
 
-- `mining_pit_interlock` uses rig and drain. Authorize drainage and stock four cutter picks.
-- `auto_maintenance` uses crusher. Stock two jaw plates.
-- `turbine_service` uses drive for the gas turbine. Stock 16 superalloy blades and 8 copper coils. Charge storage for four minutes of service.
+- **LV Electric Motor:** 10 kW input × 90% = `9,000 W` shaft at `120 rpm` → rated torque `9000 ÷ 12.57 ≈ 716 N·m`, **stall limit ≈ 1,590 N·m** (2× rated).
+- **Jaw Crusher:** draws `~400 N·m`.
+- **Gearbox (97% efficient):** stepping speed up multiplies input torque by `load × ratio ÷ 0.97`:
+  - At **×4**: input needs `400 × 4 ÷ 0.97 = 1,649 N·m > 1,590 N·m` → **INSTANT STALL!**
+  - At **×2**: input needs `400 × 2 ÷ 0.97 = 825 N·m < 1,590 N·m` → **RUNS AT FULL 240 RPM!**
+- If torque stays below stall yet total power exceeds 9 kW, the shaft slows smoothly to `ω = P ÷ T`.
 
-Load `steel_orders` on the factory controller. Bind furnace to the arc furnace, stand to the rolling stand and dock to the sensor. Stock three carbon electrodes and a flat roll.
+### mass_balance mi:blast_furnace_controller Mass Balance & Closed Loops
 
-Enter `mi:steel_plate 9 1 12` for nine plates due in 12 minutes. The furnace starts 220 seconds before the deadline. Increase LEAD for a slower line.
+Real factories obey mass and energy conservation—nothing appears from thin air:
 
-Use steel plate orders only. Delivered plates stay in the barrel. A second equal order needs a total of 18. After the entire batch, stop the line, empty the barrel and reset the counter.
+- **Iron yield progression:** vanilla furnace gives `1 ingot/raw iron`; hand crushing averages `1.5 ingots`; jaw crusher (`1 → 2` crushed) + reagent flotation (`2 → 2.5` concentrate) + blast furnace yields **`2.5 ingots` per raw iron** (+150% over vanilla!).
+- **Closing heat and byproduct loops:** burn blast furnace gas in a hot blast stove to cut coke by 25% and boost speed by 50%, send surplus gas to boilers, grind slag into cement, pipe smelter SO₂ into a sulfuric acid plant, and settle tailings to reclaim clean water. Engineering rule: **there is no waste—only an unconnected downstream line.**
 
-## experiments mi:reverse_engineering_lab_controller Reverse Engineering
+### checklist mi:hand_crusher Site Scouting & Early Ores
 
-Start with a failed pulse test. Find the bottleneck, make one change and replay the same case before committing real materials.
+Gather four basics first: coal, vanilla iron ore, riverbed clay and flat ground. Brick furnaces take lots of clay, and coke oven bricks take bricks and sand.
 
-### first mi:sectioning_stage First Teardown
+**Craft a Prospector early.** Once you have your first iron, scout Overworld ore veins and oil reservoirs. Deposits spawn in large concentrated clusters—note coordinates for magnetite, hematite, cassiterite, chalcopyrite, sphalerite, limestone and oil before mining heavily.
 
-Set aside one whole sample for teardown. Check the separate bill for each physical trial. For processors, start with an integrated circuit and check the trial bill for wafers and bonding wire.
+- Keep 3 crushed copper and 1 crushed tin ready so your brick furnace can smelt 4 bronze ingots right away.
+- Limestone is both blast furnace flux and slag cement feedstock—bring home a couple of stacks.
+- Bauxite spawns shallow and bituminous coal yields extra coke per batch; mark both when found.
 
-Find the lab projection in the blue manual. Install the sectioning stage, microscope and composition analyzer. Supply MV power and check that cleanliness reaches 2. Inspect the roof filters or cleanroom seal if it falls short.
+### brick_coke mi:brick_furnace_controller Brick Furnace & Coke Pitfalls
 
-Place a Nether Star and one intact sample in the controller's internal input slots. Open Lab, choose a subject and check the preview. Confirming consumes both items and 100 kJ. You can keep revising that project.
+Two mistakes account for almost every stalled **Brick Furnace** (3×3×3): putting fuel coal in the material input slot instead of the fuel slot, or letting a single-metal recipe grab copper before tin finishes loading.
 
-**Keep a failed trace**
+1. Load fuel coal first and watch temperature climb past 1100 °C.
+2. For bronze, turn the furnace off, load 3 crushed copper + 1 crushed tin, lock the bronze recipe in the screen, then turn it on.
+3. Without item ports, insert and collect everything on the Internal page.
 
-Choose Standard. Read the limits and click a red value to jump to the first breach. Pause with Space and step with the arrow keys. Use the sectioning stage for structure, the microscope for the current state and the analyzer for material or parts.
+On your **Coke Oven** (3×1×5 head + 1–2 sections), preheat with 4 coal until temperature passes 1000 °C, and always attach two separate fluid outputs for coal tar and coke oven gas—otherwise batch two immediately blocks on output full. Store coal tar for electrodes and anodes, and dry-distill logs for charcoal plus pine oil (early flotation reagent).
 
-Clone the design to keep an amber reference. Change one setting and compare the same step on both curves. Left-click advances a setting and right-click reverses it. Undo a change that did not help. Simulations, replays and rewiring are free. A PLC is optional.
+### blast_steel mi:blast_furnace_controller Blast Furnace & First Steel
 
-### cell mi:battery_module Trace a Voltage Dip
+After forming the **Blast Furnace** (5×5×11), run your first batch without hot blast: load 8 raw iron, 4 coke, 2 limestone plus heating coke. Above 1200 °C verify all three exits flow cleanly—molten pig iron into refractory-lined pipe or a tank, slag out an item port, and blast furnace gas to storage or your stove.
 
-Start with a battery module. Six standard cells give a total capacity of 72, just enough. Select the minimum voltage probe. Can the terminals stay at 80 as load rises?
+Next build a **Hot Blast Stove** (3×3×7) to burn blast furnace gas into 1000 °C hot blast, cutting blast time from 10 s to 6.7 s and coke from 4 to 3.
 
-Click the red voltage to reach the first dip. Probe a near terminal and a distant one. Note which reads lower. Check the sectioning stage for the number of cells on buses A and B.
+**Converter** (5×5×6) & Casting Line:
 
-**Rewire first**
+- Place an LV air blower flush against a dedicated converter fluid input and wait for 4,000 mB compressed air.
+- Chain only a **Continuous Caster** (3×3×4) and **Flying Shear** (3×3×4) (output link flush against input link) for your first 9 steel ingots.
+- Pipe cooling water into its own dedicated fluid input; mixed fluids in that port stall casting.
 
-Clone the design. Move the worst branch to the other bus. Replay the pulse. If that terminal improves but the minimum stays low, probe the other distant cells. Another branch may now set the minimum.
+### power_start mi:small_boiler_controller First Steam & LV Grid
 
-Balance the branches or try a thicker bus. Each upgrade costs two material units. Standard requires capacity of at least 72, minimum voltage of at least 80 and a material cost of at most 16.
+Build a **Small Coal Boiler** (3×3×5), supply water and fuel, and warm up for ~30 s to get 10 bar low-pressure steam. Pipe it via copper pipe into a **Small Steam Engine** (3×2×3) to drive a **Jaw Crusher** (3×3×4) over shafts.
 
-**Then change cells**
+When moving to electricity, run a modular **Steam Turbine Generator** (3×1×3 head + 1–8 rotor stages) over MV cable into a **Substation** (3×3×4) for LV output:
 
-A low-resistance cell has capacity 9 and costs 1. Replacing a standard cell loses 3 capacity. A high-capacity cell can restore those 3, at the cost of higher resistance. Compare both types near and far from the feed.
+- Each LV feeder caps at 32 kW; fit a breaker right after the output.
+- Upgrading to a **Large Coal Boiler** (5×5×9) raises steam to 40 bar—replace every copper pipe with steel pipe first or it will burst.
+- Electrolysis, aluminum potlines and copper-zinc plants need DC power, not direct AC.
 
-After a physical standard pass, Economy limits material to 10. High throughput brings stronger pulses. Keep the standard trace and decide whether materials or production time matter more to your line.
+### next_books minecraft:book Zero-to-Expert 7-Book Roadmap
 
-### igbt mi:power_valve Switch Two Arms
+All seven guides form one continuous curriculum from first ore to bare-metal systems engineering:
 
-Start with a power valve. Pause at the first overlap and inspect the conducting arm count. Two means both arms are on. Zero is a gap. Only one conducting arm delivers a useful beat.
-
-Check the upper and lower probes, then step back once. Find the handover where one arm starts before the other stops. Inspect the frame boundary as well.
-
-**Trade overlap for gaps**
-
-With a shared driver, increase both intervals by one. Compare the overlap and the new gap. Read delivered beats at the end of each frame to compare complete frames.
-
-If just one direction starts early, try independent drivers and change only that interval. Compensation can reduce drift but adds driver cost in Economy.
-
-Check all four frames. Overlap must be zero, the weakest frame must deliver at least 14 beats and skew must stay within 3. High throughput requires 16 beats. In Economy check that extra driver cost is zero.
-
-### spindle mi:milling_machine Avoid a Clamp
-
-Start with a milling machine. Select the collision probe and jump to the first failure. Step back and forward while checking the cutter coordinates. Both clamps lie at X = 4. Find which one crosses the tool path.
-
-Clone the design. Move only the obstructing clamp one position. Replay that point, then inspect error at the cut. Less support near a cut increases error.
-
-**Compare three routes**
-
-Undo the move and lift over the clamp. Record the extra beats. Undo again and reverse the path. The four cuts change order. Check which horizontal moves still cross a clamp.
-
-Standard requires no collisions, maximum error of 5 and at most 30 beats. If only upper cuts fail, reduce feed A first. Use B for lower cuts. Moving both at once makes it harder to explain the extra time.
-
-Economy drops allowed error to 4. High throughput cuts the time limit to 24 beats. Run your old design in the new case first. Let the earliest breach guide the next change.
-
-### cpu mi:integrated_circuit Find a Stalled Order
-
-Use an integrated circuit. Start with tier II. All eight orders must write back in sequence by beat 30. The parts limit is 9. Counting starts at beat 0.
-
-Try Serial first. Each write takes two beats. Clone the design and select Pipe. Compare completed writes, work in flight and queue length. Pause at the first lost order or long stall.
-
-**Diagnose the wait**
-
-If work arrives at a full queue, enable Stall. Did lost orders turn into short waits? If the queue and in-flight counts are often low, reduce Gap. If an order waits for an earlier result, try Fwd and check the dependency delay.
-
-Change one setting at a time. A deeper queue absorbs bursts but costs parts. Check peak occupancy in the analyzer. If the last slot never fills, remove it and repeat the test.
-
-**Take tier II to III**
-
-After physical tier II validation, clone the passing design and select tier III stress. Writeback is blocked on beats 9 through 12 and 23 through 24. Inspect one beat on either side. Complete 16 orders in sequence by beat 50 with at most 11 parts.
-
-A dossier covers both CISC and RISC at its tier. Moving to III costs no second sample or star. II Eco limits time to 24 beats and cost to 6. III Eco keeps the stalls and limits parts to 10.
-
-### link mi:network_card Trace a Lost Packet
-
-Craft a basic network card. You can already flash a station, read status and get receipts on a basic link. To improve its speed, open Network at the lab and sacrifice one intact card and one nether star.
-
-**Find the first loss**
-
-Select Wired. Deliver all 64 KiB in at most 12 steps with at most 14 parts. Select Lost to jump to the first breach. The left number is the amount admitted this step. The right number is the amount sent. The boxes hold the remainder.
-
-Clone the original. It offers 8 KiB but can only hold 4 KiB, so it loses data on the first step. Enable flow control alone. Compare the loss curves. Extra data now waits upstream. Check the finish time.
-
-**Separate the bottlenecks**
-
-Speed up the output. At steps 5 and 10 even the fastest output stops. Enlarge the FIFO one step at a time. Watch Pending to find the first configuration that finishes on time without losing data.
-
-Spend one advanced control board, two integrated circuits and two gold bonding wires on the wired trial. Bring the dossier, basic card and wires to the first soldering station. Supply the board at the second soldering station. Finish at a test bench.
-
-**Switch to Radio**
-
-Reuse the same project. You have 10 parts and 18 steps. A radio can send at most 4 KiB per step. Replay steps 3 through 6 and 11 through 14 with and without diversity. Find three parts to save elsewhere.
-
-Pass the physical wired trial first. Add one frequency reference to each wired kit and spend three kits on a radio trial. Take the new dossier to the assembly line to upgrade both microwave relays.
-
-### plant mi:technical_dossier Which Line to Improve
-
-Click **Tree** or press T in the lab and select **Plant**. Green nodes show trials passed here. Click any node to inspect its conditions. Hover for the production benefit. A dossier copied by another player works even if your lab has no record of the trial.
-
-All four samples come from ordinary production lines. Start with casting if you run short of shells, rubber if butadiene runs low, wire to save copper or dust recovery to save acid. Each project takes one whole sample and one Nether Star.
-
-Pass the standard physical trial first. Economy and fast trials open independently. Each spends three kits, even on success. Change the condition and check the new limits before spending materials.
-
-Leave the relevant dossier in the machine input. Auto selection tries a matching dossier first. It can fall back to the ordinary recipe if you are short of materials. Pin the desired recipe if you need to wait for a full batch.
-
-### casting mi:superalloy_turbine_blade Fill Both Cavities
-
-Press 6 and dismantle one Superalloy Turbine Blade. Clone the original. Use the sectioning stage to compare the two cavities. A holds 35 on step 7. Step forward. B keeps filling but A stops. Increasing flow now would spill more melt.
-
-**Keep the gates open**
-
-Set A heat to 2 so A stays open through step 9. Raise B heat to 1. Leave both splits at 3 and flow at 10. Check the final lower fill of 45. Compare spill with the original curve. It falls from 22 to 7. Each extra level on A costs 2 heat.
-
-Spend 2 superalloy ingots, 2 ceramic shell moulds and 1 alumina per kit. At the precision casting furnace, supply the standard dossier, 2 shells and 576 mB of molten superalloy at 1350 °C or above. Expect 4 blades in 720 ticks.
-
-**Reuse a shell or pour faster**
-
-Economy uses one shell for four blades. Watch heat cost and the largest gap between cavities. Fast ends after eight steps. Raise flow and divert a little away from B while it vents. A passing fast design produces 4 blades in 560 ticks at 30 kW.
-
-### polymer mi:synthetic_rubber Find the Hot Spot
-
-Press 7 and open one Synthetic Rubber. Click the red peak reading to jump to step 3. The first violation is only 20, but the peak is 169. Select the sectioning stage to compare feed with the amount reacted. Where does stock start building up?
-
-Reduce early feed and raise mixing. Check the stock trace after feed stops for the last two steps. Temporary buildup can still pass. The residue limit applies at shutdown. Watch duty on the spectrometer. Replace some steady cooling with boost, which only runs at a starting heat of 9 or more.
-
-One kit takes 2 synthetic rubber, 1 polymerization catalyst and 1 stainless steel plate. Equip a chemical reactor with an agitator and a cooling coil. Insert the dossier and a catalyst. The standard batch makes 12 rubber from 1000 mB of butadiene in 720 ticks. Production returns the catalyst 80% of the time.
-
-Economy takes 900 mB and 800 ticks. Fast needs 18 kW and finishes in 560 ticks. Check the pump and power supply before switching.
-
-### wire mi:superconducting_wire Cool Two Zones
-
-Press 8 and open one Ti-Sn Superconducting Wire. Click Heat A and find its first violation on step 4. Switch to Heat B and compare steps 8 through 10. The peaks occur at different times but the two zones share coolant.
-
-Set total flow and then the share going to A. B gets the rest. Move a short bypass window to cover a large pulse. Check the drop in heat. Each bypass step also loses 3 charge. Once both zones stay cool, reduce copper until the cost fits.
-
-Each kit uses 2 superconducting wires, 2 copper wires and 1 titanium sponge. Load the standard dossier into an arc furnace with 4 titanium sponge, 2 tin ingots and 2 copper ingots. Collect 8 wires in 1080 ticks.
-
-Economy makes 16 wires with 3 copper instead of 4. Fast makes 8 wires in 840 ticks. Allow 900 kW for the furnace.
-
-### recovery mi:eaf_dust Time a Backwash
-
-Press 9 and open one Arc Furnace Dust. Follow the feed changes and raise the acid dose by one. Increase mesh fineness. Replay dirt and pressure separately. Less dirt passes through, but the filter loads up faster.
-
-Change the period and phase to rinse before pressure reaches its limit. Phase 0 washes on the first step. Phase 1 waits for the end of the first period. Each wash loses one unit of zinc. If pressure passes but zinc is low, try removing one wash.
-
-Each kit takes 4 arc furnace dust, 1 limestone and 1 zinc dust. Fit a heating jacket to a chemical reactor. Load the standard dossier, 8 dust and 450 mB of sulfuric acid. After 360 ticks collect 4 zinc dust and 2 slag.
-
-Raise reuse to save acid. Check the dirt carried back into the filter. Economy uses 350 mB in 400 ticks. Fast uses 500 mB in 280 ticks.
-
-### joint mi:superconducting_cable Pair Two Dossiers
-
-**Powder coating**
-
-Leave the economy casting and fast recovery dossiers in a reactor fitted with a heating jacket. Supply 8 steel plates and 1 zinc dust. Collect 8 galvanized plates in 320 ticks at 10 kW. Feed dust directly from the recovery line to skip melting it into ingots.
-
-**Superconducting cable**
-
-Load the economy polymer and fast wire dossiers at the first assembly robot. Supply 5 superconducting wires and 8 insulation. Feed 2 synthetic rubber to the second robot. Connect a test bench at the end and collect 8 cables.
-
-If the line will not start, compare both route names. Splitting the dossiers between two stations will stop the first robot from starting. Both dossiers remain at the first robot after the batch.
-
-### proof mi:technical_dossier Spend a Trial Batch
-
-After a virtual pass check the selected case. Fill the internal input slots and leave an internal output slot free. Open the physical trial preview. Check the predicted outcome, materials and power before committing.
-
-**The entire batch is spent on confirmation.** Neither a pass nor a failure returns materials or finished goods. Standard uses one set. Economy and high throughput each use three. Each set requires 100 kJ. Use the receipt number to replay the paid design.
-
-Take the dossier to the machine or assembly line in the recipe. Load the listed materials. Leave the dossier in the machine input or at the first station. Check the first batch and make sure the dossier remains in place.
-
-For another line, copy it with eight sheets of paper, one ink sac and one advanced control board. Keep the original. Compare four-unit Economy batches if stock is scarce. Faster cell, IGBT and spindle routes cut time by 20% and raise power by 25%. Check spare capacity.
+- **Hardware & Process Engineering:** craft the blue **Senior Engineer’s Guide** (book + flint) for 55 3D layouts, HV/HVDC grid math, AC sync control, MI-P metallurgy & service parts, and all 10 R&D labs (including signal integrity).
+- **Digital Logic & Control:** craft the red **PLC Fundamentals** (book + redstone) for binary/hex/Boolean math, deterministic scan cycles, PID tuning, LD/FBD/SFC/ST and F8 debugging.
+- **Systems & OS Architecture:** craft the purple **PLC Advanced Control** (book + redstone + repeater) for two-phase inventory commits, 64-PLC rooms, reliable NIC protocols, SPI/HID, GBR888 displays, 4 KiB MMU paging, DMA+IOMMU and RAM chainloaders.
+- **Embedded C & Dual Assembly:** combine book + redstone with copper, iron or gold ingots for full zero-to-expert textbooks on **MI-C**, **MI-CISC** and **MI-RISC**.

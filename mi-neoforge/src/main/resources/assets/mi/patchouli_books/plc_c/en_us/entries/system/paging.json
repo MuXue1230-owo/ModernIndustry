@@ -1,0 +1,22 @@
+{
+  "name": "256 MiB 4 KiB Paging & Clocks",
+  "icon": "mi:ram_64m",
+  "category": "mi:system",
+  "sortnum": 0,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Physical SRAM starts at $(#155A63)MI_RAM_BASE$() ($(#155A63)0x10000000$()) while C pointers are 24-bit (16-bit on CISC II)—$(l)never$() cast $(#155A63)0x10000000$() to a C pointer! Reach memory beyond 656 KiB via 4 KiB MMU windows:$(li)Write $(#155A63)MI_MMU + MI_PAGE_COUNT = 0$() to disable before editing PTEs."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)Fill 4-byte-aligned PTEs with $(#155A63)phys_page | MI_PAGE_R | MI_PAGE_W$() (plus $(#155A63)MI_PAGE_X$() for executable code).$(li)Write $(#155A63)TABLE$(), $(#155A63)FIRST$(), and finally non-zero $(#155A63)COUNT$(); close with $(#155A63)COUNT = 0$() when done.$(li)After raising $(#155A63)MI_CPU_HZ$(), inspect $(#155A63)MI_RAM_HZ$() to verify wait states $(#155A63)max(0, ceil(cpu_hz / ram_hz) - 1)$()."
+    },
+    {
+      "type": "mi:plc_code",
+      "language": "c",
+      "source": "#!MI-PLC 2\n#@language c\n#include <miplcstd.h>\n\n/* A spare board with at least 1 MiB. This example owns the table at 0x9000,\n * the CPU window 0xA000..0xAFFF and the last word of physical RAM. */\nMI_SCAN(1);\nint cpu_hz, ram_hz, capacity, passes, echo;\n\nvoid scan(void) {\n    capacity = mi_reg_read(MI_RAM_BYTES);\n    ram_hz = mi_reg_read(MI_RAM_HZ);\n    if (capacity < 1048576) return;\n\n    mi_reg_write(MI_CPU_HZ, mi_reg_read(MI_CPU_MAX));\n    cpu_hz = mi_reg_read(MI_CPU_HZ);\n    int last = MI_RAM_BASE + capacity - MI_PAGE_SIZE;\n    mi_reg_write(MI_MMU + MI_PAGE_COUNT, 0);\n    mi_reg_write(0x9000, last + MI_PAGE_R + MI_PAGE_W);\n    mi_reg_write(MI_MMU + MI_PAGE_TABLE, 0x9000);\n    mi_reg_write(MI_MMU + MI_PAGE_FIRST, 0xa000);\n    mi_reg_write(MI_MMU + MI_PAGE_COUNT, 1);\n    passes++;\n    mi_reg_write(0xaffc, passes);\n    echo = mi_reg_read(0xaffc);\n    mi_reg_write(MI_MMU + MI_PAGE_COUNT, 0);\n}\n",
+      "trace": ""
+    }
+  ]
+}

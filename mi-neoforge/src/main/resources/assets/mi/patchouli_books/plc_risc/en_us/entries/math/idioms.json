@@ -1,0 +1,26 @@
+{
+  "name": "Branchless & Shifter Idioms",
+  "icon": "mi:program_card",
+  "category": "mi:math",
+  "sortnum": 2,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Expert RISC engineers replace slow branches and multiplies with 1-cycle straight-line idioms:$(li)$(l)1-cycle constant multiply$() ($(#155A63)MUL$() takes $(#155A63)2 × W/8$() cycles; shifted add/sub takes $(l)1 cycle$()!):$(li2)$(#155A63)x × 3$(): $(#155A63)ADD R0, R1, R1, LSL #1$() (1 cycle)$(li2)$(#155A63)x × 5$(): $(#155A63)ADD R0, R1, R1, LSL #2$() (1 cycle)"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li2)$(#155A63)x × 9$(): $(#155A63)ADD R0, R1, R1, LSL #3$() (1 cycle)$(li2)$(#155A63)x × 10$(): $(#155A63)ADD R0, R1, R1, LSL #2$() then $(#155A63)MOV R0, R0, LSL #1$() (2 cycles)$(li)$(l)Branchless $(#155A63)abs$() and $(#155A63)clamp$():$() combine $(#155A63).S$() compares with predicated ops for zero branch penalties:"
+    },
+    {
+      "type": "mi:plc_code",
+      "language": "risc_asm",
+      "source": ".global main\nmain:\n    MOV R4, #57344\n    LDR R0, [R4]\n    MOVW R1, #0\n    CMP R0, R1\n    SUB.LT R0, R1, R0\n    ADD R0, R0, R0, LSL #2\n    CMP R0, #1000, R12\n    MOVW.GT R0, #1000\n    STR R0, [R4, #2048]\n    HLT",
+      "trace": ""
+    },
+    {
+      "type": "patchouli:text",
+      "text": "That sequence computes $(#155A63)min(abs(x) * 5, 1000)$() with zero branches and zero multiplies!"
+    }
+  ]
+}

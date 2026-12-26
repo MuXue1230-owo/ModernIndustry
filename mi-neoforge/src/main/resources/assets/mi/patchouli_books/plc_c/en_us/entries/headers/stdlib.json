@@ -1,0 +1,18 @@
+{
+  "name": "Seven Standard Headers & stdarg",
+  "icon": "mi:rom_3",
+  "category": "mi:headers",
+  "sortnum": 1,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Seven headers ship built in: $(#155A63)<miplcstd.h>$(), $(#155A63)<stdint.h>$(), $(#155A63)<stdbool.h>$(), $(#155A63)<stddef.h>$(), $(#155A63)<limits.h>$(), $(#155A63)<math.h>$() ($(#155A63)fabsf$(), $(#155A63)sqrtf$(), $(#155A63)roundf$(), $(#155A63)fminf$(), $(#155A63)fmaxf$() on hardware FPU in Tier III), and $(#155A63)<stdarg.h>$() ($(#155A63)va_list$(), $(#155A63)va_start$(), $(#155A63)va_arg$(), $(#155A63)va_end$()):"
+    },
+    {
+      "type": "mi:plc_code",
+      "language": "c",
+      "source": "#include <miplcstd.h>\n#include <stdarg.h>\nMI_SCAN(4);\n\nstatic int sum_all(int count, ...) {\n    va_list ap;\n    va_start(ap, count);\n    int total = 0;\n    for (int i = 0; i < count; i++) total += va_arg(ap, int);\n    va_end(ap);\n    return total;\n}\n\nint check_sum;\nvoid scan(void) { check_sum = sum_all(3, 10, 20, 30); }",
+      "trace": ""
+    }
+  ]
+}

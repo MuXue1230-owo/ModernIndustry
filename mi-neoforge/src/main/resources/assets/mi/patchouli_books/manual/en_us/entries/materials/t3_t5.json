@@ -1,0 +1,24 @@
+{
+  "name": "T3 to T5 Core Chains",
+  "icon": "mi:gas_turbine_controller",
+  "category": "mi:materials",
+  "sortnum": 0,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)T3 Metallurgy & Rubber:$() $(l)Direct Reduction Furnace$() (3×3×6) turns iron concentrate to sponge iron via natural gas or hydrogen without coke; deep chromite & pentlandite unlock stainless/alloy steel and corrosion-proof stainless pipe; naphtha → butadiene → synthetic rubber; $(l)HV Substation$() "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "(3×3×5) brings 20 MW HV grids.$(li)$(l)T4 Silicon & Cleanrooms:$() quartz sand → metallurgical silicon → trichlorosilane → petrochemical rectification (≥5 trays, ≥60 °C) to electronic grade → polysilicon → $(l)Crystal Puller$() (3×3×4, consumes quartz crucible) → Wafer Fab (cleanliness 2 wafers, 4 ICs). Sealed cleanrooms add $(#155A63)min(4, filters × 128 ÷ volume)$() cleanliness."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)T5 Endgame & 50%% Combined-Cycle Ledger:$() $(l)Cubic Press$() (3×3×3) makes industrial diamond; ancient debris (wolframite) yields tungsten carbide tools/dies; End sperrylite yields Pt/Rh/Ir for Pt-Rh thermocouples; Haber ammonia + GaN make white LEDs; $(l)Gas Turbine$() (modular 3×1×3, 35%% electrical, 550 °C exhaust) + $(l)Heat Recovery Boiler$() (3×3×4, "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "fuel-free 40 bar steam adding ~15%% via steam turbine) hits ~$(l)50%%$() combined Brayton+Rankine efficiency; $(l)Precision Casting Furnace$() (3×3×4) pours superalloy blades; Ti-Sn wire builds zero-loss EHV superconducting cable."
+    }
+  ]
+}

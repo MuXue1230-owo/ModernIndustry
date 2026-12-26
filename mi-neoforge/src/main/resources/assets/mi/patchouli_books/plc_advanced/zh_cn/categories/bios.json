@@ -1,0 +1,6 @@
+{
+  "name": "点阵屏、GBR888与BIOS",
+  "description": "接管 640×360 点阵屏的单色共享显存与真彩 GBR888 直出，编写可插拔 B 槽启动、诊断、冷启动通信与常驻固件。",
+  "icon": "mi:dot_matrix_display",
+  "sortnum": 3
+}

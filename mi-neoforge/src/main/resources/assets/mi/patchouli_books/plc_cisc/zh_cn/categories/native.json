@@ -1,0 +1,6 @@
+{
+  "name": "语法、寻址与排水对比",
+  "description": "通过 16 位与 32 位双排水实战，掌握 MI-CISC 汇编段指令、后缀规则与 ModR/M / SIB 复杂寻址。",
+  "icon": "mi:program_card",
+  "sortnum": 1
+}

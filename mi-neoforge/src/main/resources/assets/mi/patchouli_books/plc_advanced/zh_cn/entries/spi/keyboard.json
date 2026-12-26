@@ -1,0 +1,44 @@
+{
+  "name": "键鼠卡与B槽拦截驱动",
+  "icon": "mi:spi_hid_card",
+  "category": "mi:spi",
+  "sortnum": 3,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "把 $(l)SPI 键鼠卡（$(#155A63)0x3101$()）$()插进工厂中控 X0，装 RISC II、64 KiB SRAM、32 KiB 主片与 32 KiB B 槽 ROM，点阵屏背面紧贴中控。"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(l)原厂 BIOS 不接管键鼠$()。必须由 B 槽自制固件登记输入服务，方可在放大屏幕后看到「接入键鼠」按钮。先往主 ROM 烧录下方 ST（只认按下 B 键，码 $(#155A63)0x1042 = 4162$()）："
+    },
+    {
+      "type": "mi:plc_code",
+      "language": "st",
+      "source": "SCAN 1\nv := CALL(\"mi:spi\", SLOT := 0, FRAME := 4096);\nIF v.OK AND NOT v.BUSY AND v.RX = 4162 THEN\n    seen := 1;\nEND_IF;",
+      "trace": ""
+    },
+    {
+      "type": "patchouli:text",
+      "text": "再切「BIOS」选 C，烧录下页完整 B 槽驱动（开机登记 X0/X1，运行期把 A 键 65 的按下/松开实时改写为 B 键 66）："
+    },
+    {
+      "type": "mi:plc_code",
+      "language": "c",
+      "source": "#!MI-PLC 2\n#@target bios\n#@language c\n#include <miplcstd.h>\n\nvoid scan(void) {\n    int slot = mi_bios_info(MI_HW_INPUT_SLOT);\n    if (slot < 0) {\n        mi_bios_input_enable(MI_INPUT_X0 | MI_INPUT_X1);\n        return;\n    }\n\n    int frame = mi_bios_info(MI_HW_INPUT_FRAME);\n    int word = mi_bios_spi(slot, frame);\n    if (frame == MI_HID_POP) {\n        if (word == (MI_HID_DOWN | 65)) word = MI_HID_DOWN | 66;\n        if (word == (MI_HID_UP | 65)) word = MI_HID_UP | 66;\n    }\n    mi_bios_input_reply(word);\n}\n",
+      "trace": ""
+    },
+    {
+      "type": "patchouli:text",
+      "text": "启动后右击点阵屏点「接入键鼠」，轻按 $(l)A$()，按 $(l)Ctrl+Alt+Z$() 释放并 Esc 关屏，查看变量 $(#155A63)seen$() 应变为 1！$(br2)$(l)HID 帧与安全规则$()："
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(#155A63)0x1000$()（$(#155A63)MI_HID_POP$()）弹出一项边沿事件（高 4 位：1 按下、2 松开、3 鼠标键变更、4 纵滚轮、5 横滚轮、6000 全释放、6001 64 项队列溢出重同步）；$(#155A63)0x2000$() 状态（位 15 已接入、位 14 溢出、低 8 位余量）；$(#155A63)0x3000+键号$() 查 GLFW 键是否按住；$(#155A63)0x4000$() 鼠标按键掩码（左 1/右 2/中 4）；$(#155A63)0x5000$()/$(#155A63)0x6000$() 读鼠标 X（0–639）/ Y（0–359）。"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)屏幕底部提供模拟 $(l)Win$() 锁存、$(l)Alt+Tab$()、$(l)Ctrl+Alt+Del$() 键；接入时 Esc 也发给客机，同一机箱仅限 1 人操作，切窗或离开 8 格自动释放。$(l)切勿输入真实密码$()。$(li)输入服务每次从空的 256 字节栈起步，限 $(#155A63)min(8192, 扫描预算)$() 周期，仅能读一次卡并调一次 $(#155A63)mi_bios_input_reply$()。"
+    }
+  ]
+}

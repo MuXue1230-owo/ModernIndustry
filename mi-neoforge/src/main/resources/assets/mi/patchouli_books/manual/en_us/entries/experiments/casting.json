@@ -1,0 +1,20 @@
+{
+  "name": "7 Blade Casting: Gate Freeze",
+  "icon": "mi:superalloy_turbine_blade",
+  "category": "mi:experiments",
+  "sortnum": 7,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Press 6 and strip a superalloy turbine blade. On the sectioning stage, cavity A freezes at 35 on beat 7—raising total flow just overflows.$(br2)Raise Preheat A to 2 (keeps gate A open through beat 9) "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "and Preheat B to 1 with default split/flow: final shallow fill reaches 45 and overflow drops from 22 to 7. Trial set: 2 superalloy ingots, 2 ceramic shells, 1 alumina."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Standard in 3×3×4 Precision Casting: 2 shells + 576 mB molten superalloy (≥1350 °C) → 4 blades in 720 t. Saving uses 1 shell (800 t); Throughput runs 8 beats fast (raise flow, trim early B flow) for 560 t at 30 kW."
+    }
+  ]
+}

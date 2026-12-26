@@ -1,0 +1,26 @@
+{
+  "name": "Pseudo-Ops, MOVW/T & Shifter",
+  "icon": "mi:circuit_board",
+  "category": "mi:native",
+  "sortnum": 1,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)Directives:$() $(#155A63);$() comments, $(#155A63).text$()/$(#155A63).rodata$()/$(#155A63).data$()/$(#155A63).bss$()/$(#155A63).retain$()/$(#155A63).section$(), $(#155A63).global$() ($(l)linker rule: $(#155A63)main:$() MUST sit at $(#155A63).text$() offset 0—put helper routines after $(#155A63)HLT$()!$()), $(#155A63).byte$()/$(#155A63).short$()/$(#155A63).word$() (numeric constants), $(#155A63).space$(), $(#155A63).align 1|2|4$()."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)32-bit load $(#155A63)MOV Rd, #imm32$() / $(#155A63)#symbol$()$(): expands to two words—$(#155A63)MOVW Rd, #lo16$() (clears upper 16 bits) + $(#155A63)MOVT Rd, #hi16$(). Allowed only for $(l)$(#155A63)R0–R12$()$() without $(#155A63).S$(). Use a single $(#155A63)MOVW Rd, #u16$() whenever the constant fits in 16 bits.$(li)$(l)Immediate compare $(#155A63)CMP Rn, #imm, Rscratch$()$(): requires an explicit scratch register ($(#155A63)R0–R12 != Rn$(), typically $(#155A63)R12$()), expanding to $(#155A63)MOVW$() + $(#155A63)MOVT$() + $(#155A63)CMP$() (12 bytes)."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)Inline barrel shifter$(): ALU, move, and compare ops accept a free fourth operand $(#155A63), LSL #n$() / $(#155A63)LSR #n$() / $(#155A63)ASR #n$() / $(#155A63)ROR #n$() ($(#155A63)0..31$()) at zero extra cycle cost—e.g. $(#155A63)ADD R0, R1, R2, LSL #2$() computes $(#155A63)R1 + R2 * 4$() in 1 cycle."
+    },
+    {
+      "type": "mi:plc_code",
+      "language": "risc_asm",
+      "source": ".global main\nmain:\n    MOV R1, #57344\n    LDR R0, [R1]\n    ADD R2, R0, R0, LSL #2\n    CMP R2, #100, R12\n    MOVW.GT R2, #100\n    STR R2, [R1, #2048]\n    HLT",
+      "trace": ""
+    }
+  ]
+}

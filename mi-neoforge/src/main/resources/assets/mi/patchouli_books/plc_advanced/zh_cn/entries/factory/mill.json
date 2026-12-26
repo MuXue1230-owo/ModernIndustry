@@ -1,0 +1,20 @@
+{
+  "name": "钢板线按单开炉",
+  "icon": "mi:blast_furnace_controller",
+  "category": "mi:factory",
+  "sortnum": 2,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "启用内置数据包 $(#155A63)mi_examples$()（现代工业 · 官方 PLC 示例程序包），把采掘、破碎、浮选、直接还原、电弧炉、连铸、平辊机架与飞剪接成产线，飞剪输出入专用空木桶并用库存传感器 $(#155A63)dock$() 监测。$(br2)按以下分工装入四份官方程序并绑定实际设备："
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)PLC 1 载入 $(#155A63)mining_pit_interlock$()：绑定 $(#155A63)rig$() 采掘机组与 $(#155A63)drain$() 排水泵（授权排水，维护口备 4 截齿）。$(li)PLC 2 载入 $(#155A63)auto_maintenance$()：绑定 $(#155A63)crusher$() 颚式破碎机（备 2 耐磨钢颚板）。$(li)PLC 3 载入 $(#155A63)turbine_service$()：绑定 $(#155A63)drive$() 燃气轮机（备 16 高温合金叶片 + 8 铜线圈；双轮检修共 4 分钟，先充好储能维持加载器）。"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)工厂中控载入 $(#155A63)steel_orders$()：绑定 $(#155A63)furnace$() 电弧炉、$(#155A63)stand$() 轧机机架（备 3 碳电极、1 平辊）与 $(#155A63)dock$() 库存传感器。$(br2)在订单页输入 $(#155A63)mi:steel_plate 9 1 12$()（提前 $(#155A63)LEAD$() 默认 220 秒开炉）。$(l)交付只登记数量不取走桶内钢板$()：连下两张 9 张订单需桶内累计 18 张；换批请先停机、清桶再复位计数。"
+    }
+  ]
+}

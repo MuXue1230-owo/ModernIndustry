@@ -1,0 +1,28 @@
+{
+  "name": "OS Architecture: Faults & Boot",
+  "icon": "mi:risc_cpu_3",
+  "category": "mi:board",
+  "sortnum": 3,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "With MMU, IOMMU, DMA, an IVT and resident B-slot ROM, a Factory Controller becomes a real bare-metal computer capable of core OS design:"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)4 KiB address translation:$() any virtual address $(#155A63)va$() inside $(#155A63)[FIRST, FIRST + COUNT × 4096)$() splits into page index $(#155A63)idx = (va - FIRST) >> 12$() and offset $(#155A63)off = va & 0xFFF$(), looks up $(#155A63)pte = MEM[TABLE + idx × 4]$(), checks $(#155A63)R/W/X$(), and emits physical $(#155A63)(pte & ~0xFFF) | off$()."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)IOMMU sandboxing:$() enabling $(#155A63)MI_IOMMU_DISPLAY$() or $(#155A63)MI_IOMMU_COPY$() confines display and DMA engines strictly to authorized pages; rogue transfers raise IRQ 13 and record offending domain and address in $(#155A63)MI_FAULT_INFO$() / $(#155A63)MI_FAULT_ADDR$()."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)Demand paging via IVT $(#155A63)0x10$():$() install a fault handler at vector 4 (keep its code page $(#155A63)X$() and stack $(#155A63)R|W$()). On an unmapped fault, inspect $(#155A63)MI_FAULT_ADDR$(), map a free physical page into the PTE table, and execute $(#155A63)IRET$() to transparently retry $(#155A63)MI_EPC$()."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)RAM chainloader:$() a resident B-slot bootloader can stream raw machine code from read-only $(#155A63)MI_MEDIA_LIB$() ($(#155A63)0x01040000$()) or NIC datagrams, verify a checksum, DMA-copy it into $(#155A63)R|W|X$() SRAM, zero BSS, point SP and IVT, and jump to the aligned kernel entry."
+    }
+  ]
+}

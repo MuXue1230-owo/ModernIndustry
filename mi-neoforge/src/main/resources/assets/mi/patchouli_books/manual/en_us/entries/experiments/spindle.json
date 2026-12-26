@@ -1,0 +1,20 @@
+{
+  "name": "3 5-Axis Spindle: Clamp Clearance",
+  "icon": "mi:milling_machine",
+  "category": "mi:experiments",
+  "sortnum": 3,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Open with a milling machine. Select the collision probe, jump to the first hit and step around it to see whether the tool strikes the upper or lower clamp at X=4.$(br2)Clone and move only the blocking clamp by 1 cell, "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "then jump to cutting points to read deflection (farther support increases deflection). Compare moving clamps, retracting the tool and reversing toolpath order.$(br2)$(l)CNC mechanics principle (Cantilever Deflection):$() tool deflection scales steeply with unsupported overhang; slowing feed only in the offending zone cuts force and restores tolerance without ruining cycle time."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Standard requires 0 collisions, max deflection ≤ 5, time ≤ 30 beats; lower feed A or B only in the offending zone. Saving caps deflection at 4; throughput caps time at 24 beats. Counts as 2 mills in a Machining Center."
+    }
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "name": "8 Rubber Polymer: Peak Cooling",
+  "icon": "mi:synthetic_rubber",
+  "category": "mi:experiments",
+  "sortnum": 8,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Press 7 and strip synthetic rubber. Jump to beat 3 hotspot and compare feed vs reaction on the sectioning stage to see monomer buildup.$(br2)Lower early feed, boost agitation, "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "and check the residual curve clears during the final 2 feed-off beats (mid-run residual spikes are allowed). Replace part of constant cooling with burst cooling triggered at heat ≥ 9 to save power."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Trial set: 2 synthetic rubber, 1 polymerization catalyst, 1 stainless plate. Standard in an agitated+cooled 3×3×4 reactor: 1,000 mB butadiene → 12 rubber in 720 t (80%% catalyst return). Saving uses 900 mB (800 t); Throughput 18 kW in 560 t."
+    }
+  ]
+}

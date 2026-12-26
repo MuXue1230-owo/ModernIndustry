@@ -1,6 +1,6 @@
 {
-  "name": "Text & Rules",
-  "description": "Follow an input all the way to an output. Then disconnect the input. Use the correct controller for each program.",
+  "name": "Text, Rules & Debugging",
+  "description": "Master basic controller rules, full Structured Text, functions, Unicode strings, mixed programs, forcing and F8 fault jumps.",
   "icon": "mi:program_card",
-  "sortnum": 1
+  "sortnum": 2
 }

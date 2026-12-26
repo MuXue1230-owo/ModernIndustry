@@ -1,0 +1,49 @@
+{
+  "name": "0FF0 PROBE – REP STOSD",
+  "icon": "mi:cisc_cpu_3",
+  "category": "mi:cisc_ops",
+  "sortnum": 14,
+  "pages": [
+    {
+      "type": "mi:opcodes",
+      "isa": "CISC",
+      "instructions": [
+        {
+          "opcode": "0FF0",
+          "mnemonic": "PROBE",
+          "form": "IMM16",
+          "args": "imm16",
+          "flags": "—",
+          "cycles": "0",
+          "checks": []
+        },
+        {
+          "opcode": "F3A5",
+          "mnemonic": "REP MOVSD",
+          "form": "NONE",
+          "args": "",
+          "flags": "—",
+          "cycles": "2 + N",
+          "checks": [
+            "block"
+          ]
+        },
+        {
+          "opcode": "F3AB",
+          "mnemonic": "REP STOSD",
+          "form": "NONE",
+          "args": "",
+          "flags": "—",
+          "cycles": "2 + N",
+          "checks": [
+            "block"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(l)Copy or fill 32-bit blocks$()$(br2)To move 8 doublewords (32 bytes), use $(#155A63)F3A5 REP MOVSD$() ($(#155A63)ESI → EDI$()); to fill them with $(#155A63)EAX$(), use $(#155A63)F3AB REP STOSD$(), placing $(#155A63)N = 8$() in $(#155A63)ECX$()/$(#155A63)CX$().$(br2)Both cost $(#155A63)2 + N$() base cycles (10 here), advance pointers by $(#155A63)4*N$(), and zero $(#155A63)ECX$(). Measure both on the same SRAM speed and alignment when benchmarking."
+    }
+  ]
+}

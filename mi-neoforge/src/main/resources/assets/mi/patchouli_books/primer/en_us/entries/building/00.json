@@ -6,31 +6,39 @@
   "pages": [
     {
       "type": "patchouli:text",
-      "text": "$(li)Lay out the casing to the size given in the Facility Reference and put the controller in the middle of the front face (facing outwards).$(li)Replace casing cells with the ports you need: item input / output, fluid input / output, LV / MV energy, shaft. "
+      "text": "$(li)$(l)Lay out the shell$(): follow the dimensions in the Facility Reference or project the 3D hologram from the $(l)Senior Engineer’s Guide$(), centering the controller on the front face (facing outward). Fixed and modular structures form in all 8 horizontal/mirrored orientations."
     },
     {
       "type": "patchouli:text",
-      "text": "Ports only go where the structure allows them, and each type has a minimum and maximum count. Item and fluid ports are optional: every facility has a small internal storage (9 input and 9 output item slots, plus 3 output tanks on facilities with no fluid ports), so it forms without them, but items in that storage can only be moved by hand in the screen, "
+      "text": "$(li)$(l)Swap casing for ports$(): replace permitted casing cells with the ports you need—item input/output, fluid input/output, LV/MV/HV/EHV/UHV energy, shaft, line link, heat or maintenance ports—within each type's min/max rules.$(li2)$(l)Item and fluid ports are optional$(): every process controller includes small internal storage (9 input slots, 9 output slots, "
     },
     {
       "type": "patchouli:text",
-      "text": "and fluids and gases cannot get in or out at all without ports (the facility stops once its internal output tanks are full). Add ports to automate or to handle fluids.$(li)Once every block is in place the structure forms by itself. You can also right-click any block of the structure with a wrench (controller, casing or port) to check and form it right away; if it does not form, "
+      "text": "plus 3 output fluid tanks when no fluid ports are fitted). You can form a plant without ports and move items by hand in its screen, though fluids and gases cannot enter or leave without fluid ports (and full internal tanks halt production). Fit ports whenever automating or piping fluids.$(li)$(l)Forming and diagnostics$(): structures form automatically once complete. Right-clicking any member block (controller, "
     },
     {
       "type": "patchouli:text",
-      "text": "chat lists the first wrong cell and why. While a structure is not formed, right-clicking the controller with an empty hand opens no screen and only reports what is missing. Blocks with their own wrench action, such as breakers, gearboxes and valves, keep that action; click another block to form. Sneak-right-clicking the controller with a wrench rotates it."
+      "text": "casing, glass or port) with a $(l)wrench$() checks and forms immediately, printing the exact first wrong or missing cell in chat if unformed. Empty-hand right-clicking an unformed controller reports missing blocks instead of opening a screen. Blocks with native wrench actions (breakers, gearboxes, valves) keep their own action—wrench another member cell instead. Sneak-right-clicking a controller with a wrench rotates its facing."
     },
     {
       "type": "patchouli:text",
-      "text": "$(li)Ports open only after forming. Output ports push products into an adjacent container, pipe, conveyor or another facility's input port automatically; when they are full, products go into the internal storage. The internal storage never pushes out on its own; breaking the controller drops its items and loses its fluids."
+      "text": "$(li)$(l)Once formed$(): casings merge into seamless connected textures and ports open. Output ports automatically push products into adjacent inventories, pipes, conveyors or downstream input ports, overflowing into internal storage if blocked. Internal storage never auto-pushes; breaking the controller drops its items and spills its fluids (counting toward pollution)."
     },
     {
       "type": "patchouli:text",
-      "text": "Modular structures (coke oven, flotation, electrolysis plant, alumina refinery, aluminum smelter, distillation column, assembly line, fluid tank, steam turbine) are made of \"head + some sections + tail\". The number of sections sets the throughput; the maximum is in the reference.$(br2)$(l)Module slots$(): some structures leave gaps that only work with a matching module block. "
+      "text": "$(l)Modular structures$() (coke oven, flotation plant, copper-zinc plant, electrolysis plant, alumina refinery, aluminum potline, petrochemical plant, wafer fab, fluid tank, steam turbine, gas turbine, battery bank, flow battery, mining rig) consist of a head, repeating middle sections and a tail. Adding sections scales capacity, parallel batches or output up to each plant's limit."
     },
     {
       "type": "patchouli:text",
-      "text": "The acid plant needs a catalyst bed; the machining center's 4 stations take a lathe / milling machine / drill press / grinder, and a recipe needs every machine for the operations it lists; the chemical reactor's 2 slots take an agitator / heating jacket / cooling coil / catalyst bed, and what you install decides which reactions it can run."
+      "text": "$(l)Module slots$(): specialized internal cells unlock capabilities when fitted with matching modules:$(li)Acid plant & copper-zinc plant head: $(l)catalyst bed$() enables sulfuric acid synthesis.$(li)Flotation plant sections: $(l)flotation cell$(), $(l)magnetic separator$() or $(l)eddy current separator$()."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)Machining center (4 stations): $(l)lathe$(), $(l)milling machine$(), $(l)drill press$(), $(l)grinder$() (or researched $(l)5-axis spindle$(), worth two milling machines). All operations listed by a recipe must be present; duplicate tools run in parallel.$(li)Chemical reactor (2 slots): mix $(l)agitator$(), $(l)heating jacket$(), $(l)cooling coil$() and $(l)catalyst bed$() for target reactions."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)Reverse engineering lab (3 slots): $(l)precision sectioning stage$(), $(l)microscopy station$() and $(l)composition spectrometer$()."
     }
   ]
 }

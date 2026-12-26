@@ -6,27 +6,35 @@
   "pages": [
     {
       "type": "patchouli:text",
-      "text": "$(li)$(l)T0$(): Hand crusher, brick furnace, coke oven; Ingots, coke$(li)$(l)T1 iron & copper$(): Blast furnace, hot stove, small boiler, steam turbine generator, substation, jaw crusher, flotation plant; Pig iron, power, concentrate"
+      "text": "$(li)$(l)$(l)T0 Early$()$(): Hand Crusher, Brick Furnace, Coke Oven; Iron/copper/tin/bronze ingots, coke, coal tar, pine oil"
     },
     {
       "type": "patchouli:text",
-      "text": "$(li)$(l)T2 steel$(): Converter, electric arc furnace, casting and rolling line; Steel ingot / plate / rod / wire / pipe$(li)$(l)Non-ferrous$(): Copper-zinc plant, acid plant, electrolysis plant, alumina refinery, aluminum smelter; Copper anodes, sulfuric acid, high-purity copper / zinc, chlor-alkali, alumina, aluminum"
+      "text": "$(li)$(l)$(l)T1 Iron & Steam$()$(): Blast Furnace, Hot Blast Stove, Small Boiler, Small Steam Engine, Steam Hammer, Water Wheels, Steam Turbine, Substation, Jaw Crusher, Flotation Plant; Concentrates, pig iron, LV/MV power, early lead-acid storage"
     },
     {
       "type": "patchouli:text",
-      "text": "$(li)$(l)Machining & assembly$(): Machining center, assembly bench, assembly stations (modular assembly line); Gears, shafts, bearings, blades, bolts, motor assemblies, pump assemblies, control boards$(li)$(l)Petrochemicals$(): Oil pump, petrochemical plant, chemical reactor; Fuel oil, ethylene, polyethylene, flotation reagent, titanium tetrachloride"
+      "text": "$(li)$(l)$(l)T2 Steel & Chem$()$(): Converter, EAF, Rolling Line, Forge Press, Drawing Bench, Heat Treatment, Copper-Zinc Plant, Acid Plant, Electrolysis, Alumina Refinery, Aluminum Potline, Machining Center, Assembly Line, Oil Pump, Petrochemical Plant, Chemical Reactor; Steel/aluminum/high-purity Cu & Zn/alloys, chlor-alkali, plastics, mechanical parts & control boards"
     },
     {
       "type": "patchouli:text",
-      "text": "$(li)$(l)T3$(): Direct reduction furnace, HV substation; Sponge iron, stainless steel, alloy steel, synthetic rubber, natural gas$(li)$(l)T4 electronics & storage$(): Crystal puller, wafer fab, battery bank, programmable controller; Electronic-grade silicon, integrated circuits, advanced control boards, PLC control"
+      "text": "$(li)$(l)$(l)T3 HV & Alloys$()$(): Direct Reduction Furnace, HV Substation, Stainless Pipe, Rectifier/Inverter Stations; Sponge iron, Cr/Ni stainless & alloy steel, synthetic rubber, HV grids & AC/DC conversion"
     },
     {
       "type": "patchouli:text",
-      "text": "$(li)$(l)T5 advanced manufacturing$(): Gas turbine, heat recovery boiler, precision casting furnace, flow battery, EHV substation; Superalloy blades, superconducting wire, combined-cycle power$(li)$(l)T6 factory information$(): Factory controller, telemetry board; Orders, scheduling programs (written by you)"
+      "text": "$(li)$(l)$(l)T4 Electronics & PLC$()$(): Crystal Puller, Wafer Fab, Cleanroom, Battery Bank, Programmable Controller (PLC), Dot-Matrix Display; Electronic silicon, wafers, ICs, advanced control boards, dual-ISA MIRM PLC automation"
     },
     {
       "type": "patchouli:text",
-      "text": "Industrial facilities are not just faster: 1 raw ore through crushing, flotation and the blast furnace gives about 2.5 iron ingots; copper and zinc through \"smelting + electrolysis\" give 1.25 ingots of high purity; recycled aluminum (scrap into the electric arc furnace) takes only 5.5%% of the energy of primary aluminum."
+      "text": "$(li)$(l)$(l)T5 Advanced$()$(): Cubic Press, Gas Turbine, Heat Recovery Boiler, Precision Casting, Flow Battery, EHV/UHV Substations, Reverse Engineering Lab, Stationary Mining Rig; Industrial diamond, tungsten carbide, PGMs, white LEDs, combined-cycle power, superalloy blades, superconducting cable, 10 R&D routes & unattended mining"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)$(l)T6 Plant Control$()$(): Factory Controller, Telemetry Board, PLC Server Room, Fiber/Wireless Trunks, SPI Expansion, Custom BIOS & Paged High-Speed RAM; Order book, 64-station centralized ops, 16 MHz / 256 MiB / GBR888 bare-metal platform$(br2)Industrial chains reward integration: 1 raw iron via crushing → flotation → blast furnace yields ~$(l)2.5 ingots$(); "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "copper and zinc via smelting → electrolysis yield $(l)1.25 high-purity ingots$(); recycling aluminum scrap in an EAF uses only $(l)5.5%%$() of primary smelting energy."
     }
   ]
 }

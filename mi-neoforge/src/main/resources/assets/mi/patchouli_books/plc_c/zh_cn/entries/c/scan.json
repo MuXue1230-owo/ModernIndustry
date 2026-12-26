@@ -1,0 +1,26 @@
+{
+  "name": "第一份 C 程序与扫描周期",
+  "icon": "mi:water_pump",
+  "category": "mi:c",
+  "sortnum": 0,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "在编辑器选择 $(l)C$()，保留 $(#155A63)#!MI-PLC 2$() 与 $(#155A63)#@language c$() 文件头。与桌面电脑上「从头跑到尾就退出」的程序不同，MI-C 运行在独立（freestanding）工业裸机上，控制器每隔 $(#155A63)MI_SCAN(n)$() 刻（默认 1 刻，范围 $(#155A63)1..20$()）自动调用一次 $(#155A63)void scan(void)$()（也接受 $(#155A63)int main(void)$()）："
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)输入采样快照$()：进入 $(#155A63)scan()$() 前，控制器把全部相连设备的读数一次性锁存，保证本轮内多次读取同一测点数值一致。$(li)$(l)输出统一提交$()：$(#155A63)mi_write*$() 先写入影子输出表，$(#155A63)scan()$() 正常返回后一次性驱动真实设备；若中途除零或越界停机，本轮不提交错误输出。"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)必备安全习惯$()：所有测点名必须是字符串字面量，读任何外部设备前务必先用 $(#155A63)mi_valid(\"设备.测点\")$() 确认在线。悬停下页波形可核对 8 次扫描："
+    },
+    {
+      "type": "mi:plc_code",
+      "language": "c",
+      "source": "#!MI-PLC 2\n#@language c\n#@name 排水联锁\n#@target plc\n#@bind rig : mi:mining_rig\n#@bind drain : pump\n#include <miplcstd.h>\n\nvoid scan(void) {\n    bool flooded = mi_valid(\"rig.FLOODED\") && mi_read_bool(\"rig.FLOODED\");\n    mi_write_bool(\"drain.RUN\", flooded);\n}\n",
+      "trace": "0111110001111100"
+    }
+  ]
+}

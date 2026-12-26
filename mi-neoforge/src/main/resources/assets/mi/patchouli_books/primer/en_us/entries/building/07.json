@@ -6,27 +6,23 @@
   "pages": [
     {
       "type": "patchouli:text",
-      "text": "The client config $(#155A63)config/mi-client.toml$() only changes what you see on your own machine: $(#155A63)units.temperature$() is $(#155A63)CELSIUS$() (°C) or $(#155A63)KELVIN$() (K) and $(#155A63)units.pressure$() is $(#155A63)BAR$() or $(#155A63)KPA$(), used in screens, tooltips, JEI and Jade; $(#155A63)render.detail$() is $(#155A63)FULL$(), $(#155A63)REDUCED$() (half the machine particles) or $(#155A63)MINIMAL$() (fewest particles, shafts do not spin) "
+      "text": "$(l)Client config$() ($(#155A63)config/mi-client.toml$()): switch temperature ($(#155A63)CELSIUS$() / $(#155A63)KELVIN$()) and pressure ($(#155A63)BAR$() / $(#155A63)KPA$()) across screens, tooltips, JEI, EMI and Jade; set $(#155A63)render.detail$() ($(#155A63)FULL$(), $(#155A63)REDUCED$(), $(#155A63)MINIMAL$()); toggle $(#155A63)render.waterTint$().$(br2)$(l)Workplace Hazards$() (creative immune; "
     },
     {
       "type": "patchouli:text",
-      "text": "for busy bases that drop frames; $(#155A63)render.waterTint$() turns off water pollution tinting.$(br2)Running plants glow, smoke, spark and vent steam, and they are dangerous up close (creative mode is unaffected; the server config $(#155A63)hazards$() turns this off and $(#155A63)hazardDamageMultiplier$() scales the damage):"
+      "text": "configurable via $(#155A63)hazards$() and $(#155A63)hazardDamageMultiplier$()):$(li)$(l)Active furnaces, boilers, EAF, gas turbine, petrochem plant$(): Burn and fire (fire resistance protects)$(li)$(l)Active substations, converter stations, battery banks$(): Electric shock, knockback, slowness"
     },
     {
       "type": "patchouli:text",
-      "text": "$(li)$(l)A running furnace, boiler, arc furnace, gas turbine or petrochemical plant$(): Burns and sets you on fire (fire resistance protects)$(li)$(l)A running substation, converter station or battery station$(): Electric shock: damage, knockback, slowness"
+      "text": "$(li)$(l)Energized HV / EHV / UHV bare lines$(): Severe electrocution, slowness & weakness (LV/MV insulated cables and unpowered lines are safe)$(li)$(l)Superconducting cable$(): Cryogenic freeze damage$(li)$(l)Active crushers, rolling stands, turbines & spinning shafts$(): Entanglement damage and knockback$(li)$(l)Molten metals$(): Lava-like burn and fire"
     },
     {
       "type": "patchouli:text",
-      "text": "$(li)$(l)A live HV / EHV conductor (bare wire)$(): Severe shock: more damage, slowness and weakness. LV and MV cables are insulated and safe; dead conductors are safe$(li)$(l)Superconducting cable$(): Liquid-nitrogen cold, freezing$(li)$(l)A running crusher, rolling stand, turbine and so on, or a spinning shaft$(): Caught in machinery: damage and knockback"
+      "text": "$(li)$(l)Sulfuric acid, vanadium electrolyte / caustic soda$(): Armor-piercing chemical burn, poison/weakness$(li)$(l)Naphtha, photoresist / crude, heavy oil, tar$(): Nausea or viscous slowness$(br2)$(l)Environmental Engineering$(): chunks track air, water and soil pollution (mild/moderate/severe at 1,000 / 4,000 / 12,000), "
     },
     {
       "type": "patchouli:text",
-      "text": "$(li)$(l)Molten metal$(): Like lava: burns and sets you on fire$(li)$(l)Acids (sulfuric acid, vanadium electrolyte and so on) / caustic soda$(): Chemical burns with poison / weakness (armor does not help)$(li)$(l)Solvents (naphtha, photoresist) / crude oil, heavy oil, coal tar$(): Nausea / sticky slowness$(br2)Breaker trips, burnt-out devices, "
-    },
-    {
-      "type": "patchouli:text",
-      "text": "AC/DC shorts and unsynchronized closures throw sparks and smoke. Running controllers have animated screens and blinking lamps, shafts turn at their actual speed, and motor and blower fans spin."
+      "text": "decaying and spreading every 400 ticks by wind and connected water—slowing crops, reducing animal breeding, halting water pumps at moderate water pollution (with murky tinting) and weakening players in severe air pollution. Mitigate with $(l)Flue Gas Scrubbers$() (3×3×5), $(l)Water Treatment Plants$() (5×3×3), $(l)Tailings Ponds$() (5×5×2, capacity 4,096, settles 12/min), $(l)Environment Monitors$(), trees and $(l)Soil Conditioner$()."
     }
   ]
 }

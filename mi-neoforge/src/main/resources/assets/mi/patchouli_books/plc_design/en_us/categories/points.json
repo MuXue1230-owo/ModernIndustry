@@ -1,0 +1,6 @@
+{
+  "name": "Control Surface & Data Points",
+  "description": "Check exposed setpoints, manual overrides, safety limits and actuator fields before wiring large lines.",
+  "icon": "mi:data_cable",
+  "sortnum": 3
+}

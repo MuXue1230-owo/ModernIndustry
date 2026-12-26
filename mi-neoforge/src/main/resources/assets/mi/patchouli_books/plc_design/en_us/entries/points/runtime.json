@@ -1,0 +1,24 @@
+{
+  "name": "Scan Cycle, Images & Next Books",
+  "icon": "mi:ram_2",
+  "category": "mi:points",
+  "sortnum": 2,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Every scan atomically freezes all inputs, executes within its cycle budget, and commits outputs only if fault-free."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(#155A63)SCAN 4$() scans every 4 ticks (5 Hz at 20 TPS). Shortening scan period never adds cycles per scan; for heavy workloads see background $(#155A63)TASK$()s and 16 MHz clocking in $(l)PLC Advanced Control$().$(li)Compiling lowers LD/FBD/SFC/ST into target ISA machine code inside a $(#155A63).mirm$() binary. Single-ISA images cannot cross between RISC and CISC; use the CLI for dual-ISA FAT images."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)Ready to go deeper? Craft the remaining four PLC books:$(li2)$(l)PLC Advanced Control$() (purple): Factory Controller orders, 64-PLC rooms, SPI/HID, GBR888 displays, custom BIOS, MMU paging & DMA.$(li2)$(l)PLC: Mastering MI-C$() (cyan): complete freestanding MI-C & bare-metal programming."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li2)$(l)PLC: Mastering MI-CISC$() (brown) & $(l)PLC: Mastering MI-RISC$() (gray): full dual-ISA assembly textbooks + all 204 & 53 interactive opcodes."
+    }
+  ]
+}

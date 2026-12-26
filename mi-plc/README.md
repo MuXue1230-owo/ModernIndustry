@@ -1,7 +1,9 @@
-# MI PLC 离线编译器
+# MI PLC 离线编译器与仿真测试工具（CLI）
 
-用 Java 21 在游戏外编译程序、查看目标汇编、测试设备信号。示例都以本目录为工作目录。
+用 Java 21 在游戏外编译程序、反汇编、联调 64 台虚拟 PLC、试启动自制 BIOS、验证 16 MHz / 256 MiB 分页与 GBR888 彩显，以及迁移旧世界存档。示例均以本目录为工作目录。
 从源码构建时，在仓库根目录执行 `./gradlew :mi-plc:cliJar`，然后进入 `mi-plc`。Windows 使用 `gradlew.bat`。
+
+> **配套手册**：[PLC 编程全书](../docs/plc.md) · [MI-RISC / MI-CISC 指令速查表](../docs/plc-asm.md) · 游戏内安装 Patchouli 可阅读《PLC基础入门》、《PLC高阶控制指南》与《MI-C / MI-CISC / MI-RISC 语言精通》五册专著。
 
 ## 测试一个排水联锁
 

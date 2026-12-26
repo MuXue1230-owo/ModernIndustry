@@ -1,0 +1,6 @@
+{
+  "name": "Control Software & Embedded Patterns",
+  "description": "Combine industrial blocks with timeout-safe state machines, O(1) ring buffers, fixed-point math, and non-blocking room/SPI drivers.",
+  "icon": "mi:level_sensor",
+  "sortnum": 3
+}

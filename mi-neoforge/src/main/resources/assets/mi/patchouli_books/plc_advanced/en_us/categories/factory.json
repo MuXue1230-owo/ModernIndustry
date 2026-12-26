@@ -1,0 +1,6 @@
+{
+  "name": "Factory Controller, Orders & Stock",
+  "description": "Factory Controllers offer 4× the default scan and call budgets of a plain PLC for the same CPU, plus a built-in order book, LIB slot and X0/X1 expansion slots.",
+  "icon": "mi:factory_controller",
+  "sortnum": 0
+}

@@ -19,18 +19,34 @@ record CodeListing(String source, String language) {
             + "|#?[0-9]+(?:\\.[0-9]+)?(?:ms|s|m)?|\\s+|:=|->|<>|[<>!=]=|&&|\\|\\||.");
     private static final Set<String> KEYWORDS = Set.of(
             "VOID", "BOOL", "INT", "REAL", "FLOAT", "STATIC", "RETURN", "TRUE", "FALSE", "VAR",
-            "STRING", "FUNCTION", "VAR_INPUT", "END_FUNCTION", "LEN", "FIND", "CONCAT",
-            "LEFT", "RIGHT", "MID", "CHR", "CODE_AT",
-            "RETAIN", "END_VAR", "SCAN", "IF", "THEN", "ELSIF", "ELSE", "END_IF", "AND", "OR", "NOT",
-            "START", "STOP", "SIGNAL", "VALVE", "CALL", "STEP", "INITIAL", "TRANS",
-            "TON", "TOF", "TP", "CTU", "CTD", "ALARM", "FOR", "TO", "DO", "END_FOR", "PID",
-            "MOV", "MOV.S", "MOVW.NE", "HLT", "SETCC", "LDR", "STR", "LSL", "RLO.ST",
-            "如果", "则", "启动", "停止", "否则", "并且");
+            "STRING", "FUNCTION", "FUNCTION_BLOCK", "END_FUNCTION", "END_FUNCTION_BLOCK",
+            "VAR_INPUT", "VAR_OUTPUT", "VAR_TEMP", "TASK", "END_TASK",
+            "LEN", "FIND", "CONCAT", "LEFT", "RIGHT", "MID", "CHR", "CODE_AT",
+            "RETAIN", "END_VAR", "SCAN", "IF", "THEN", "ELSIF", "ELSE", "END_IF", "AND", "OR", "XOR", "NOT",
+            "CASE", "OF", "END_CASE", "FOR", "TO", "BY", "DO", "END_FOR", "WHILE", "END_WHILE",
+            "REPEAT", "UNTIL", "END_REPEAT", "EXIT",
+            "START", "STOP", "SIGNAL", "VALVE", "REPLACE", "CALL", "STEP", "INITIAL", "TRANS",
+            "TON", "TOF", "TP", "CTU", "CTD", "CTUD", "R_TRIG", "F_TRIG", "SR", "RS", "PID", "ALARM", "RAMP", "AVG", "SCALE",
+            "STRUCT", "UNION", "ENUM", "TYPEDEF", "CONST", "VOLATILE", "INLINE", "SWITCH", "BREAK", "CONTINUE", "DEFAULT",
+            "UINT8_T", "INT8_T", "UINT16_T", "INT16_T", "UINT32_T", "INT32_T", "SIZE_T",
+            "MOV", "MOV.S", "MOVW", "MOVW.NE", "MOVT", "MVN", "ADD", "ADC", "SUB", "SBC", "ADDA", "SUBA",
+            "ORR", "EOR", "BIC", "CMP", "CMN", "TST", "TEQ", "MUL", "SDIV", "UDIV",
+            "LSL", "LSR", "ASR", "ROR", "SHL", "SHR", "SAR",
+            "LDR", "LDRB", "LDRSB", "LDRH", "LDRSH", "STR", "STRB", "STRH",
+            "B", "BL", "BEQ", "BNE", "BGE", "BLT", "BGT", "BLE", "RET", "PUSH", "POP",
+            "SVC", "IRET", "TRAP", "WFI", "HLT", "PROBE",
+            "FADD", "FSUB", "FMUL", "FDIV", "FSQRT", "FCMP", "I2F", "F2I", "FROUND",
+            "JMP", "JE", "JNE", "JZ", "JNZ", "JL", "JLE", "JG", "JGE", "JB", "JAE", "LOOP",
+            "INC", "DEC", "LEA", "XCHG", "RDCR", "WRCR", "SETCC", "JR", "JNR", "REP",
+            "RLO.LD", "RLO.LDN", "RLO.AND", "RLO.ANDN", "RLO.OR", "RLO.ORN", "RLO.ST", "RLO.SET", "RLO.RST", "RLO.PUSH", "RLO.POP",
+            "ARR_SUM", "ARR_FIND", "ARR_COPY", "MMIO.R32", "MMIO.W32",
+            "如果", "则", "启动", "停止", "否则", "并且", "或者", "更换");
 
     String title() {
         return switch (language) {
             case "ladder" -> "LD";
             case "risc_asm" -> "RISC ASM";
+            case "risc_3_asm" -> "RISC III";
             case "cisc_asm" -> "CISC ASM";
             case "cisc_2_asm" -> "CISC II";
             case "cisc_3_asm" -> "CISC III";

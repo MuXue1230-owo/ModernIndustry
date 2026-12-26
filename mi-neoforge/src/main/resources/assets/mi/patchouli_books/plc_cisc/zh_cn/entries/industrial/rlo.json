@@ -1,0 +1,22 @@
+{
+  "name": "硬件 RLO 梯形逻辑指令",
+  "icon": "mi:level_sensor",
+  "category": "mi:industrial",
+  "sortnum": 0,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "编码 $(#155A63)0F80–0F8D$() 让 CISC 处理器在硅片级直接执行 PLC 触点串并联，全部基于 1 位硬件标志 $(#155A63)RLO$()：$(li)$(l)读入与串并联$()（$(#155A63)r/m8$() 操作数，非零即 1）：$(#155A63)RLO.LD$() / $(#155A63)RLO.LDN$()（载入/取反）、$(#155A63)RLO.AND$() / $(#155A63)RLO.ANDN$()（与/与非）、$(#155A63)RLO.OR$() / $(#155A63)RLO.ORN$()（或/或非）。"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)输出与置复位$()：$(#155A63)RLO.ST$()（将 0/1 写回字节）、$(#155A63)RLO.SET$()（$(#155A63)RLO=1$() 时置 1）、$(#155A63)RLO.RST$()（$(#155A63)RLO=1$() 时清 0）。$(li)$(l)分支嵌套与转移$()：$(#155A63)RLO.PUSH$() / $(#155A63)RLO.POP$()（压/弹硬件 RLO 栈）、$(#155A63)SETCC <cc>$()（把 16 种算术条件写入 RLO）、$(#155A63)JR rel16$() / $(#155A63)JNR rel16$()（按 $(#155A63)RLO=1$() / $(#155A63)RLO=0$() 跳转）。"
+    },
+    {
+      "type": "mi:plc_code",
+      "language": "cisc_2_asm",
+      "source": ".bss\nstart_btn: .space 1\nstop_btn:  .space 1\nmotor_run: .space 1\n.text\n.global main\nmain:\n    RLO.LD [start_btn]\n    RLO.OR [motor_run]\n    RLO.ANDN [stop_btn]\n    RLO.ST [motor_run]\n    HLT",
+      "trace": ""
+    }
+  ]
+}

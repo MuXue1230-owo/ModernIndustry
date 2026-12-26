@@ -6,19 +6,27 @@
   "pages": [
     {
       "type": "patchouli:text",
-      "text": "$(l)Wear parts and maintenance ports$(): jaw plates, blast furnace lining, EAF carbon electrodes, machining tools, drawing dies, rolls, turbine blades and catalyst beds wear out with use and stop the facility when worn through. You can still right-click the controller holding a replacement to swap manually; "
+      "text": "$(l)Wear parts$(): jaw plates, blast furnace refractory linings, EAF carbon electrodes, machining tools, drawing dies, rolling stand rolls, turbine blades and generator windings, mining rig cutter picks and catalyst beds wear with use (accelerated by overheating or reverse power) and stop the plant when exhausted."
     },
     {
       "type": "patchouli:text",
-      "text": "for unattended replacement, fit a $(l)maintenance port$() in a port slot (at most 1 per structure), feed matching spares into its 4 spare slots with a robotic arm or conveyor, and pull scrap from its 2 scrap slots (worn jaw plates, tools, dies, rolls and turbine blades can be remelted in the electric arc furnace). Spares placed in an item input port are never used for maintenance. "
+      "text": "$(l)Manual and unattended replacement$():$(li)Manual swap: right-click any member of a formed structure while holding enough replacement parts (stop/cool first if safety conditions apply)."
     },
     {
       "type": "patchouli:text",
-      "text": "Trigger automatic swaps from a PLC ($(#155A63)<dev>.<part>.replace := 1$()), basic controller ($(#155A63)REPLACE <dev> <part>$()), or factory controller ($(#155A63)CALL(\"mi:maintain\", <dev>, <part>)$()), monitoring $(#155A63)<dev>.maint$() (0 idle / 1 swapping / 2 missing spares / 3 rejected by safety condition) and $(#155A63)<dev>.<part>.spares$(). Machining tools, drawing dies and catalyst beds hot-swap in 2–5 s without stopping; jaw plates, electrodes, furnace lining, rolls, "
+      "text": "$(li)Automatic maintenance: install a $(l)maintenance port$() ($(#155A63)mi:maintenance$(), max 1 per structure) in a port cell. It offers $(l)4 spare slots$() (accepting only valid replacements for that plant) and $(l)2 scrap slots$() (receiving spent parts; worn jaw plates, tools, dies, rolls, blades and picks remelt in the EAF). Spares placed in ordinary item inputs are never used for maintenance."
     },
     {
       "type": "patchouli:text",
-      "text": "turbine blades and windings require the facility to be stopped and safe (e.g. blast furnace below 600 °C, turbines below 300 rpm), entering maintenance mode until done. Writing $(#155A63)<stand>.roll := 1/2/3$() on a rolling stand swaps roll profiles via the maintenance port while returning the old roll with its remaining durability intact."
+      "text": "$(li)$(l)Hot-swap vs safe-shutdown swap$(): machining tools, drawing dies and catalyst beds hot-swap in 2–5 s without stopping. Jaw plates, electrodes, furnace linings, rolls, cutter picks, turbine blades and windings require the plant to be stopped and safe (e.g. blast furnace below 600 °C, turbines below 300 rpm), entering maintenance mode until complete."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)Control commands$(): trigger swaps via PLC ($(#155A63)<dev>.<part>.replace := 1$()), basic controller ($(#155A63)REPLACE <dev> <part>$()) or Factory Controller ($(#155A63)CALL(\"mi:maintain\", ...)$()). Monitor $(#155A63)<dev>.maint$() ($(#155A63)0$() idle, $(#155A63)1$() swapping, $(#155A63)2$() missing spares, $(#155A63)3$() rejected by safety condition), $(#155A63)<dev>.<part>.remaining$() ($(#155A63)0–1$()), $(#155A63).spares$(), $(#155A63).swapping$() and $(#155A63).life_factor$(). Writing $(#155A63)<stand>.roll := 1/2/3$() "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "on a rolling stand switches roll profiles and returns the old roll with remaining durability intact to the scrap slot."
     }
   ]
 }

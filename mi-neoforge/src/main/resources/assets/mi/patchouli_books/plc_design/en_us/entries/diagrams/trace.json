@@ -1,20 +1,20 @@
 {
-  "name": "Read the Traces",
+  "name": "Read the Trace First",
   "icon": "mi:program_card",
   "category": "mi:diagrams",
   "sortnum": 1,
   "pages": [
     {
       "type": "patchouli:text",
-      "text": "The teal line is the rig's $(#155A63)FLOODED$() signal. Purple is the pump's $(#155A63)RUN$() command. High means 1, low means 0. Hover over column 2 to read both values.$(br2)Each column is a scan. Scan 1 is dry. Water appears on scans 2 through 6. Scans 7 and 8 are dry. "
+      "text": "Plots in this book replay one eight-scan test: teal is $(#155A63)rig.FLOODED$(), purple is $(#155A63)drain.RUN$(), high = 1, low = 0. Hover any column 1–8 to inspect both values together.$(br2)The input sequence is dry on scan 1, flooded on scans 2–6 and dry on scans 7–8. "
     },
     {
       "type": "patchouli:text",
-      "text": "Cover the bottom line and predict when the pump will start.$(br2)To repeat this in a pit, make room for a bucket at the inlet. Aim the pump at the source, select pit drainage and authorize it locally. Once RUN goes high, watch $(#155A63)DRAINED$(). It changes only after a bucket arrives.$(br2)To compare commands without losing the water source, "
+      "text": "Cover the purple trace and predict when the pump starts before hovering.$(li)In world, leave at least 1,000 mB free in the tank's fluid input, set the pump to Drain mode, pick the intake face and authorize locally.$(li)To compare multiple languages on the same water block without deleting it, leave less than 1,000 mB free so the pump blocks; free space afterward for a live test."
     },
     {
       "type": "patchouli:text",
-      "text": "leave less than a bucket of space in the inlet. The pump will be blocked. Restore free space, clear all forces and check the wiring when done."
+      "text": "$(li)Clear all forced values before switching exercises."
     }
   ]
 }

@@ -6,27 +6,19 @@
   "pages": [
     {
       "type": "patchouli:text",
-      "text": "$(li)$(l)Conveyor$(): each block carries one stack (up to 16 items). Three speed tiers: the basic conveyor moves 2.5 blocks/s, the Fast Conveyor 5 blocks/s (steel plates + electric motor) and the Express Conveyor 10 blocks/s (aluminium plates + electric motor + control board); "
+      "text": "$(li)$(l)Three Conveyor Tiers$(): Standard (2.5 blocks/s), Fast (5 blocks/s) and Express (10 blocks/s)—unpowered, mixable, 1 stack of up to 16 items per block, auto-picking drops and dropping off open ends."
     },
     {
       "type": "patchouli:text",
-      "text": "none of them use power and they can be mixed. $(#155A63).speed$() on the data network reads the speed in blocks/s. It passes items forward into the next conveyor, a correctly facing logistics funnel or an MI facility's item input port; if the block ahead is air the items drop on the ground. An empty conveyor picks up dropped items that land on it."
+      "text": "$(li)$(l)Sorter$(): right-click with an item to filter (matching items branch left, others continue straight; sneak-empty clears); networked $(#155A63).divert$() and $(#155A63).filter$() writable.$(li)$(l)Robotic Arm$(): LV powered (500 J/transfer, ~1 kW), grabs a stack behind and places ahead, filterable and redstone-pausable."
     },
     {
       "type": "patchouli:text",
-      "text": "$(li)$(l)Sorter$(): right-click holding an item to set the filter; matching items go to its left, everything else straight on. Sneak-right-click with an empty hand to clear it."
+      "text": "$(li)$(l)Logistics Funnel$(): attaches to any inventory face (extracting up to 16 items every 8 ticks onto belts/inventories and accepting items from belts/arms into its host inventory)."
     },
     {
       "type": "patchouli:text",
-      "text": "$(li)$(l)Robotic Arm$(): runs on LV power (500 J per move, about 1 kW) and moves one stack from behind it to the front. It can take straight from a chest (the lid opens), but can only place onto a conveyor, a logistics funnel or a facility's item input port. It can be filtered and is paused by a redstone signal."
-    },
-    {
-      "type": "patchouli:text",
-      "text": "$(li)$(l)Logistics Funnel$(): attach it to a container (the face you click when placing it is the container behind it). Every 8 ticks it takes up to 16 items from behind and sends them out the front: onto a conveyor, into another container or onto the ground. Items that conveyors and robotic arms deliver into the funnel go into the container behind it."
-    },
-    {
-      "type": "patchouli:text",
-      "text": "$(li)$(l)Rule: goods going into a container must pass through a funnel; goods coming out can use a funnel or a robotic arm.$() Conveyors and robotic arms cannot push straight into chests; facility output ports still push straight into adjacent containers."
+      "text": "$(li)$(l)Golden Rule$(): $(l)inserting into ordinary chests/barrels requires a Logistics Funnel$(); belts and arms cannot push directly into chests, though multiblock item outputs still push directly into adjacent containers."
     }
   ]
 }

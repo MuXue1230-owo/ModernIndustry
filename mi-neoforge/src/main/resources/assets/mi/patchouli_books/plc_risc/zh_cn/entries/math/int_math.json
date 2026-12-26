@@ -1,0 +1,22 @@
+{
+  "name": "整数乘除、移位与多字运算",
+  "icon": "mi:risc_cpu_2",
+  "category": "mi:math",
+  "sortnum": 0,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)基本 ALU$()（各 1 周期）：$(#155A63)ADD$() / $(#155A63)ADC$()、$(#155A63)SUB$() / $(#155A63)SBC$()、$(#155A63)AND$()、$(#155A63)ORR$()、$(#155A63)EOR$()、$(#155A63)BIC$()（按位清除 $(#155A63)Rn & ~Rm$()）、$(#155A63)MOV$()、$(#155A63)MVN$()（按位取反）。$(li)$(l)独立移位指令$()（$(#155A63)12–15$()，1 周期）：当移位位数存放在寄存器 $(#155A63)Rm$() 中时，使用 $(#155A63)LSL$()、$(#155A63)LSR$()、$(#155A63)ASR$()、$(#155A63)ROR Rd, Rn, Rm$()。"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)硬件乘除$()：$(#155A63)MUL Rd, Rn, Rm$()（$(#155A63)2 × W/8$() 周期），$(#155A63)SDIV$() / $(#155A63)UDIV Rd, Rn, Rm$()（$(#155A63)4 × W/8$() 周期，除数为 0 触发除零故障）。$(li)$(l)多字扩展算术$()：先用 $(#155A63)ADD.S$() / $(#155A63)SUB.S$() 算低字产生进位 $(#155A63)C$()，再用 $(#155A63)ADC$() / $(#155A63)SBC$() 接续高字——在 16 位 RISC II 上只需 2 条算术指令即可完成完整 32 位加减（下例将输入槽 0 与槽 1 按两个 16 位半字做 32 位相加写进输出槽 0）："
+    },
+    {
+      "type": "mi:plc_code",
+      "language": "risc_asm",
+      "source": ".global main\nmain:\n    MOV R4, #57344\n    LDRH R0, [R4, #0]\n    LDRH R1, [R4, #2]\n    LDRH R2, [R4, #4]\n    LDRH R3, [R4, #6]\n    ADD.S R0, R0, R2\n    ADC R1, R1, R3\n    STRH R0, [R4, #2048]\n    STRH R1, [R4, #2050]\n    HLT",
+      "trace": ""
+    }
+  ]
+}

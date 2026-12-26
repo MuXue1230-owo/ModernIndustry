@@ -1,0 +1,28 @@
+{
+  "name": "Subroutines, Frames & ABI",
+  "icon": "mi:program_card",
+  "category": "mi:flow",
+  "sortnum": 2,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "$(#155A63)CALL$() ($(#155A63)C4$()/$(#155A63)C5$()) pushes the return address; $(#155A63)RET$() ($(#155A63)C3$()) or $(#155A63)RET imm16$() ($(#155A63)C2$()) returns. Follow the MI-CISC ABI to interop cleanly with MI-C via $(#155A63)--module$():$(li)$(l)Physical RAM stack-frame layout (CISC III, growing downward):$()"
+    },
+    {
+      "type": "mi:plc_code",
+      "language": "text",
+      "source": "High    [EBP+12]  arg1\n        [EBP+8]   arg0\n        [EBP+4]   return address (pushed by CALL)\n  EBP → [EBP+0]   saved caller EBP\n        [EBP-4]   local0\nLow     [ESP]     top of stack",
+      "trace": ""
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)Arguments$(): caller pushes right-to-left and cleans up after return (first arg at $(#155A63)SP+2$() on CISC II, $(#155A63)ESP+4$() on CISC III).$(li)$(l)Return$(): $(#155A63)EAX$() on CISC III; $(#155A63)AX$() (16-bit) or $(#155A63)DX:AX$() (32-bit) on CISC II.$(li)$(l)Preservation$(): caller-saved $(#155A63)EAX/ECX/EDX$() ($(#155A63)AX/CX/DX$()); callee-saved $(#155A63)EBX/ESI/EDI/EBP$() ($(#155A63)BX/SI/DI/BP$()) and $(#155A63)ESP/SP$()."
+    },
+    {
+      "type": "mi:plc_code",
+      "language": "cisc_3_asm",
+      "source": ".global main\nmain:\n    MOV EAX, [57344]\n    PUSH EAX\n    CALL clamp_pos\n    ADD ESP, 4\n    MOV [59392], EAX\n    HLT\nclamp_pos:\n    PUSH EBP\n    MOV EBP, ESP\n    MOV EAX, [EBP+8]\n    CMP EAX, 0\n    JGE.S done\n    MOV EAX, 0\ndone:\n    POP EBP\n    RET",
+      "trace": ""
+    }
+  ]
+}

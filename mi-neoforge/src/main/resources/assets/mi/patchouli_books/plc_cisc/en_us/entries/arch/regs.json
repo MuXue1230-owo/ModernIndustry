@@ -1,0 +1,24 @@
+{
+  "name": "Registers, CR & Flags",
+  "icon": "mi:integrated_circuit",
+  "category": "mi:arch",
+  "sortnum": 2,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Eight numbered general registers ($(#155A63)0..7$()) expose 32-, 16-, and 8-bit views:$(li)$(l)0$(): $(#155A63)EAX$(); $(#155A63)AX$(); $(#155A63)AL$(); $(#155A63)AL$(); Accumulator, return value, $(#155A63)REP STOSD$() fill$(li)$(l)1$(): $(#155A63)ECX$(); $(#155A63)CX$(); $(#155A63)CL$(); $(#155A63)CL$(); $(#155A63)LOOP$() and $(#155A63)REP$() counter$(li)$(l)2$(): $(#155A63)EDX$(); $(#155A63)DX$(); $(#155A63)DL$(); $(#155A63)DL$(); CISC II high half of 32-bit return"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)3$(): $(#155A63)EBX$(); $(#155A63)BX$(); $(#155A63)BL$(); $(#155A63)BL$(); General base, callee-saved$(li)$(l)4$(): $(#155A63)ESP$(); $(#155A63)SP$(); $(#155A63)AH$(); $(#155A63)SPL$(); Stack pointer (grows down; never SIB index)$(li)$(l)5$(): $(#155A63)EBP$(); $(#155A63)BP$(); $(#155A63)CH$(); $(#155A63)BPL$(); Frame pointer, callee-saved$(li)$(l)6$(): $(#155A63)ESI$(); $(#155A63)SI$(); $(#155A63)DH$(); $(#155A63)SIL$(); Source pointer, array descriptor pointer$(li)$(l)7$(): $(#155A63)EDI$(); $(#155A63)DI$(); $(#155A63)BH$(); $(#155A63)DIL$(); Destination pointer for $(#155A63)REP$() ops"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)Control registers$() ($(#155A63)RDCR r32, CRx$() / $(#155A63)WRCR CRx, r32$(), opcode $(#155A63)0F 01$()): $(#155A63)CR0$() ($(#155A63)0=8b$(), $(#155A63)1=16b$(), $(#155A63)2=32b$()) and $(#155A63)CR_LIMIT$() (≤ $(#155A63)0xFFFFFF$()). Note $(#155A63)RDCR$()/$(#155A63)WRCR$(), $(#155A63)MMIO.R32$()/$(#155A63)W32$(), and FPU instructions always use 32-bit register names ($(#155A63)EAX..EDI$()).$(li)$(l)Flags$(): $(#155A63)S$() (sign), $(#155A63)Z$() (zero), $(#155A63)P$() (low-byte even parity), $(#155A63)C$() (carry / sub borrow), $(#155A63)O$() (signed overflow), plus a dedicated 1-bit $(l)$(#155A63)RLO$()$() (Result of Logic Operation)."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)16 condition codes$(): $(#155A63)O/NO$(), $(#155A63)B/AE$() (unsigned $(#155A63)<$()/$(#155A63)≥$()), $(#155A63)E(Z)/NE(NZ)$(), $(#155A63)BE/A$() (unsigned $(#155A63)≤$()/$(#155A63)>$()), $(#155A63)S/NS$(), $(#155A63)P/NP$(), $(#155A63)L/GE$() (signed $(#155A63)<$()/$(#155A63)≥$()), $(#155A63)LE/G$() (signed $(#155A63)≤$()/$(#155A63)>$())."
+    }
+  ]
+}

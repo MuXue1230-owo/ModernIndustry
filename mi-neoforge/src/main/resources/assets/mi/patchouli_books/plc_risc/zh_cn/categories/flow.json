@@ -1,0 +1,6 @@
+{
+  "name": "分支、子程序与标准 ABI",
+  "description": "用无冗余指令构建嵌套调用、多寄存器现场保护与 MI-C 混合链接模块。",
+  "icon": "mi:program_card",
+  "sortnum": 2
+}

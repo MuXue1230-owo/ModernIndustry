@@ -1,0 +1,22 @@
+{
+  "name": "分支、switch 与看门狗安全循环",
+  "icon": "mi:sync_check_relay",
+  "category": "mi:c",
+  "sortnum": 2,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)$(#155A63)if / else if / else$()$()：条件非零即真、零即假；多行代码块用花括号 $(#155A63){ ... }$() 包起来。$(li)$(l)$(#155A63)switch (expr)$()$()：按整型常量分派状态机，每个分支末尾务必写 $(l)$(#155A63)break;$()$()，否则会顺延贯穿（fallthrough）执行下一个 $(#155A63)case$()！始终加 $(#155A63)default:$() 处理未知态。"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)循环与看门狗$()：$(#155A63)for (int i = 0; i < N; i++)$()、$(#155A63)while (cond)$()、$(#155A63)do { ... } while (cond);$() 支持 $(#155A63)break$() 跳出和 $(#155A63)continue$() 跳过本轮。$(l)工业铁律$()：绝不在 $(#155A63)scan()$() 里写等待外部信号的 $(#155A63)while (!ready) {}$()——传感器未到会直接耗光本轮周期触发看门狗停机！所有等待都应通过静态变量跨扫描轮询。"
+    },
+    {
+      "type": "mi:plc_code",
+      "language": "c",
+      "source": "#include <miplcstd.h>\nMI_SCAN(2);\n\nstatic int step;\nint sum_out;\n\nvoid scan(void) {\n    int acc = 0;\n    for (int i = 1; i <= 10; i++) {\n        if (i == 5) continue;\n        acc += i;\n    }\n    sum_out = acc;\n    switch (step) {\n        case 0: mi_write_bool(\"fan.RUN\", false); step = 1; break;\n        case 1: mi_write_bool(\"fan.RUN\", true);  step = 0; break;\n        default: step = 0; break;\n    }\n}",
+      "trace": ""
+    }
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "name": "24-Bit Flat Bus & Stack Map",
+  "icon": "mi:ram_64m",
+  "category": "mi:arch",
+  "sortnum": 4,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "All three MI-RISC tiers share one 24-bit little-endian address space:$(li)$(l)$(#155A63)0x000000–0x00003F$()$(): Physical IVT (16 × 4 B: vec 0 reset, 4 access fault, 5 SVC, 6–13 IRQs)$(li)$(l)$(#155A63)0x000040–0x007FFF$()$(): BIOS ($(#155A63)0x0040$()), Mask ROM ($(#155A63)0x0800$()), User ROM ($(#155A63)0x1000$())"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)$(#155A63)0x008000–0x00BFFF$()$(): Low 16 KiB SRAM; $(l)$(#155A63)SP$() ($(#155A63)R13$()) grows downward from $(#155A63)0xC000$()$()$(li)$(l)$(#155A63)0x00C000–0x00DFFF$()$(): NVRAM retain memory (up to 8 KiB)$(li)$(l)$(#155A63)0x00E000–0x00EFFF$()$(): 512 input slots ($(#155A63)57344+4n$()) and 512 output slots ($(#155A63)59392+4n$())$(li)$(l)$(#155A63)0x00F000–0x00FBFF$()$(): SYS/GPIO/TIMER/UART, $(#155A63)0xF300$() bridge, wide SPI $(#155A63)0xF500$()/$(#155A63)0xF900$()"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)$(#155A63)0x010000–0x0AFFFF$()$(): Legacy 640 KiB extended SRAM (beyond via $(#155A63)0xF300$() MMU up to 256 MiB)"
+    }
+  ]
+}

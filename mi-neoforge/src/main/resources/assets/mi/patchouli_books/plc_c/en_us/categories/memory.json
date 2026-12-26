@@ -1,0 +1,6 @@
+{
+  "name": "Pointers, Arrays, Structs & Storage",
+  "description": "Conquer the real heart of C: pointers, array decay, struct padding, union bit-punning, memory sections, and $(#155A63)volatile$().",
+  "icon": "mi:ram_1m",
+  "sortnum": 1
+}

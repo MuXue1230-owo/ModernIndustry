@@ -1,0 +1,22 @@
+{
+  "name": "Console API & Direct Split VRAM",
+  "icon": "mi:dot_matrix_display",
+  "category": "mi:graphics",
+  "sortnum": 0,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)BIOS console API:$() $(#155A63)mi_screen(0/1/2)$(), $(#155A63)mi_print$()/$(#155A63)mi_putc$(), $(#155A63)mi_pixel$()/$(#155A63)mi_hline$() (256 event bytes/scan: 1 B/char, 8 B/graphics op). See $(#155A63)scroll.c$() below."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)Direct 1-bpp VRAM plotting:$() read $(#155A63)0xF040$()/$(#155A63)0xF044$() (seg 1 base/len) and $(#155A63)0xF048$()/$(#155A63)0xF04C$() (seg 2 base/len), verify $(#155A63)len1 + len2 == 28800$(), and plot pixel $(#155A63)(x, y)$() at byte offset $(#155A63)p = y * 80 + (x >> 3)$() with bit mask $(#155A63)1u << (x & 7)$() in segment 1 ($(#155A63)p < len1$()) or segment 2 ($(#155A63)p - len1$())."
+    },
+    {
+      "type": "mi:plc_code",
+      "language": "c",
+      "source": "#!MI-PLC 2\n#@language c\n#@name Scroll\n#include <miplcstd.h>\nstatic int row;\nvoid scan(void) {\n  if (row < 26) {\n    mi_putc(65 + row);\n    mi_putc(10);\n    row = row + 1;\n  }\n}\n",
+      "trace": ""
+    }
+  ]
+}

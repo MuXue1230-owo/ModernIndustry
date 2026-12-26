@@ -1,0 +1,20 @@
+{
+  "name": "Blueprints & Factory Builder",
+  "icon": "mi:factory_builder",
+  "category": "mi:handling",
+  "sortnum": 3,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)Engineering Blueprint:$() 8 paper + 1 lapis; right-click controller for hologram, air right-click cycles layers. Pair with LV $(l)Auto Builder$() (1 kJ/block, 1 block / 5 ticks)."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)Config Copier:$() sneak-right-click source, right-click target to copy settings with optional label/binding prefix remap. Matches Create 6.0.11 safe schematics—never duplicates stock, fluids, power, wear, chips, rolls or drain permission."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)Factory Surveyor & Builder:$() survey opposite corners (≤ 64/side, ≤ 32,768 vol, ≤ 2,048 blocks). Place plain blocks in a single chest/barrel beneath the builder, load plan, rotate/mirror/prefix, preview and check BOM. Optional $(l)Fit PLC$() auto-loads CPU/RAM/blank ROM and flashes sourced programs (leaving PLCs stopped)."
+    }
+  ]
+}

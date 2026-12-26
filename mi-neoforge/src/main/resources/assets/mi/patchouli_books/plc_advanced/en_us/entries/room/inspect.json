@@ -1,0 +1,26 @@
+{
+  "name": "Pinned-Frame Diff & Batch Step",
+  "icon": "mi:factory_controller",
+  "category": "mi:room",
+  "sortnum": 1,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Load the counter below onto two stopped slave PLCs, then open $(l)PLC Room → Inspect$() on the Factory Controller:"
+    },
+    {
+      "type": "mi:plc_code",
+      "language": "st",
+      "source": "VAR n : INT; END_VAR\nn := n + 1;",
+      "trace": ""
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)Watch up to four items:$() enter comma-separated expressions ($(#155A63)n, levels[2], in:rig.FLOODED, out:drain.RUN$(), or leave blank for hardware telemetry), refreshed every 10 ticks. $(#155A63)T$() is world tick, $(#155A63)#$() each station's scan count; $(#155A63)—$() missing, $(#155A63)∅$() invalid input, $(#155A63)!$() invalid read, strings truncate at 47 chars."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)Pin baseline:$() click $(l)Pin Baseline$() to highlight any change in amber and errors/missing points in red; hover for baseline, PC, stack peak and missing inputs; $(l)Copy$() exports the whole group as TSV.$(li)$(l)Batch single-step:$() select stopped stations in the room list and confirm $(l)Step$(). $(l)Stepping drives real outputs and later faults never roll back earlier writes$()—disconnect hazardous machinery first."
+    }
+  ]
+}

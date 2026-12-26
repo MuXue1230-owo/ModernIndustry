@@ -32,11 +32,20 @@ class GuideSourceTest {
                     if (!"mi:plc_code".equals(page.get("type").getAsString())) continue;
                     String code = page.get("source").getAsString();
                     String language = page.get("language").getAsString();
-                    if (code.startsWith("#!MI-PLC ") || language.equals("io")) continue;
-                    if (language.equals("c") && !code.contains("scan(")) continue; // header and include fragments
+                    if (code.startsWith("#!MI-PLC ") || language.equals("io") || language.equals("text") || language.equals("sh")) continue;
+                    if (language.equals("c") && !code.contains("scan(") && !code.contains("main(")) continue; // header and include fragments
                     tests.add(DynamicTest.dynamicTest(file.subpath(file.getNameCount() - 4, file.getNameCount()) + " p" + i, () -> {
-                        var lang = SourceLanguage.parse(language);
-                        var cpu = lang == SourceLanguage.CISC_ASM ? CpuModel.CISC_2 : CpuModel.RISC_2;
+                        var normalized = switch (language) {
+                            case "cisc_2_asm", "cisc_3_asm" -> "cisc_asm";
+                            case "risc_3_asm" -> "risc_asm";
+                            default -> language;
+                        };
+                        var lang = SourceLanguage.parse(normalized);
+                        var cpu = switch (language) {
+                            case "cisc_3_asm" -> CpuModel.CISC_3;
+                            case "risc_3_asm" -> CpuModel.RISC_3;
+                            default -> lang == SourceLanguage.CISC_ASM ? CpuModel.CISC_2 : CpuModel.RISC_2;
+                        };
                         var build = PlcToolchain.compile(cpu.hardware, lang, code);
                         assertTrue(build.image().length > 0);
                     }));

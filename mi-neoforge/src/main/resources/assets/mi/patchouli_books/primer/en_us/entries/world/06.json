@@ -6,15 +6,19 @@
   "pages": [
     {
       "type": "patchouli:text",
-      "text": "$(li)The chemical reactor can still be built on its own for titanium, catalysts, reagents, copper-clad boards and other chemicals; polymerization is now part of the petrochemical plant."
+      "text": "$(li)No item pipes: solid logistics use conveyors, sorters, robotic arms and logistics funnels (external pipe mods such as Pipez, LaserIO, Integrated Tunnels, XNet, Modular Routers and SFM interoperate cleanly)."
     },
     {
       "type": "patchouli:text",
-      "text": "$(li)Structured Text has no user-defined functions or string variables: reuse logic through function blocks and write device names straight into the program. The diagram view shows only the first line of an ST block.$(li)Ilmenite, rutile and zircon come from MI: Physics; titanium in Core comes only from vanadium-titanium slag."
+      "text": "$(li)AC grid frequency tracks generator RPM analytically rather than simulating sub-cycle AC waveforms.$(li)Factory Controllers do not include a black-box auto-scheduler: splitting orders, reserving stock and handling faults belong to player programs (enable the built-in $(#155A63)mi_examples$() data pack for complete reference programs)."
     },
     {
       "type": "patchouli:text",
-      "text": "$(li)There are no item pipes (items move by conveyor, robotic arm and hopper), and AC grid frequency follows generator speed without simulating frequency swings under sudden load changes.$(li)No built-in production planning, scheduling or ready-made control programs: the factory controller only provides data and instructions."
+      "text": "$(li)Offline cluster simulation ($(#155A63)mi-plc-cli.jar cluster$()) transfers scalar signals only and does not simulate world logistics, physical NIC framing or hardware receipts; test physical hardware and HID input on an in-world test bench."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)Extended minerals (ilmenite, rutile, zircon) and advanced metallurgy live in $(l)MI: Physics (MI-P)$(); dedicated bulk warehousing belongs to $(l)MI: Storage$(). MI Core runs completely standalone."
     }
   ]
 }

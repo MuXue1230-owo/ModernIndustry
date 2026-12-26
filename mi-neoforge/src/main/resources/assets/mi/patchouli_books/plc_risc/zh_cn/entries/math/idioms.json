@@ -1,0 +1,26 @@
+{
+  "name": "无分支优化与桶形移位代数",
+  "icon": "mi:program_card",
+  "category": "mi:math",
+  "sortnum": 2,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "高水平 RISC 工程师最擅长把昂贵的「分支 + 乘法」压缩成几条 1 周期直线指令：$(li)$(l)桶形移位零开销乘常数$()（$(#155A63)MUL$() 耗时 $(#155A63)2 × W/8$() 周期，而移位加减仅 $(l)1 周期$()！）：$(li2)$(#155A63)x × 3$()：$(#155A63)ADD R0, R1, R1, LSL #1$()（1 周期！）$(li2)$(#155A63)x × 5$()：$(#155A63)ADD R0, R1, R1, LSL #2$()（1 周期！）"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li2)$(#155A63)x × 9$()：$(#155A63)ADD R0, R1, R1, LSL #3$()（1 周期！）$(li2)$(#155A63)x × 10$()：先 $(#155A63)ADD R0, R1, R1, LSL #2$() 再 $(#155A63)MOV R0, R0, LSL #1$()（2 周期！）$(li)$(l)零分支绝对值与限幅（Branchless $(#155A63)abs$() / $(#155A63)clamp$()）$()：利用 $(#155A63).S$() 设标志 + 条件谓词，全程零跳转："
+    },
+    {
+      "type": "mi:plc_code",
+      "language": "risc_asm",
+      "source": ".global main\nmain:\n    MOV R4, #57344\n    LDR R0, [R4]\n    MOVW R1, #0\n    CMP R0, R1\n    SUB.LT R0, R1, R0\n    ADD R0, R0, R0, LSL #2\n    CMP R0, #1000, R12\n    MOVW.GT R0, #1000\n    STR R0, [R4, #2048]\n    HLT",
+      "trace": ""
+    },
+    {
+      "type": "patchouli:text",
+      "text": "上例仅用 7 条运算指令完成「求绝对值 → 乘 5 → 上限钳位 1000」，零分支、零乘法！"
+    }
+  ]
+}

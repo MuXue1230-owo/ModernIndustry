@@ -1,12 +1,12 @@
 {
-  "name": "A Pair of Jaws",
+  "name": "Maintenance Port & Spares",
   "icon": "mi:maintenance_port",
   "category": "mi:handling",
   "sortnum": 1,
   "pages": [
     {
       "type": "patchouli:text",
-      "text": "Fit a maintenance port. Name the jaw crusher $(#155A63)crusher$(). Connect a test PLC. Let the batch finish and stop. Leave scrap space and stock two jaw plates.$(br2)Burn this ST. Step once. Below 10%% life, a swap uses both plates."
+      "text": "Fit at most 1 $(l)Maintenance Port$() (4 spare slots + 2 scrap slots) per wearing plant. Ordinary item inputs never supply maintenance; feed spares and pull scrap (remeltable in EAF) via arms/belts.$(br2)Example ST swap for a Jaw Crusher named $(#155A63)crusher$():"
     },
     {
       "type": "mi:plc_code",
@@ -16,15 +16,11 @@
     },
     {
       "type": "patchouli:text",
-      "text": "$(l)Check the result.$() Read $(#155A63)crusher.maint$(). A 1 means service is in progress. After about 60 seconds look for two worn plates and restored life. Then restart. If the value stays at 0, check both conditions. A 2 means missing spares and 3 means the machine refused. Check whether it is still running.$(br2)Fit at most one maintenance port per machine. It has four spare slots and two scrap slots. "
+      "text": "Check $(#155A63)<dev>.maint$(): $(#155A63)0$() idle, $(#155A63)1$() swapping, $(#155A63)2$() missing spares, $(#155A63)3$() safety condition unmet (still running, blast furnace > 600 °C, turbine > 300 rpm).$(li)Hot-swap (2–5 s live): machining tools, drawing dies, catalyst beds."
     },
     {
       "type": "patchouli:text",
-      "text": "Regular item inlets cannot supply replacements. Feed spares by arm and provide a return line for scrap. Stock a full set for each job.$(li)Mining rig needs 4 cutter picks.$(li)Jaw crusher needs 2 wear-resistant plates.$(li)Arc furnace needs 3 carbon electrodes.$(li)Clear the stand of stock, then fit 1 flat roll. The old roll retains its wear."
-    },
-    {
-      "type": "patchouli:text",
-      "text": "$(li)Gas turbine blades and generator coils are separate 120-second jobs. Stock 16 superalloy blades and 8 copper coils."
+      "text": "$(li)Safe-shutdown swap: mining rig 4 picks; jaw crusher 2 plates (60 s); EAF 3 electrodes; blast furnace 32 fire bricks; rolling stand 1 roll after clearing workpiece (old roll keeps durability); gas turbine 16 superalloy blades + 8 copper coils (120 s each)."
     }
   ]
 }

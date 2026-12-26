@@ -1,6 +1,6 @@
 {
-  "name": "Contacts & Steps",
-  "description": "Try three ways of controlling one sump. Which ones would start a pump for a single wet reading?",
+  "name": "Contacts, Blocks & Steps",
+  "description": "Test Ladder, Function Blocks and SFC on the exact same flooded mining pit and compare how each responds to a brief surge.",
   "icon": "mi:programmable_controller",
-  "sortnum": 0
+  "sortnum": 1
 }

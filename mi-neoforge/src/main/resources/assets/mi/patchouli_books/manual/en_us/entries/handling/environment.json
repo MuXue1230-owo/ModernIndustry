@@ -1,0 +1,16 @@
+{
+  "name": "Environmental Engineering",
+  "icon": "mi:flue_gas_scrubber_controller",
+  "category": "mi:handling",
+  "sortnum": 4,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Chunks track air, water and soil pollution (mild/moderate/severe at 1,000 / 4,000 / 12,000), decaying and spreading every 400 ticks by wind and connected water:$(li)Mild slows crops & tints water; moderate halves breeding & halts water pumps/seawater intakes; severe air weakens survival players."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)Mitigation:$() $(l)Flue Gas Scrubber$() (3×3×5, limestone + water → gypsum), $(l)Water Treatment Plant$() (5×3×3, reclaims clean water), $(l)Tailings Pond$() (5×5×2, unpowered, 4,096 capacity, settles 12/min), Soil Conditioner (−3,000 soil) and growing trees (−300 air, −50 soil).$(li)Monitor via $(l)Environment Monitor$() ($(#155A63)AIR$()/$(#155A63)WATER$()/$(#155A63)SOIL$()/$(#155A63)LEVEL$()/$(#155A63)WIND$()); chimneys and outfalls expose $(#155A63)FLOW$() and $(#155A63)RUN$()."
+    }
+  ]
+}

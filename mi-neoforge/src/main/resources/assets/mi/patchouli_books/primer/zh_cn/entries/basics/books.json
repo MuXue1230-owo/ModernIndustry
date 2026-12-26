@@ -1,5 +1,5 @@
 {
-  "name": "三本手册",
+  "name": "七本手册",
   "icon": "minecraft:book",
   "category": "mi:basics",
   "sortnum": -1,
@@ -8,13 +8,28 @@
       "type": "patchouli:crafting",
       "recipe": "mi:primer",
       "recipe2": "mi:manual",
-      "title": "入门与工程"
+      "title": "工业入门与工程",
+      "text": "绿皮开局赠送（书+木棍可补做），蓝皮查 55 座设施投影、电网、研发与维护（书+燧石）。"
     },
     {
       "type": "patchouli:crafting",
       "recipe": "mi:plc_design",
-      "title": "PLC 设计",
-      "text": "绿色查步骤，蓝色查设备和投影，紫色查编程语言与接口。首次进入世界时会收到一本绿色手册。"
+      "recipe2": "mi:plc_advanced",
+      "title": "PLC 入门与高阶",
+      "text": "红皮教基础规则、LD/FBD/SFC/ST（书+红石）；紫皮教中控机房、SPI、BIOS、分页与调频（书+红石+中继器）。"
+    },
+    {
+      "type": "patchouli:crafting",
+      "recipe": "mi:plc_c",
+      "recipe2": "mi:plc_cisc",
+      "title": "MI-C 与 MI-CISC",
+      "text": "青皮精讲 MI-C 语言与裸机系统编程（书+红石+铜锭）；棕皮精讲 MI-CISC 汇编与 204 条指令表（书+红石+铁锭）。"
+    },
+    {
+      "type": "patchouli:crafting",
+      "recipe": "mi:plc_risc",
+      "title": "MI-RISC 语言精通",
+      "text": "灰皮精讲 MI-RISC 三档精简架构、条件执行、混编与全部 53 条指令表（书+红石+金锭）。首次进入世界会自动解锁全部七本手册配方。"
     }
   ]
 }

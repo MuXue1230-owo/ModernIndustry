@@ -1,0 +1,20 @@
+{
+  "name": "Blast Furnace & First Steel",
+  "icon": "mi:blast_furnace_controller",
+  "category": "mi:workshop",
+  "sortnum": 6,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "After forming the $(l)Blast Furnace$() (5×5×11), run your first batch without hot blast: load 8 raw iron, 4 coke, 2 limestone plus heating coke. Above 1200 °C verify all three exits flow cleanly—molten pig iron into refractory-lined pipe or a tank, slag out an item port, and blast furnace gas to storage or your stove."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Next build a $(l)Hot Blast Stove$() (3×3×7) to burn blast furnace gas into 1000 °C hot blast, cutting blast time from 10 s to 6.7 s and coke from 4 to 3.$(br2)$(l)Converter$() (5×5×6) & Casting Line:$(li)Place an LV air blower flush against a dedicated converter fluid input and wait for 4,000 mB compressed air."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)Chain only a $(l)Continuous Caster$() (3×3×4) and $(l)Flying Shear$() (3×3×4) (output link flush against input link) for your first 9 steel ingots.$(li)Pipe cooling water into its own dedicated fluid input; mixed fluids in that port stall casting."
+    }
+  ]
+}

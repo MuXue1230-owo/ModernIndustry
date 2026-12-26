@@ -1,0 +1,28 @@
+{
+  "name": "虚拟内存、缺页与内核引导",
+  "icon": "mi:risc_cpu_3",
+  "category": "mi:board",
+  "sortnum": 3,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "具备 MMU、IOMMU、DMA、中断向量表与常驻 B 槽后，工厂中控已经是一台完整的裸机计算机，足以实践操作系统的四大核心机制："
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)4 KiB 分页地址翻译原理$()：当虚拟地址 $(#155A63)va$() 落在 CPU 窗口 $(#155A63)[FIRST, FIRST + COUNT × 4096)$() 内，硬件拆出页号 $(#155A63)idx = (va - FIRST) >> 12$() 与页内偏移 $(#155A63)off = va & 0xFFF$()，查物理页表第 $(#155A63)idx$() 项 $(#155A63)pte = MEM[TABLE + idx × 4]$()，核对 $(#155A63)R/W/X$() 权限后拼出真实物理地址 $(#155A63)(pte & ~0xFFF) | off$()。"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)IOMMU 硬件沙箱隔离$()：启用 $(#155A63)MI_IOMMU_DISPLAY$() 或 $(#155A63)MI_IOMMU_COPY$() 后，显卡与 DMA 控制器只能访问授权窗口内的页，即使某段驱动写错地址也无法破坏核心数据区，故障直接触发中断 13 并把凶手与地址写进 $(#155A63)MI_FAULT_INFO$() / $(#155A63)MI_FAULT_ADDR$()。"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)缺页异常（Demand Paging）恢复闭环$()：把故障例程入口写进物理 IVT $(#155A63)0x10$()（向量 4），确保该例程代码页始终保有 $(#155A63)X$() 权限且栈可读可写。捕获未映射异常时，读取 $(#155A63)MI_FAULT_ADDR$() 分配空闲物理页填表，再执行 $(#155A63)IRET$() 回到 $(#155A63)MI_EPC$() 重试原指令！"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)RAM 链式引导器（Bootloader）$()：常驻 B 槽固件可直接经只读物理窗口 $(#155A63)MI_MEDIA_LIB$()（$(#155A63)0x01040000$()）或网卡数据报读入自编内核载荷，核对校验和后用 DMA 搬入带 $(#155A63)R | W | X$() 权限的物理 SRAM 页，清零 BSS、设好栈顶与 IVT，最后跳向对齐入口移交控制权。"
+    }
+  ]
+}

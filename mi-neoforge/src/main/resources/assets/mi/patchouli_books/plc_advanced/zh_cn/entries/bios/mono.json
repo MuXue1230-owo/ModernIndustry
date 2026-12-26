@@ -1,0 +1,26 @@
+{
+  "name": "单色显存与滚屏日志",
+  "icon": "mi:dot_matrix_display",
+  "category": "mi:bios",
+  "sortnum": 0,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "原厂单色显存占 28,800 B（每行 80 B，位 0 靠左），通过 $(#155A63)mi_screen$()（$(#155A63)0$() BIOS 页、$(#155A63)1$() 40×22 终端、$(#155A63)2$() 清屏画布）、$(#155A63)mi_print$()/$(#155A63)mi_putc$()、$(#155A63)mi_pixel$()/$(#155A63)mi_hline$() 提交（每轮上限 256 事件字节：1 字符占 1 格，切页/打点/画线各占 8 格）。烧录下页 $(#155A63)scroll.c$() 观察 A–Z 滚屏（ASCII 字库，换行码 10 滚动、"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "回车码 13 覆盖行首）："
+    },
+    {
+      "type": "mi:plc_code",
+      "language": "c",
+      "source": "#!MI-PLC 2\n#@language c\n#@name Scroll\n#include <miplcstd.h>\nstatic int row;\nvoid scan(void) {\n  if (row < 26) {\n    mi_putc(65 + row);\n    mi_putc(10);\n    row = row + 1;\n  }\n}\n",
+      "trace": ""
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(l)直接访问双段共享显存$()：读四个只读 32 位寄存器 $(#155A63)0xF040$()/$(#155A63)0xF044$()（第一段基址/长度）与 $(#155A63)0xF048$()/$(#155A63)0xF04C$()（第二段基址/长度），验证总长为 28,800 后，按 $(#155A63)p = y * 80 + (x >> 3)$() 与位掩码 $(#155A63)1 << (x & 7)$() 读写即可。栈自 $(#155A63)0xC000$() 向下生长，若栈溢出碰到低区显存，屏幕底边会出现条纹，请立即停机查 $(#155A63)PUSH$()/$(#155A63)POP$() 配对。"
+    }
+  ]
+}

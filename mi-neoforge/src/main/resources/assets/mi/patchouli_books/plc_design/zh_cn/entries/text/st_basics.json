@@ -1,0 +1,26 @@
+{
+  "name": "ST 零基础：变量、循环与数组",
+  "icon": "mi:program_card",
+  "category": "mi:text",
+  "sortnum": 2,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "如果你第一次接触文本编程，把下面四条规则练熟，就已经具备工业控制程序员的基本功："
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)声明变量（$(#155A63)VAR ... END_VAR$()）$()：支持 $(#155A63)BOOL$()（真假）、$(#155A63)INT$()（32 位整数）、$(#155A63)REAL$()（单精度浮点）、$(#155A63)STRING[N]$() 与一维数组 $(#155A63)ARRAY[0..7] OF INT$()。全局变量跨扫描保留；掉电保持用 $(#155A63)VAR RETAIN ... END_VAR$()。$(li)$(l)多路分支 $(#155A63)CASE$()$()：比嵌套十几层 $(#155A63)IF$() 清晰得多，常用于状态机：$(#155A63)CASE state OF 0: ... 1, 2: ... ELSE ... END_CASE$()。"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)三种循环$()：已知次数用 $(#155A63)FOR i := 0 TO 7 DO ... END_FOR$()（可选 $(#155A63)BY 2$() 步长）；条件循环用 $(#155A63)WHILE cond DO ... END_WHILE$() 或 $(#155A63)REPEAT ... UNTIL cond END_REPEAT$()，随时可用 $(#155A63)EXIT;$() 提前跳出（注意循环总次数不可撑爆扫描周期预算！）。$(li)$(l)实战：8 点滑动平均滤波器$()（消除传感器抖动）："
+    },
+    {
+      "type": "mi:plc_code",
+      "language": "st",
+      "source": "SCAN 4\nVAR\n  buf : ARRAY[0..7] OF INT;\n  idx, i, sum, avg_lvl : INT;\nEND_VAR\nbuf[idx] := tank.LEVEL;\nidx := (idx + 1) MOD 8;\nsum := 0;\nFOR i := 0 TO 7 DO\n  sum := sum + buf[i];\nEND_FOR\navg_lvl := sum / 8;\npump.RUN := avg_lvl < 4000;",
+      "trace": ""
+    }
+  ]
+}

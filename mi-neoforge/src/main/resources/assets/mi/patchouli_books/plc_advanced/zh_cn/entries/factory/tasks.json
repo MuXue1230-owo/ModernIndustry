@@ -1,0 +1,22 @@
+{
+  "name": "后台TASK与扫描预算",
+  "icon": "mi:ram_2",
+  "category": "mi:factory",
+  "sortnum": 3,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "在稳定的 20 TPS 下，每秒逻辑周期约为 $(#155A63)每轮已用周期 × 20 ÷ 扫描间隔（刻）$()（除以 100 万即 MHz）。空闲间隔不会累积为下一轮预算。$(br2)$(l)实测 1 MHz 扫描$()：给工厂中控装 RISC III、32 KiB ROM 与 64 KiB SRAM，烧录以下 ST："
+    },
+    {
+      "type": "mi:plc_code",
+      "language": "st",
+      "source": "SCAN 1\nsum := 0;\nFOR i := 1 TO 1470 DO\n    sum := sum + i;\nEND_FOR;\nframes := frames + 1;",
+      "trace": ""
+    },
+    {
+      "type": "patchouli:text",
+      "text": "默认周期表下每轮耗 50,039 周期（约 1.001 MHz），中控默认上限 196,608 周期游刃有余；移到普通 PLC（默认上限 49,152）时需把循环上限降至 512，或拆分进跨扫描后台 $(l)$(#155A63)TASK$()$() 分段推进，同时把紧急停泵/保护联锁保留在周期主程序中。同网另一台机箱可读 $(#155A63)line.SCAN_USED$() 与 $(#155A63)line.SCAN_CAP$()。"
+    }
+  ]
+}

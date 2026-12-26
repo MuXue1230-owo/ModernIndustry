@@ -1,0 +1,6 @@
+{
+  "name": "零基础 MI-C 语言核心",
+  "description": "从零行编程经验起步，逐节掌握变量、运算陷阱、流程控制、硬件位运算、函数调用与定宽数据模型。",
+  "icon": "mi:programmable_controller",
+  "sortnum": 0
+}

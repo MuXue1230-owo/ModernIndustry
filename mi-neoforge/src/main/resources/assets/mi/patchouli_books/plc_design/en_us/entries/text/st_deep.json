@@ -1,0 +1,26 @@
+{
+  "name": "Full ST Syntax & Built-ins",
+  "icon": "mi:program_card",
+  "category": "mi:text",
+  "sortnum": 3,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Structure an ST file as $(#155A63)SCAN$() period → $(#155A63)FUNCTION$()/$(#155A63)FUNCTION_BLOCK$() declarations → $(#155A63)VAR$() declarations → main statements:$(li)$(l)Scan period & time:$() $(#155A63)SCAN 1$() to $(#155A63)SCAN 20$() ticks (default 4); time literals $(#155A63)500ms$(), $(#155A63)5s$(), $(#155A63)2m$()."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)Variables & retention:$() $(#155A63)VAR x : INT; t : REAL := 1.5; END_VAR$() lives in volatile SRAM; $(#155A63)VAR RETAIN cnt : INT := 0; END_VAR$() persists in N1–N4 FRAM/EEPROM across power loss.$(li)$(l)Arrays:$() implicit $(#155A63)arr[i]$() (0–63) or declared $(#155A63)ARRAY[0..31] OF REAL$(). Out-of-bounds indices abort the scan and fault cleanly."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)Control flow:$() $(#155A63)IF/ELSIF/ELSE/END_IF$(), $(#155A63)CASE v OF 1: ... 2..5, 8: ... ELSE ... END_CASE$(), $(#155A63)FOR i := 1 TO 10 BY 2 DO ... END_FOR$(), $(#155A63)WHILE ... DO ... END_WHILE$(), $(#155A63)REPEAT ... UNTIL ... END_REPEAT$(), $(#155A63)EXIT$().$(li)$(l)Built-in math:$() $(#155A63)+ - * / %%$(), $(#155A63)AND/OR/XOR/NOT$(), $(#155A63)MIN$(), $(#155A63)MAX$(), $(#155A63)LIMIT$(), $(#155A63)ABS$(), $(#155A63)SQRT$(), $(#155A63)ROUND$(), $(#155A63)SEL$(), $(#155A63)MUX$(), $(#155A63)IF$(), $(#155A63)SCALE$().$(br2)$(l)Multi-stage boiler valve example:$()"
+    },
+    {
+      "type": "mi:plc_code",
+      "language": "st",
+      "source": "SCAN 4\nVAR\n  t : REAL;\n  valve : INT;\nEND_VAR\nt := boiler.temperature;\nIF t < 200 THEN\n  valve := 100;\nELSIF t < 350 THEN\n  valve := 60;\nELSE\n  valve := 0;\nEND_IF;\nfuel.open := valve;",
+      "trace": ""
+    }
+  ]
+}

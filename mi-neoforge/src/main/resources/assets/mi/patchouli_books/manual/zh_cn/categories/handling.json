@@ -1,6 +1,6 @@
 {
-  "name": "物流与维护",
-  "description": "从一箱铁锭开始，接出一条只送铁的线。再让备用零件进厂、旧件离厂。",
-  "icon": "mi:item_funnel",
-  "sortnum": 4
+  "name": "物流、维护、采矿与蓝图",
+  "description": "覆盖自动化工厂的固体物流规则、13 座耗损设施的无人检修、采掘机组排水联锁、整线测绘施工与污染治理。",
+  "icon": "mi:maintenance_port",
+  "sortnum": 5
 }

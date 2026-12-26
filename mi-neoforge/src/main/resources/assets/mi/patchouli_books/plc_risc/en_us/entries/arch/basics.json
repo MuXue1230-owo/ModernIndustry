@@ -1,0 +1,32 @@
+{
+  "name": "RISC Basics & 32-Bit Encoding",
+  "icon": "mi:integrated_circuit",
+  "category": "mi:arch",
+  "sortnum": 0,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Why do modern embedded processors favor RISC? Three clean design principles:"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)Load/Store separation:$() only $(#155A63)LDR$()/$(#155A63)STR$() touch memory; every arithmetic and logic op runs register-to-register in 1 cycle with simpler silicon, lower watts, and larger default budgets (RISC III draws just 3 kW for 49,152 cycles!)."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)Fixed 32-bit words & little-endian:$() every instruction is exactly $(l)4 bytes$() (little-endian RAM, two's-complement signed integers, IEEE 754 binary32 floats), eliminating variable-length decode overhead.$(li)$(l)Hand-decoding the five 32-bit formats$() (bits $(#155A63)[31:28]$() = 4-bit condition $(#155A63)cond$(), $(#155A63)[27:22]$() = 6-bit $(#155A63)op$()):"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li2)$(l)Format A (ALU/FPU):$() $(#155A63)cond[31:28] | op[27:22] | S[21] | Rd[20:17] | Rn[16:13] | Rm[12:9] | sh[8:7] | imm5[6:2]$()$(li2)$(l)Format B (Mem / SVC):$() $(#155A63)cond | op | Rd[20:17] | Rn[16:13] | s13/u13[12:0]$()$(li2)$(l)Format C ($(#155A63)MOVW$()/$(#155A63)MOVT$()):$() $(#155A63)cond | op | Rd[21:18] | u16[17:2]$()$(li2)$(l)Format D ($(#155A63)B$()/$(#155A63)BL$()):$() $(#155A63)cond | op | s22[21:0]$() (word offset from next PC)"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li2)$(l)Format E ($(#155A63)PUSH$()/$(#155A63)POP$()):$() $(#155A63)cond | op | regmask16[16:1]$() (bit per $(#155A63)R0..R15$(), excluding $(#155A63)SP$())"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)Hand-encoding a real 32-bit machine word:$() take $(#155A63)ADD R0, R1, R2$()—$(#155A63)cond = AL(14 = 0xE) << 28 = 0xE0000000$(), $(#155A63)op = ADD(3) << 22 = 0x00C00000$(), $(#155A63)S = 0$(), $(#155A63)Rd = 0$(), $(#155A63)Rn = 1 << 13 = 0x2000$(), $(#155A63)Rm = 2 << 9 = 0x0400$() → OR them into $(l)$(#155A63)0xE0C02400$()$() (little-endian ROM bytes: $(#155A63)00 24 C0 E0$())! Change it to $(#155A63)ADD.S R0, R1, R2, LSL #2$() (add $(#155A63)S = 1<<21$() and $(#155A63)imm5 = 2<<2$()) → $(l)$(#155A63)0xE0E02408$()$() ($(#155A63)08 24 E0 E0$())!"
+    }
+  ]
+}

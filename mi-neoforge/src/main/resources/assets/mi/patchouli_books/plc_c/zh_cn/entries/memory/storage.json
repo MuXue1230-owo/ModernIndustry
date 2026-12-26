@@ -1,0 +1,26 @@
+{
+  "name": "五大内存段、MI_RETAIN 与 volatile",
+  "icon": "mi:fram_8",
+  "category": "mi:memory",
+  "sortnum": 3,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "彻底弄清变量住在哪里，才能写出零崩溃的长期运行固件：$(li)$(l)$(#155A63).text$()（ROM 代码）$()：编译后的机器指令，只读。$(li)$(l)$(#155A63).rodata$()（ROM 只读常量）$()：$(#155A63)static const$() 数组、查找表、字模与字符串常量留在 ROM，$(l)0 字节 SRAM 占用$()！"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)$(#155A63).data$() / $(#155A63).bss$()（SRAM 全局与 $(#155A63)static$() 局部）$()：跨扫描保持，但断电或冷重启清零。$(li)$(l)$(#155A63).retain$()（NVRAM 掉电保持）$()：标注 $(#155A63)MI_RETAIN$()（展开为 $(#155A63)__mi_retain$()）并装 EEPROM/FRAM（N1–N4）；仅主程序可用，B 槽 BIOS 不可用。$(li)$(l)栈（$(#155A63)0xC000$() 向下生长）$()：存放函数返回地址、寄存器保存与局部变量。"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)为什么硬件寄存器必须加 $(#155A63)volatile$()？$() 编译器默认认为「同一块内存若代码没改它，它的值就不变」，会把轮询循环优化成只读一次永远死等！加上 $(#155A63)volatile$()（如 $(#155A63)*(volatile uint32_t *)0xF38C$()）强制每次生成真实总线访存指令。"
+    },
+    {
+      "type": "mi:plc_code",
+      "language": "c",
+      "source": "#include <miplcstd.h>\nMI_SCAN(4);\n\nstatic const int THRESH[3] = {20, 50, 80};\nMI_RETAIN int total_cycles;\nstatic mi_edge run_edge;\n\nvoid scan(void) {\n    bool active = mi_valid(\"press.BUSY\") && mi_read_bool(\"press.BUSY\");\n    if (mi_rising(&run_edge, active)) total_cycles++;\n    mi_write_bool(\"alarm.RUN\", total_cycles >= THRESH[2]);\n}",
+      "trace": ""
+    }
+  ]
+}

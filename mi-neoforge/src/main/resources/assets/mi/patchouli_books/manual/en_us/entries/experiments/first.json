@@ -1,0 +1,16 @@
+{
+  "name": "First Teardown & Simulation",
+  "icon": "mi:sectioning_stage",
+  "category": "mi:experiments",
+  "sortnum": 0,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Build the $(l)5×3×3 Reverse Engineering Lab$() with sectioning stage, microscopy station and composition spectrometer, MV+ power and cleanliness ≥ 2.$(br2)Put 1 nether star + 1 intact sample in the controller's $(l)Internal$() input (external ports are never taken). Open the workbench, press $(l)T$() "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "for the roadmap and confirm teardown (100 kJ, once per project).$(br2)$(l)Save a baseline failure first:$() click any red readout to jump to the first limit breach. Use Space to pause, Left/Right to step, and switch all three instruments. Click $(l)Clone$() for a yellow reference trace and test one change at a time; undo if worse. Simulation and layout codes are completely free."
+    }
+  ]
+}

@@ -1,0 +1,28 @@
+{
+  "name": "Signals, Bases & Boolean Math",
+  "icon": "mi:integrated_circuit",
+  "category": "mi:logic",
+  "sortnum": 0,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Controllers handle two signal classes: $(l)digital ($(#155A63)0$()/$(#155A63)1$() on/off)$() and $(l)analog (continuous temperature, level, pressure)$()."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(l)1. Hand-converting Decimal ↔ Binary ↔ Hex$()$(li)One bit holds $(#155A63)0$() or $(#155A63)1$(); 8 bits form 1 byte ($(#155A63)0..255$()) with weights $(#155A63)1, 2, 4, 8, 16, 32, 64, 128$() ($(#155A63)2⁰..2⁷$()) from right to left."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)Worked example:$() convert $(#155A63)165$() to binary and hex. $(#155A63)165 = 128 + 32 + 4 + 1$() → bits 7, 5, 2, 0 set → $(l)$(#155A63)1010_0101₂$()$(). Group by 4 bits into hex ($(#155A63)0–9, A=10..F=15$()): $(#155A63)1010 = A$(), $(#155A63)0101 = 5$() → $(l)$(#155A63)0xA5$()$()! Likewise $(#155A63)0xE000 = 14 × 4096 = 57344$() (input slot 0).$(br2)$(l)2. Truth Table & De Morgan's Law$()$(li)$(l)0$(): 0; 0; 0; 0; 1$(li)$(l)0$(): 1; 0; 1; 1; 1$(li)$(l)1$(): 0; 0; 1; 1; 0"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)1$(): 1; 1; 1; 0; 0$(li)$(l)De Morgan's Law:$() $(#155A63)NOT (A OR B) = (NOT A) AND (NOT B)$(). \"Stop if E-stop 1 OR E-stop 2 trips\" equals wiring two normally-closed contacts $(#155A63)[/estop1] [/estop2]$() in $(l)series$()—any trip or broken wire cuts power immediately."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)Level vs. Edge:$() levels check current state; a $(l)rising edge$() fires for one scan on $(#155A63)0 → 1$()—always use edges for counting, maintenance triggers, or step advances."
+    }
+  ]
+}

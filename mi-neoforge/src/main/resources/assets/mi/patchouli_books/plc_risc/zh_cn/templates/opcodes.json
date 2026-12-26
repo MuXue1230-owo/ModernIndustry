@@ -1,0 +1,10 @@
+{
+  "components": [
+    {
+      "type": "patchouli:custom",
+      "x": 0,
+      "y": 0,
+      "class": "io.github.muxue1230.mi.neoforge.compat.patchouli.OpcodeComponent"
+    }
+  ]
+}

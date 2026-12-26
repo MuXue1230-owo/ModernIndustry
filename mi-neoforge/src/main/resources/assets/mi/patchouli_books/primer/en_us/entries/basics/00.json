@@ -6,11 +6,7 @@
   "pages": [
     {
       "type": "patchouli:text",
-      "text": "Start small. Crush ore by hand, smelt iron and replace the crank with a powered crusher. Finish by making nine steel ingots with a converter, caster and flying shear.$(br2)Find each facility by name in the Engineer’s Manual and open its 3D projection. "
-    },
-    {
-      "type": "patchouli:text",
-      "text": "Follow the layout and right-click the controller with a wrench. If it reports a missing or misaligned block, correct the indicated position and try again."
+      "text": "You do not need electricity, PLCs or reverse engineering on day one. Follow these eight steps to go from raw iron to your first steel line. Before building each multiblock, open its entry in the $(l)Senior Engineer’s Guide$() for a 3D hologram projection and wrench-check the controller once assembled."
     }
   ]
 }

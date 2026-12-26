@@ -1,0 +1,16 @@
+{
+  "name": "9 Wire Stability: Split Cooling",
+  "icon": "mi:superconducting_wire",
+  "category": "mi:experiments",
+  "sortnum": 9,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Press 8 and strip Ti-Sn superconducting wire. Compare Hot A (beat 4) and Hot B (beats 8–10)—they peak at different times on one cooling loop.$(br2)Tune total cooling and A split first, "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "then align brief current shunting onto heavy pulse beats (each shunted beat costs 3 delivered charge). Once both zones stay cool, thin the copper cladding to pass material limits.$(br2)Trial set: 2 Ti-Sn wires, 2 copper wires, 1 titanium sponge. Standard in 5×5×5 EAF: 4 Ti sponge + 2 Sn + 2 Cu → 8 wires (1,080 t). Saving makes 16 wires from 3 Cu (2,400 t); Throughput 900 kW in 840 t."
+    }
+  ]
+}

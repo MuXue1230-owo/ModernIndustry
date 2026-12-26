@@ -1,0 +1,38 @@
+{
+  "name": "MMU Paging & 256 MiB Access",
+  "icon": "mi:ram_1m",
+  "category": "mi:board",
+  "sortnum": 0,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "CPU pointers stay 24-bit (16-bit on CISC II), covering low SRAM ($(#155A63)0x8000–0xBFFF$(), 16 KiB) and legacy extended SRAM ($(#155A63)0x10000–0xAFFFF$(), 640 KiB). Full physical SRAM up to $(l)256 MiB$() begins at $(#155A63)MI_RAM_BASE = 0x10000000$()—never cast physical addresses to C pointers; map them with MMU PTEs or move them via DMA."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Fit RISC III with 1 MiB (or 4×64 MiB) high-speed SRAM and step $(#155A63)clock-page.c$() twice:"
+    },
+    {
+      "type": "mi:plc_code",
+      "language": "c",
+      "source": "#!MI-PLC 2\n#@language c\n#include <miplcstd.h>\n\n/* A spare board with at least 1 MiB. This example owns the table at 0x9000,\n * the CPU window 0xA000..0xAFFF and the last word of physical RAM. */\nMI_SCAN(1);\nint cpu_hz, ram_hz, capacity, passes, echo;\n\nvoid scan(void) {\n    capacity = mi_reg_read(MI_RAM_BYTES);\n    ram_hz = mi_reg_read(MI_RAM_HZ);\n    if (capacity < 1048576) return;\n\n    mi_reg_write(MI_CPU_HZ, mi_reg_read(MI_CPU_MAX));\n    cpu_hz = mi_reg_read(MI_CPU_HZ);\n    int last = MI_RAM_BASE + capacity - MI_PAGE_SIZE;\n    mi_reg_write(MI_MMU + MI_PAGE_COUNT, 0);\n    mi_reg_write(0x9000, last + MI_PAGE_R + MI_PAGE_W);\n    mi_reg_write(MI_MMU + MI_PAGE_TABLE, 0x9000);\n    mi_reg_write(MI_MMU + MI_PAGE_FIRST, 0xa000);\n    mi_reg_write(MI_MMU + MI_PAGE_COUNT, 1);\n    passes++;\n    mi_reg_write(0xaffc, passes);\n    echo = mi_reg_read(0xaffc);\n    mi_reg_write(MI_MMU + MI_PAGE_COUNT, 0);\n}\n",
+      "trace": ""
+    },
+    {
+      "type": "patchouli:text",
+      "text": "It raises $(#155A63)MI_CPU_HZ$() to 16 MHz, places a page table at $(#155A63)0x9000$(), maps virtual $(#155A63)0xA000$() to the final 4 KiB physical page with $(#155A63)R | W$(), writes $(#155A63)MI_PAGE_COUNT = 1$() last (0 disables), and reads/writes $(#155A63)0xAFFC$()."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(l)Worked 4 KiB page translation & the Memory Wall:$()$(li)$(l)Hand-translating $(#155A63)0xA3FC$():$() set $(#155A63)MI_PAGE_TABLE = 0x9000$(), $(#155A63)MI_PAGE_FIRST = 0xA000$(), $(#155A63)MI_PAGE_COUNT = 1$(), and store PTE $(l)$(#155A63)0x100FF003$()$() at $(#155A63)0x9000$() (last 4 KiB page of 1 MiB RAM $(#155A63)0x100FF000$() | $(#155A63)R=1$() | $(#155A63)W=2$()). When the CPU reads virtual $(l)$(#155A63)0xA3FC$()$():$(br2)1. Inside $(#155A63)[0xA000, 0xB000)$() → $(#155A63)idx = (0xA3FC - 0xA000) >> 12 = 0$(), "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "page offset $(#155A63)off = 0xA3FC & 0xFFF = 0x3FC$(). 2. Read $(#155A63)PTE[0] = 0x100FF003$() → $(#155A63)R$() bit (bit 0) = 1 → permitted! 3. Combine $(#155A63)(0x100FF003 & ~0xFFF) | 0x3FC =$() $(l)$(#155A63)0x100FF3FC$()$()!"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)Clock & Wait-State Wall math:$() Tier I/II/III max clocks are $(l)1 / 4 / 16 MHz$(); budget = $(#155A63)clock_hz × scan_ticks ÷ 20$(). Wait cycles per SRAM beat = $(#155A63)max(0, ceil(cpu_hz / slowest_ram_hz) - 1)$(). Running a 16 MHz CPU on legacy 1 MHz SRAM adds $(l)15 wait cycles per beat$() (16× memory slowdown!); upgrading to 16 MHz 64 MiB SRAM drops waits to $(l)0 cycles$()—a textbook demonstration of the Memory Wall."
+    }
+  ]
+}

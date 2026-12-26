@@ -1,0 +1,22 @@
+{
+  "name": "测点、PID 与多产线数组化",
+  "icon": "mi:sync_check_relay",
+  "category": "mi:control",
+  "sortnum": 0,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "$(#155A63)mi_timer$()、$(#155A63)mi_edge$()、$(#155A63)mi_pid_state$() 都是纯值结构体：$(li)$(#155A63)mi_ton(&t, in, ticks)$() / $(#155A63)mi_tof(&t, in, ticks)$() 按 $(#155A63)mi_scan_ticks()$() 累加刻数，改 $(#155A63)MI_SCAN$() 无需改预设。$(li)$(#155A63)mi_rising(&e, in)$() / $(#155A63)mi_falling(&e, in)$() 每路信号独立持有 $(#155A63)mi_edge$()。"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(#155A63)mi_pid(&st, sp, pv, kp, ki, kd, lo, hi)$() 自动以 $(#155A63)dt = mi_scan_ticks() * 0.05f$() 秒计算，并内置输出饱和积分冻结。"
+    },
+    {
+      "type": "mi:plc_code",
+      "language": "c",
+      "source": "#include <miplcstd.h>\nMI_SCAN(2);\n\nstatic mi_timer warm;\nstatic mi_pid_state temp_pid;\n\nvoid scan(void) {\n    bool ok = mi_valid(\"kiln.TEMP\");\n    float pv = ok ? mi_read(\"kiln.TEMP\") : 0.0f;\n    bool ready = mi_ton(&warm, ok && pv > 400.0f, 40);\n    float cmd = ready\n        ? mi_pid(&temp_pid, 900.0f, pv, 0.4f, 0.05f, 0.02f, 0.0f, 100.0f)\n        : 0.0f;\n    mi_write(\"valve.OPEN\", cmd);\n}",
+      "trace": ""
+    }
+  ]
+}

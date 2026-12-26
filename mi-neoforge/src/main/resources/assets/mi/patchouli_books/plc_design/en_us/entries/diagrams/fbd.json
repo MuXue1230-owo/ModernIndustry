@@ -1,12 +1,16 @@
 {
-  "name": "Function Blocks",
+  "name": "Function Block Diagram (FBD)",
   "icon": "mi:level_sensor",
   "category": "mi:diagrams",
   "sortnum": 3,
   "pages": [
     {
       "type": "patchouli:text",
-      "text": "Ignore short floods with an on-delay timer. Name the $(#155A63)TON$() instance $(#155A63)wet$(). Feed the signal to IN, set PT to one second and drive the pump from Q.$(br2)One second is 20 ticks. At four ticks per scan, count five wet samples starting in column 2. The pump starts in column 6."
+      "text": "Function blocks encapsulate stateful industrial algorithms: timers, counters, edges, latches, alarms, ramps, filters and PID loops.$(br2)To ignore brief splashes, wire $(#155A63)TON$() instance $(#155A63)wet$() with $(#155A63)PT := 1s$(). At default $(#155A63)SCAN 4$() (4 ticks/scan), "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "1 second is 20 ticks—five consecutive flooded scans starting at scan 2 finally start the pump on scan 6."
     },
     {
       "type": "mi:plc_code",
@@ -16,11 +20,15 @@
     },
     {
       "type": "patchouli:text",
-      "text": "$(l)Interrupt the delay$()$(br2)Keep the inlet blocked. Give the timer three wet scans. Force $(#155A63)rig.FLOODED=0$() and step once. Check that $(#155A63)wet.Q$() is still 0. Release the force and give it five wet samples. The full delay starts again.$(br2)Change PT to $(#155A63)400ms$(). Two wet scans should now be enough. If it still takes five, check the build result and the scan interval."
+      "text": "$(l)Built-in function block catalog:$()$(li)$(l)Timers:$() $(#155A63)TON$() (on-delay), $(#155A63)TOF$() (off-delay, keeps pumping after drying), $(#155A63)TP$() (fixed pulse). Give every timer a unique instance name.$(li)$(l)Counters:$() $(#155A63)CTU$(), $(#155A63)CTD$(), $(#155A63)CTUD$() ($(#155A63)QU$()/$(#155A63)QD$()/$(#155A63)CV$()).$(li)$(l)Edges & latches:$() $(#155A63)R_TRIG$(), $(#155A63)F_TRIG$(), $(#155A63)SR$() (set-dominant), $(#155A63)RS$() (reset-dominant)."
     },
     {
       "type": "patchouli:text",
-      "text": "For a delay after the input falls, try $(#155A63)TOF$(). For a fixed pulse, try $(#155A63)TP$(). Give each timer a separate instance name so they keep separate state."
+      "text": "$(li)$(l)Analog & alarms:$() $(#155A63)PID(PV, SP, KP, KI, KD, MIN, MAX)$() (anti-windup), $(#155A63)ALARM(IN, ACK)$() (latched alarm with acknowledge), $(#155A63)RAMP$(), $(#155A63)AVG$() (first-order filter), $(#155A63)SCALE$() and $(#155A63)CALL$() (async world commands)."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(l)Interrupt test:$() apply 3 flooded scans, force $(#155A63)rig.FLOODED=0$() on scan 4 ($(#155A63)wet.Q$() stays 0), clear force, and verify it takes a full 5 new scans to trigger. Change $(#155A63)1s$() to $(#155A63)400ms$() to fire on scan 2."
     }
   ]
 }

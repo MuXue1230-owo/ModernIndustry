@@ -1,0 +1,24 @@
+{
+  "name": "Mining Rig & Pit Drainage",
+  "icon": "mi:mining_rig_controller",
+  "category": "mi:handling",
+  "sortnum": 2,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "The $(l)Stationary Mining Rig$() (modular 3×2×3, 1–4 drill segments) excavates PLC bounds ($(#155A63)X0/X1/Z0/Z1$() clamped to ±16, $(#155A63)YMIN/YMAX$() down to world bottom): $(#155A63)MODE = 0$() selectively mines $(#155A63)#mi:mining_targets$() ores & limestone; $(#155A63)MODE = 1$() strips all rock and routes waste to the second item output. Honors fake-player claim checks, "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "skips bedrock/block entities and blocks on unloaded chunks ($(#155A63)CHUNK_UNLOADED$()).$(br2)$(l)Flood interlock & drain authorization:$() hitting any fluid source stops the rig with $(#155A63)FLOODED$(). Place an ordinary Water Pump:$(li)One face flush with the isolated water source, another flush with a formed tank's $(l)fluid input port$() (≥ 1,000 mB free; pipes alone will not drain), wired to LV AC."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)Switch to $(l)Drain$() mode, select the intake face and click $(l)Authorize Drain$() on site (re-authorize after changing face or pasting configs)."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)At full speed it removes 1 isolated source block in 20 ticks (4,000 J). If $(#155A63)DRAIN_BLOCKED = 1$(), check power, tank space, water pollution and claim permissions; isolate infinite water and waterlogged blocks first. Verify $(#155A63)DRAINED$() increments and $(#155A63)DRY = 1$() (6 empty ticks)."
+    }
+  ]
+}

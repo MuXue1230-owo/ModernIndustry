@@ -1,12 +1,12 @@
 {
-  "name": "Basic Rules",
+  "name": "Basic Controller Rules",
   "icon": "minecraft:redstone",
   "category": "mi:text",
-  "sortnum": 3,
+  "sortnum": 0,
   "pages": [
     {
       "type": "patchouli:text",
-      "text": "Use a Basic Controller with its built-in CPU and memory. Label the rig $(#155A63)rig$() and pump $(#155A63)drain$(). Connect both by data cable. Select pit drainage and leave it unarmed.$(br2)Copy the $(#155A63).rules$() program to the Basic Controller. You can also write the body in a Book and Quill and use it on the controller."
+      "text": "The Basic Controller embeds RISC I with 16 KiB ROM/RAM (no chips needed, default 10-tick scan). Edit directly in its GUI or write in a book and quill and right-click the controller (book is kept)."
     },
     {
       "type": "mi:plc_code",
@@ -16,15 +16,11 @@
     },
     {
       "type": "patchouli:text",
-      "text": "$(l)Test local permission$()$(br2)The default Basic Controller interval is ten ticks. Flood the pit and wait two scans. The pump should reject START. Check the source, intake face and inlet before authorizing the pump locally.$(br2)Wait another scan. Watch the receiving inlet after the pump starts. Once a bucket arrives and the rig clears the flood signal, "
+      "text": "$(l)Rule syntax (English or Chinese keywords):$()$(li)$(#155A63)IF cond THEN act1; act2 [ELSE act3]$() with $(#155A63)> < >= <= = !=$() and left-to-right $(#155A63)AND$() / $(#155A63)OR$(); $(#155A63)redstone$() reads the controller's own input (0–15).$(li)Actions: $(#155A63)START dev$(), $(#155A63)STOP dev$(), $(#155A63)VALVE dev pct$(), $(#155A63)SIGNAL 0..15$(), $(#155A63)REPLACE dev part$() (automatic maintenance port swap).$(br2)$(l)Missing-sensor safety:$() "
     },
     {
       "type": "patchouli:text",
-      "text": "the next scan should issue STOP.$(br2)$(l)Disconnect the input$()$(br2)Stop the pump locally first. Disconnect the rig's data cable. The controller should report the missing point. It skips the entire rule, including ELSE. Do not rely on that branch to stop equipment after a disconnection. Reconnect and check the error clears."
-    },
-    {
-      "type": "patchouli:text",
-      "text": "To test with a lamp, use $(#155A63)SIGNAL 15$() and $(#155A63)SIGNAL 0$() as the actions. Place a redstone lamp beside the controller. A target mismatch usually means you picked a PLC instead of the Basic Controller."
+      "text": "test without drain authorization first to see the write failure, then authorize on site so one bucket drains and $(#155A63)STOP$() fires once dry. Unplugging $(#155A63)rig$()'s data cable causes the controller to skip the entire rule including $(#155A63)ELSE$()—never rely on $(#155A63)ELSE$() for wire-break shutdown."
     }
   ]
 }

@@ -1,24 +1,30 @@
 {
-  "name": "Cut the Power",
+  "name": "Retention Chips & Power Loss",
   "icon": "mi:fram_1",
   "category": "mi:parts",
   "sortnum": 3,
   "pages": [
     {
       "type": "patchouli:text",
-      "text": "Fit a backplane and a FRAM chip in N1 on a test unit. Leave the UPS out. Step the green guide's Power Cut Test twice. With the controller stopped, note both the retained and ordinary counts.$(br2)Open the supply breaker. Wait for the chassis to report loss of power. "
+      "text": "Stop a test PLC, fit BP and an N1 FRAM (no UPS), flash this ST snippet and step twice ($(#155A63)n = 7$(), $(#155A63)temp = 2$()):"
+    },
+    {
+      "type": "mi:plc_code",
+      "language": "st",
+      "source": "VAR RETAIN\n  n : INT := 5;\nEND_VAR\nn := n + 1;\ntemp := temp + 1;",
+      "trace": ""
     },
     {
       "type": "patchouli:text",
-      "text": "Restore power and read before starting. The ordinary count should be zero and the retained count should match the last successful scan. Reloading a save does not simulate this cut.$(br2)$(l)Try EEPROM.$() Change the test value. Wait at least 20 powered ticks before cutting power. Each changed 16-byte page can take one million writes. An early cut can leave the old value. "
+      "text": "Cut LV power until the PLC reports power loss, then restore power without starting (reloading the world does not simulate power loss): $(#155A63)n$() stays 7 while $(#155A63)temp$() resets to 0."
     },
     {
       "type": "patchouli:text",
-      "text": "Prefer FRAM for changes on every scan.$(br2)$(l)Try the UPS.$() Let it charge and make a short cut. RAM stays live while the chassis has backup power. If neither count ever resets, check for another supply or remaining charge."
+      "text": "$(li)$(l)FRAM vs EEPROM:$() use $(l)FRAM$() for counters changing every scan (instant writeback); use $(l)EEPROM$() for occasional setpoints (20-tick check on 16-byte pages, 1M writes/page—early power loss can keep old values). N1–N4 hold 1–8 KiB each, max $(l)8 KiB$() total."
     },
     {
       "type": "patchouli:text",
-      "text": "N1 to N4 accept 1, 2, 4 and 8 KiB EEPROM or FRAM chips, up to 8 KiB total. When moving the machine, preserve chip order and variable names, types and lengths."
+      "text": "$(li)$(l)UPS:$() keeps full volatile RAM alive through brief outages once charged. Preserve N1–N4 slot order and variable names/types/lengths when relocating."
     }
   ]
 }

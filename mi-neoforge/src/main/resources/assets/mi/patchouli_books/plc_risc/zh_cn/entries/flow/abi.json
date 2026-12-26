@@ -1,0 +1,22 @@
+{
+  "name": "RISC 调用约定与 C 混编",
+  "icon": "mi:risc_cpu_2",
+  "category": "mi:flow",
+  "sortnum": 1,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "编写被 MI-C 调用的 $(#155A63)--module$() 汇编函数时，严格遵循下列寄存器分工：$(li)$(l)前 4 个参数$()：$(#155A63)R0, R1, R2, R3$()；依次存放第 0–3 个标量或指针参数$(li)$(l)第 5+ 个参数$()：$(#155A63)[SP, #0]$(), $(#155A63)[SP, #4]$()...；调用方从右向左压栈，返回后由调用方平栈"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)返回值$()：$(#155A63)R0$()；标量、指针或 32 位 $(#155A63)float$() 比特均放 $(#155A63)R0$()$(li)$(l)调用者保存$()：$(#155A63)R0–R3, R12$()；被调函数可自由改写，无需保护$(li)$(l)被调者保存$()：$(#155A63)R4–R11, SP$()；若函数内改动则必须先 $(#155A63)PUSH$() 再 $(#155A63)POP$()"
+    },
+    {
+      "type": "mi:plc_code",
+      "language": "risc_asm",
+      "source": ".global main\nmain:\n    MOV R4, #57344\n    LDR R0, [R4]\n    MOVW R1, #500\n    BL clamp_hi\n    STR R0, [R4, #2048]\n    HLT\nclamp_hi:\n    CMP R0, R1\n    MOV.GT R0, R1\n    RET",
+      "trace": ""
+    }
+  ]
+}

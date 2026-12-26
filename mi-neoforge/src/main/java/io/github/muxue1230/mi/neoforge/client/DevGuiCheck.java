@@ -1218,9 +1218,10 @@ public final class DevGuiCheck {
     /** MI_GUICHECK_PAGES accepts book/category/entry:page, or book/-:0 for the landing page. */
     private static void manualScene(Minecraft mc) {
         String spec = System.getenv().getOrDefault("MI_GUICHECK_PAGES",
-                "primer/-:0,primer/basics/books:0,primer/workshop/pump:0,manual/-:0,manual/facilities/02:2,"
-                        + "manual/processors/risc_3:0,plc_design/-:0,plc_design/diagrams/ladder:0,"
-                        + "plc_design/c/scan:0,plc_design/native/risc:0,plc_design/cisc_ops/0f90:0");
+                "primer/-:0,primer/basics/books:0,manual/-:0,manual/facilities/02:2,manual/processors/risc_3:0,"
+                        + "plc_design/-:0,plc_design/diagrams/ladder:0,plc_advanced/-:0,plc_advanced/spi/keyboard:0,"
+                        + "plc_c/-:0,plc_c/c/scan:0,plc_cisc/-:0,plc_cisc/cisc_ops/0f90:0,"
+                        + "plc_risc/-:0,plc_risc/native/risc:0");
         String[] shots = spec.split(",");
         if (tick == 30) shot("welcome");
         if (tick == 31) mc.gui.getChat().clearMessages(false);

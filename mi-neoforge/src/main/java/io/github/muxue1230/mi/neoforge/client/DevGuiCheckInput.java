@@ -36,7 +36,7 @@ final class DevGuiCheckInput {
 
     /** Burn the exact listings players copy from the guide, including the cartridge header. */
     private static String tutorial(String language) {
-        String path = "/assets/mi/patchouli_books/plc_design/zh_cn/entries/io/keyboard.json";
+        String path = "/assets/mi/patchouli_books/plc_advanced/zh_cn/entries/spi/keyboard.json";
         try (var stream = DevGuiCheckInput.class.getResourceAsStream(path)) {
             if (stream == null) throw new IllegalStateException("Missing " + path);
             var entry = JsonParser.parseReader(new InputStreamReader(stream, StandardCharsets.UTF_8)).getAsJsonObject();

@@ -1,0 +1,16 @@
+{
+  "name": "Freestanding Data Model & Alignment",
+  "icon": "mi:integrated_circuit",
+  "category": "mi:c",
+  "sortnum": 5,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "MI-C shares one consistent little-endian layout across all five RISC and CISC CPUs:$(li)$(l)$(#155A63)_Bool$(), $(#155A63)char$()$(): 1; $(#155A63)char$() is $(l)unsigned$() ($(#155A63)0..255$()); use $(#155A63)int8_t$() / $(#155A63)signed char$() for signed bytes$(li)$(l)$(#155A63)short$(), $(#155A63)uint16_t$()$(): 2; 16-bit little-endian integer, 2-byte aligned"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)$(#155A63)int$(), $(#155A63)long$(), $(#155A63)enum$()$(): 4; 32-bit two's-complement ($(#155A63)-2147483648..2147483647$()), 4-byte aligned$(li)$(l)$(#155A63)float$()$(): 4; IEEE 754 binary32; soft-float on no-FPU CPUs$(li)$(l)Pointer ($(#155A63)T *$())$(): 4; Guest bus address (24-bit flat bus; 16-bit on CISC II)$(br2)$(l)Unsupported:$() $(#155A63)double$(), $(#155A63)long long$(), VLAs, function pointers, and $(#155A63)malloc$()/$(#155A63)free$(). Include $(#155A63)<stdint.h>$() whenever exact bit width matters."
+    }
+  ]
+}

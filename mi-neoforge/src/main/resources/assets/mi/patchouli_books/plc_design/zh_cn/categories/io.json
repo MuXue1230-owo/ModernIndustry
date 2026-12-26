@@ -1,6 +1,0 @@
-{
-  "name": "扫描与设备接口",
-  "description": "从单步和镜像开始，再用读数做维护、实验和订单。先看结果是否有效，再决定是否写设备。",
-  "icon": "mi:factory_controller",
-  "sortnum": 4
-}

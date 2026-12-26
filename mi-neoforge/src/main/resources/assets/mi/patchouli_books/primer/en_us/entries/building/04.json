@@ -6,19 +6,27 @@
   "pages": [
     {
       "type": "patchouli:text",
-      "text": "Sneak and right-click two opposite corners with a Factory Blueprint. The survey includes the corners and skips air. Each side can be up to 64 blocks, with a total volume of 32,768 cells and up to 2,048 blocks. It records the layout and settings. Contents, fluids, power, wear, "
+      "text": "$(l)Config Copier$() (single-device safe copy): sneak-right-click a source machine to capture settings, right-click a matching target to apply, with optional label/binding prefix remapping. Like the Create 6.0.11 safe-NBT schematic bridge, it copies $(l)only settings$()—never items, fluids, stored energy, wear, programmed chips, "
     },
     {
       "type": "patchouli:text",
-      "text": "chips and drain permissions stay at the original site.$(br2)Put a single chest or barrel directly below a Factory Builder and supply ordinary, unmodified blocks. Right-click the builder with the blueprint, then open it with an empty hand. Construction starts one block south and extends east, south and up. In $(l)Layout$(), "
+      "text": "prismarine screens, rolls or pump drain authorization.$(br2)$(l)Factory Surveyor & Factory Builder$() (whole-line construction from real materials):"
     },
     {
       "type": "patchouli:text",
-      "text": "rotate or mirror the plan and press Enter to save a prefix for labels and bindings. Preview the site while holding the blueprint. $(l)Parts$() shows shortages in red. Supply all blocks before starting. Matching blocks stay untouched. Clear obstacles or refill the chest to resume. Cancelling leaves placed blocks in the world.$(br2)The default builds empty PLC chassis. $(l)Fit PLC$() takes one CPU, "
+      "text": "$(li)$(l)Survey$(): sneak-right-click two opposite corners with a Factory Blueprint (inclusive, skips air). Maximum 64 blocks per edge, 32,768 volume and 2,048 non-air blocks. Only layout and safe settings are stored."
     },
     {
       "type": "patchouli:text",
-      "text": "one RAM module and one blank ROM per program in chest order. Successful builds stay stopped. If a library is missing or flashing fails, the builder returns the parts and keeps the source pending. A controller without source carries only its ROM requirements. Form machines with a wrench, then check the bindings, permissions and hardware before starting."
+      "text": "$(li)$(l)Stage and align$(): place a single chest or barrel directly beneath a $(l)Factory Builder$() containing plain, unrenamed materials. Right-click the builder with the blueprint, then open its screen. Construction anchors one block south and expands east, south and up. In $(l)Layout$(), rotate, mirror and press Enter to save a prefix for labels and bindings."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)Preview and build$(): enable $(l)Preview$() and hold the blueprint to verify placement; check $(l)Parts$() for red shortages and supply everything before starting. Matching blocks already in place are skipped; obstacles or shortages pause construction until cleared. Cancelling keeps placed blocks.$(li)$(l)Optional PLC commissioning$(): by default only empty PLC chassis are placed. Enable $(l)Fit PLC$() "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "to take one CPU, one RAM and one blank ROM per sourced program in chest order and flash them (leaving controllers stopped). Missing libraries or build failures return parts and keep source pending; binary-only chassis record ROM requirements only. Wrench each machine to form, then verify bindings, drain permissions and room pairings before starting."
     }
   ]
 }

@@ -1,0 +1,6 @@
+{
+  "name": "CISC 架构与内存模型",
+  "description": "从零基础计算机底层原理（补码、小端序、IEEE 754 浮点）出发，全面掌握 MI-CISC 变长指令集、双代硬件与完整总线布局。",
+  "icon": "mi:cisc_cpu_3",
+  "sortnum": 0
+}

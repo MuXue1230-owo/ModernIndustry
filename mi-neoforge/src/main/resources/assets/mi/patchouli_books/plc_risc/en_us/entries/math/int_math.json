@@ -1,0 +1,22 @@
+{
+  "name": "Multiply, Divide & Carry Chains",
+  "icon": "mi:risc_cpu_2",
+  "category": "mi:math",
+  "sortnum": 0,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)Core ALU$() (1 cycle): $(#155A63)ADD$()/$(#155A63)ADC$(), $(#155A63)SUB$()/$(#155A63)SBC$(), $(#155A63)AND$(), $(#155A63)ORR$(), $(#155A63)EOR$(), $(#155A63)BIC$() ($(#155A63)Rn & ~Rm$()), $(#155A63)MOV$(), $(#155A63)MVN$().$(li)$(l)Register-count shifts$() ($(#155A63)12–15$(), 1 cycle): $(#155A63)LSL$(), $(#155A63)LSR$(), $(#155A63)ASR$(), $(#155A63)ROR Rd, Rn, Rm$() when the shift count lives in a register."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)Multiply & divide$(): $(#155A63)MUL$() ($(#155A63)2 × W/8$() cycles), $(#155A63)SDIV$()/$(#155A63)UDIV$() ($(#155A63)4 × W/8$() cycles; divide by zero faults).$(li)$(l)Multi-word arithmetic:$() run $(#155A63)ADD.S$() / $(#155A63)SUB.S$() on the low half to set $(#155A63)C$(), then chain $(#155A63)ADC$() / $(#155A63)SBC$() on the upper half—32-bit addition on 16-bit RISC II takes just two ALU instructions:"
+    },
+    {
+      "type": "mi:plc_code",
+      "language": "risc_asm",
+      "source": ".global main\nmain:\n    MOV R4, #57344\n    LDRH R0, [R4, #0]\n    LDRH R1, [R4, #2]\n    LDRH R2, [R4, #4]\n    LDRH R3, [R4, #6]\n    ADD.S R0, R0, R2\n    ADC R1, R1, R3\n    STRH R0, [R4, #2048]\n    STRH R1, [R4, #2050]\n    HLT",
+      "trace": ""
+    }
+  ]
+}

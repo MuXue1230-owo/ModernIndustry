@@ -1,0 +1,26 @@
+{
+  "name": "First C Program & Scan Cycle",
+  "icon": "mi:water_pump",
+  "category": "mi:c",
+  "sortnum": 0,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Pick $(l)C$() in the editor and keep $(#155A63)#!MI-PLC 2$() and $(#155A63)#@language c$(). Unlike desktop programs that exit after $(#155A63)main$(), bare-metal MI-C runs $(#155A63)void scan(void)$() (or $(#155A63)int main(void)$()) automatically every $(#155A63)MI_SCAN(n)$() ticks (default 1, range $(#155A63)1..20$()):"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)Input snapshot:$() all connected device readings latch at scan entry so repeated reads inside one scan always agree.$(li)$(l)Atomic commit:$() $(#155A63)mi_write*$() writes into an output shadow table and applies atomically on clean return; a runtime fault cancels broken outputs."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)Safety habit:$() point names must be compile-time string literals, and every external read should be guarded by $(#155A63)mi_valid(\"dev.POINT\")$(). Hover the trace below to check all 8 scans:"
+    },
+    {
+      "type": "mi:plc_code",
+      "language": "c",
+      "source": "#!MI-PLC 2\n#@language c\n#@name 排水联锁\n#@target plc\n#@bind rig : mi:mining_rig\n#@bind drain : pump\n#include <miplcstd.h>\n\nvoid scan(void) {\n    bool flooded = mi_valid(\"rig.FLOODED\") && mi_read_bool(\"rig.FLOODED\");\n    mi_write_bool(\"drain.RUN\", flooded);\n}\n",
+      "trace": "0111110001111100"
+    }
+  ]
+}

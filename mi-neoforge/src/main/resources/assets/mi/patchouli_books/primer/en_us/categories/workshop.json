@@ -1,6 +1,6 @@
 {
-  "name": "PLC Workshop",
-  "description": "Start with a pump, try a power cut and take a steel line from ore to orders.",
-  "icon": "mi:programmable_controller",
+  "name": "Zero-Basis Physics & First Plant",
+  "description": "Even with zero background in thermodynamics, circuits or mechanics, work through the first three hands-on physics lessons—with real calculations—before building your first steelworks.",
+  "icon": "mi:blast_furnace_controller",
   "sortnum": 7
 }

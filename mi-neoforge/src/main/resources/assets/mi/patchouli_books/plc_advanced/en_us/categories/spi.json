@@ -1,0 +1,6 @@
+{
+  "name": "SPI Expansion, NIC & HID Input",
+  "description": "Factory Controllers provide $(l)X0 and X1$() independent 16-bit SPI Mode 0 masters (MSB-first, 1/4 CPU clock, 64 CPU cycles/frame).",
+  "icon": "mi:spi_analog_card",
+  "sortnum": 2
+}

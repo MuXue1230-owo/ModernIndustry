@@ -1,6 +1,6 @@
 {
-  "name": "Controller Hardware",
-  "description": "Use a stopped test unit. Back up production programs before changing chips, wiring or power.",
+  "name": "Controller Hardware & Sensors",
+  "description": "Hardware expansion, four-speed memory bus, display VRAM, retention chips, thermal limits and all 14 sensors.",
   "icon": "mi:plc_backplane",
-  "sortnum": 3
+  "sortnum": 6
 }

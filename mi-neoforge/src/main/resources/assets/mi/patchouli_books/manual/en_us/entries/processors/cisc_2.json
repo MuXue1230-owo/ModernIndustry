@@ -17,11 +17,11 @@
     },
     {
       "type": "patchouli:text",
-      "text": "$(l)Sample two halves$()$(br2)Back up the old program. Select $(#155A63)cisc_2$() and burn the AX version in CISC ASM in the purple guide. Step once with the rig dry and once when flooded. Expect 0 and then 1 at $(#155A63)RUN$().$(br2)If even a flood reads zero, check both input reads. All low 16 bits of floating-point 1 are zero. Read the upper half, "
+      "text": "$(l)High-Speed Processor (16-bit CISC · up to 4 MHz)$()$(br2)Back up existing code, pick $(#155A63)cisc_2$(), and flash the 16-bit AX drain example from $(l)PLC: Mastering MI-CISC$(). Step dry then flooded to confirm $(#155A63)RUN$() toggles 0 → 1.$(br2)Because IEEE-754 float $(#155A63)1.0$() has zero in its low 16 bits, you must mask the sign bit of the high half at 57346 and OR with 57344. "
     },
     {
       "type": "patchouli:text",
-      "text": "mask off the sign and combine both halves before testing for zero.$(br2)Run the ST version on those same inputs. Compare outputs and check how much main ROM is left for another interlock. An EAX register error can mean you picked the tier III source."
+      "text": "Its strength is hardware RLO ladder ops, 16 hardware industrial Function Blocks and atomic array ops—compact ROM and fast scans for ladder/PID loops.$(br2)Clocks scale up to 4 MHz. Direct addressing stays in 16-bit low space and rejects 32-bit EAX assembly."
     }
   ]
 }

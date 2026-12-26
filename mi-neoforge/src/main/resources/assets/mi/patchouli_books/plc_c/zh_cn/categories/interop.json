@@ -1,0 +1,6 @@
+{
+  "name": "C/汇编混编、ABI 与性能工程",
+  "description": "把 C 的工程可维护性与手写汇编的极致周期压缩结合起来，并掌握系统级剖析手段。",
+  "icon": "mi:program_card",
+  "sortnum": 6
+}

@@ -6,15 +6,15 @@
   "pages": [
     {
       "type": "patchouli:text",
-      "text": "Build a small coal boiler. It burns coal, charcoal or spare blast furnace gas and makes 10 bar low-pressure steam, which copper pipe can carry. Pipe the steam into a small steam engine; its shaft port gives up to 20 kW of mechanical power, plenty for a jaw crusher to crush ore on its own. "
+      "text": "Build a $(l)3×3×5 Small Coal Boiler$() burning coal, charcoal or spare blast furnace gas (~30 s warm-up) to produce 120 mB/s of $(l)10 bar low-pressure steam$() (copper pipe handles this)."
     },
     {
       "type": "patchouli:text",
-      "text": "If there's running water nearby, a water wheel is power with no fuel at all.$(br2)Raise steam first. Couple the engine and jaw crusher shaft ports on one shaft. Feed one raw iron. Check the crushed ore output as well as the speed reading. If adding a second machine stops the whole shaft, disconnect that load and check available torque."
+      "text": "$(li)Pipe steam into a $(l)3×2×3 Small Steam Engine$() for 120 rpm, up to 20 kW shaft power (80%% exhaust condenses back to 60 °C water for boiler return).$(li)Connect its shaft port to a $(l)3×3×4 Jaw Crusher$() to automate crushing. Flowing water can also power a single-block $(l)Water Wheel$() (up to 2 kW) or $(l)Large Water Wheel$() (up to 6 kW) with zero fuel."
     },
     {
       "type": "patchouli:text",
-      "text": "With automatic crushing you can add a grinding and flotation plant to turn crushed ore into concentrate, which yields more ingots than smelting crushed ore. The steam hammer becomes useful now too: it hammers ingots into plates with low-pressure steam, no power or shaft needed."
+      "text": "$(li)Add a $(l)Grinding & Flotation Plant$() (head 5×3×4 + 1–8 sections) with pine oil to raise iron recovery to ~$(l)2.5 ingots per raw iron$(). A $(l)Steam Hammer$() (3×3×4) forges ingots into plates directly from low-pressure steam."
     }
   ]
 }

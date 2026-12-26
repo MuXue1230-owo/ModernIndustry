@@ -1,0 +1,38 @@
+{
+  "name": "MMU分页与256MiB寻址",
+  "icon": "mi:ram_1m",
+  "category": "mi:board",
+  "sortnum": 0,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "CPU 普通指针仍为 24 位（CISC II 为 16 位），低区 $(#155A63)0x8000–0xBFFF$()（16 KiB）与旧扩展区 $(#155A63)0x10000–0xAFFFF$()（640 KiB）构成传统 656 KiB 直访区；完整高达 $(l)256 MiB$() 的物理 SRAM 线性起点在 $(#155A63)MI_RAM_BASE = 0x10000000$()（绝不可把物理地址强转 C 指针，必须通过 MMU 页表映射或 DMA 访问）。"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "在备用 RISC III 装 1 MiB（或 4×64 MiB）高速 SRAM，烧录下页 $(#155A63)clock-page.c$() 单步两次："
+    },
+    {
+      "type": "mi:plc_code",
+      "language": "c",
+      "source": "#!MI-PLC 2\n#@language c\n#include <miplcstd.h>\n\n/* A spare board with at least 1 MiB. This example owns the table at 0x9000,\n * the CPU window 0xA000..0xAFFF and the last word of physical RAM. */\nMI_SCAN(1);\nint cpu_hz, ram_hz, capacity, passes, echo;\n\nvoid scan(void) {\n    capacity = mi_reg_read(MI_RAM_BYTES);\n    ram_hz = mi_reg_read(MI_RAM_HZ);\n    if (capacity < 1048576) return;\n\n    mi_reg_write(MI_CPU_HZ, mi_reg_read(MI_CPU_MAX));\n    cpu_hz = mi_reg_read(MI_CPU_HZ);\n    int last = MI_RAM_BASE + capacity - MI_PAGE_SIZE;\n    mi_reg_write(MI_MMU + MI_PAGE_COUNT, 0);\n    mi_reg_write(0x9000, last + MI_PAGE_R + MI_PAGE_W);\n    mi_reg_write(MI_MMU + MI_PAGE_TABLE, 0x9000);\n    mi_reg_write(MI_MMU + MI_PAGE_FIRST, 0xa000);\n    mi_reg_write(MI_MMU + MI_PAGE_COUNT, 1);\n    passes++;\n    mi_reg_write(0xaffc, passes);\n    echo = mi_reg_read(0xaffc);\n    mi_reg_write(MI_MMU + MI_PAGE_COUNT, 0);\n}\n",
+      "trace": ""
+    },
+    {
+      "type": "patchouli:text",
+      "text": "程序先向 $(#155A63)MI_CPU_HZ$() 写入上限 16 MHz，再把页表放在 $(#155A63)0x9000$()、虚拟窗口 $(#155A63)0xA000$() 映射到物理 SRAM 最后 4 KiB 并赋予 $(#155A63)R | W$()，最后写 $(#155A63)MI_PAGE_COUNT = 1$() 启用（写 $(#155A63)0$() 关闭）。访问 $(#155A63)0xAFFC$() 即读写 256 MiB 末端最后一字！$(br2)$(l)手算一次 4 KiB 虚拟地址翻译与等待周期墙$()："
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)地址翻译实算$()：设 $(#155A63)MI_PAGE_TABLE = 0x9000$()、$(#155A63)MI_PAGE_FIRST = 0xA000$()、$(#155A63)MI_PAGE_COUNT = 1$()，并在 $(#155A63)0x9000$() 写入 32 位页表项 $(l)$(#155A63)0x100FF003$()$()（即 1 MiB 物理内存最后 1 页基址 $(#155A63)0x100FF000$() 加上权限 $(#155A63)R=1 | W=2$()）。此时 CPU 读虚拟地址 $(l)$(#155A63)0xA3FC$()$()：$(br2)1. 落在 $(#155A63)[0xA000, 0xB000)$() 内 → 页号 $(#155A63)idx = (0xA3FC - 0xA000) >> 12 = 0$()，页内偏移 $(#155A63)off = 0xA3FC & 0xFFF = 0x3FC$()。 2. "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "查表 $(#155A63)PTE[0] = 0x100FF003$() → 检查读权限 $(#155A63)bit 0 == 1$() 通过！ 3. 拼出真实物理地址 $(#155A63)(0x100FF003 & ~0xFFF) | 0x3FC =$() $(l)$(#155A63)0x100FF3FC$()$()！$(li)$(l)时钟与「内存墙」手算$()：I/II/III 级最高频率 $(l)1 / 4 / 16 MHz$()，设频后扫描预算 = $(#155A63)频率 × 扫描间隔 ÷ 20$()（写 0 恢复出厂表）。每个 SRAM 传输节拍额外等待 = $(#155A63)max(0, ceil(CPU频率 ÷ 最慢SRAM频率) - 1)$()：如果 16 MHz CPU 仍插着 1 MHz 旧条，每次访存多罚 $(l)$(#155A63)15$() "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "个等待周期$()（1 拍变 16 拍，访存暴慢 16 倍！）；换成 16 MHz 64 MiB SRAM 后等待骤降至 $(l)0 周期$()！这就是计算机体系结构里著名的「内存墙」。"
+    }
+  ]
+}

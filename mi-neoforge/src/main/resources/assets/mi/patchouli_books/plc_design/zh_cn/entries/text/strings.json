@@ -2,11 +2,11 @@
   "name": "函数、字符串与复用",
   "icon": "mi:rom_1",
   "category": "mi:text",
-  "sortnum": 1,
+  "sortnum": 4,
   "pages": [
     {
       "type": "patchouli:text",
-      "text": "用一台 CISC III 或 RISC III 做练习。先输入下页的程序，烧录后单步。观察 name、n 和 pos。name 应是 A-水泵，n 是 4，泵的位置也是 4。位置从 1 开始。"
+      "text": "在 CISC III 或 RISC III 上试跑下页程序并单步一次，查看变量表：$(#155A63)name$() 应为 $(#155A63)A-水泵$()、$(#155A63)n$() 为 4、$(#155A63)pos$() 为 4（位置从 1 起算）。"
     },
     {
       "type": "mi:plc_code",
@@ -16,15 +16,15 @@
     },
     {
       "type": "patchouli:text",
-      "text": "把 Tag('水泵') 改成 Tag()。省略输入后函数采用默认值 '01'，所以看到 A-01。换成 Tag('')，空串触发提前返回，结果是 ---，FIND 找不到泵时返回 0。$(br2)$(l)控制内存用量$()$(br2)STRING[8] 存 8 个 Unicode 码点。长度占 4 字节，每个码点再占 4 字节，共 36 字节。局部变量和传入副本还占用栈。若只要前两字，试 LEFT(name, 2)。先截短再写入较小变量，"
+      "text": "$(l)函数与功能块特性$()：$(li)$(l)提前返回、默认值与具名实参$()：$(#155A63)Tag()$() 省略参数取默认值 $(#155A63)'01'$() 得 $(#155A63)A-01$()；$(#155A63)Tag('')$() 触发提前 $(#155A63)RETURN '---'$()；多参数函数支持位置参数在前、具名参数在后（如 $(#155A63)PercentOf(15, full := 20)$()）。$(#155A63)FUNCTION_BLOCK$() 的状态随实例保存，省略输入沿用实例原值。"
     },
     {
       "type": "patchouli:text",
-      "text": "越界会停机。$(br2)$(l)把函数移到库里$()$(br2)将函数段剪切到数据包的 data/plant/mi/plc_library/tag.mipl。在开头另写三行，分别是 #!MI-PLC 2、#@kind library、#@license 和你选择的许可名称。重载数据包，在主程序头部增加 #@use plant:tag。重新烧录，重复上面的三次测试。$(br2)库也能用 #@use 引入别的库。"
+      "text": "$(li)$(l)Unicode 字符串 $(#155A63)STRING[N]$()$()：默认容量 32，可选 $(#155A63)1..255$()（$(#155A63)STRING[8]$() 与 $(#155A63)STRING(8)$() 等价）。长度占 4 字节，每个 Unicode 码点占 4 字节（$(#155A63)STRING[8]$() 共 36 字节）；引号成对转义（$(#155A63)'it''s'$()）。支持 $(#155A63)LEN$()、$(#155A63)FIND$()、$(#155A63)LEFT$()、$(#155A63)RIGHT$()、$(#155A63)MID$()、$(#155A63)CONCAT$()、$(#155A63)+$()、$(#155A63)CHR$()、$(#155A63)CODE_AT$() 与按码点区分大小写的比较运算。超容赋值会触发下标越界，请先用 $(#155A63)LEFT$() 截短。"
     },
     {
       "type": "patchouli:text",
-      "text": "试在程序头加 #@use mi:st/percent，正文加 pct := PercentOf(15, 20);。观察 75。它还会导入 mi:st/interval，提供 ClampInt。循环引用时按提示检查库名与行号。"
+      "text": "$(li)$(l)数据包共享库 $(#155A63)#@use$()$()：在数据包 $(#155A63)data/<命名空间>/mi/plc_library/<路径>.mipl$() 顶部写三行 $(#155A63)#!MI-PLC 2$()、$(#155A63)#@kind library$()、$(#155A63)#@license ...$()，再放入 $(#155A63)FUNCTION$()/$(#155A63)FUNCTION_BLOCK$()。主程序头部写 $(#155A63)#@use 命名空间:路径$() 即可导入（本体内置 $(#155A63)mi:st/percent$() 与 $(#155A63)mi:st/interval$()）。库可嵌套引用，同一依赖仅编译一次（上限 64 库、16 层深、256 条引用）。"
     }
   ]
 }

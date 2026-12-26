@@ -1,0 +1,44 @@
+{
+  "name": "HID Card & BIOS Key Remapper",
+  "icon": "mi:spi_hid_card",
+  "category": "mi:spi",
+  "sortnum": 3,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Fit an $(l)SPI HID Card ($(#155A63)0x3101$())$() in Factory Controller X0 with RISC II, 64 KiB SRAM, 32 KiB main ROM, 32 KiB B ROM and a Dot-Matrix Display flush against the controller.$(br2)$(l)Stock BIOS ignores HID cards.$() "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "A B-slot input driver must enable the card before the screen shows $(l)Capture Input$(). Flash this ST main program first (watches only for B key-down, $(#155A63)0x1042 = 4162$()):"
+    },
+    {
+      "type": "mi:plc_code",
+      "language": "st",
+      "source": "SCAN 1\nv := CALL(\"mi:spi\", SLOT := 0, FRAME := 4096);\nIF v.OK AND NOT v.BUSY AND v.RX = 4162 THEN\n    seen := 1;\nEND_IF;",
+      "trace": ""
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Open $(l)BIOS$(), select C, and flash the B-slot driver below (enables X0/X1 at boot, then intercepts A = 65 down/up and remaps to B = 66):"
+    },
+    {
+      "type": "mi:plc_code",
+      "language": "c",
+      "source": "#!MI-PLC 2\n#@target bios\n#@language c\n#include <miplcstd.h>\n\nvoid scan(void) {\n    int slot = mi_bios_info(MI_HW_INPUT_SLOT);\n    if (slot < 0) {\n        mi_bios_input_enable(MI_INPUT_X0 | MI_INPUT_X1);\n        return;\n    }\n\n    int frame = mi_bios_info(MI_HW_INPUT_FRAME);\n    int word = mi_bios_spi(slot, frame);\n    if (frame == MI_HID_POP) {\n        if (word == (MI_HID_DOWN | 65)) word = MI_HID_DOWN | 66;\n        if (word == (MI_HID_UP | 65)) word = MI_HID_UP | 66;\n    }\n    mi_bios_input_reply(word);\n}\n",
+      "trace": ""
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Start the controller, right-click the screen, click $(l)Capture Input$(), tap $(l)A$(), press $(l)Ctrl+Alt+Z$() to release, close with Esc, and confirm $(#155A63)seen = 1$()!"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(l)HID frames & safety:$()$(li)$(#155A63)0x1000$() ($(#155A63)MI_HID_POP$()) pops one edge (high nibble: 1 down, 2 up, 3 mouse buttons, 4/5 wheel, $(#155A63)0x6000$() release all, $(#155A63)0x6001$() 64-entry overflow resync); $(#155A63)0x2000$() status (bit 15 captured, bit 14 overflow, low 8 count); $(#155A63)0x3000+key$() live GLFW key state; $(#155A63)0x4000$() buttons (L=1/R=2/M=4); $(#155A63)0x5000$()/$(#155A63)0x6000$() pointer X (0–639) / Y (0–359)."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)Use the on-screen $(l)Win$() latch, $(l)Alt+Tab$() and $(l)Ctrl+Alt+Del$() buttons for OS-reserved combos; Esc forwards to the guest while captured. Only one operator at a time; leaving 8 blocks or losing focus releases automatically. $(l)Never type real passwords.$()$(li)Input handlers run on a fresh 256-byte stack with at most $(#155A63)min(8192, scan_budget)$() cycles, one SPI read and one $(#155A63)mi_bios_input_reply$()."
+    }
+  ]
+}

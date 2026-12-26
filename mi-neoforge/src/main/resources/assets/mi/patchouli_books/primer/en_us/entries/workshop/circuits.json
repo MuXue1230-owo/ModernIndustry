@@ -1,0 +1,28 @@
+{
+  "name": "Circuits, Ohm's Law & Line Loss",
+  "icon": "mi:lv_cable",
+  "category": "mi:workshop",
+  "sortnum": 1,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "$(l)1. Voltage (V), Current (A) and Resistance (Ω)$()$(br2)Picture a cable network as water pipes: $(l)voltage U$() is electrical pressure, $(l)current I$() is flow rate, $(l)resistance R$() is narrowness. Three formulas explain every grid in the mod:$(li)Ohm's law: $(#155A63)I = U ÷ R$()"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)Power: $(#155A63)P = U × I$() (so $(#155A63)I = P ÷ U$())$(li)Cable heat loss: $(#155A63)P_loss = I² × R$()$(br2)$(l)2. Worked calculation: why step up voltage for long spans?$()$(br2)Transmit $(l)32 kW$() across $(l)20 blocks$() of copper cable:"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)Plan A (LV 400 V, 0.8 mΩ/block):$() $(#155A63)R = 20 × 0.0008 = 0.016 Ω$(), $(#155A63)I = 32000 ÷ 400 = 80 A$(), heat loss $(#155A63)80² × 0.016 = 102.4 W$() (at 200 blocks, > 1 kW wasted plus AC length factor!).$(li)$(l)Plan B (MV 10,000 V, 0.5 mΩ/block):$() $(#155A63)R = 20 × 0.0005 = 0.010 Ω$(), $(#155A63)I = 32000 ÷ 10000 = 3.2 A$(), heat loss $(#155A63)3.2² × 0.010 = 0.102 W$()—$(l)1,000× less waste!$()"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(l)3. Why AC and DC never mix directly$()$(li)$(l)AC$() reverses at 50/60 Hz, steps cleanly through transformers, drives AC induction motors (pumps, blowers, arms), and crosses zero 100 times/s so ordinary breakers extinguish arcs cleanly."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)DC$() flows steadily for electrolysis (aluminum, chlor-alkali, copper-zinc) and battery charging. With no zero-crossings, ordinary AC breakers cannot clear DC arcs—$(l)always fit DC Breakers$() on DC grids, and never short live AC straight to live DC."
+    }
+  ]
+}

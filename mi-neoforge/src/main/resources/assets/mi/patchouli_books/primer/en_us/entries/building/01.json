@@ -6,27 +6,39 @@
   "pages": [
     {
       "type": "patchouli:text",
-      "text": "$(l)Screen$(): right-click any block of a formed structure with an empty hand to open the facility screen (sneak-right-click a port to open the port screen). The two 3×3 grids on the left and right are the items in the input and output ports; you can take and place items directly, "
+      "text": "$(l)Facility screen$(): right-click any block of a formed structure with an empty hand to open its screen; sneak-right-click a port to open the port's own screen, or sneak-right-click the controller/casing for a quick chat status readout. "
     },
     {
       "type": "patchouli:text",
-      "text": "and Shift-click sends items to the input port. With several input / output ports, use the arrows under the grid to switch; the last page, labeled \"Internal\", is the facility's own storage. The middle shows the progress arrow and the on / off button; the right sidebar shows each fluid port's level (hover for temperature and pressure), energy port storage and speed, and the facility's data points. "
+      "text": "Right-clicking any member while holding a matching wear replacement performs a manual swap; holding ordinary blocks or tools behaves normally.$(li)Left and right 3×3 grids map to item input and output ports (Shift-click moves items in; arrows cycle multiple ports; the final page is $(l)Internal$() storage)."
     },
     {
       "type": "patchouli:text",
-      "text": "An unformed structure lists the wrong cells. Sneak-right-clicking the controller still reports the status in chat. Ports, valves, electric motors, gearboxes, assembly benches, robotic arms, sorters, sensors and basic controllers also open a screen with an empty-hand right-click: valves can be opened or closed and relabeled, robotic arms and sorters set their filter from a button while you hold the item, "
+      "text": "$(li)The center shows progress, on/off control and recipe selection; the right sidebar lists fluid levels (hover for temperature, pressure and purity), energy/shaft telemetry and exposed data points. Facilities without item ports automatically use a compact layout."
     },
     {
       "type": "patchouli:text",
-      "text": "and basic controllers are programmed and saved right in the screen.$(br2)$(l)Jade and JEI$() (optional): with Jade, looking at a facility or device shows its status, progress, levels and energy, and looking at any block of a formed structure shows which facility it belongs to and that facility's status. With JEI, every process has a recipe page (time, energy, temperature and required modules), "
+      "text": "$(li)Single-block machines (ports, valves, motors, gearboxes, assembly benches, robotic arms, sorters, sensors, pumps, blowers, basic controllers, environment monitors, chimneys and outfalls) also open screens on empty-hand right-click.$(br2)$(l)Optional overlays & previews$():"
     },
     {
       "type": "patchouli:text",
-      "text": "and the \"Multiblock Structure\" page shows the build layout layer by layer with the material counts; look up the uses of the wrench to find them.$(br2)With Ponder or Create installed, hold W over a facility controller to watch it being built layer by layer. For an in-world projection, open Facility Trials in the blue Engineer’s Manual. Its crafting recipe takes a book and flint."
+      "text": "$(li)$(l)Jade$(): inspect any member block of a formed structure for live status, reason codes, progress, temperature, fluids, power and wear life; aim at pipes for temperature/pressure ratings, flow and corrosion level."
     },
     {
       "type": "patchouli:text",
-      "text": "$(l)Status$(): the indicator light and text at the top of the screen show the status and reason code (no input, output full, no power, too cold, low pressure, missing module, worn out…). Facilities with no work go to sleep and wake up when material arrives at a port, so idle facilities cost almost no server time."
+      "text": "$(li)$(l)JEI & native EMI$(): dedicated categories for every process (time, energy, temperature, pressure, purity, cleanliness, required modules and byproduct chances) plus a rotatable, sliceable 3D $(l)Multiblock Structure$() view with full bill of materials (press U on a wrench or R on a controller). Unified ingots are hidden cleanly."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)Ponder$() (bundled with Create on 1.21.1): hold $(l)W$() on any facility controller for a layer-by-layer animated build walkthrough highlighting ports and modules."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)Viewing windows$(): replace casing beside/above steam turbine rotor stages, machining center walls/roof or reactor module slots with $(l)industrial glass$() to watch animated rotors, machine tools and agitators run at actual speed.$(br2)$(l)Status and sleep$(): top indicators show machine state (off, idle, running, blocked, maintenance, faulted) "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "and exact reason codes (no input, output full, no power, too cold, low pressure, low purity, low cleanliness, missing module, flooded, worn out, overpressure, hardware fault). Idle plants sleep with near-zero server cost and wake immediately when inputs arrive; faults latch until resolved."
     }
   ]
 }

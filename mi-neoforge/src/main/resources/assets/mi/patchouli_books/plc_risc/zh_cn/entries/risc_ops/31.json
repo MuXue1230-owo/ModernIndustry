@@ -1,0 +1,64 @@
+{
+  "name": "31 IRET – PROBE",
+  "icon": "mi:risc_cpu_3",
+  "category": "mi:risc_ops",
+  "sortnum": 4,
+  "pages": [
+    {
+      "type": "mi:opcodes",
+      "isa": "RISC",
+      "instructions": [
+        {
+          "opcode": "31",
+          "mnemonic": "IRET",
+          "form": "A",
+          "args": "",
+          "flags": "restore",
+          "cycles": "4",
+          "checks": [
+            "irq"
+          ]
+        },
+        {
+          "opcode": "32",
+          "mnemonic": "ADDA",
+          "form": "A",
+          "args": "Rd, Rn, Rm",
+          "flags": "—",
+          "cycles": "1",
+          "checks": [
+            "address"
+          ]
+        },
+        {
+          "opcode": "33",
+          "mnemonic": "SUBA",
+          "form": "A",
+          "args": "Rd, Rn, Rm",
+          "flags": "—",
+          "cycles": "1",
+          "checks": [
+            "address"
+          ]
+        },
+        {
+          "opcode": "3F",
+          "mnemonic": "PROBE",
+          "form": "B",
+          "args": "#u13",
+          "flags": "—",
+          "cycles": "0",
+          "checks": []
+        }
+      ]
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(l)用 ADDA/SUBA 跨三代步进 I/O 槽$()$(br2)第 0 号输入槽位于 $(#155A63)0xE000$()（57344），每槽占 4 字节。在 8 位 CPU I 或 16 位 RISC II 上，普通 $(#155A63)ADD$() 会按当前算术位宽截断，必须改用 $(#155A63)ADDA$() 把基址加 4 得到第 1 号槽 $(#155A63)57348$()，再用 $(#155A63)SUBA$() 减 4 回到 $(#155A63)57344$()。"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "两条指令始终按完整 24 位总线宽度运算并执行地址范围检查。调试读数偏移时，先确认步进单位是$(l)字节$()（4）而非槽号（1），再核对目标槽里的内容。"
+    }
+  ]
+}

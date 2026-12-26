@@ -1,0 +1,24 @@
+{
+  "name": "Registers & NZCV Flags",
+  "icon": "mi:integrated_circuit",
+  "category": "mi:arch",
+  "sortnum": 2,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Sixteen registers $(#155A63)R0–R15$() use standard aliases for the top three:$(li)$(l)$(#155A63)R0–R3$()$(): arguments 0–3, return value ($(#155A63)R0$()), caller-saved scratch.$(li)$(l)$(#155A63)R4–R11$()$(): callee-saved working registers (loop counters, base pointers, state)."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)$(#155A63)R12$()$(): caller-saved intra-call scratch (ideal for $(#155A63)CMP Rn, #imm, R12$()).$(li)$(l)$(#155A63)R13$() ($(#155A63)SP$())$(): stack pointer growing downward from $(#155A63)0xC000$() ($(l)excluded$() from $(#155A63)PUSH$()/$(#155A63)POP$() lists).$(li)$(l)$(#155A63)R14$() ($(#155A63)LR$())$(): link register filled by $(#155A63)BL$().$(li)$(l)$(#155A63)R15$() ($(#155A63)PC$())$(): program counter ($(#155A63)RET$() encodes $(#155A63)MOV PC, LR$())."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(l)$(#155A63)NZCV$() flags & $(#155A63).S$() suffix$(): ordinary ALU/move ops leave flags untouched unless you append $(l)$(#155A63).S$()$() ($(#155A63)ADD.S$(), $(#155A63)SUB.S$(), $(#155A63)MOV.S$()) or run an explicit compare ($(#155A63)CMP$(), $(#155A63)CMN$(), $(#155A63)TST$(), $(#155A63)TEQ$(), $(#155A63)FCMP$()), updating $(#155A63)N$() (negative), $(#155A63)Z$() (zero), $(#155A63)C$() (carry), and $(#155A63)V$() (signed overflow).$(br2)> $(l)Subtraction carry polarity (worked proof):$() MI-RISC follows ARM hardware—$(#155A63)Rn - Rm$() computes $(l)$(#155A63)Rn + (~Rm) + 1$()$(), so $(l)NO borrow (unsigned $(#155A63)Rn ≥ Rm$()) "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "produces adder carry-out $(#155A63)C = 1$()$(), and a borrow produces $(#155A63)C = 0$()! > Worked 8-bit proof: $(#155A63)5 - 3 = 5 + (~3) + 1 = 5 + 252 + 1 = 258 = 256 + 2$() → carry-out $(l)$(#155A63)C = 1$()$() ($(#155A63)CS$() true); $(#155A63)3 - 5 = 3 + 250 + 1 = 254$() (two's-complement $(#155A63)-2$(), below 256) → $(l)$(#155A63)C = 0$()$() ($(#155A63)CC$() true). You will never flip $(#155A63)CS$()/$(#155A63)CC$() again!"
+    }
+  ]
+}

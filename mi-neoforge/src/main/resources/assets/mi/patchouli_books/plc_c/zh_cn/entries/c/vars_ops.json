@@ -1,0 +1,26 @@
+{
+  "name": "变量、表达式与整数除法陷阱",
+  "icon": "mi:program_card",
+  "category": "mi:c",
+  "sortnum": 1,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "在 C 语言里，每个变量使用前必须声明$(l)类型$()与$(l)名称$()，每条语句以分号 $(#155A63);$() 结尾（$(#155A63)//$() 单行注释，$(#155A63)/* ... */$() 多行注释）："
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)常见新手第一坑——整数除法截断$()：两个 $(#155A63)int$() 相除直接丢掉小数！$(#155A63)3 / 4$() 的结果是 $(l)$(#155A63)0$()$() 而不是 $(#155A63)0.75$()。要得到百分比，要么先乘后除 $(#155A63)(level * 100) / capacity$()（注意防溢出），要么把其中一个显式强转成浮点 $(#155A63)(float)level / (float)capacity$()。$(li)$(l)取余 $(#155A63)%%$() 与复合赋值$()：$(#155A63)x %% 8$() 求余数（仅限整数）；$(#155A63)n += 5$() 等价 $(#155A63)n = n + 5$()；$(#155A63)n++$() 自增 1。"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)关系与短路逻辑$()：$(#155A63)==$() 判断相等（$(l)切勿把 $(#155A63)==$() 误写成赋值 $(#155A63)=$()$()！），$(#155A63)!=$() 不等，$(#155A63)&&$() 与、$(#155A63)||$() 或、$(#155A63)!$() 非。$(#155A63)&&$() 左侧为假时右侧根本不执行——所以 $(#155A63)mi_valid(\"a.X\") && mi_read_bool(\"a.X\")$() 在断线时绝对安全。"
+    },
+    {
+      "type": "mi:plc_code",
+      "language": "c",
+      "source": "#include <miplcstd.h>\nMI_SCAN(4);\n\nint pct_int;\nfloat ratio_f;\n\nvoid scan(void) {\n    if (!mi_valid(\"tank.LEVEL\")) return;\n    int lvl = mi_read_i32(\"tank.LEVEL\");\n    pct_int = (lvl * 100) / 16000;\n    ratio_f = (float)lvl / 16000.0f;\n    mi_write_bool(\"pump.RUN\", pct_int < 25);\n}",
+      "trace": ""
+    }
+  ]
+}

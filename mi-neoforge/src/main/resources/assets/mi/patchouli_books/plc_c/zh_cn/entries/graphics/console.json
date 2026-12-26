@@ -1,0 +1,22 @@
+{
+  "name": "控制台 API 与直写双段显存",
+  "icon": "mi:dot_matrix_display",
+  "category": "mi:graphics",
+  "sortnum": 0,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)高层 BIOS API$()：$(#155A63)mi_screen(0/1/2)$()、$(#155A63)mi_print$()/$(#155A63)mi_putc$()、$(#155A63)mi_pixel$()/$(#155A63)mi_hline$()（每轮 256 事件字节上限，字符 1 B、图元 8 B）。滚动测试见下页 $(#155A63)scroll.c$()。"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)底层直写 1-bpp 显存$()：若要在 1 拍内刷新大块像素，读只读寄存器 $(#155A63)0xF040/0xF044$()（段 1 基址/长度）与 $(#155A63)0xF048/0xF04C$()（段 2 基址/长度），确认总长 $(#155A63)28,800$() 字节后，像素 $(#155A63)(x, y)$() 对应字节偏移 $(#155A63)p = y * 80 + (x >> 3)$()、掩码 $(#155A63)1u << (x & 7)$()——若 $(#155A63)p < len1$() 写段 1，否则写段 2 的 $(#155A63)p - len1$()！"
+    },
+    {
+      "type": "mi:plc_code",
+      "language": "c",
+      "source": "#!MI-PLC 2\n#@language c\n#@name Scroll\n#include <miplcstd.h>\nstatic int row;\nvoid scan(void) {\n  if (row < 26) {\n    mi_putc(65 + row);\n    mi_putc(10);\n    row = row + 1;\n  }\n}\n",
+      "trace": ""
+    }
+  ]
+}

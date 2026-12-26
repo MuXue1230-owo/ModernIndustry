@@ -1,0 +1,16 @@
+{
+  "name": "Direct 0xF300 Bridge & Peripherals",
+  "icon": "mi:ram_64m",
+  "category": "mi:system",
+  "sortnum": 1,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "With its 24-bit flat bus and 32-bit $(#155A63)LDR$()/$(#155A63)STR$(), RISC III drives the entire 0.8.0 board cleanly with offset addressing:$(li)$(l)Wide SPI sockets$(): load $(#155A63)R4$() with $(#155A63)0xF500$() ($(#155A63)X0$()) or $(#155A63)0xF900$() ($(#155A63)X1$()) and reach ID/TX/RX/STATUS/IRQ at $(#155A63)[R4, #0/4/8/12/16]$()."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)Clocks, MMU, DMA & GBR888$(): pin $(#155A63)R5$() to $(#155A63)0xF300$()—read $(#155A63)MI_CPU_MAX$() at $(#155A63)[R5, #132]$(), write $(#155A63)MI_CPU_HZ$() at $(#155A63)[R5, #128]$(), configure CPU MMU at $(#155A63)#0/#4/#8$(), launch DMA at $(#155A63)#96..#108$(), and switch $(#155A63)MI_VIDEO_GBR888$() at $(#155A63)#112/#116$().$(li)$(l)Full opcode appendix$(): flip to *RISC Opcodes* at the back of this book for all 53 opcodes, encodings, cycle formulas, and the $(#155A63)ADDA$()/$(#155A63)SUBA$() slot-stepping drill."
+    }
+  ]
+}

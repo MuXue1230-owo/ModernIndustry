@@ -1,0 +1,20 @@
+{
+  "name": "2 IGBT: Zero Bridge Overlap",
+  "icon": "mi:power_valve",
+  "category": "mi:experiments",
+  "sortnum": 2,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Open with a power valve. Pause at first overlap on the conduction probe: 2 means shoot-through overlap, 0 dead time, 1 useful power delivery.$(br2)Step back one beat to catch where one arm opens before the other closes (including wrap-around at frame end). "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Widen shared dead-time first to kill overlap, then check end-of-frame effective beats. Use split drivers only if one edge leads early—extra drivers squeeze the saving budget.$(br2)$(l)Power-electronics principle (Shoot-Through & Dead-Time):$() if high-side and low-side IGBTs overlap even briefly, the DC bus shorts straight across the leg; "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "dead-time guarantees safe turn-off at the cost of duty cycle—the exact trade-off in real inverter gate drivers.$(br2)Standard requires 0 overlap across 4 frames, ≥ 14 effective beats on worst frame, skew ≤ 3; throughput raises beats to 16; saving requires 0 extra drivers. Full IGBT stations halve converter losses."
+    }
+  ]
+}

@@ -1,0 +1,6 @@
+{
+  "name": "Bare-Metal: MMU, Peripherals & BIOS",
+  "description": "Drop below all abstractions to drive 4 KiB page tables, DMA/IOMMU sandboxes, on-chip timers/GPIO/UART, and B-slot C firmware.",
+  "icon": "mi:ram_64m",
+  "sortnum": 5
+}

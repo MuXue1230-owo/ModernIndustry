@@ -1,24 +1,24 @@
 {
-  "name": "Power Two Pumps",
+  "name": "Five Voltage Tiers & Loss",
   "icon": "mi:lv_cable",
   "category": "mi:power",
   "sortnum": 0,
   "pages": [
     {
       "type": "patchouli:text",
-      "text": "Run MV cable from the steam turbine to the MV side of a step-down substation. Fit a breaker and a short copper cable on the LV side. Pumps take LV AC. Keep them off the DC output of a rectifier.$(br2)Set a pump beside a water source. Connect an empty tank and close the breaker. "
+      "text": "Run a steam turbine into a substation, wire a breaker on the LV side, and pull a short LV copper feeder. Water pumps require LV AC—never wire them to a rectifier's DC output.$(br2)Verify one pump fills a tank, then add a second pump (~8 kW total plus line loss). "
     },
     {
       "type": "patchouli:text",
-      "text": "Check that the level rises. Add another pump to the same branch. Two pumps at full speed need about 8 kW plus line losses.$(br2)Compare one pump and two with a power sensor or the breaker's $(#155A63)POWER$() reading. Why leave headroom? Eight pumps alone reach the 32 kW rating. The cable and other loads still need power.$(br2)If the far pump slows down, "
+      "text": "Compare single vs dual load using a power sensor or the breaker's $(#155A63)POWER$() reading.$(br2)$(l)Why not eight pumps on one LV line?$() Eight pumps already hit the 32 kW LV circuit cap before line loss. If far-end loads slow down, cut half the load to confirm, then split a dedicated feeder from the substation.$(br2)Nominal voltage, circuit cap & resistance per block:"
     },
     {
       "type": "patchouli:text",
-      "text": "turn off half the loads and measure again. If it recovers, split the loads across independent circuits at the source.$(br2)Rated voltage and limit per circuit$(li)LV  400 V, 32 kW$(li)MV  10 kV, 1 MW$(li)HV  110 kV, 20 MW$(li)EHV  500 kV, 200 MW$(li)UHV  1,000 kV, 1 GW$(br2)LV copper adds 0.8 mΩ per block, MV copper 0.5 mΩ. "
+      "text": "$(li)LV: 400 V, 32 kW (copper 0.8 mΩ)$(li)MV: 10 kV, 1 MW (copper 0.5 mΩ)$(li)HV: 110 kV, 20 MW (ACSR 0.2 mΩ)$(li)EHV: 500 kV, 200 MW (bundled 0.05 mΩ)$(li)UHV: 1,000 kV, 1 GW (arc contacts + UHV breaker)$(br2)AC loss multiplies by $(#155A63)1 + L / 1000$() (skin/reactive drop). Do the math: sending 20 MW across 1,000 blocks on HV (110 kV, ~182 A, "
     },
     {
       "type": "patchouli:text",
-      "text": "For a long run, move the substation near the pumps so most of the route uses the higher voltage. Collect water for the same time and compare."
+      "text": "0.2 mΩ/block) loses only ~13.2 kW, whereas MV would overload and waste megawatts; beyond $(l)~2,000 blocks$(), AC length penalty exceeds 3× so an EHV HVDC link (two ~98.5%% stations, ~3%% fixed overhead) wins cleanly. Place substations beside loads and run long spans at HV or EHV."
     }
   ]
 }

@@ -1,0 +1,20 @@
+{
+  "name": "Full 16-Condition Predication",
+  "icon": "mi:level_sensor",
+  "category": "mi:arch",
+  "sortnum": 3,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "The top four bits of every 32-bit instruction carry a condition code. Almost $(l)any$() instruction accepts a $(#155A63).cond$() suffix ($(#155A63)MOVW.NE$(), $(#155A63)ADD.GT$(), $(#155A63)STR.EQ$(), $(#155A63)RET.LE$()), letting you eliminate short branches altogether (a false predicate costs fetch + 1 cycle and changes nothing):$(li)$(l)$(#155A63)EQ$() / $(#155A63)NE$()$(): $(#155A63)Z=1$() / $(#155A63)Z=0$(); Equal / Not equal"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)$(#155A63)CS$() / $(#155A63)CC$()$(): $(#155A63)C=1$() / $(#155A63)C=0$(); Unsigned $(#155A63)≥$() (no borrow) / Unsigned $(#155A63)<$() (borrow)$(li)$(l)$(#155A63)MI$() / $(#155A63)PL$()$(): $(#155A63)N=1$() / $(#155A63)N=0$(); Negative / Non-negative$(li)$(l)$(#155A63)VS$() / $(#155A63)VC$()$(): $(#155A63)V=1$() / $(#155A63)V=0$(); Signed overflow / No overflow$(li)$(l)$(#155A63)HI$() / $(#155A63)LS$()$(): $(#155A63)C=1 && Z=0$() / inv; Unsigned $(#155A63)>$() / Unsigned $(#155A63)≤$()$(li)$(l)$(#155A63)GE$() / $(#155A63)LT$()$(): $(#155A63)N==V$() / $(#155A63)N!=V$(); Signed $(#155A63)≥$() / Signed $(#155A63)<$()$(li)$(l)$(#155A63)GT$() / $(#155A63)LE$()$(): $(#155A63)Z=0 && N==V$() / inv; Signed $(#155A63)>$() / Signed $(#155A63)≤$()"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)$(#155A63)AL$() / $(#155A63)NV$()$(): Always / Never; Default unconditional / Never execute$(br2)$(#155A63)B$() and $(#155A63)BL$() also accept joined shorthands such as $(#155A63)BEQ$(), $(#155A63)BNE$(), $(#155A63)BGE$(), $(#155A63)BLT$(), $(#155A63)BLNE$() (only $(#155A63)BIC$() is bit-clear, not a branch)."
+    }
+  ]
+}

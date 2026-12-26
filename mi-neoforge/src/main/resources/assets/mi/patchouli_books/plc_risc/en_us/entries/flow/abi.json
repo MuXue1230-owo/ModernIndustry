@@ -1,0 +1,22 @@
+{
+  "name": "Calling Convention & C Interop",
+  "icon": "mi:risc_cpu_2",
+  "category": "mi:flow",
+  "sortnum": 1,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Match this register contract when linking assembly modules with MI-C via $(#155A63)--module$():$(li)$(l)Args 0–3$(): $(#155A63)R0, R1, R2, R3$(); First four scalars or pointers$(li)$(l)Args 4+$(): $(#155A63)[SP, #0]$(), $(#155A63)[SP, #4]$()...; Pushed right-to-left by caller; caller cleans"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)Return$(): $(#155A63)R0$(); Scalar, pointer, or binary32 $(#155A63)float$() bits$(li)$(l)Caller-saved$(): $(#155A63)R0–R3, R12$(); Free for callee to clobber$(li)$(l)Callee-saved$(): $(#155A63)R4–R11, SP$(); Callee must preserve with $(#155A63)PUSH$()/$(#155A63)POP$()"
+    },
+    {
+      "type": "mi:plc_code",
+      "language": "risc_asm",
+      "source": ".global main\nmain:\n    MOV R4, #57344\n    LDR R0, [R4]\n    MOVW R1, #500\n    BL clamp_hi\n    STR R0, [R4, #2048]\n    HLT\nclamp_hi:\n    CMP R0, R1\n    MOV.GT R0, R1\n    RET",
+      "trace": ""
+    }
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "name": "算术、移位、分支与 LOOP",
+  "icon": "mi:high_speed_processor",
+  "category": "mi:flow",
+  "sortnum": 0,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)基本算术与逻辑$()：$(#155A63)ADD$() / $(#155A63)ADC$()（带进位）、$(#155A63)SUB$() / $(#155A63)SBB$()（带借位）、$(#155A63)AND$()、$(#155A63)OR$()、$(#155A63)XOR$()、$(#155A63)CMP$()、$(#155A63)INC$()、$(#155A63)DEC$()（$(#155A63)INC$()/$(#155A63)DEC$() 更新 $(#155A63)SZPO$() 且$(l)保留 $(#155A63)C$() 标志$()，非常适合多字加法循环！）。"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)乘除与移位$()：$(#155A63)MUL$()（$(#155A63)2 × W/8$() 周期）、$(#155A63)SDIV$() / $(#155A63)UDIV$()（$(#155A63)4 × W/8$() 周期，除零触发除零故障）；$(#155A63)SHL$()、$(#155A63)SHR$()（逻辑右移）、$(#155A63)SAR$()（算术右移）均为 $(#155A63)RW$() 形式（移位次数来自右侧寄存器或内存，不能写立即数）。$(li)$(l)循环指令 $(#155A63)LOOP rel8$()（$(#155A63)C9$()）$()：将 $(#155A63)CX$()/$(#155A63)ECX$() 减 1，若减后非零则短跳回循环头（不跳 1 周期、跳 2 周期，不改标志位）。"
+    },
+    {
+      "type": "mi:plc_code",
+      "language": "cisc_2_asm",
+      "source": ".global main\nmain:\n    MOV AX, [57344]\n    MOV BX, 2\n    SHL AX, BX\n    MOV CX, 3\nacc:\n    ADD AX, 5\n    LOOP acc\n    MOV [59392], AX\n    HLT",
+      "trace": ""
+    }
+  ]
+}

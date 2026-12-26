@@ -1,20 +1,20 @@
 {
-  "name": "Ride Out a Cut",
+  "name": "Storage & Chunk Loading",
   "icon": "mi:lv_supercapacitor",
   "category": "mi:power",
-  "sortnum": 1,
+  "sortnum": 3,
   "pages": [
     {
       "type": "patchouli:text",
-      "text": "Connect an LV supercapacitor and an industrial chunk loader downstream of one breaker. Leave other loads off. Let the capacitor fill. Stay nearby and open the breaker. Charge should fall while the loader stays on.$(br2)The loader draws 2 kW of LV AC. "
+      "text": "Wire an LV supercapacitor and an industrial chunk loader behind one breaker with no other loads. Charge fully, open the breaker while standing nearby, and confirm the loader stays active.$(br2)The chunk loader uses 2 kW LV AC to keep a $(l)3×3 chunk$() area loaded, "
     },
     {
       "type": "patchouli:text",
-      "text": "After ten seconds the load alone has taken 20 kJ. Compare charge before and after to include leakage and line losses. Close the breaker and let the store refill before leaving.$(br2)Four minutes takes at least 480 kJ. A full LV unit has only 500 kJ. Put pumps on a separate branch. Energy determines how long the reserve lasts. Its power rating limits what can run together."
+      "text": "releasing after 40 unpowered ticks (2 s). Holding through 4 minutes of dual gas-turbine service takes 480 kJ—almost an entire LV supercap—so keep pumps on separate feeders.$(li)LV Supercapacitor: 500 kJ, 30 kW$(li)MV Supercapacitor: 5 MJ, 1 MW$(li)Flywheel: 20 MJ, 100 kW (shaft-mounted)"
     },
     {
       "type": "patchouli:text",
-      "text": "$(li)LV capacitor, 500 kJ at 30 kW$(li)MV capacitor, 5 MJ at 1 MW$(li)Shaft flywheel, 20 MJ at 100 kW$(br2)The loader covers its own chunk and eight neighbors. It releases them after 40 unpowered ticks. Check that the source, pumps and destination all lie inside the loaded area."
+      "text": "$(li)Battery Storage Station: 100 MJ / 250 kW per section (2× with high-density modules), 95%% each way$(li)Flow Battery Station: 50 kJ/mB vanadium electrolyte, up to 800 MJ / 1 MW per section, 90%% each way$(br2)Verify power source, pumps, plants and destination all sit inside the loaded 3×3 chunks."
     }
   ]
 }

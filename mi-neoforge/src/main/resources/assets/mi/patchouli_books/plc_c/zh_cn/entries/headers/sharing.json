@@ -1,0 +1,26 @@
+{
+  "name": "头文件架构、本地附件与数据包",
+  "icon": "mi:data_cable",
+  "category": "mi:headers",
+  "sortnum": 2,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)头文件拆分准则$()：每个 $(#155A63).h$() 开头加 $(#155A63)#pragma once$()（或 $(#155A63)#ifndef$() 守卫）；头文件只放常量宏、类型定义、$(#155A63)static inline$() 轻量工具与 $(#155A63)extern$() 原型，不要把非 $(#155A63)static$() 全局变量定义直接塞进头文件以免多文件重复定义。"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)个人本地附件（$(#155A63)#include \"plant.h\"$()）$()：把 UTF-8 $(#155A63).h$() 拖进编辑器即可，重拖同名覆盖更新；「复制包」与分享码随源码打包，导出 $(#155A63).mirm$() 不含源码。$(li)$(l)服务器共享头（$(#155A63)#include <ns:path.h>$()）$()：放数据包 $(#155A63)data/<ns>/mi/plc_include/<path>.h$()，$(#155A63)/reload$() 后全服可在「头文件」浏览引用（内置 $(#155A63)<mi:control/hysteresis.h>$()）。"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)配额$()：单文件 ≤ 32 KiB；本地与服务器各 ≤ 64 文件、各 ≤ 128 KiB；编辑器源码与编码本地头共享 32,000 字符。完整三源引用见下例："
+    },
+    {
+      "type": "mi:plc_code",
+      "language": "c",
+      "source": "#!MI-PLC 2\n#@language c\n#@name 回差控制\n#include <miplcstd.h>\n#include <mi:control/hysteresis.h>\n#include \"plant.h\"\n\nstatic bool pumping;\n\nvoid scan(void) {\n    pumping = mi_valid(\"tank.LEVEL\") &&\n              mi_hysteresis(pumping, mi_read(\"tank.LEVEL\"), PUMP_OFF, PUMP_ON);\n    mi_write_bool(\"pump.RUN\", pumping);\n}\n",
+      "trace": ""
+    }
+  ]
+}

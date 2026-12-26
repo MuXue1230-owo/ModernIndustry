@@ -1,0 +1,22 @@
+{
+  "name": "FSMs, Ring Buffers & Fixed-Point",
+  "icon": "mi:factory_controller",
+  "category": "mi:control",
+  "sortnum": 1,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Three hallmarks of rock-solid embedded firmware:$(li)$(l)Timeout-guarded FSM:$() bound every active wait with a tick counter so stuck valves or lost sensors always return to safe idle/fault."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)Power-of-two Ring Buffer:$() choose length 8/16/32/64 and wrap via $(#155A63)(idx + 1) & (N - 1)$() in constant O(1) time with zero division.$(li)$(l)Fixed-point math on no-FPU CPUs:$() replace $(#155A63)x * 0.15f$() with integer $(#155A63)(x * 38) >> 8$() ($(#155A63)38/256 ≈ 0.148$()) on CPU I / RISC II / CISC II to skip soft-float libraries and run 10× faster!"
+    },
+    {
+      "type": "mi:plc_code",
+      "language": "c",
+      "source": "#include <miplcstd.h>\n#include <stdint.h>\nMI_SCAN(2);\n\n#define RING_N 8\nstatic int ring[RING_N];\nstatic uint8_t wr;\nenum { ST_IDLE, ST_RUN, ST_FAULT };\nstatic int state = ST_IDLE;\nstatic int hold;\n\nvoid scan(void) {\n    if (!mi_valid(\"tank.LEVEL\")) { state = ST_FAULT; }\n    else {\n        ring[wr] = mi_read_i32(\"tank.LEVEL\");\n        wr = (uint8_t)((wr + 1) & (RING_N - 1));\n    }\n    int latest = ring[(wr - 1) & 7];\n    if (state == ST_IDLE && latest < 2000) {\n        state = ST_RUN; hold = 0;\n    } else if (state == ST_RUN) {\n        hold++;\n        if (latest > 7000 || hold > 200) state = ST_IDLE;\n    }\n    mi_write_bool(\"pump.RUN\", state == ST_RUN);\n}",
+      "trace": ""
+    }
+  ]
+}

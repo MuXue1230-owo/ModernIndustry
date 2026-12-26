@@ -1,0 +1,16 @@
+{
+  "name": "12 Joint Dossier Production",
+  "icon": "mi:superconducting_cable",
+  "category": "mi:experiments",
+  "sortnum": 12,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Leaving two specific specialized dossiers together in one station unlocks cross-line recipes:$(li)$(l)Powder Galvanizing:$() Casting Saving + Recovery Throughput in a heated 3×3×4 reactor turns 8 steel plates + 1 zinc dust into 8 galvanized plates in 320 t (10 kW), skipping zinc smelting."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)Superconducting Cable:$() Polymer Saving + Wire Throughput in Assembly Station 1 (robot arm) with 5 Ti-Sn wires + 8 insulation, Station 2 (robot arm) with 2 rubber, and a Test Bench outputs 8 cables. Keep both dossiers in Station 1."
+    }
+  ]
+}

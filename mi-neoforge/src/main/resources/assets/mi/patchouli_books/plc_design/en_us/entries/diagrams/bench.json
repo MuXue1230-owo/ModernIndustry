@@ -6,15 +6,15 @@
   "pages": [
     {
       "type": "patchouli:text",
-      "text": "Follow First Drain Pump in the Starter Guide. Connect the rig, ordinary pump and a spare PLC with data cable. Label the rig $(#155A63)rig$() and the pump $(#155A63)drain$().$(br2)Install a CPU, ROM and RAM. Stop the PLC. Save any existing program with Copy Pkg. These exercises replace the ROM image. "
+      "text": "Build a Stationary Mining Rig, ordinary Water Pump and formed receiving tank as shown in the $(l)Senior Engineer’s Guide$() (\"Mining Rig & Pit Drainage\"). Connect rig, pump and an idle PLC on one data cable, labeling them $(#155A63)rig$() and $(#155A63)drain$().$(br2)Fit CPU, ROM and SRAM in the PLC and wire LV AC. "
     },
     {
       "type": "patchouli:text",
-      "text": "Single step operates real devices.$(br2)On the next example, click Copy. In the editor choose Paste. Match each alias on the bindings page to the correct device. Resolve duplicate names before building. Press Ctrl+S to build and flash.$(br2)Choose Full to see the language, target and bindings. Body hides the header. "
+      "text": "Stop the PLC and click $(l)Copy Package$() to back up existing code—these exercises overwrite ROM and single-step operates the real pump.$(br2)Click $(l)Copy$() on the next listing, click $(l)Paste$() in the editor, check $(l)Bindings$() so left aliases match right devices (rename duplicates first), and press $(l)Ctrl+S$() to flash."
     },
     {
       "type": "patchouli:text",
-      "text": "The numbers match the source file. A dot means the previous line continues. Copy always includes the whole listing."
+      "text": "Click $(l)Full$() in the listing header to reveal $(#155A63)#@language$(), $(#155A63)#@target$() and $(#155A63)#@bind$() lines; collapsing headers only changes the view while Copy always grabs the complete file. Dots in the gutter mark wrapped lines."
     }
   ]
 }

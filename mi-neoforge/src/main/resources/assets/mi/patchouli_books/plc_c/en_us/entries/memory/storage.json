@@ -1,0 +1,26 @@
+{
+  "name": "Five Memory Sections & volatile",
+  "icon": "mi:fram_8",
+  "category": "mi:memory",
+  "sortnum": 3,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Know where every byte lives before shipping long-running firmware:$(li)$(l)$(#155A63).text$() (ROM code):$() read-only compiled instructions.$(li)$(l)$(#155A63).rodata$() (ROM constants):$() $(#155A63)static const$() tables and string literals stay in ROM, using $(l)0 bytes of SRAM$()."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)$(#155A63).data$() / $(#155A63).bss$() (SRAM globals & $(#155A63)static$()):$() persist across scans; reset on power loss.$(li)$(l)$(#155A63).retain$() (NVRAM):$() mark with $(#155A63)MI_RETAIN$() ($(#155A63)__mi_retain$()) with EEPROM/FRAM fitted (main programs only, not B-slot BIOS).$(li)$(l)Stack ($(#155A63)0xC000$() downward):$() return addresses, saved regs, and local variables."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)Why hardware registers MUST be $(#155A63)volatile$():$() without $(#155A63)volatile$(), the compiler assumes memory changes only when your code writes it and can optimize a polling loop into a single cached read! $(#155A63)*(volatile uint32_t *)addr$() guarantees every hardware bus access actually executes."
+    },
+    {
+      "type": "mi:plc_code",
+      "language": "c",
+      "source": "#include <miplcstd.h>\nMI_SCAN(4);\n\nstatic const int THRESH[3] = {20, 50, 80};\nMI_RETAIN int total_cycles;\nstatic mi_edge run_edge;\n\nvoid scan(void) {\n    bool active = mi_valid(\"press.BUSY\") && mi_read_bool(\"press.BUSY\");\n    if (mi_rising(&run_edge, active)) total_cycles++;\n    mi_write_bool(\"alarm.RUN\", total_cycles >= THRESH[2]);\n}",
+      "trace": ""
+    }
+  ]
+}

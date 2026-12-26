@@ -1,0 +1,26 @@
+{
+  "name": "Bitwise Ops & Register Decoding",
+  "icon": "mi:integrated_circuit",
+  "category": "mi:c",
+  "sortnum": 3,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Hardware status registers pack multiple flags and fields into one 16/32-bit word. Master these five operations:$(li)$(l)AND $(#155A63)&$()$(): $(#155A63)reg & 0xFF$(); Mask low byte; test bit $(#155A63)k$(): $(#155A63)(reg & (1u << k)) != 0$()$(li)$(l)OR $(#155A63)$(): $(); $(#155A63)reg; = (1u << k)$(); Set bit $(#155A63)k$() without disturbing other bits"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)NOT $(#155A63)~$()$(): $(#155A63)reg &= ~(1u << k)$(); Clear bit $(#155A63)k$() cleanly$(li)$(l)XOR $(#155A63)^$()$(): $(#155A63)reg ^= (1u << k)$(); Toggle bit $(#155A63)k$() or compute checksums$(li)$(l)Shift $(#155A63)<< >>$()$(): $(#155A63)val >> 12$(); Extract upper fields; $(#155A63)<< k$() multiplies by $(#155A63)2^k$()"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(l)Worked decode:$() reading $(#155A63)MI_FAULT_INFO$() returns $(#155A63)0x00020103$(). Low byte $(#155A63)info & 0xFF = 3$() (permission fault); byte 1 $(#155A63)(info >> 8) & 0xFF = 1$() (read); upper halfword $(#155A63)info >> 16 = 2$() (Display IOMMU domain)!"
+    },
+    {
+      "type": "mi:plc_code",
+      "language": "c",
+      "source": "#include <miplcstd.h>\n#include <stdint.h>\nMI_SCAN(2);\n\nuint32_t fault_code, fault_op, fault_domain;\n\nvoid scan(void) {\n    uint32_t info = mi_reg_read(MI_FAULT_INFO);\n    fault_code   = info & 0xFFu;\n    fault_op     = (info >> 8) & 0xFFu;\n    fault_domain = info >> 16;\n}",
+      "trace": ""
+    }
+  ]
+}

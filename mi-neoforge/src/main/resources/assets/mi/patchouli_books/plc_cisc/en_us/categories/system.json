@@ -1,0 +1,6 @@
+{
+  "name": "System Ops, BIOS & Bridge",
+  "description": "Drive interrupts, BIOS display services, and the $(#155A63)0xF300$() board bridge directly from CISC assembly.",
+  "icon": "mi:rom_3",
+  "sortnum": 4
+}

@@ -1,0 +1,6 @@
+{
+  "name": "ALU, Control, Stack & FPU",
+  "description": "Build subroutines, loops, C-compatible stack frames, and hardware floating-point kernels.",
+  "icon": "mi:cisc_cpu_3",
+  "sortnum": 2
+}

@@ -1,0 +1,26 @@
+{
+  "name": "Two-Phase Reservations & Concurrency",
+  "icon": "mi:inventory_sensor",
+  "category": "mi:factory",
+  "sortnum": 1,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "$(l)Why not check inventory count and then dispatch directly?$() If two PLCs inspect a 10-ingot chest on the same tick, both see ≥ 8 and dispatch simultaneously—starving one line. That is a textbook $(l)TOCTOU concurrency race$()."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "The distributed-systems fix is $(l)TTL-leased two-phase commit$(): call $(#155A63)mi:inventory_reserve$() (60 s lease auto-expires to prevent deadlocks; accounting lock only), then atomically pull via $(#155A63)mi:inventory_commit$() with $(#155A63)r.ID$() (all-or-nothing), or cancel via $(#155A63)mi:inventory_release$(). Load 20 iron ingots into a chest with inventory sensor $(#155A63)warehouse$() and step through $(#155A63)stage$():"
+    },
+    {
+      "type": "mi:plc_code",
+      "language": "mixed",
+      "source": "VAR stage : INT; END_VAR\nIF stage = 0 THEN\n  r := CALL(\"mi:inventory_reserve\", DEVICE := \"warehouse\", ITEM := \"minecraft:iron_ingot\", QTY := 3);\n  IF r.OK THEN\n    stage := 1;\n  ELSIF r.ERR THEN\n    stage := -1;\n  END_IF;\nEND_IF;\n\nIF stage = 1 THEN\n  c := CALL(\"mi:inventory_commit\", DEVICE := \"warehouse\", ID := r.ID);\n  IF c.OK AND c.STATUS = 0 THEN\n    stage := 2;\n  ELSIF c.ERR OR c.STATUS <> 0 THEN\n    stage := -2;\n  END_IF;\nEND_IF;",
+      "trace": ""
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Step 1 reserves (20 still in chest); step 2 commits $(#155A63)r.ID$() (17 left, 3 dropped above); step 3 latches $(#155A63)stage = 2$(). Only the originating controller in the same boot generation and same dimension may commit its $(#155A63)ID$()."
+    }
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "name": "独立数据模型、对齐与溢出",
+  "icon": "mi:integrated_circuit",
+  "category": "mi:c",
+  "sortnum": 5,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "MI-C 在全部五款 RISC/CISC CPU 上采用统一小端定宽数据模型：$(li)$(l)$(#155A63)_Bool$()、$(#155A63)char$()$()：1；$(#155A63)char$() 默认$(l)无符号$()（$(#155A63)0..255$()）；有符号字节写 $(#155A63)int8_t$() / $(#155A63)signed char$()$(li)$(l)$(#155A63)short$()、$(#155A63)uint16_t$()$()：2；16 位小端整数，2 字节对齐"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)$(#155A63)int$()、$(#155A63)long$()、$(#155A63)enum$()$()：4；32 位补码整数（$(#155A63)-2147483648..2147483647$()），4 字节对齐$(li)$(l)$(#155A63)float$()$()：4；IEEE 754 binary32 单精度浮点，无 FPU 机型自动软浮点$(li)$(l)指针（$(#155A63)T *$()）$()：4；客户机总线地址（普通 24 位，CISC II 为 16 位）"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(l)不支持的特性$()：$(#155A63)double$()、$(#155A63)long long$()、变长数组（VLA）、函数指针与 $(#155A63)malloc$()/$(#155A63)free$() 动态堆。需要精确位宽时一律包含 $(#155A63)<stdint.h>$() 并使用 $(#155A63)uint8_t$()、$(#155A63)int16_t$()、$(#155A63)uint32_t$()。"
+    }
+  ]
+}

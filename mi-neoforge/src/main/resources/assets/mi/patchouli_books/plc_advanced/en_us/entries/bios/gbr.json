@@ -1,0 +1,26 @@
+{
+  "name": "True-Color GBR888 Scanout",
+  "icon": "mi:dot_matrix_display",
+  "category": "mi:bios",
+  "sortnum": 1,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Stock BIOS is always monochrome. For 24-bit color on a 640×360 display, fit RISC III, ≥ 1 MiB SRAM, a blank B chip and a display (main slot optional), open BIOS → C and flash:"
+    },
+    {
+      "type": "mi:plc_code",
+      "language": "c",
+      "source": "#!MI-PLC 2\n#@language c\n#@target bios\n#include <miplcstd.h>\n\n/* Fit a RISC III, one 1 MiB or larger SRAM, a blank B chip and a panel.\n * No MAIN required. Eight bars start with green, blue and red. The\n * lower third is a grey ramp, from black at x=0 to white at x=639. */\n#define FIRST_ROW 0x10010000\n#define STRIDE 1920\n\nstatic void row(int ramp) {\n    volatile uint8_t *p = (volatile uint8_t *)0xa000;\n    int x;\n    for (x = 0; x < 640; x++) {\n        int i = x * 3;\n        int band = x / 80;\n        if (ramp) {\n            int grey = x * 255 / 639;\n            p[i] = grey;\n            p[i+1] = grey;\n            p[i+2] = grey;\n        } else {\n            p[i]   = 255 * (band == 0 || band == 3 || band == 4 || band == 6);\n            p[i+1] = 255 * (band == 1 || band == 3 || band == 4 || band == 5);\n            p[i+2] = 255 * (band == 2 || band == 3 || band == 5 || band == 6);\n        }\n    }\n}\n\nvoid scan(void) {\n    if (mi_reg_read(MI_RAM_BYTES) < 1048576) {\n        mi_bios_hold(1);\n        return;\n    }\n    mi_reg_write(MI_BOARD_CONTROL, MI_RESIDENT);\n    mi_reg_write(MI_CPU_HZ, mi_reg_read(MI_CPU_MAX));\n    mi_reg_write(MI_VIDEO_FORMAT, MI_VIDEO_OFF);\n    mi_reg_write(MI_MMU, 0x9000);\n    mi_reg_write(MI_MMU + MI_PAGE_FIRST, 0xa000);\n    mi_reg_write(0x9000, FIRST_ROW + MI_PAGE_R + MI_PAGE_W);\n    mi_reg_write(MI_MMU + MI_PAGE_COUNT, 1);\n    row(0);\n\n    /* CPU pointers use the aperture. DMA and scanout take physical\n     * addresses until you configure their own independent IOMMU domains. */\n    int y;\n    for (y = 1; y < 360; y++) {\n        if (y == 240) {\n            mi_reg_write(0x9000, FIRST_ROW + 0xb0000 + MI_PAGE_R + MI_PAGE_W);\n            row(1);\n        }\n        mi_reg_write(MI_DMA_SRC, FIRST_ROW + (y >= 240) * 0xb0000);\n        mi_reg_write(MI_DMA_DST, FIRST_ROW + y * STRIDE);\n        mi_reg_write(MI_DMA_DESC, STRIDE);\n        mi_reg_write(MI_DMA_GO, 1);\n    }\n    mi_reg_write(MI_VIDEO_BASE, FIRST_ROW);\n    mi_reg_write(MI_VIDEO_FORMAT, MI_VIDEO_GBR888);\n}\n",
+      "trace": ""
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)Pixel layout:$() $(#155A63)640 × 360 × 3 = 691,200$() contiguous bytes from physical $(#155A63)MI_VIDEO_BASE$(), ordered $(l)Green, Blue, Red$() per pixel at offset $(#155A63)1920 * y + 3 * x$() (pure red = $(#155A63)0, 0, 255$()).$(li)$(l)$(#155A63)MI_VIDEO_FORMAT$():$() $(#155A63)0$() auto/BIOS, $(#155A63)1$() direct mono (80 B/row), $(#155A63)2$() GBR888 color, $(#155A63)3$() off (disable while drawing, enable when ready)."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)This listing fills one row through a 4 KiB MMU aperture and DMA-copies the other 359 rows to render 8 color bars (green, blue, red first) over a grey ramp. Unreadable Display IOMMU pages raise IRQ 13 and show black. Pull the B chip while stopped to restore stock monochrome."
+    }
+  ]
+}

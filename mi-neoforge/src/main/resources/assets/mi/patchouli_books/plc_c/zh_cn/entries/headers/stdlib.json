@@ -1,0 +1,22 @@
+{
+  "name": "七大内置标准库与可变参数",
+  "icon": "mi:rom_3",
+  "category": "mi:headers",
+  "sortnum": 1,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "编辑器与 CLI 内置 7 个标准头（尖括号引用）：$(li)$(l)$(#155A63)<miplcstd.h>$()$()：测点、延时、边沿、PID、机房、SPI、屏幕、主板桥与 BIOS 服务全集。$(li)$(l)$(#155A63)<stdint.h>$()$() / $(l)$(#155A63)<stdbool.h>$()$() / $(l)$(#155A63)<stddef.h>$()$() / $(l)$(#155A63)<limits.h>$()$()：定宽整数、$(#155A63)bool$()、$(#155A63)size_t$()/$(#155A63)offsetof$()/$(#155A63)NULL$() 与极值宏。"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)$(#155A63)<math.h>$()$()：$(#155A63)fabsf$()、$(#155A63)sqrtf$()、$(#155A63)roundf$()、$(#155A63)fminf$()、$(#155A63)fmaxf$()（III 级走硬件 FPU）。$(li)$(l)$(#155A63)<stdarg.h>$()$()：可变参数（$(#155A63)va_list$()/$(#155A63)va_start$()/$(#155A63)va_arg$()/$(#155A63)va_end$()），下面演示写一个求和任意个整数的轻量变参函数："
+    },
+    {
+      "type": "mi:plc_code",
+      "language": "c",
+      "source": "#include <miplcstd.h>\n#include <stdarg.h>\nMI_SCAN(4);\n\nstatic int sum_all(int count, ...) {\n    va_list ap;\n    va_start(ap, count);\n    int total = 0;\n    for (int i = 0; i < count; i++) total += va_arg(ap, int);\n    va_end(ap);\n    return total;\n}\n\nint check_sum;\nvoid scan(void) { check_sum = sum_all(3, 10, 20, 30); }",
+      "trace": ""
+    }
+  ]
+}

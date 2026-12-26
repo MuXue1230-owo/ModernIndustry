@@ -1,0 +1,22 @@
+{
+  "name": "Struct Padding, Unions & Enums",
+  "icon": "mi:circuit_board",
+  "category": "mi:memory",
+  "sortnum": 2,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)Packing structs cleanly:$() fields align to their own size and structs pad to their largest member. Reordering $(#155A63)uint8_t a; uint32_t b; uint8_t c;$() into $(#155A63)uint32_t b; uint8_t a; uint8_t c;$() shrinks the struct from $(l)12 bytes to 8 bytes$() (saving 33%% SRAM!). Through a pointer, write $(#155A63)p->field$() "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "($(#155A63)(*p).field$()).$(li)$(l)Union bit-inspection:$() all members of a $(#155A63)union$() start at offset 0, letting you inspect raw IEEE 754 $(#155A63)float$() bits as a $(#155A63)uint32_t$() with zero overhead:"
+    },
+    {
+      "type": "mi:plc_code",
+      "language": "c",
+      "source": "#include <miplcstd.h>\n#include <stdint.h>\nMI_SCAN(2);\n\ntypedef union {\n    float f;\n    uint32_t u;\n} FloatBits;\n\ntypedef struct {\n    int32_t sum;\n    uint16_t count;\n    uint8_t fault;\n} Meter;\n\nstatic Meter m;\nuint32_t raw_ieee;\n\nvoid scan(void) {\n    FloatBits fb;\n    fb.f = mi_valid(\"boiler.TEMP\") ? mi_read(\"boiler.TEMP\") : 0.0f;\n    raw_ieee = fb.u;\n    m.sum += (int32_t)fb.f;\n    m.count++;\n}",
+      "trace": ""
+    }
+  ]
+}

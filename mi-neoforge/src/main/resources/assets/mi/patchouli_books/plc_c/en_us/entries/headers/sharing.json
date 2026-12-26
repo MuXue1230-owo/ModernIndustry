@@ -1,0 +1,26 @@
+{
+  "name": "Header Architecture & Datapacks",
+  "icon": "mi:data_cable",
+  "category": "mi:headers",
+  "sortnum": 2,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)Clean header discipline:$() start every $(#155A63).h$() with $(#155A63)#pragma once$(); keep macros, typedefs, $(#155A63)static inline$() helpers and $(#155A63)extern$() declarations in headers—never non-$(#155A63)static$() variable definitions."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)Local attachments ($(#155A63)#include \"plant.h\"$()):$() drag UTF-8 $(#155A63).h$() files into the editor; re-dropping updates them. Bundled with Copy Package and share codes, omitted from $(#155A63).mirm$() binary exports.$(li)$(l)Server datapack headers ($(#155A63)#include <ns:path.h>$()):$() place at $(#155A63)data/<ns>/mi/plc_include/<path>.h$() and run $(#155A63)/reload$() (built-in sample: $(#155A63)<mi:control/hysteresis.h>$())."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)Quotas:$() 32 KiB/file; 64 files & 128 KiB total each for local and server headers; 32,000 chars shared across editor source + local headers:"
+    },
+    {
+      "type": "mi:plc_code",
+      "language": "c",
+      "source": "#!MI-PLC 2\n#@language c\n#@name 回差控制\n#include <miplcstd.h>\n#include <mi:control/hysteresis.h>\n#include \"plant.h\"\n\nstatic bool pumping;\n\nvoid scan(void) {\n    pumping = mi_valid(\"tank.LEVEL\") &&\n              mi_hysteresis(pumping, mi_read(\"tank.LEVEL\"), PUMP_OFF, PUMP_ON);\n    mi_write_bool(\"pump.RUN\", pumping);\n}\n",
+      "trace": ""
+    }
+  ]
+}

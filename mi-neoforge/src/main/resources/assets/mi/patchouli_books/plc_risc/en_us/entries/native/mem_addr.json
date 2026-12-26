@@ -1,0 +1,22 @@
+{
+  "name": "Loads, Stores & ADDA/SUBA",
+  "icon": "mi:ram_1m",
+  "category": "mi:native",
+  "sortnum": 2,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Only B-format instructions touch memory, using a signed 13-bit byte offset $(l)$(#155A63)[-4096, +4095]$()$():$(li)$(l)8-bit byte$(): $(#155A63)LDRB$() ($(#155A63)16$()) / $(#155A63)LDRSB$() ($(#155A63)17$()); $(#155A63)STRB$() ($(#155A63)1B$())$(li)$(l)16-bit halfword$(): $(#155A63)LDRH$() ($(#155A63)18$()) / $(#155A63)LDRSH$() ($(#155A63)19$()); $(#155A63)STRH$() ($(#155A63)1C$())$(li)$(l)32-bit word$(): $(#155A63)LDR$() ($(#155A63)1A$()); $(#155A63)STR$() ($(#155A63)1D$())"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(l)Why $(#155A63)ADDA$() ($(#155A63)32$()) and $(#155A63)SUBA$() ($(#155A63)33$()) matter (worked example):$() on 16-bit $(l)RISC II$(), ordinary $(#155A63)ADD$() truncates to 16 bits—so $(#155A63)0xE000 + 0x2000$() wraps to $(#155A63)0x0000$() (straight into the IVT!), and on 8-bit CPU I only 8 bits survive! $(#155A63)ADDA$() and $(#155A63)SUBA$() always run full $(l)24-bit address arithmetic$() ($(#155A63)0xE000 + 0x2000 = 0x10000$()) with bounds checks—always use them for portable pointer stepping:"
+    },
+    {
+      "type": "mi:plc_code",
+      "language": "risc_asm",
+      "source": ".global main\nmain:\n    MOV R1, #57344\n    MOVW R2, #4\n    ADDA R3, R1, R2\n    LDR R0, [R3]\n    STR R0, [R1, #2048]\n    HLT",
+      "trace": ""
+    }
+  ]
+}

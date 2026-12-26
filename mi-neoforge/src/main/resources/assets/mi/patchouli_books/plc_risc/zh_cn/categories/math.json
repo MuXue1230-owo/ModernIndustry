@@ -1,0 +1,6 @@
+{
+  "name": "算术、多字运算与硬件 FPU",
+  "description": "从整数乘除、带进位多精度计算到 RISC III 单精度浮点管线与性能优化。",
+  "icon": "mi:risc_cpu_3",
+  "sortnum": 3
+}

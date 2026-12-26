@@ -1,0 +1,20 @@
+{
+  "name": "4 Processors II & III",
+  "icon": "mi:integrated_circuit",
+  "category": "mi:experiments",
+  "sortnum": 4,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Open with an integrated circuit. Run II Standard: 8 orders retired in order by beat 30, part cost ≤ 9 (starts at beat 0). Compare serial vs pipelined using retired, in-flight and queue traces:$(li)Drops while queue is full → enable $(l)backpressure$().$(li)Queue often empty → tighten $(l)issue interval$()."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)Stalled on previous result → enable $(l)forwarding$().$(li)Check queue peak on the spectrometer and trim unused depth.$(br2)$(l)Computer-architecture principle (Hazards & Forwarding):$() backpressure prevents FIFO overflow, while bypass forwarding feeds ALU results straight to the next instruction to eliminate Read-After-Write (RAW) pipeline stalls without wasting die area on oversized queues."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "After passing II physically, clone and select $(l)III Stress$() (writeback blocked beats 9–12 and 23–24; 16 orders by beat 50, cost ≤ 11). One dossier serves both RISC and CISC at that tier—Tier III requires no second nether star."
+    }
+  ]
+}

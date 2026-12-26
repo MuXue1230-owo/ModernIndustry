@@ -1,0 +1,22 @@
+{
+  "name": "Monochrome VRAM & Scrolling",
+  "icon": "mi:dot_matrix_display",
+  "category": "mi:bios",
+  "sortnum": 0,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Stock monochrome VRAM uses 28,800 B (80 B/row, bit 0 left) via $(#155A63)mi_screen$() ($(#155A63)0$() BIOS, $(#155A63)1$() 40×22 text, $(#155A63)2$() clear canvas), $(#155A63)mi_print$()/$(#155A63)mi_putc$() and $(#155A63)mi_pixel$()/$(#155A63)mi_hline$() (256 event bytes/scan: 1 per text byte, 8 per mode/pixel/hline). Flash $(#155A63)scroll.c$() to watch A–Z scrolling (LF 10 scrolls, CR 13 rewrites row start):"
+    },
+    {
+      "type": "mi:plc_code",
+      "language": "c",
+      "source": "#!MI-PLC 2\n#@language c\n#@name Scroll\n#include <miplcstd.h>\nstatic int row;\nvoid scan(void) {\n  if (row < 26) {\n    mi_putc(65 + row);\n    mi_putc(10);\n    row = row + 1;\n  }\n}\n",
+      "trace": ""
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(l)Direct dual-segment VRAM:$() read 32-bit registers $(#155A63)0xF040$()/$(#155A63)0xF044$() (seg 1 base/len) and $(#155A63)0xF048$()/$(#155A63)0xF04C$() (seg 2 base/len), verify total = 28,800, then address byte $(#155A63)p = y * 80 + (x >> 3)$(), mask $(#155A63)1 << (x & 7)$(). The stack grows downward from $(#155A63)0xC000$()—bottom-edge stripes warn of stack overflow into low VRAM."
+    }
+  ]
+}

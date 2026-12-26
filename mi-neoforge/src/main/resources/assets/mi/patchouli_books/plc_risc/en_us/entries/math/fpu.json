@@ -1,0 +1,26 @@
+{
+  "name": "RISC III Hardware FPU & Tuning",
+  "icon": "mi:risc_cpu_3",
+  "category": "mi:math",
+  "sortnum": 1,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "$(l)RISC III$() provides hardware binary32 floating-point directly on $(#155A63)R0–R12$() ($(#155A63)28–30$(); faults as illegal on CPU I / RISC II):$(li)$(l)$(#155A63)28$() / $(#155A63)29$()$(): $(#155A63)FADD$() / $(#155A63)FSUB Rd, Rn, Rm$(); 4; Binary32 add / subtract$(li)$(l)$(#155A63)2A$() / $(#155A63)2B$()$(): $(#155A63)FMUL$() / $(#155A63)FDIV Rd, Rn, Rm$(); 5 / 12; Binary32 multiply / divide"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)$(#155A63)2C$()$(): $(#155A63)FSQRT Rd, Rm$(); 16; Square root$(li)$(l)$(#155A63)2D$()$(): $(#155A63)FCMP Rn, Rm$(); 4; Compare floats, set $(#155A63)NZCV$()$(li)$(l)$(#155A63)2E$() / $(#155A63)2F$() / $(#155A63)30$()$(): $(#155A63)I2F$() / $(#155A63)F2I$() / $(#155A63)FROUND Rd, Rm$(); 4; Int→float, trunc float→int, round"
+    },
+    {
+      "type": "mi:plc_code",
+      "language": "risc_3_asm",
+      "source": ".global main\nmain:\n    MOV R4, #57344\n    LDR R0, [R4]\n    I2F R1, R0\n    MOVW R2, #2\n    I2F R2, R2\n    FDIV R1, R1, R2\n    FROUND R1, R1\n    F2I R0, R1\n    STR R0, [R4, #2048]\n    HLT",
+      "trace": ""
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(l)Optimization tips$(): replace short $(#155A63)if/else$() blocks with predicated instructions; fold ×2/×4/×8 into barrel shifts; pin I/O and bridge base pointers in $(#155A63)R4–R11$() and reach nearby registers via $(#155A63)[Rn, #offset]$()."
+    }
+  ]
+}

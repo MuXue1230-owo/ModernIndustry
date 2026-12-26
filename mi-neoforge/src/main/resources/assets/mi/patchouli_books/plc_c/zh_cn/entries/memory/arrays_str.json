@@ -1,0 +1,22 @@
+{
+  "name": "数组退化、越界与 C 字符串",
+  "icon": "mi:ram_1m",
+  "category": "mi:memory",
+  "sortnum": 1,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)数组与指针的关系$()：$(#155A63)uint16_t buf[8];$() 在内存中连续占 $(#155A63)8 × 2 = 16$() 字节，$(#155A63)buf[i]$() 完全等价于 $(#155A63)*(buf + i)$()。已知长度的数组访问受编译器下标检查保护；一旦把数组传给函数形参 $(#155A63)const uint16_t *p$()，数组就会「退化」成裸指针，$(l)必须同时传入长度 $(#155A63)int n$()$() 并手写边界判断！"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)C 字符串$()：本质是以空字符 $(#155A63)'\\0'$()（数值 $(#155A63)0$()）结尾的 $(#155A63)char$() 数组（例如 $(#155A63)\"OK\"$() 实际占 3 字节 $(#155A63)'O', 'K', '\\0'$()）。下面手写工业级长度统计与块拷贝："
+    },
+    {
+      "type": "mi:plc_code",
+      "language": "c",
+      "source": "#include <miplcstd.h>\n#include <stdint.h>\nMI_SCAN(4);\n\nstatic int my_strlen(const char *s) {\n    int n = 0;\n    while (s[n] != '\\0') n++;\n    return n;\n}\n\nstatic void zero_buf(uint32_t *dst, int count) {\n    for (int i = 0; i < count; i++) dst[i] = 0;\n}\n\nstatic uint32_t hist[4];\nint msg_len;\n\nvoid scan(void) {\n    msg_len = my_strlen(\"MI-PLC\");\n    zero_buf(hist, 4);\n}",
+      "trace": ""
+    }
+  ]
+}

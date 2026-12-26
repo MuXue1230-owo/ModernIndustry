@@ -1,0 +1,6 @@
+{
+  "name": "Preprocessor & Modular Headers",
+  "description": "Write bug-free macros, leverage all seven standard headers, and structure multi-controller projects cleanly.",
+  "icon": "mi:circuit_board",
+  "sortnum": 2
+}

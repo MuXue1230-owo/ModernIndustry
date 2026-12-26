@@ -1,0 +1,22 @@
+{
+  "name": "Signed vs. Unsigned & Multi-Word",
+  "icon": "mi:level_sensor",
+  "category": "mi:flow",
+  "sortnum": 1,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "The #1 assembly pitfall is confusing signed and unsigned branches. $(#155A63)CMP A, B$() runs the exact same subtraction either way: $(#155A63)0xFFFF$() vs. $(#155A63)0x0001$() is $(l)$(#155A63)-1 < 1$() ($(#155A63)JL$(), signed)$() AND $(l)$(#155A63)65535 > 1$() ($(#155A63)JA$(), unsigned)$():$(li)$(l)$(#155A63)<$() / $(#155A63)≤$()$(): $(#155A63)JL$() / $(#155A63)JLE$(); $(#155A63)JB$() / $(#155A63)JBE$()$(li)$(l)$(#155A63)>$() / $(#155A63)≥$()$(): $(#155A63)JG$() / $(#155A63)JGE$(); $(#155A63)JA$() / $(#155A63)JAE$()"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)$(#155A63)=$() / $(#155A63)≠$()$(): $(#155A63)JE$() ($(#155A63)JZ$()) / $(#155A63)JNE$() ($(#155A63)JNZ$()); $(#155A63)JE$() ($(#155A63)JZ$()) / $(#155A63)JNE$() ($(#155A63)JNZ$())$(br2)$(l)32-bit addition on 16-bit CISC II:$() run $(#155A63)ADD$() on the low half to set $(#155A63)C$(), then $(#155A63)ADC$() on the high half (or $(#155A63)SUB$() + $(#155A63)SBB$() for subtraction):"
+    },
+    {
+      "type": "mi:plc_code",
+      "language": "cisc_2_asm",
+      "source": ".global main\nmain:\n    MOV AX, [57344]\n    MOV DX, [57346]\n    ADD AX, [57348]\n    ADC DX, [57350]\n    MOV [59392], AX\n    MOV [59394], DX\n    HLT",
+      "trace": ""
+    }
+  ]
+}

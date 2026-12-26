@@ -1,0 +1,20 @@
+{
+  "name": "1 Battery Cell: Busbar Sag",
+  "icon": "mi:battery_module",
+  "category": "mi:experiments",
+  "sortnum": 1,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Open with a battery module. Six standard cells total 72 capacity (just enough). Switch probe to min terminal voltage, jump to the first dip, click near/far terminals and inspect busbars A and B on the sectioning stage.$(br2)$(l)Rewire before swapping cells:$() "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "clone and move the worst-sagging branch to the other busbar. Balance branches or thicken busbars (+2 cost each). Standard requires capacity ≥ 72, min voltage ≥ 80, material ≤ 16.$(br2)$(l)Hardware principle (IR Drop):$() under heavy discharge, terminal voltage drops by $(#155A63)V_term = V_oc - I × (R_cell + R_bus)$(). Balancing branch current, "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "thickening shared busbars and placing low-impedance cells on far branches mirrors real power-delivery IR-drop optimization.$(br2)Low-impedance cells hold 9 capacity (cost 1); high-capacity cells add 3 capacity with higher resistance. Place types strategically near vs far. Saving drops cost to 10; throughput hits harder pulses. Unlocks 2× high-density battery modules."
+    }
+  ]
+}

@@ -1,0 +1,186 @@
+{
+  "name": "0F80 RLO.LD – JNR",
+  "icon": "mi:cisc_cpu_3",
+  "category": "mi:cisc_ops",
+  "sortnum": 12,
+  "pages": [
+    {
+      "type": "mi:opcodes",
+      "isa": "CISC",
+      "instructions": [
+        {
+          "opcode": "0F80",
+          "mnemonic": "RLO.LD",
+          "form": "BIT",
+          "args": "r/m8",
+          "flags": "RLO",
+          "cycles": "1",
+          "checks": [
+            "address"
+          ]
+        },
+        {
+          "opcode": "0F81",
+          "mnemonic": "RLO.LDN",
+          "form": "BIT",
+          "args": "r/m8",
+          "flags": "RLO",
+          "cycles": "1",
+          "checks": [
+            "address"
+          ]
+        },
+        {
+          "opcode": "0F82",
+          "mnemonic": "RLO.AND",
+          "form": "BIT",
+          "args": "r/m8",
+          "flags": "RLO",
+          "cycles": "1",
+          "checks": [
+            "address"
+          ]
+        },
+        {
+          "opcode": "0F83",
+          "mnemonic": "RLO.ANDN",
+          "form": "BIT",
+          "args": "r/m8",
+          "flags": "RLO",
+          "cycles": "1",
+          "checks": [
+            "address"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "mi:opcodes",
+      "isa": "CISC",
+      "instructions": [
+        {
+          "opcode": "0F84",
+          "mnemonic": "RLO.OR",
+          "form": "BIT",
+          "args": "r/m8",
+          "flags": "RLO",
+          "cycles": "1",
+          "checks": [
+            "address"
+          ]
+        },
+        {
+          "opcode": "0F85",
+          "mnemonic": "RLO.ORN",
+          "form": "BIT",
+          "args": "r/m8",
+          "flags": "RLO",
+          "cycles": "1",
+          "checks": [
+            "address"
+          ]
+        },
+        {
+          "opcode": "0F86",
+          "mnemonic": "RLO.ST",
+          "form": "BIT",
+          "args": "r/m8",
+          "flags": "—",
+          "cycles": "1",
+          "checks": [
+            "address"
+          ]
+        },
+        {
+          "opcode": "0F87",
+          "mnemonic": "RLO.SET",
+          "form": "BIT",
+          "args": "r/m8",
+          "flags": "—",
+          "cycles": "1",
+          "checks": [
+            "address"
+          ]
+        },
+        {
+          "opcode": "0F88",
+          "mnemonic": "RLO.RST",
+          "form": "BIT",
+          "args": "r/m8",
+          "flags": "—",
+          "cycles": "1",
+          "checks": [
+            "address"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "mi:opcodes",
+      "isa": "CISC",
+      "instructions": [
+        {
+          "opcode": "0F89",
+          "mnemonic": "RLO.PUSH",
+          "form": "NONE",
+          "args": "",
+          "flags": "—",
+          "cycles": "2",
+          "checks": [
+            "stack"
+          ]
+        },
+        {
+          "opcode": "0F8A",
+          "mnemonic": "RLO.POP",
+          "form": "NONE",
+          "args": "",
+          "flags": "RLO",
+          "cycles": "2",
+          "checks": [
+            "stack"
+          ]
+        },
+        {
+          "opcode": "0F8B",
+          "mnemonic": "SETCC",
+          "form": "CONDITION",
+          "args": "cc",
+          "flags": "RLO",
+          "cycles": "1",
+          "checks": []
+        },
+        {
+          "opcode": "0F8C",
+          "mnemonic": "JR",
+          "form": "REL16",
+          "args": "rel16",
+          "flags": "—",
+          "cycles": "1 / 跳转 2",
+          "checks": [
+            "address"
+          ]
+        },
+        {
+          "opcode": "0F8D",
+          "mnemonic": "JNR",
+          "form": "REL16",
+          "args": "rel16",
+          "flags": "—",
+          "cycles": "1 / 跳转 2",
+          "checks": [
+            "address"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(l)把硬件条件无缝交给 RLO$()$(br2)翻回本书「16 位与 32 位排水实战」：$(#155A63)SETCC NE$() 把非零比较结果写入 1 位硬件标志 $(#155A63)RLO$()，随后清零寄存器并用 $(#155A63)RLO.ST AL$() 把 $(#155A63)0$() 或 $(#155A63)1$() 写入低字节，再整字写入输出槽 $(#155A63)59392$()。"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "当输入为 $(#155A63)1$()、$(#155A63)RLO$() 已置位而水泵仍不动时，依次排查：清零与 $(#155A63)RLO.ST$() 是否对准同一寄存器、$(#155A63)MOV$() 是否把高字节脏值带入输出槽、以及输出槽地址是否对应 $(#155A63)#@output 0$()。"
+    }
+  ]
+}

@@ -17,11 +17,11 @@
     },
     {
       "type": "patchouli:text",
-      "text": "$(l)Read the first order$()$(br2)Fit $(#155A63)risc_3$() to a factory controller. Burn the mixed program in Read an Order in the purple guide. Start with an empty queue and wait for a reply. Add an order for 9 steel plates. After a few scans the head should request 9.$(br2)A zero on the first scan may be an old result. Wait for the request to return. Check the chassis. "
+      "text": "$(l)RISC CPU III (32-bit High-Throughput FPU · up to 16 MHz)$()$(br2)Install $(#155A63)risc_3$() in a Factory Controller and run the order-book or GBR888 color bar tutorials from $(l)PLC Advanced Control$(). Default budgets reach 196,608 cycles/scan in a central controller (49,152 in a plain PLC) with hardware FPU at just 3,000 W full load (600 W idle)."
     },
     {
       "type": "patchouli:text",
-      "text": "A chip upgrade alone cannot give a regular PLC the order interface. Add a higher priority order and check the head and time left.$(br2)If device calls run out first, split inventory work across several scans. Keep pump interlocks in every scan. Check temperature and power under the busiest load and leave headroom for throttling."
+      "text": "Clocks scale up to 16 MHz; combined with four 64 MiB (256 MiB) 16 MHz SRAM chips and board DMA, it drives 640×360 true-color displays, resident BIOS firmware and 64-station PLC rooms. Note that upgrading a plain PLC CPU never adds an order book or X0/X1 slots."
     }
   ]
 }

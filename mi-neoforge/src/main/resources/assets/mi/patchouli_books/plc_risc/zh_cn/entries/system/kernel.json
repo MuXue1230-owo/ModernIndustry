@@ -1,0 +1,22 @@
+{
+  "name": "裸机中断例程与 MMU 驱动",
+  "icon": "mi:plc_backplane",
+  "category": "mi:system",
+  "sortnum": 2,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "MI-RISC 的多寄存器 $(#155A63)PUSH$()/$(#155A63)POP$() 让裸机中断处理程序极其简洁——入口一条 $(#155A63)PUSH {R0, R1, R2, R3, R12, LR}$() 保存完整调用者现场，退出一条 $(#155A63)POP$() 加 $(#155A63)IRET$() 返回 $(#155A63)MI_EPC$()！$(br2)下例展示如何在 RISC III 上同时登记$(l)访存异常向量$()（物理 IVT $(#155A63)0x10 = 16$()，向量 4）"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "与$(l)定时器中断向量$()（$(#155A63)0x1C = 28$()，IRQ 7）、把 $(#155A63)R5$() 指向主板桥 $(#155A63)0xF300$()（$(#155A63)62208$()）拉满 16 MHz 主频，并在中断例程里按标准保存现场、清 w1c 与 $(#155A63)IRET$() 返回："
+    },
+    {
+      "type": "mi:plc_code",
+      "language": "risc_3_asm",
+      "source": ".global main\nmain:\n    MOV R5, #62208\n    LDR R0, [R5, #132]\n    STR R0, [R5, #128]\n    MOV R1, #isr_fault\n    MOVW R2, #16\n    STR R1, [R2]\n    MOV R1, #isr_timer\n    MOVW R2, #28\n    STR R1, [R2]\n    HLT\nisr_fault:\n    PUSH {R0, R1, R12, LR}\n    MOV R0, #62288\n    LDR R1, [R0]\n    POP {R0, R1, R12, LR}\n    IRET\nisr_timer:\n    PUSH {R0, R1, R2, R3, R12, LR}\n    MOV R0, #62092\n    MOVW R1, #1\n    STR R1, [R0]\n    POP {R0, R1, R2, R3, R12, LR}\n    IRET",
+      "trace": ""
+    }
+  ]
+}

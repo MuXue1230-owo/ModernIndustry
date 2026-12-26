@@ -1,0 +1,20 @@
+{
+  "name": "Memory Map & I/O Slots",
+  "icon": "mi:ram_64m",
+  "category": "mi:arch",
+  "sortnum": 3,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "All memory and peripherals share one little-endian address space:$(li)$(l)$(#155A63)0x000000–0x00003F$()$(): IVT (16 × 4 B entries; vec 4 access fault, vec 5 sync service)$(li)$(l)$(#155A63)0x000040–0x000FFF$()$(): BIOS ($(#155A63)0x0040$()) and Mask ROM ($(#155A63)0x0800$())"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)$(#155A63)0x001000–0x007FFF$()$(): Primary User ROM (extended ROM at $(#155A63)0x0B0000–0x0FFFFF$())$(li)$(l)$(#155A63)0x008000–0x00BFFF$()$(): Low 16 KiB SRAM; $(l)stack grows downward from $(#155A63)0xC000$()$()$(li)$(l)$(#155A63)0x00C000–0x00DFFF$()$(): NVRAM retain memory (up to 8 KiB)$(li)$(l)$(#155A63)0x00E000–0x00E7FF$()$(): $(l)512 input slots$() ($(#155A63)0xE000 + 4*n$(), decimal $(#155A63)57344 + 4*n$())$(li)$(l)$(#155A63)0x00E800–0x00EFFF$()$(): $(l)512 output slots$() ($(#155A63)0xE800 + 4*n$(), decimal $(#155A63)59392 + 4*n$())"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)$(#155A63)0x00F000–0x00F3FF$()$(): SYS, MBOX, PROBE, GPIO, TIMER, UART, board bridge ($(#155A63)0xF300$())$(li)$(l)$(#155A63)0x00F400–0x00FBFF$()$(): Control Center SPI $(#155A63)X0$() ($(#155A63)0xF400$()/$(#155A63)0xF500$()) & $(#155A63)X1$() ($(#155A63)0xF800$()/$(#155A63)0xF900$())$(li)$(l)$(#155A63)0x010000–0x0AFFFF$()$(): Legacy 640 KiB extended SRAM (32-bit direct; beyond via $(#155A63)0xF300$() MMU)"
+    }
+  ]
+}

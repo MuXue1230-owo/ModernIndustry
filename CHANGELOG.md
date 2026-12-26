@@ -2,8 +2,12 @@
 
 ## 未发布 / Unreleased
 
-- 与配套 MI-P 联动。五档电缆按材质、批次、温度和实际负载计算电阻、线损与发热，热管和传动轴按零件结算传热或摩擦损失。电机、加热器、齿轮箱及汽轮机和燃气轮机检修件影响性能与寿命。支持在设备上换件、读取温度、回收余热和带磨损拆装，详见[选材与检修](docs/mi-p.md#导线热管和动力设备)。
-- With the matching MI-P build, conductor material and grade affect resistance, loss and heat. Heat pipes, shafts, motors, heaters, gearboxes and turbine spares now respond to material quality, load and wear.
+- 与配套 MI-P 联动（`mi_physics:service/v1`）：五档电缆按材质、批次、温度和实际负载计算电阻、线损与发热，热管和传动轴按零件结算传热或摩擦损失；电机、加热器、齿轮箱（青铜轴瓦检修保轴）及汽轮机/燃气轮机检修件影响性能与寿命，支持在设备上换件、读取温度、回收余热和带磨损拆装，详见[选材与检修](docs/mi-p.md#导线热管和动力设备)。
+- 高速内存总线、256 MiB 分页 SRAM、16 MHz 动态主频与 GBR888 真彩直出：新增第 10 项实验室课题「内存总线」（1/8/64 MiB 高速 SRAM）、`0xF300–0xF3AC` 主板桥（动态时钟、4 KiB CPU MMU、四域 IOMMU、DMA 引擎）、640×360 GBR888 硬件直出以及常驻/链式引导 B 槽 BIOS（`MI_RESIDENT`、`MI_KEEP_CLOCK`、`MI_KEEP_BOARD`）。
+- 全量文档重写与七本游戏内中英双语 Patchouli 百科体系（从零基础物理/电路/数字逻辑到高水平软硬件与裸机内核工程师）：《工业基础入门》（绿皮，开局赠送）、《高级工程师指南》（蓝皮，书+燧石）、《PLC基础入门》（红皮，书+红石粉）、《PLC高阶控制指南》（紫皮，书+红石粉+红石中继器）、《PLC编程：MI-C语言精通》（青皮，书+红石粉+铜锭）、《PLC编程：MI-CISC语言精通》（棕皮，书+红石粉+铁锭，含 204 条指令表）、《PLC编程：MI-RISC语言精通》（灰皮，书+红石粉+金锭，含 53 条指令表）。
+- With a matching `mi_physics:service/v1` MI-P build, cables, heat pipes, shafts, gearboxes, motors, heaters and turbine spares compute real losses, heat, torque and wear with live re-coring and waste-heat recovery.
+- Added the 10th R&D project (Memory Bus: 1/8/64 MiB SRAM up to 256 MiB), 16 MHz dynamic clocks, 4 KiB MMU / 4-domain IOMMU / DMA, 640×360 GBR888 true-color scanout, and resident / chainloading B-slot BIOS.
+- Rewrote all repository documentation and expanded the in-game Patchouli library into seven bilingual zero-to-expert engineering books unlocked on first join.
 
 ## 0.7.0（2026-12-22）
 

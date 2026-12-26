@@ -1,0 +1,34 @@
+{
+  "name": "Synchronization & PMU",
+  "icon": "mi:synchroscope",
+  "category": "mi:power",
+  "sortnum": 2,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Connected AC grids share one frequency and phase ($(#155A63)miGridFrequency$(): 50 or 60 Hz). Closing a breaker or cable between two live AC systems requires:$(li)Phase difference within $(l)±10°$()$(li)Frequency difference within $(l)±0.2 Hz$()$(li)Voltage difference within $(l)±5%%$()"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(l)Three protection devices:$()$(li)$(l)Synchroscope:$() beside a breaker; shows live Δf, ΔV and phase bar, lighting green and emitting redstone in-window.$(li)$(l)Sync Relay:$() beside a breaker; blocks out-of-sync closures automatically."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)Generator Protection:$() beside a generator energy port; trips and locks out for 30 s on bad sync or $(l)reverse power$() (fuel-starved turbine motored by the grid at 5× blade wear).$(br2)$(l)Synchronization physics & slip math:$() picture an AC grid as a vector rotating at 50/60 Hz. Setting your incoming generator $(#155A63)+0.05 Hz$() "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "faster than the grid (preventing reverse-power motoring on closure) rotates the phase vector $(#155A63)0.05 × 360° = 18°/s$(), completing a beat every 20 s—so the $(#155A63)±10°$() (20° wide) green window stays open for $(#155A63)20 ÷ 18 ≈ 1.11 s$()!$(br2)$(l)Automated PLC synchroscope closer:$() trim $(#155A63)EXCITATION$() until $(#155A63)|DV| < 5%%$(), hold a slight positive frequency slip, and close the instant $(#155A63)ALLOW$() turns on:"
+    },
+    {
+      "type": "mi:plc_code",
+      "language": "st",
+      "source": "IF sync.DV > 3 THEN\n  gen.EXCITATION := 98;\nELSIF sync.DV < -3 THEN\n  gen.EXCITATION := 102;\nEND_IF\nIF sync.ALLOW <> 0 THEN\n  sync.CLOSE := 1;\nEND_IF",
+      "trace": ""
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(l)UFLS & PMU:$() under-frequency load shedding drops 25%% of loads below 97%% rated frequency and 50%% below 95%%, auto-restoring on recovery. Use $(l)PMUs$() to compare absolute phase across distant or DC-separated grids."
+    }
+  ]
+}

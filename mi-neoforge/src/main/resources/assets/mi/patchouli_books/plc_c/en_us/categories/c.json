@@ -1,0 +1,6 @@
+{
+  "name": "Zero-Basis MI-C Core",
+  "description": "Start from zero programming experience and master variables, arithmetic pitfalls, control flow, bitwise register manipulation, functions, and fixed-width types.",
+  "icon": "mi:programmable_controller",
+  "sortnum": 0
+}

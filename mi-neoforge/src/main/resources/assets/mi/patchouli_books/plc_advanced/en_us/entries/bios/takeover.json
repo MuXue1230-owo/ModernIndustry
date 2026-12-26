@@ -1,0 +1,30 @@
+{
+  "name": "Resident Mode & Three Handoffs",
+  "icon": "mi:cpu_1",
+  "category": "mi:bios",
+  "sortnum": 4,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Writing $(#155A63)MI_BOARD_CONTROL$() ($(#155A63)0xF390$()) selects how a B chip hands off (or retains) the board:$(li)$(l)Default (0):$() returning or $(#155A63)HLT$() launches Main, preserving only the single $(#155A63)mi_bios_keep$() slice."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)Keep clock only ($(#155A63)MI_KEEP_CLOCK = 4$()):$() set $(#155A63)MI_CPU_HZ$() then write $(#155A63)MI_KEEP_CLOCK$() so Main gets the faster clock from scan 1 while keeping its own variable initializers ($(#155A63)boot-clock.c$() below)."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)Keep entire board ($(#155A63)MI_KEEP_BOARD = 2$(), overrides keep clock):$() Main inherits full IVT, SRAM, NVRAM, page tables, bridge registers and peripherals—coordinate memory layout carefully because Main's initializers are skipped."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)Resident ($(#155A63)MI_RESIDENT = 1$()):$() stays in B across powered ticks even without a main ROM ($(#155A63)HLT$() remains resident; use $(#155A63)WFI$() for IRQs). Clear bit 0 outside an IRQ handler before $(#155A63)HLT$() to hand off. Pull the B chip while stopped to escape runaway loops.$(li)$(l)RAM chainloading:$() write matching native machine code (not a raw $(#155A63).mirm$() header) into an $(#155A63)X$()-permitted RAM page and jump to an aligned entry."
+    },
+    {
+      "type": "mi:plc_code",
+      "language": "c",
+      "source": "#!MI-PLC 2\n#@target bios\n#@language c\n#include <miplcstd.h>\n\n// Player firmware for a spare B chip. MAIN keeps its own initial data.\n// Other clock values in Hz are allowed. Zero restores the stock budget.\nvoid scan(void) {\n    mi_reg_write(MI_CPU_HZ, mi_reg_read(MI_CPU_MAX));\n    mi_reg_write(MI_BOARD_CONTROL, MI_KEEP_CLOCK);\n}\n",
+      "trace": ""
+    }
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "name": "面向周期、内存墙与 ROM 的调优",
+  "icon": "mi:cisc_cpu_3",
+  "category": "mi:interop",
+  "sortnum": 1,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "在 1–16 MHz 嵌入式控制器上，真正拉开工程师差距的五条性能准则：$(li)$(l)警惕隐藏软浮点$()：在 CPU I / RISC II / CISC II 上，哪怕一句 $(#155A63)x * 0.5f$() 都会拉入整套软浮点辅助库、多耗几十周期并膨胀 ROM；无 FPU 机型尽量用定点数与移位，仅在 RISC III / CISC III 上放开用 $(#155A63)float$()。"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)强度削减与查表$()：把热循环里的整数除法换成右移 $(#155A63)>> k$()（除 2 的幂），把复杂非线性曲线预先算成 $(#155A63)static const$() 查找表留在 ROM $(#155A63).rodata$()。$(li)$(l)块搬运交给硬件$()：几 KiB 以上内存复制一律走 $(#155A63)MI_DMA_*$()（或 CISC 的 $(#155A63)REP MOVSD$() / $(#155A63)ARR_*$()），不要写逐字节 $(#155A63)for$() 循环。"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)避开内存墙$()：16 MHz CPU 混插哪怕一条 1 MHz SRAM，每次访存多罚 15 周期；高频计算尽量把热变量保在局部寄存器里减少全局内存读写，并全槽升级高速 SRAM。$(li)$(l)分片调度$()：急停与闭环留在高频 $(#155A63)scan()$()，重型盘点或大屏渲染按行跨多轮扫描分片推进，彻底远离看门狗超时。"
+    }
+  ]
+}

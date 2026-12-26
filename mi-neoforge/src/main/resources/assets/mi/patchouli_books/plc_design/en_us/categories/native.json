@@ -1,6 +1,0 @@
-{
-  "name": "Native Assembly",
-  "description": "Use one input slot to test for a nonzero value on two processor families. Calculate addresses first, then check each write against the traces.",
-  "icon": "mi:cpu_1",
-  "sortnum": 3
-}

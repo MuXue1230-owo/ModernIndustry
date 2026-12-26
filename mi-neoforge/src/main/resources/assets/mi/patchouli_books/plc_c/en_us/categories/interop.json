@@ -1,0 +1,6 @@
+{
+  "name": "C + ASM Interop, ABI & Tuning",
+  "description": "Combine C's clarity with hand-tuned assembly kernels and profile every cycle.",
+  "icon": "mi:program_card",
+  "sortnum": 6
+}

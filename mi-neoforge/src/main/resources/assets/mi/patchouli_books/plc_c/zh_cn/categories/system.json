@@ -1,0 +1,6 @@
+{
+  "name": "裸机系统编程：MMU、外设与 BIOS",
+  "description": "越过抽象层，直接用 C 编写 4 KiB 内存页表、DMA/IOMMU 沙箱、片上外设驱动与 B 槽引导固件。",
+  "icon": "mi:ram_64m",
+  "sortnum": 5
+}

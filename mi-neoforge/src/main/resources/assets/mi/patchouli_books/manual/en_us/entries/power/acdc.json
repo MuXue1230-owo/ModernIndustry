@@ -1,0 +1,24 @@
+{
+  "name": "AC/DC Grids & DC Breakers",
+  "icon": "mi:rectifier_station_controller",
+  "category": "mi:power",
+  "sortnum": 1,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Each isolated cable network adopts AC, DC or undetermined from connected sources; cables carry both.$(li)$(l)AC sources:$() steam/gas turbines, grid-forming inverters.$(li)$(l)DC sources:$() battery banks, flow batteries, DC generators (16 kW, 90%%), thermoelectric modules (6%% waste heat to LV DC)."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)Load rules:$() motors, blowers, pumps, arms and general plants need AC; electrolysis, aluminum potlines, copper-zinc plants and battery charging need DC; resistive heat-tracing and LED lamps take either.$(br2)$(l)Mismatch & shorts:$() coils, transformers and batteries on the wrong current near-short (tripping a valid breaker or burning out); "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "electrochemical plants on AC heat up with zero output. Joining live AC and DC nets trips a $(l)DC breaker$() at the junction or burns out the meeting cable. Ordinary breakers cannot clear DC arcs—always install $(l)LV–EHV DC Breakers$() (usable on both AC and DC)."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)Rectifier / Inverter (LV single block, 96%%); 3×3×4 Rectifier Station (97%%), Inverter Station (grid-following 96%%), $(l)Grid-Forming Inverter$() (islanded AC 96%%), DC-DC Converter (96%%).$(li)$(l)5×3×5 HVDC Converter Station$() (EHV 200 MW, 98.5%%): pair two stations and flip rectify/invert via wrench or $(#155A63).inverting$(). Beats AC line loss beyond ~2,000 blocks."
+    }
+  ]
+}

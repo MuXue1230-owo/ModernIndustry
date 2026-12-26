@@ -1,0 +1,30 @@
+{
+  "name": "扫描周期、顺序陷阱与回差",
+  "icon": "mi:sync_check_relay",
+  "category": "mi:logic",
+  "sortnum": 1,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "普通桌面程序可以一直卡在原地等输入，但工业 PLC $(l)绝不允许阻塞卡死$()。控制器永远按固定周期（$(#155A63)SCAN 1..20$() 刻）重复三步：$(li)$(l)采样快照$()：本轮开始瞬间把全部输入测点锁存成固定副本，保证同一轮内多次读同一传感器结果一致。"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)自上而下执行$()：按源码顺序逐行求值，超周期预算立即触发$(l)看门狗$()停机保护。注意$(l)顺序陷阱$()：若第 1 行先用变量 $(#155A63)ok$()、第 5 行才计算 $(#155A63)ok$()，第 1 行读到的是$(l)上一轮扫描$()的旧值！把「读输入 → 算中间状态 → 写输出」严格分段可彻底杜绝 1 拍延迟错位。$(li)$(l)统一提交$()：把所有输出影子一次性下发到真实设备。$(br2)$(l)两条救命的工程原则$()："
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)失电安全（Fail-Safe）与停机优先$()：急停按钮用常闭逻辑，自锁回路必须先判停机再判启动（$(#155A63)([start] | [run]) [/stop]$()），确保启动与停机同时按下时必定安全停机。"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)防抖（TON）与回差（Hysteresis）$()：若直接写 $(#155A63)pump.RUN := tank.LEVEL < 5000$()，液位在 4999–5001 间抖动会让泵每秒疯狂启停！正确做法是加$(l)双阈值回差$()（低于 3,000 开泵、高于 8,000 关泵，区间内保持状态），并对毛刺信号串接 $(#155A63)TON$() 延时防抖："
+    },
+    {
+      "type": "mi:plc_code",
+      "language": "st",
+      "source": "VAR pumping : BOOL; END_VAR\nIF tank.LEVEL < 3000 THEN\n  pumping := TRUE;\nELSIF tank.LEVEL > 8000 THEN\n  pumping := FALSE;\nEND_IF\npump.RUN := pumping;",
+      "trace": ""
+    }
+  ]
+}

@@ -6,15 +6,15 @@
   "pages": [
     {
       "type": "patchouli:text",
-      "text": "$(l)Cleanroom$(): wall a fully closed room in clean wall panels and clean glass (floor and ceiling included; use iron doors or iron trapdoors, open ones count as leaks), set a $(l)cleanroom controller$() into the wall (placed from outside, facing in) and HEPA filters into the ceiling or walls. "
+      "text": "$(l)Cleanroom$() (spatial structure): enclose a completely sealed room (floor and ceiling included) with $(l)clean wall panels$() and $(l)clean glass$() (use iron doors or iron trapdoors—open doors always count as leaks). Embed a $(l)cleanroom controller$() into a wall from outside (facing inward) and place $(l)HEPA filter units$() "
     },
     {
       "type": "patchouli:text",
-      "text": "The controller scans the room from the cell in front of it (at most 32768 blocks inside, at most 64 per side). Once sealed and powered (5 W per cubic metre, at least 100 W) it purges for 30 seconds, after which every facility inside gets cleanliness + filters × 128 ÷ room volume (at most +4) on top of its own filters. Breaking a wall or opening a door loses the bonus at the next scan (within 5 seconds). "
+      "text": "in the ceiling or walls. The controller flood-fills up to 32,768 interior blocks (max 64 per edge). Once sealed and powered (5 W/m³, min 100 W), it purges for 30 s and grants every facility inside a cleanliness bonus of $(#155A63)min(4, filters × 128 ÷ volume)$() on top of its own filters. Any breach removes the bonus on the next 5-second rescan.$(br2)$(l)Hot rolling line order$() "
     },
     {
       "type": "patchouli:text",
-      "text": "Right-click the controller for volume, filter count and current bonus.$(br2)$(l)Hot rolling line order$() — Start with a caster, then add up to six rolling stands, one flying shear and one coiler in that order. If the caster reports an invalid line, follow the link ports downstream and check the number and position of each station."
+      "text": "(composite structure): chain from a $(l)Continuous Caster$() through link ports into $(l)0–6 Rolling Stands$(), up to $(l)1 Flying Shear$() and up to $(l)1 Coiler$() in strict order. If the caster reports an invalid line, check downstream station order, counts and link port facings."
     }
   ]
 }

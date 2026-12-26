@@ -1,0 +1,16 @@
+{
+  "name": "Four-Speed Memory Bus",
+  "icon": "mi:ram_64m",
+  "category": "mi:parts",
+  "sortnum": 1,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Four SRAM bus tiers determine memory wait states:$(li)16–256 KiB: 1 MHz (+15 wait cycles/beat at 16 MHz CPU)$(li)1 MiB: 4 MHz (+3 wait cycles/beat at 16 MHz CPU)$(li)8 MiB: 8 MHz (+1 wait cycle/beat at 16 MHz CPU)$(li)64 MiB: 16 MHz ($(l)0 wait states$() at 16 MHz CPU)"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(l)Slowest-stick rule:$() mixing memory tiers drops the entire bus to the $(l)slowest installed stick$() ($(#155A63)wait = ceil(cpu_hz / ram_hz) - 1$()). If raising CPU clock barely speeds up memory-heavy scans, read $(#155A63)MI_RAM_HZ$() to spot any leftover 1 MHz stick."
+    }
+  ]
+}

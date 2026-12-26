@@ -1,0 +1,26 @@
+{
+  "name": "预处理器、宏陷阱与内置宏",
+  "icon": "mi:circuit_board",
+  "category": "mi:headers",
+  "sortnum": 0,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "MI-C 支持 $(#155A63)#define$()、$(#155A63)#undef$()、$(#155A63)#if$()/$(#155A63)#elif$()/$(#155A63)#else$()/$(#155A63)#endif$()、$(#155A63)#ifdef$()/$(#155A63)#ifndef$()、$(#155A63)#error$()、$(#155A63)#pragma once$()、$(#155A63)#pragma mi scan N$()、字符串化 $(#155A63)#$() 与拼接 $(#155A63)##$()。$(br2)$(l)高级工程师的三条宏纪律$()："
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)所有形参和整体都加括号$()：$(#155A63)#define MUL(a, b) ((a) * (b))$()，否则 $(#155A63)MUL(1+2, 3)$() 展开成 $(#155A63)1+2*3 = 7$() 而非 $(#155A63)9$()！$(li)$(l)警惕二次求值$()：带参宏若把参数用两次（如 $(#155A63)MAX(i++, 5)$()），副作用会执行两遍——涉及复杂表达式改写 $(#155A63)static inline$() 函数！$(li)$(l)多语句宏包 $(#155A63)do { ... } while (0)$()$()：确保写在无花括号的 $(#155A63)if (ok) MACRO(); else ...$() 里永不语法错乱。"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(l)自动注入的目标平台宏$()：$(#155A63)__MI_PLC__$()（1）、$(#155A63)__STDC_HOSTED__$()（0）、$(#155A63)__MI_RISC__$() / $(#155A63)__MI_CISC__$()、$(#155A63)__MI_BITS__$()（8/16/32）、$(#155A63)__MI_FPU__$()（0/1）："
+    },
+    {
+      "type": "mi:plc_code",
+      "language": "c",
+      "source": "#include <miplcstd.h>\n#define CLAMP_HI(x, hi) ((x) > (hi) ? (hi) : (x))\n#if __MI_FPU__\n#define LOOP_STEPS 32\n#else\n#define LOOP_STEPS 8\n#endif\nMI_SCAN(2);\nint cap_out;\nvoid scan(void) {\n    int v = mi_valid(\"line.LOAD\") ? mi_read_i32(\"line.LOAD\") : 0;\n    cap_out = CLAMP_HI(v, LOOP_STEPS * 10);\n}",
+      "trace": ""
+    }
+  ]
+}

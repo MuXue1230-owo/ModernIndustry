@@ -1,20 +1,16 @@
 {
-  "name": "Gear a Motor",
+  "name": "Motors, Gearboxes & Stall",
   "icon": "mi:electric_motor",
   "category": "mi:power",
-  "sortnum": 2,
+  "sortnum": 4,
   "pages": [
     {
       "type": "patchouli:text",
-      "text": "Run a motor on LV AC. Take a shaft to the back of a gearbox and a separate shaft from the front to a machine's shaft port. Leave the machine empty. Check for around 120 rpm at the input. Use the wrench to change gears.$(br2)Compare $(#155A63)RATIO$() settings 0 and 2. At 120 rpm in, "
+      "text": "Connect an LV AC electric motor (10 kW, 120 rpm, 90%% → ~9 kW shaft, ~1,590 N·m stall torque) to a gearbox rear and run a separate output shaft to a jaw crusher.$(br2)Gearboxes run at 97%% efficiency (max 2,000 N·m output). Wrench or write $(#155A63)RATIO$() for 0 = ×2, 1 = ×4, 2 = ×0.5, 3 = ×0.25."
     },
     {
       "type": "patchouli:text",
-      "text": "expect about 240 and 60 rpm out. If only the input turns, check which side faces the load. Keep the shafts separate around the gearbox.$(br2)$(l)Try a load.$() Put one raw iron into a jaw crusher. If the high gear stalls under load, disconnect other loads and try reduction. More speed costs torque. Look for crushed ore. A spinning idle shaft alone proves little."
-    },
-    {
-      "type": "patchouli:text",
-      "text": "The motor takes up to 10 kW at 90%% efficiency, giving about 9 kW at its shaft. The gearbox is 97%% efficient with a 2,000 N·m output limit. Settings 0, 1, 2 and 3 multiply speed by 2, 4, 0.5 and 0.25."
+      "text": "$(l)Loaded test:$() feed raw iron into the jaw crusher. Stepping speed up multiplies input torque ($(#155A63)load × ratio ÷ efficiency$()). If high gear stalls under load, shed other machines on the shaft and drop to a lower ratio. Free-spinning RPM does not guarantee work—check actual output."
     }
   ]
 }

@@ -1,0 +1,20 @@
+{
+  "name": "Directives, Sections & Suffixes",
+  "icon": "mi:circuit_board",
+  "category": "mi:native",
+  "sortnum": 1,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "The MI-CISC assembler uses $(#155A63);$() line comments and standard linker directives:$(li)$(l)Sections$(): $(#155A63).text$(), $(#155A63).rodata$(), $(#155A63).data$(), $(#155A63).bss$(), $(#155A63).retain$(), $(#155A63).section <name>$()."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)Symbols & data:$() $(#155A63).global <sym>$() ($(l)linker rule: $(#155A63)main:$() MUST sit at $(#155A63).text$() offset 0—place helper subroutines after $(#155A63)main$()'s $(#155A63)HLT$()!$()), $(#155A63).byte$(), $(#155A63).short$(), $(#155A63).word$() (numeric constants), $(#155A63).space <bytes>$(), $(#155A63).align 1|2|4$() (always put $(l)$(#155A63).align 4$()$() before every hardware function block instance!)."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)Explicit forms$(): plain $(#155A63)ADD$()/$(#155A63)MOV$()/$(#155A63)CMP$() picks the encoding automatically, or force exact forms via $(#155A63).M8$()/$(#155A63).MW$() (r/m left), $(#155A63).R8$()/$(#155A63).RW$() (reg left), $(#155A63).A8$()/$(#155A63).AW$() (accumulator + imm), $(#155A63).I8$()/$(#155A63).IW$() (reg + imm).$(li)$(l)Branches$(): $(#155A63)JZ$()/$(#155A63)JNZ$() alias $(#155A63)JE$()/$(#155A63)JNE$(). Symbolic jumps default to 16-bit $(#155A63).L$(); add $(#155A63).S$() when the target fits within $(#155A63)-128..+127$() bytes."
+    }
+  ]
+}

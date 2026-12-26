@@ -1,0 +1,26 @@
+{
+  "name": "B 槽自制 C BIOS 与系统接管",
+  "icon": "mi:rom_3",
+  "category": "mi:system",
+  "sortnum": 2,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "加 $(#155A63)#@target bios$() 即可把 C 编译进 B 槽（复位优先于主片运行）：$(li)$(l)硬件门槛自检$()：查 $(#155A63)mi_bios_info(MI_HW_INSTALLED_RAM)$()，不足时 $(#155A63)mi_bios_hold(reason)$() 阻停开机（见 $(#155A63)boot.c$()）。"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)零改动为主片升频$()：只写 $(#155A63)MI_CPU_HZ$() 与 $(#155A63)MI_BOARD_CONTROL = MI_KEEP_CLOCK$()，主片保留自身全局变量初值且首轮即获满频预算："
+    },
+    {
+      "type": "mi:plc_code",
+      "language": "c",
+      "source": "#!MI-PLC 2\n#@target bios\n#@language c\n#include <miplcstd.h>\n\n// Player firmware for a spare B chip. MAIN keeps its own initial data.\n// Other clock values in Hz are allowed. Zero restores the stock budget.\nvoid scan(void) {\n    mi_reg_write(MI_CPU_HZ, mi_reg_read(MI_CPU_MAX));\n    mi_reg_write(MI_BOARD_CONTROL, MI_KEEP_CLOCK);\n}\n",
+      "trace": ""
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)常驻内核（$(#155A63)MI_RESIDENT$()）与整板热交接（$(#155A63)MI_KEEP_BOARD$()）$()：可跨刻驻留运行独立系统，或连同建好的 IVT、页表与外设完整移交主片。$(li)$(l)冷启动联网与键鼠过滤$()：详见紫皮书的 $(#155A63)boot-link.c$() 与 $(#155A63)boot-input.c$()。"
+    }
+  ]
+}

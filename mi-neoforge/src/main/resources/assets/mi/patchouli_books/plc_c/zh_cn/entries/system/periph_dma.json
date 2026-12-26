@@ -1,0 +1,26 @@
+{
+  "name": "DMA、IOMMU 与片上外设驱动",
+  "icon": "mi:plc_backplane",
+  "category": "mi:system",
+  "sortnum": 1,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "利用 $(#155A63)mi_reg_read$() / $(#155A63)mi_reg_write$()（底层即 $(#155A63)*(volatile uint32_t *)addr$()），纯 C 就能直接操控主板全部片上硬件："
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)DMA 与 IOMMU 沙箱测试$()：依次写 $(#155A63)MI_DMA_SRC$()、$(#155A63)MI_DMA_DST$()、$(#155A63)MI_DMA_DESC$()（$(#155A63)1..4096$() 字节或 $(#155A63)MI_DMA_X0_TX/RX$()），最后写 $(#155A63)MI_DMA_GO = 1$() 并读回状态（$(#155A63)1$() 成功、$(#155A63)2$() 故障）。若为 $(#155A63)MI_IOMMU_COPY$() 启用页表并故意撤掉目标页 $(#155A63)W$() 位，立即读到 $(#155A63)GO == 2$() 且 $(#155A63)MI_FAULT_ADDR$() 精准指向越权地址！"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)片上 GPIO（$(#155A63)0xF240$()）、双定时器（$(#155A63)0xF280$()）与 UART（$(#155A63)0xF2C0$()）$()：全部 32 位寄存器对齐访问，外设事件/中断状态位均采用写 $(#155A63)1$() 清除（w1c）语义。下面演示用纯 C 驱动定时器 0 周期计数并检查到期标志："
+    },
+    {
+      "type": "mi:plc_code",
+      "language": "c",
+      "source": "#include <miplcstd.h>\n#include <stdint.h>\nMI_SCAN(1);\n\n#define TMR0_BASE 0xF280\nint ticks_fired;\n\nvoid scan(void) {\n    if (mi_reg_read(TMR0_BASE + 4) == 0) {\n        mi_reg_write(TMR0_BASE + 4, 4000);\n        mi_reg_write(TMR0_BASE + 8, 3);\n    }\n    if (mi_reg_read(TMR0_BASE + 12) & 1u) {\n        mi_reg_write(TMR0_BASE + 12, 1);\n        ticks_fired++;\n    }\n}",
+      "trace": ""
+    }
+  ]
+}

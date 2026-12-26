@@ -1,0 +1,34 @@
+{
+  "name": "Custom BIOS, Diagnostics & Services",
+  "icon": "mi:rom_1",
+  "category": "mi:bios",
+  "sortnum": 2,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Both PLCs and Factory Controllers run removable B-slot firmware ($(#155A63)#@target bios$()) in C, RISC ASM or CISC ASM. Flash $(#155A63)boot.c$() to enforce a 64 KiB SRAM check (change $(#155A63)65536$() to $(#155A63)131072$() to observe $(#155A63)BIOS_HOLD 64$()):"
+    },
+    {
+      "type": "mi:plc_code",
+      "language": "c",
+      "source": "#!MI-PLC 2\n#@target bios\n#@language c\n#@name SRAM check\n#include <miplcstd.h>\n\nvoid scan(void) {\n  int ram = mi_bios_info(\n      MI_HW_INSTALLED_RAM);\n  if (ram < 65536) {\n    mi_print(\"ADD SRAM\\n\");\n    mi_bios_hold(64);\n  } else {\n    mi_print(\"SRAM OK\\n\");\n  }\n}\n",
+      "trace": ""
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(l)Customizing diagnostics:$() click $(l)Diagnostic Example$() in the BIOS editor to load full assembly for your CPU. $(#155A63)main$() registers $(#155A63)debug_console$() via service 24 ($(#155A63)SVC #24$() / $(#155A63)INT 24$()) and executes $(#155A63)HLT$(); changing the log start row $(#155A63)13$() to $(#155A63)14$() trims one visible line. Keep display code/rodata inside $(#155A63)0x1000–0x3FFF$()."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(l)Complete BIOS service table (decimal):$()$(li)$(#155A63)16$() putc byte (10 LF, 13 CR, 8 BS, 9 TAB, 12 FF); $(#155A63)18$() video cmd (0–2 mode, 3–4 pixel, 5–6 hline).$(li)$(#155A63)19$()/$(#155A63)20$()/$(#155A63)29$() read byte $(#155A63)i$() of Rescue / Main / LIB image (−1 out of bounds)."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(#155A63)21$() hardware info (0 ISA, 1 bits, 2 FPU, 3 ROM size, 4 usable RAM, 5 NVRAM, 6 rescue len, 7 X-slot mask, 8 total RAM, 9 VRAM bytes, 10 main cap, 11 main len, 12 LIB len, 13 code bits, 14–15 input slot & frame).$(li)$(#155A63)22$()/$(#155A63)25$() enable/reply HID input service; $(#155A63)23$() nonzero $(#155A63)BIOS_HOLD$(); $(#155A63)24$() register display entry; $(#155A63)30$()/$(#155A63)31$() $(#155A63)mi_bios_keep(addr, len)$()."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)Display-routine registers: $(#155A63)0xE000–0xE004$() (pins/free pages), $(#155A63)0xE100$() (event queue), $(#155A63)0xE806–0xE807$() (high/low page counts = 225), $(#155A63)0xF040$() (write 1 to map raster $(#155A63)0x4000–0xB07F$())."
+    }
+  ]
+}

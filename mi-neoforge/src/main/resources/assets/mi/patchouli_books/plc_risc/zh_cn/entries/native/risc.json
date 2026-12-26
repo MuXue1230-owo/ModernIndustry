@@ -1,0 +1,22 @@
+{
+  "name": "跨三代通用排水实战",
+  "icon": "mi:water_pump",
+  "category": "mi:native",
+  "sortnum": 0,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "独立 RISC 汇编文件头声明 $(#155A63)#@language risc_asm$()、$(#155A63)#@isa risc$()，用 $(#155A63)#@input$() / $(#155A63)#@output$() 绑定硬件槽（输入始于 $(#155A63)0xE000 = 57344$()，输出始于 $(#155A63)0xE800 = 59392$()，每槽 4 字节，恰好相距 $(#155A63)+2048$()）。程序从 $(#155A63).global main$() / $(#155A63)main:$() 进入，每轮以 $(l)$(#155A63)HLT$()$() 结束。"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "下面这份程序能在 CPU I（8 位）、RISC II（16 位）与 RISC III（32 位）上直接运行：通过 $(#155A63)MOV.S R0, R0, LSL #1$() 一次性左移抹掉浮点符号位并测试低 31 位是否全零，再用单条条件指令 $(#155A63)MOVW.NE R0, #1$() 生成输出——零分支、零跳转惩罚："
+    },
+    {
+      "type": "mi:plc_code",
+      "language": "risc_asm",
+      "source": "#!MI-PLC 2\n#@language risc_asm\n#@isa risc\n#@name 排水联锁\n#@target plc\n#@bind rig : mi:mining_rig\n#@bind drain : pump\n#@input 0 rig.FLOODED REAL\n#@output 0 drain.RUN BOOL\n\n.global main\nmain:\n    MOV R1, #57344\n    LDR R0, [R1]\n    MOV.S R0, R0, LSL #1\n    MOV R0, #0\n    MOVW.NE R0, #1\n    STR R0, [R1, #2048]\n    HLT\n",
+      "trace": "0111110001111100"
+    }
+  ]
+}

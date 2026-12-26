@@ -1,0 +1,22 @@
+{
+  "name": "主程序自动运维与启停",
+  "icon": "mi:rom_2",
+  "category": "mi:room",
+  "sortnum": 2,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "在断开危险负载的试验区，给中控 X0 装网卡、LIB 放母片，副机 $(#155A63)line$() 授予「允许程序刷写及启停」。ST 与 C 均可驱动全自动刷写与启停状态机："
+    },
+    {
+      "type": "mi:plc_code",
+      "language": "st",
+      "source": "SCAN 2\nVAR stage : INT; END_VAR\ns := CALL(\"mi:plc_status\", DEVICE := \"line\");\nIF s.OK AND s.CONTROL AND NOT s.TRANSFERRING AND NOT s.FAILED THEN\n  IF stage = 0 AND NOT s.CURRENT AND NOT s.RUNNING THEN\n    w := CALL(\"mi:plc_flash\", DEVICE := \"line\");\n    IF w.OK AND w.ACCEPTED THEN stage := 1; END_IF;\n  ELSIF stage = 1 AND s.CURRENT AND NOT s.RUNNING THEN\n    a := CALL(\"mi:plc_start\", DEVICE := \"line\");\n    IF a.OK AND a.RUNNING THEN stage := 2; END_IF;\n  ELSIF stage = 2 AND s.RUNNING THEN\n    b := CALL(\"mi:plc_stop\", DEVICE := \"line\");\n    IF b.OK AND NOT b.RUNNING THEN stage := 3; END_IF;\n  END_IF;\nEND_IF;",
+      "trace": ""
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(l)回执字段含义$()：$(#155A63)OK$() 通信成功、$(#155A63)CURRENT$() 与母片一致、$(#155A63)ACCEPTED$() 已入队、$(#155A63)TRANSFERRING$() 队列忙、$(#155A63)RUNNING$()/$(#155A63)FAULT$()/$(#155A63)GROUP$() 副机状态、$(#155A63)ENABLED$() 有刷写权、$(#155A63)CONTROL$() 有刷写及启停权、$(#155A63)RATE$() 最慢链路字节/刻、$(#155A63)WIRELESS$() 经无线为 1、$(#155A63)SENT$()/$(#155A63)TOTAL$()/$(#155A63)TICKS$() 进度与耗时、$(#155A63)FAILED$() 上次失败。C 语言对应 $(#155A63)mi_plc_status$()/$(#155A63)flash$()/$(#155A63)start$()/$(#155A63)stop$()。"
+    }
+  ]
+}

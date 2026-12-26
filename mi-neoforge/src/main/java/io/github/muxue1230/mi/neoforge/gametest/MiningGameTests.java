@@ -211,14 +211,19 @@ public final class MiningGameTests {
         pump.setLabel("drain");
         var plc = place(h, h.absolutePos(new BlockPos(4, 4, 2)), MiControl.PLC.get(), PlcBlock.PlcBlockEntity.class);
         PlcGameTests.equipStandard(plc);
-        record Lesson(String entry, String language, int scans) {}
-        var lessons = java.util.List.of(new Lesson("diagrams/ladder", "ladder", 1),
-                new Lesson("diagrams/fbd", "fbd", 5), new Lesson("diagrams/sfc", "sfc", 2),
-                new Lesson("text/st", "st", 1), new Lesson("text/mixed", "mixed", 1),
-                new Lesson("c/scan", "c", 1), new Lesson("native/risc", "risc_asm", 1),
-                new Lesson("native/cisc", "cisc_2_asm", 1), new Lesson("native/cisc", "cisc_3_asm", 1));
+        record Lesson(String book, String entry, String language, int scans) {}
+        var lessons = java.util.List.of(
+                new Lesson("plc_design", "diagrams/ladder", "ladder", 1),
+                new Lesson("plc_design", "diagrams/fbd", "fbd", 5),
+                new Lesson("plc_design", "diagrams/sfc", "sfc", 2),
+                new Lesson("plc_design", "text/st", "st", 1),
+                new Lesson("plc_design", "text/mixed", "mixed", 1),
+                new Lesson("plc_c", "c/scan", "c", 1),
+                new Lesson("plc_risc", "native/risc", "risc_asm", 1),
+                new Lesson("plc_cisc", "native/cisc", "cisc_2_asm", 1),
+                new Lesson("plc_cisc", "native/cisc", "cisc_3_asm", 1));
         var programs = new java.util.LinkedHashMap<Lesson, String>();
-        for (var lesson : lessons) programs.put(lesson, ManualGameTests.program(lesson.entry(), lesson.language()));
+        for (var lesson : lessons) programs.put(lesson, ManualGameTests.program(lesson.book(), lesson.entry(), lesson.language()));
         h.runAfterDelay(18, () -> {
             check(h, line.rig.logic.flooded(), "手册试车需要真实涌水");
             programs.forEach((lesson, source) -> {

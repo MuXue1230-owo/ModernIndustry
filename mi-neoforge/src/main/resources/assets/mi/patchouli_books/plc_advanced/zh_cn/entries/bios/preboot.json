@@ -1,0 +1,32 @@
+{
+  "name": "双机冷启动互发数据",
+  "icon": "mi:network_card",
+  "category": "mi:bios",
+  "sortnum": 3,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "两台工厂中控（甲 RISC II、乙 CISC III）各装 64 KiB SRAM、32 KiB 主片、X0 普通网卡与 X1 模拟量卡，经数据线与基础交换机互连；甲北侧接点阵屏、南侧放红石块，乙南侧留空。$(br2)先分别把下页 $(#155A63)boot-loader.c$() 烧进两台主片并各复制一份到本机 LIB（保持普通片）："
+    },
+    {
+      "type": "mi:plc_code",
+      "language": "c",
+      "source": "#!MI-PLC 2\n#@language c\n#include <miplcstd.h>\n#define HANDOFF 0x10000\nint boots, reply, sample;\nvoid scan(void) {\n    volatile uint16_t *handoff = (volatile uint16_t *)HANDOFF;\n    boots++;\n    reply = handoff[0];\n    sample = handoff[1];\n}\n",
+      "trace": ""
+    },
+    {
+      "type": "patchouli:text",
+      "text": "断开供电并拆下 UPS 让两台彻底掉电，装 32 KiB 空 B 片，烧录下页 $(#155A63)boot-link.c$()（甲留 $(#155A63)LOCAL 1$()，乙改 $(#155A63)LOCAL 2$()）再同时上电："
+    },
+    {
+      "type": "mi:plc_code",
+      "language": "c",
+      "source": "#!MI-PLC 2\n#@target bios\n#@language c\n#include <miplcstd.h>\n#define HANDOFF 0x10000\n#define LOCAL 1\n\nint packet(void) {\n    for (int i = 0; i < 32; i++) {\n        int n = mi_bios_spi(0, MI_NIC_LENGTH);\n        if (n != 0) return n;\n    }\n    return 0;\n}\n\nvoid scan(void) {\n    if (mi_bios_main(0) != 77 || mi_bios_lib(1) != 73 ||\n        mi_bios_info(MI_HW_LIB_BYTES) < 4) {\n        mi_bios_hold(1);\n        return;\n    }\n    mi_bios_spi(0, MI_NIC_ADDRESS | LOCAL);\n    mi_bios_spi(0, MI_NIC_PEER | (3 - LOCAL));\n    int adc = mi_bios_spi(1, MI_ADC_READ);\n    int code = 0;\n    if (LOCAL == 1) {\n        mi_bios_spi(0, MI_NIC_PUSH | 77);\n        mi_bios_spi(0, MI_NIC_PUSH | 73);\n        mi_bios_spi(0, MI_NIC_PUSH | 0);\n        mi_bios_spi(0, MI_NIC_PUSH | 255);\n        if (mi_bios_spi(0, MI_NIC_SEND) != 4 || packet() != 2) {\n            mi_bios_hold(2);\n            return;\n        }\n        int hi = mi_bios_spi(0, MI_NIC_POP);\n        int lo = mi_bios_spi(0, MI_NIC_POP);\n        code = hi * 256 + lo;\n    } else {\n        if (packet() != 4) {\n            mi_bios_hold(3);\n            return;\n        }\n        int a = mi_bios_spi(0, MI_NIC_POP);\n        int b = mi_bios_spi(0, MI_NIC_POP);\n        int c = mi_bios_spi(0, MI_NIC_POP);\n        int d = mi_bios_spi(0, MI_NIC_POP);\n        code = a * 256 + b;\n        if (c != 0 || d != 255) {\n            mi_bios_hold(4);\n            return;\n        }\n        mi_bios_spi(0, MI_NIC_PUSH | (a + 1));\n        mi_bios_spi(0, MI_NIC_PUSH | (b + 1));\n        if (mi_bios_spi(0, MI_NIC_SEND) != 2) {\n            mi_bios_hold(5);\n            return;\n        }\n    }\n    volatile uint16_t *data = (volatile uint16_t *)HANDOFF;\n    data[0] = (uint16_t)code;\n    data[1] = (uint16_t)adc;\n    mi_bios_keep(HANDOFF, 4);\n    mi_screen(MI_SCREEN_CLEAR);\n    mi_hline(110, 194, 129, true);\n}\n",
+      "trace": ""
+    },
+    {
+      "type": "patchouli:text",
+      "text": "甲发 $(#155A63)4D 49 00 FF$()，乙加一回送 $(#155A63)4E 4A$()，双方把结果与 ADC 写进 $(#155A63)0x10000$() 并调 $(#155A63)mi_bios_keep(0x10000, 4)$() 移交主片。各单步一次：甲得 $(#155A63)reply=20042, sample=4095$()，乙得 $(#155A63)reply=19785, sample=0$()。拔线冷启动则甲停 $(#155A63)BIOS_HOLD 2$()、乙停 $(#155A63)BIOS_HOLD 3$()；未决 SPI 存档重载会报 $(#155A63)BIOS_INTERRUPTED$()。"
+    }
+  ]
+}

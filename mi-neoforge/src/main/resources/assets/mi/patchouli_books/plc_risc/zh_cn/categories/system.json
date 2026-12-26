@@ -1,0 +1,6 @@
+{
+  "name": "系统调用与 0xF300 主板桥",
+  "description": "从 $(#155A63)SVC$() 终端输出、中断返回到直驱 MMU 分页、DMA 引擎与 GBR888 真彩显示。",
+  "icon": "mi:rom_3",
+  "sortnum": 4
+}

@@ -1,0 +1,22 @@
+{
+  "name": "CISC III Hardware FPU",
+  "icon": "mi:cisc_cpu_3",
+  "category": "mi:flow",
+  "sortnum": 3,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "$(l)CISC III$() executes binary32 floating-point directly on $(#155A63)EAX..EDI$() and 32-bit memory ($(#155A63)0F10–0F18$()):$(li)$(l)$(#155A63)0F10$() / $(#155A63)0F11$()$(): $(#155A63)FADD$() / $(#155A63)FSUB$(); 4; $(#155A63)r32 = r32 ± r/m32$()$(li)$(l)$(#155A63)0F12$() / $(#155A63)0F13$()$(): $(#155A63)FMUL$() / $(#155A63)FDIV$(); 5 / 12; $(#155A63)r32 = r32 ×/÷ r/m32$()$(li)$(l)$(#155A63)0F14$()$(): $(#155A63)FSQRT$(); 16; $(#155A63)r32 = sqrt(r/m32)$()"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)$(#155A63)0F15$()$(): $(#155A63)FCMP$(); 4; Compare floats, set $(#155A63)SZPCO$()$(li)$(l)$(#155A63)0F16$() / $(#155A63)0F17$() / $(#155A63)0F18$()$(): $(#155A63)I2F$() / $(#155A63)F2I$() / $(#155A63)FROUND$(); 4; Int→float, trunc float→int, round"
+    },
+    {
+      "type": "mi:plc_code",
+      "language": "cisc_3_asm",
+      "source": ".global main\nmain:\n    MOV EAX, [57344]\n    I2F EBX, EAX\n    MOV ECX, 2\n    I2F EDX, ECX\n    FDIV EBX, EDX\n    FROUND EAX, EBX\n    F2I EAX, EAX\n    MOV [59392], EAX\n    HLT",
+      "trace": ""
+    }
+  ]
+}

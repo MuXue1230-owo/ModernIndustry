@@ -1,0 +1,13 @@
+{
+  "name": "mi.plc_c.name",
+  "landing_text": "mi.plc_c.landing",
+  "subtitle": "mi.plc_c.subtitle",
+  "version": 0,
+  "i18n": true,
+  "use_resource_pack": true,
+  "show_progress": false,
+  "model": "patchouli:book_cyan",
+  "book_texture": "patchouli:textures/gui/book_cyan.png",
+  "filler_texture": "patchouli:textures/gui/page_filler.png",
+  "creative_tab": "mi:main"
+}

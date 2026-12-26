@@ -1,0 +1,22 @@
+{
+  "name": "Cross-Tier Drain Interlock",
+  "icon": "mi:water_pump",
+  "category": "mi:native",
+  "sortnum": 0,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Set $(#155A63)#@language risc_asm$(), $(#155A63)#@isa risc$(), and $(#155A63)#@input$() / $(#155A63)#@output$() headers (inputs start at $(#155A63)0xE000 = 57344$(), outputs at $(#155A63)0xE800 = 59392$(), 4 bytes per slot—exactly $(#155A63)+2048$() apart). Enter at $(#155A63).global main$() / $(#155A63)main:$() and end each scan with $(l)$(#155A63)HLT$()$().$(br2)This single listing runs unmodified on CPU I, "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "RISC II, and RISC III: $(#155A63)MOV.S R0, R0, LSL #1$() shifts off the float sign bit and tests all 31 value bits in one cycle, followed by predicated $(#155A63)MOVW.NE R0, #1$() with zero branches:"
+    },
+    {
+      "type": "mi:plc_code",
+      "language": "risc_asm",
+      "source": "#!MI-PLC 2\n#@language risc_asm\n#@isa risc\n#@name 排水联锁\n#@target plc\n#@bind rig : mi:mining_rig\n#@bind drain : pump\n#@input 0 rig.FLOODED REAL\n#@output 0 drain.RUN BOOL\n\n.global main\nmain:\n    MOV R1, #57344\n    LDR R0, [R1]\n    MOV.S R0, R0, LSL #1\n    MOV R0, #0\n    MOVW.NE R0, #1\n    STR R0, [R1, #2048]\n    HLT\n",
+      "trace": "0111110001111100"
+    }
+  ]
+}

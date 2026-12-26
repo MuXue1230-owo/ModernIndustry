@@ -1,0 +1,20 @@
+{
+  "name": "First Steam & LV Grid",
+  "icon": "mi:small_boiler_controller",
+  "category": "mi:workshop",
+  "sortnum": 7,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Build a $(l)Small Coal Boiler$() (3×3×5), supply water and fuel, and warm up for ~30 s to get 10 bar low-pressure steam. Pipe it via copper pipe into a $(l)Small Steam Engine$() (3×2×3) to drive a $(l)Jaw Crusher$() (3×3×4) over shafts.$(br2)When moving to electricity, "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "run a modular $(l)Steam Turbine Generator$() (3×1×3 head + 1–8 rotor stages) over MV cable into a $(l)Substation$() (3×3×4) for LV output:$(li)Each LV feeder caps at 32 kW; fit a breaker right after the output.$(li)Upgrading to a $(l)Large Coal Boiler$() (5×5×9) raises steam to 40 bar—replace every copper pipe with steel pipe first or it will burst."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)Electrolysis, aluminum potlines and copper-zinc plants need DC power, not direct AC."
+    }
+  ]
+}

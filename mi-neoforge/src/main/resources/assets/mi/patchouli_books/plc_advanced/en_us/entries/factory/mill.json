@@ -1,0 +1,20 @@
+{
+  "name": "Steel Line On-Demand",
+  "icon": "mi:blast_furnace_controller",
+  "category": "mi:factory",
+  "sortnum": 2,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Enable the bundled $(#155A63)mi_examples$() data pack and wire mining → crushing → flotation → DRI → EAF → caster → flat stand → shear into a dedicated empty barrel monitored by inventory sensor $(#155A63)dock$().$(br2)Load the four official examples and bind real labels:"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)PLC 1 ($(#155A63)mining_pit_interlock$()): $(#155A63)rig$() mining rig + $(#155A63)drain$() pump (authorized; 4 picks in maintenance port).$(li)PLC 2 ($(#155A63)auto_maintenance$()): $(#155A63)crusher$() jaw crusher (2 jaw plates).$(li)PLC 3 ($(#155A63)turbine_service$()): $(#155A63)drive$() gas turbine (16 superalloy blades + 8 copper coils; back chunk loader with storage for 4 min of dual service)."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)Factory Controller ($(#155A63)steel_orders$()): $(#155A63)furnace$() EAF, $(#155A63)stand$() rolling stand (3 electrodes, 1 flat roll) and $(#155A63)dock$().$(br2)Submit $(#155A63)mi:steel_plate 9 1 12$() (starts $(#155A63)LEAD$() = 220 s before due). $(l)Delivery only records count—plates stay in the barrel$(), so a second 9-plate order requires 18 plates total. Stop, empty the barrel and reset between campaigns."
+    }
+  ]
+}

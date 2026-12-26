@@ -1,0 +1,26 @@
+{
+  "name": "Automate Lab Virtual Trials",
+  "icon": "mi:reverse_engineering_lab_controller",
+  "category": "mi:tooling",
+  "sortnum": 0,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Label an opened lab $(#155A63)bench$() and wire it to a PLC (max 1 virtual run/tick, free of materials; write 0 to pause; physical trials remain manual):"
+    },
+    {
+      "type": "mi:plc_code",
+      "language": "st",
+      "source": "SCAN 2\nVAR\n  run_id : INT;\n  fault_step : INT;\n  observed : INT;\nEND_VAR\nbench.LAB_TEST := 1;\nrun_id := bench.LAB_RUN;\nfault_step := bench.LAB_STEP;\nobserved := bench.LAB_VALUE;",
+      "trace": ""
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Once $(#155A63)LAB_RUN$() increments, inspect $(#155A63)LAB_PASS$(), $(#155A63)LAB_STEP$() (first breach), $(#155A63)LAB_PROBE$(), $(#155A63)LAB_METRIC$() and $(#155A63)LAB_VALUE$() (battery terminal voltage is reported in half-units: 136 = 68).$(br2)$(l)All 30 $(#155A63)LAB_TEST$() IDs:$()$(li)1–3 Battery, 4–6 IGBT, 7–9 Spindle (each Standard / Saving / Throughput)."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)10–13 Processor (10 II Std, 11 III Std, 12 II Sav, 13 III Sav); 14–15 Network (Wired / Wireless).$(li)16–18 Casting, 19–21 Polymer, 22–24 Wire, 25–27 Recovery (each Std / Sav / Fast).$(li)28–30 Memory Bus (1 / 8 / 64 MiB; metrics 32–35 = sample margin, transfer words, peak heat, routing). Process metrics 16–31 map to the 4 probes of each process branch."
+    }
+  ]
+}

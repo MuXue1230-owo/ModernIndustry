@@ -1,0 +1,6 @@
+{
+  "name": "CISC Architecture & Bus",
+  "description": "Start from zero-basis computer fundamentals (two's complement, little-endian, IEEE 754) and master the variable-length MI-CISC ISA, register file, flags, and memory map.",
+  "icon": "mi:cisc_cpu_3",
+  "sortnum": 0
+}

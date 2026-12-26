@@ -1,0 +1,49 @@
+{
+  "name": "0FF0 PROBE – REP STOSD",
+  "icon": "mi:cisc_cpu_3",
+  "category": "mi:cisc_ops",
+  "sortnum": 14,
+  "pages": [
+    {
+      "type": "mi:opcodes",
+      "isa": "CISC",
+      "instructions": [
+        {
+          "opcode": "0FF0",
+          "mnemonic": "PROBE",
+          "form": "IMM16",
+          "args": "imm16",
+          "flags": "—",
+          "cycles": "0",
+          "checks": []
+        },
+        {
+          "opcode": "F3A5",
+          "mnemonic": "REP MOVSD",
+          "form": "NONE",
+          "args": "",
+          "flags": "—",
+          "cycles": "2 + N",
+          "checks": [
+            "block"
+          ]
+        },
+        {
+          "opcode": "F3AB",
+          "mnemonic": "REP STOSD",
+          "form": "NONE",
+          "args": "",
+          "flags": "—",
+          "cycles": "2 + N",
+          "checks": [
+            "block"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(l)双字块拷贝与填充的计费$()$(br2)对同一片 8 个双字（32 字节）的工作区，搬运原数据用 $(#155A63)F3A5 REP MOVSD$()（$(#155A63)ESI → EDI$()），清零或填常数用 $(#155A63)F3AB REP STOSD$()（$(#155A63)EAX → EDI$()），循环次数都放在 $(#155A63)ECX$()/$(#155A63)CX$()。$(br2)两条指令基础执行费均为 $(#155A63)2 + N$()（$(#155A63)N = 8$() 时为 10 周期），执行后自动推进指针并将 $(#155A63)ECX$() 归零。对比两者耗时时，请确保在同一内存总线频率与对齐条件下测量。"
+    }
+  ]
+}

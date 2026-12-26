@@ -1,0 +1,22 @@
+{
+  "name": "Bare-Metal IRQ & MMU Driver",
+  "icon": "mi:plc_backplane",
+  "category": "mi:system",
+  "sortnum": 2,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Multi-register $(#155A63)PUSH$()/$(#155A63)POP$() makes RISC interrupt handlers remarkably tight: one $(#155A63)PUSH {R0, R1, R2, R3, R12, LR}$() saves all caller-saved context, and one $(#155A63)POP$() plus $(#155A63)IRET$() returns cleanly to $(#155A63)MI_EPC$().$(br2)This RISC III kernel skeleton boosts $(#155A63)MI_CPU_HZ$() to $(#155A63)MI_CPU_MAX$() "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "through bridge base $(#155A63)0xF300$() ($(#155A63)62208$()), installs both a $(l)fault handler$() at IVT $(#155A63)0x10$() (16, vector 4) and a $(l)timer ISR$() at IVT $(#155A63)0x1C$() (28, IRQ 7), and returns cleanly with $(#155A63)IRET$():"
+    },
+    {
+      "type": "mi:plc_code",
+      "language": "risc_3_asm",
+      "source": ".global main\nmain:\n    MOV R5, #62208\n    LDR R0, [R5, #132]\n    STR R0, [R5, #128]\n    MOV R1, #isr_fault\n    MOVW R2, #16\n    STR R1, [R2]\n    MOV R1, #isr_timer\n    MOVW R2, #28\n    STR R1, [R2]\n    HLT\nisr_fault:\n    PUSH {R0, R1, R12, LR}\n    MOV R0, #62288\n    LDR R1, [R0]\n    POP {R0, R1, R12, LR}\n    IRET\nisr_timer:\n    PUSH {R0, R1, R2, R3, R12, LR}\n    MOV R0, #62092\n    MOVW R1, #1\n    STR R1, [R0]\n    POP {R0, R1, R2, R3, R12, LR}\n    IRET",
+      "trace": ""
+    }
+  ]
+}

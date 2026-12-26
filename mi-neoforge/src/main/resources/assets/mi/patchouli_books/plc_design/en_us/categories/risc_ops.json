@@ -1,6 +1,0 @@
-{
-  "name": "RISC Opcodes",
-  "icon": "mi:risc_cpu_3",
-  "sortnum": 5,
-  "description": "Sorted by hex opcode. Cycles appear at the upper right. Hover for format and checks."
-}

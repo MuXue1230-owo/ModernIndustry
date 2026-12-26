@@ -6,39 +6,27 @@
   "pages": [
     {
       "type": "patchouli:text",
-      "text": "$(li)$(l)Copper-Zinc Plant$() (modular; the head is a 5×3×4 coal-fired smelter and each section is an electrolytic cell, 1–8 sections): one plant takes concentrate straight to high-purity copper / zinc."
+      "text": "$(li)$(l)Copper-Zinc Plant$() (modular, 5×3×4 coal smelter head + 1–8 electrolysis sections): smelts copper concentrate + quartz sand + coal into copper anodes, slag and SO₂; roasts zinc concentrate to calcine; roasts sulfur/nether sulfur to SO₂; reduces galena to lead. "
     },
     {
       "type": "patchouli:text",
-      "text": "$(li2)Smelter: copper concentrate + quartz sand + coal → blister copper anode + slag + sulfur dioxide; zinc concentrate roasts into calcine; pyrite concentrate roasts into sulfur dioxide.$(li2)Anodes and calcine stay in the plant's internal bins (64 of each); slag goes to the output."
+      "text": "Anodes and calcine buffer internally (64 each). Fitting a $(l)catalyst bed$() in the head converts SO₂ + compressed air into sulfuric acid in an internal tank (overflowing above 1000 mB). Electrolysis sections refine high-purity copper and zinc in parallel."
     },
     {
       "type": "patchouli:text",
-      "text": "$(li2)A $(l)catalyst bed$() in the slot on the head's back wall makes it an acid plant: sulfur dioxide + compressed air from the input port → sulfuric acid, into the internal acid tank; past 1000 mB the excess is output. Without the catalyst bed, sulfur dioxide leaves through the fluid output port."
+      "text": "$(li)$(l)Sulfuric Acid Plant$() (3×3×5, catalyst bed) & $(l)Electrolysis Plant$() (modular 5×2×3, 1–8 cells): handle external SO₂, anodes, electronic-grade copper refining, $(l)chlor-alkali$() (brine → caustic soda + chlorine + hydrogen) and gallium recovery."
     },
     {
       "type": "patchouli:text",
-      "text": "$(li2)Each cell runs its own batch: anode → high-purity copper ingot; zinc calcine + sulfuric acid → high-purity zinc ingot. Internal stock is used first, then the input ports.$(li2)When a bin or the gas holder is full the smelter stops and reports \"internal bin or gas holder full\"."
+      "text": "$(li)$(l)Alumina Refinery$() (modular 5×2×3, 1–4 digesters): bauxite concentrate + caustic soda + $(l)≥ 10 bar steam$() → alumina + red mud; also makes cryolite and hydrothermal Overworld quartz."
     },
     {
       "type": "patchouli:text",
-      "text": "$(li)$(l)Acid Plant$() (3×3×5, catalyst bed in the middle) and $(l)Electrolysis Plant$() (modular, 1–8 cells): standalone facilities for outside sulfur dioxide and anodes, and for chlor-alkali electrolysis (brine → caustic soda + chlorine + hydrogen).$(li)$(l)Alumina Refinery$() (modular, 1–4 digesters): bauxite concentrate + caustic soda + steam $(l)above 10 bar$() → alumina + red mud."
+      "text": "$(li)$(l)Aluminum Reduction Potline$() (modular 5×2×3, 2–16 pots, DC power): electric heating at ~$(l)960 °C$() reduces alumina + carbon anodes in molten cryolite to molten aluminum. 8 pots draw 480 kW and match one 4-section alumina refinery; dropping below 920 °C halts output.$(li)$(l)Ratio-based Alloying (Electric Arc Furnace 5×5×5)$(): brass and bronze have no fixed recipes. When no other recipe matches, "
     },
     {
       "type": "patchouli:text",
-      "text": "$(li)$(l)Aluminum Smelter$() (modular, 2–16 pots): electrically heated to about 960 °C; alumina + carbon anode + molten cryolite → liquid aluminum. 8 pots need 480 kW and take exactly the output of a 4-section alumina refinery.$(li)$(l)Alloys by charge ratio$() (electric arc furnace): brass and bronze have no fixed recipe. When the electric arc furnace has no other recipe to run, it takes copper, "
-    },
-    {
-      "type": "patchouli:text",
-      "text": "zinc and tin ingots (or dusts) and off-spec alloy ingots from its input ports as charge, 9 items per heat, split by the $(l)stock ratio$() of each charge in the input ports, and judges the actual composition: brass needs 60–70%% copper and 30–40%% zinc (for example 6 copper + 3 zinc), bronze needs 85–92%% copper and 8–15%% tin (for example 8 copper + 1 tin). On spec it pours 1296 mB of molten alloy (300 kW, 20 s). "
-    },
-    {
-      "type": "patchouli:text",
-      "text": "A ratio outside every range gives 9 $(l)off-spec alloy ingots$() whose tooltip shows the composition; they can only be remelted: charge them again with the missing metal and a corrected ratio makes on-spec alloy. A single metal never starts a heat. So the feed has to be metered: sorters, rate limits or a controller feeding in proportion. The ranges live in the data pack $(#155A63)data/<namespace>/mi/alloy/*.json$() "
-    },
-    {
-      "type": "patchouli:text",
-      "text": "and modpacks can change them."
+      "text": "the EAF draws 9 items proportional to the copper, zinc, tin and off-spec alloy stock in its inputs: brass requires 60–70%% Cu / 30–40%% Zn (e.g. 6 Cu + 3 Zn), bronze 85–92%% Cu / 8–15%% Sn (e.g. 8 Cu + 1 Sn), yielding 1,296 mB molten alloy (300 kW, 20 s). Ratios outside every range produce 9 $(l)off-spec alloy ingots$() tagged with their composition that must be remelted with missing metal."
     }
   ]
 }

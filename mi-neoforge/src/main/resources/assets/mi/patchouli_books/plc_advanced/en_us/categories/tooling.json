@@ -1,0 +1,6 @@
+{
+  "name": "Lab Automation & Offline CLI",
+  "description": "Drive virtual reverse-engineering sweeps from a PLC and use $(#155A63)mi-plc-cli.jar$() plus the VS Code extension for offline builds, 64-station clusters and world upgrades.",
+  "icon": "mi:program_card",
+  "sortnum": 5
+}

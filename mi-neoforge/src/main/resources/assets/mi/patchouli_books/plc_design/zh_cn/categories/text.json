@@ -1,6 +1,6 @@
 {
-  "name": "文本与规则",
-  "description": "跟踪一个信号从读入到输出的过程，再试一次断线。基础控制器和 PLC 有各自的烧录目标。",
+  "name": "文本、规则与调试",
+  "description": "掌握基础控制器规则、完整 ST 结构化文本、函数与 Unicode 字符串、混合编程以及单步强制与 F8 定位。",
   "icon": "mi:program_card",
-  "sortnum": 1
+  "sortnum": 2
 }

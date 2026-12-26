@@ -1,0 +1,6 @@
+{
+  "name": "Industrial Hardware Ops",
+  "description": "The heart of MI-CISC: single-instruction ladder RLO, 16 silicon function blocks, and atomic array engines.",
+  "icon": "mi:sync_check_relay",
+  "sortnum": 3
+}

@@ -1,0 +1,22 @@
+{
+  "name": "Background TASKs & Scan Budgets",
+  "icon": "mi:ram_2",
+  "category": "mi:factory",
+  "sortnum": 3,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "At steady 20 TPS, logical throughput equals $(#155A63)avg_cycles_used × 20 ÷ scan_ticks$() (divide by 1,000,000 for MHz). Idle ticks between scans never carry budget forward.$(br2)$(l)Measure 1 MHz live:$() fit a Factory Controller with RISC III, 32 KiB ROM and 64 KiB SRAM and run:"
+    },
+    {
+      "type": "mi:plc_code",
+      "language": "st",
+      "source": "SCAN 1\nsum := 0;\nFOR i := 1 TO 1470 DO\n    sum := sum + i;\nEND_FOR;\nframes := frames + 1;",
+      "trace": ""
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Default tariffs cost 50,039 cycles/scan (~1.001 MHz), well under the central 196,608 cap. Moving to a plain PLC (49,152 cap) requires trimming the loop to 512 or splitting long audits into resumable background $(l)$(#155A63)TASK$()s$() while keeping safety interlocks in the periodic scan. Another PLC can read $(#155A63)line.SCAN_USED$() and $(#155A63)line.SCAN_CAP$()."
+    }
+  ]
+}

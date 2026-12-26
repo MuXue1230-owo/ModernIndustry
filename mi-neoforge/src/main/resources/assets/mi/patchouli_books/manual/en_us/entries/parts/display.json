@@ -1,32 +1,24 @@
 {
-  "name": "Light a Display",
+  "name": "Display Wiring & VRAM",
   "icon": "mi:dot_matrix_display",
   "category": "mi:parts",
   "sortnum": 2,
   "pages": [
     {
       "type": "patchouli:text",
-      "text": "Place three glass panes across the top of the crafting grid. Put a circuit between two piles of redstone dust in the middle row. Place a data cable in the bottom centre slot.$(br2)Stand facing a powered PLC and place the display on its side with the glass facing you. "
+      "text": "Craft a $(l)Dot-Matrix Display$() (top: 3 glass panes; mid: redstone, IC, redstone; bottom-center: data cable) and mount glass-out against a PLC or Factory Controller (back face takes priority; does not occupy X0/X1)."
     },
     {
       "type": "patchouli:text",
-      "text": "Fit a CPU and a 64 KiB chip in S1. Even an empty main ROM slot lets you see the BIOS self-test.$(br2)$(l)Read the first frame$()$(br2)Right-click to zoom in. Press Esc to leave. Look for NO PROGRAM with an empty main chip. After burning a working program, check for POST OK. The next 20 rows hold program output."
+      "text": "$(li)$(l)64 KiB recommended:$() stock monochrome framebuffer uses $(#155A63)640 × 360 ÷ 8 = 28,800 B$() (~28.13 KiB) of shared SRAM. With only 16/32 KiB the panel stays dark while code keeps running; small programs fit in 32 + 16 KiB."
     },
     {
       "type": "patchouli:text",
-      "text": "Add a second screen on the opposite side. Both show the same 640×360 monochrome image. Check the PLC again. The second screen uses no extra SRAM.$(br2)$(l)Reclaim the memory$()$(br2)Each dot takes one bit. A 640-dot row takes 80 bytes. Multiply by 360 rows for 28,800 bytes.$(br2)Stop the program and note its RAM usage. "
+      "text": "$(li)$(l)Mirroring & reclaiming RAM:$() multiple panels on one controller share one framebuffer. Sneak-right-click any panel with an empty hand to turn it off and reclaim 28,800 B immediately; repeat to restore."
     },
     {
       "type": "patchouli:text",
-      "text": "Sneak and right-click either panel with an empty hand. Both go dark. Usage falls by 28,800 bytes. Repeat to turn them back on. Removing the last panel also releases that space.$(br2)A 16 or 32 KiB board can run a small program with the screen dark. Try 32 plus 16 KiB for a small image. A regular PLC needs a backplane for S2. If the display goes dark after a new burn, check power, "
-    },
-    {
-      "type": "patchouli:text",
-      "text": "the debug switch and free SRAM.$(br2)$(l)Watch a scan$()$(br2)Burn the C line exercise from the purple book. Step once and wait a few ticks. READY should appear below the heading. Step again to draw a line.$(br2)The rear connector wins. If it is empty, place just one controller against any other side. "
-    },
-    {
-      "type": "patchouli:text",
-      "text": "A factory controller works too. The display leaves X0 and X1 free.$(br2)$(l)Check a diagnostic chip$()$(br2)Put a blank ROM in B. Choose BIOS, then Diagnostics and Burn BIOS. On a 64 KiB board look for $(#155A63)00010000$() beside SRAM and $(#155A63)00007080$() beside VRAM. Both use hexadecimal. Stop and remove B to restore the short self-test page."
+      "text": "$(li)Right-click to zoom (sampled every 4 ticks; Esc exits). Stock diagnostic BIOS on 64 KiB shows $(#155A63)SRAM 00010000$(), $(#155A63)VRAM 00007080$(). See $(l)PLC Advanced Control$() for GBR888 color scanout."
     }
   ]
 }

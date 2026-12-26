@@ -1,0 +1,30 @@
+{
+  "name": "PID Tuning & Response Table",
+  "icon": "mi:temperature_sensor",
+  "category": "mi:logic",
+  "sortnum": 2,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "On/off switching oscillates around a target. To hold a valve or heater smoothly at setpoint $(#155A63)SP$(), use $(l)PID$() feedback on error $(#155A63)e = SP - PV$():$(li)$(l)P ($(#155A63)KP × e$()):$() stronger push farther from setpoint; pure P leaves steady-state droop."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)I ($(#155A63)KI × ∫e dt$()):$() accumulates persistent error to eliminate droop; MI's PID includes $(l)anti-windup$() at $(#155A63)MIN$()/$(#155A63)MAX$().$(li)$(l)D ($(#155A63)KD × de/dt$()):$() brakes fast swings to damp overshoot; filter noisy sensors with $(#155A63)AVG$() first.$(br2)$(l)Symptom-to-action tuning guide:$()$(li)$(l)Crawls slowly toward setpoint$(): Under-driven: increase $(#155A63)KP$()"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)Settles below setpoint permanently$(): Steady-state droop: add or raise $(#155A63)KI$()$(li)$(l)Rings back and forth across setpoint$(): Excess gain: halve $(#155A63)KP$(), then trim $(#155A63)KI$()$(li)$(l)Large first overshoot then settles$(): Add small $(#155A63)KD$() or ramp $(#155A63)SP$() via $(#155A63)RAMP$()"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(l)Four-step tuning:$() zero $(#155A63)KI$() and $(#155A63)KD$() → raise $(#155A63)KP$() until mild steady oscillation → halve $(#155A63)KP$() → slowly raise $(#155A63)KI$() to clear droop → add tiny $(#155A63)KD$() only if overshoot remains:"
+    },
+    {
+      "type": "mi:plc_code",
+      "language": "st",
+      "source": "filt := AVG(IN := boiler.TEMP, T := 1s);\nctrl := PID(PV := filt.OUT, SP := 300, KP := 1.5, KI := 0.08, KD := 0.02, MIN := 0, MAX := 100);\nfuel_valve.OPEN := ctrl.OUT;",
+      "trace": ""
+    }
+  ]
+}

@@ -1,0 +1,166 @@
+{
+  "name": "60 ADC.IW – SAR",
+  "icon": "mi:cisc_cpu_3",
+  "category": "mi:cisc_ops",
+  "sortnum": 6,
+  "pages": [
+    {
+      "type": "mi:opcodes",
+      "isa": "CISC",
+      "instructions": [
+        {
+          "opcode": "60",
+          "mnemonic": "ADC.IW",
+          "form": "IW",
+          "args": "rW, immW",
+          "flags": "SZPCO",
+          "cycles": "1",
+          "checks": []
+        },
+        {
+          "opcode": "61",
+          "mnemonic": "ARR_SUM",
+          "form": "NONE",
+          "args": "",
+          "flags": "—",
+          "cycles": "2 + ceil(N/2)",
+          "checks": [
+            "block"
+          ]
+        },
+        {
+          "opcode": "62",
+          "mnemonic": "ARR_FIND",
+          "form": "NONE",
+          "args": "",
+          "flags": "—",
+          "cycles": "2 + ceil(N/2)",
+          "checks": [
+            "block"
+          ]
+        },
+        {
+          "opcode": "63",
+          "mnemonic": "ARR_COPY",
+          "form": "NONE",
+          "args": "",
+          "flags": "—",
+          "cycles": "2 + ceil(N/2)",
+          "checks": [
+            "block"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "mi:opcodes",
+      "isa": "CISC",
+      "instructions": [
+        {
+          "opcode": "64",
+          "mnemonic": "MMIO.R32",
+          "form": "MMIO_READ",
+          "args": "r32, m",
+          "flags": "—",
+          "cycles": "1",
+          "checks": [
+            "mmio"
+          ]
+        },
+        {
+          "opcode": "65",
+          "mnemonic": "MMIO.W32",
+          "form": "MMIO_WRITE",
+          "args": "m, r32",
+          "flags": "—",
+          "cycles": "1",
+          "checks": [
+            "mmio"
+          ]
+        },
+        {
+          "opcode": "66",
+          "mnemonic": "MUL",
+          "form": "RW",
+          "args": "rW, r/mW",
+          "flags": "SZP",
+          "cycles": "2 × W/8",
+          "checks": [
+            "address"
+          ]
+        },
+        {
+          "opcode": "67",
+          "mnemonic": "SDIV",
+          "form": "RW",
+          "args": "rW, r/mW",
+          "flags": "SZP",
+          "cycles": "4 × W/8",
+          "checks": [
+            "address",
+            "divide"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "mi:opcodes",
+      "isa": "CISC",
+      "instructions": [
+        {
+          "opcode": "68",
+          "mnemonic": "UDIV",
+          "form": "RW",
+          "args": "rW, r/mW",
+          "flags": "SZP",
+          "cycles": "4 × W/8",
+          "checks": [
+            "address",
+            "divide"
+          ]
+        },
+        {
+          "opcode": "69",
+          "mnemonic": "SHL",
+          "form": "RW",
+          "args": "rW, r/mW",
+          "flags": "SZPC",
+          "cycles": "1",
+          "checks": [
+            "address"
+          ]
+        },
+        {
+          "opcode": "6A",
+          "mnemonic": "SHR",
+          "form": "RW",
+          "args": "rW, r/mW",
+          "flags": "SZPC",
+          "cycles": "1",
+          "checks": [
+            "address"
+          ]
+        },
+        {
+          "opcode": "6B",
+          "mnemonic": "SAR",
+          "form": "RW",
+          "args": "rW, r/mW",
+          "flags": "SZPC",
+          "cycles": "1",
+          "checks": [
+            "address"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(l)Count the cycles on atomic array blocks$()$(br2)Look up $(#155A63)61 ARR_SUM$(), $(#155A63)62 ARR_FIND$(), and $(#155A63)63 ARR_COPY$(). All three read a 16-byte descriptor at $(#155A63)ESI$()/$(#155A63)SI$() with base cost $(#155A63)2 + ceil(N/2)$(): 8 elements cost 6 cycles, 9 elements round up to 7, and 10 elements still cost 7."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Bus transfers and SRAM wait states add on top of base cost, so always measure $(#155A63)SCAN_USED$() on your actual target board."
+    }
+  ]
+}

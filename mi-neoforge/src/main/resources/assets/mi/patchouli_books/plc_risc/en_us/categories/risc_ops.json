@@ -1,0 +1,6 @@
+{
+  "name": "RISC Opcode Table",
+  "icon": "mi:risc_cpu_3",
+  "sortnum": 10,
+  "description": "Sorted by hex opcode. Execution cycles appear at the upper right. Hover for encoding, operands, flags and checks."
+}

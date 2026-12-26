@@ -1,0 +1,6 @@
+{
+  "name": "逆向工程十项课题",
+  "description": "从一次失败的脉冲仿真开始。锁定首次越限、克隆对照、每次只调一项，全部指标过线后再投真料。",
+  "icon": "mi:reverse_engineering_lab_controller",
+  "sortnum": 4
+}

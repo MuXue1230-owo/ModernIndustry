@@ -1,0 +1,20 @@
+{
+  "name": "B/BL, RET & Multi-Reg Stack",
+  "icon": "mi:program_card",
+  "category": "mi:flow",
+  "sortnum": 0,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)$(#155A63)B$() ($(#155A63)20$()) and $(#155A63)BL$() ($(#155A63)21$())$(): 22-bit signed $(l)word offset$() relative to the next instruction (±8 MiB reach; 2 cycles taken, 1 cycle not taken). $(#155A63)BL$() saves the return address into $(#155A63)LR$() ($(#155A63)R14$())."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)$(#155A63)RET$()$(): assembles to $(#155A63)MOV PC, LR$(). Leaf functions return in 1 cycle with zero stack traffic and support predicates like $(#155A63)RET.LE$()."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)$(#155A63)PUSH {reglist}$() ($(#155A63)22$()) / $(#155A63)POP {reglist}$() ($(#155A63)23$())$(): save or restore any subset of $(#155A63)R0–R12, LR, PC$() ($(l)never $(#155A63)SP$()$(), no duplicates) in one 4-byte instruction (2 base cycles). Classic non-leaf pattern: $(#155A63)PUSH {R4, R5, LR}$() on entry and $(#155A63)POP {R4, R5, PC}$() to restore and return in one step."
+    }
+  ]
+}

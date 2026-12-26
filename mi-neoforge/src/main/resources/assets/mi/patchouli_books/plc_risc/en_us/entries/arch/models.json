@@ -1,0 +1,20 @@
+{
+  "name": "RISC I / II / III Comparison",
+  "icon": "mi:cpu_1",
+  "category": "mi:arch",
+  "sortnum": 1,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "MI-RISC is a clean, $(l)fixed 32-bit (4-byte) load/store$() architecture with only $(l)53 opcodes$() spanning ultra-low-power 8-bit control up to 16 MHz floating-point compute:$(li)$(l)Native ALU width$(): 8-bit; 16-bit; 32-bit$(li)$(l)Hardware FPU ($(#155A63)28–30$())$(): None; None; IEEE 754 binary32"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)Default budget (PLC / Center)$(): 4,096 / 16,384; 12,288 / 49,152; 49,152 / 196,608$(li)$(l)Dynamic clock limit$(): 1 MHz; 4 MHz; 16 MHz$(li)$(l)Idle / load power$(): 100 / 500 W; 200 / 800 W; 600 / 3,000 W$(br2)Every instruction fits one of five regular 32-bit formats: $(l)A$() (ALU/shift/FPU/sys), $(l)B$() (memory $(#155A63)[Rn, #s13]$() and service $(#155A63)#u13$()), $(l)C$() (16-bit halfword $(#155A63)MOVW$()/$(#155A63)MOVT$()), $(l)D$() "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "(22-bit word-relative $(#155A63)B$()/$(#155A63)BL$()), and $(l)E$() (multi-register $(#155A63)PUSH$()/$(#155A63)POP$()). All 53 encodings appear in the *RISC Opcodes* appendix."
+    }
+  ]
+}

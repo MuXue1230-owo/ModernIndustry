@@ -1,0 +1,6 @@
+{
+  "name": "实验台联动与离线工程",
+  "description": "用 PLC 批量自动跑实验台虚拟仿真，并结合 $(#155A63)mi-plc-cli.jar$() 与 VS Code 扩展完成离线编译、64 站联调与存档迁移。",
+  "icon": "mi:program_card",
+  "sortnum": 5
+}

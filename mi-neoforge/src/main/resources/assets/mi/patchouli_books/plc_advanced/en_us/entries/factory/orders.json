@@ -1,0 +1,30 @@
+{
+  "name": "Order Book & Async CALL",
+  "icon": "mi:inventory_sensor",
+  "category": "mi:factory",
+  "sortnum": 0,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Enter $(#155A63)mi:steel_plate 9 1 12$() on the Order page (item, qty, priority, deadline minutes; $(#155A63)-id$() deletes). Every $(#155A63)CALL(\"mi:...\")$() runs on the main server thread and returns its receipt on a $(l)subsequent scan$()—always check $(#155A63)OK$() before reading fields:"
+    },
+    {
+      "type": "mi:plc_code",
+      "language": "mixed",
+      "source": "orders := CALL(\"mi:order_count\");\nIF orders.COUNT > 0 THEN\n  head := CALL(\"mi:order_read\", INDEX := 0);\n  IF head.OK THEN\n    need := head.REMAIN;\n    due := head.DEADLINE;\n  END_IF;\nEND_IF;",
+      "trace": ""
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(l)Built-in data commands:$()$(li)Orders: $(#155A63)mi:order_count$(), $(#155A63)mi:order_read(INDEX)$() (priority/deadline sorted: $(#155A63)ID$(), $(#155A63)ITEM$(), $(#155A63)QTY$(), $(#155A63)REMAIN$(), $(#155A63)DEADLINE$()), $(#155A63)mi:order_deliver(ID, QTY)$() ($(#155A63)OK$(), $(#155A63)FINISHED$()).$(li)Recipes & dispatch: $(#155A63)mi:recipe_query(ITEM, RECIPE)$(), $(#155A63)mi:recipe_input(...)$(), $(#155A63)mi:dispatch(DEVICE, RECIPE, QTY)$(), $(#155A63)mi:item_id(ITEM)$()."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)Plant ops: $(#155A63)mi:device_status(DEVICE)$(), $(#155A63)mi:energy_status(DEVICE)$(), $(#155A63)mi:maintain(DEVICE, PART)$(), $(#155A63)mi:inventory_count(DEVICE, ITEM)$()."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(l)Unconfirmed requests ($(#155A63)PLC_REQUEST_UNCONFIRMED$()):$() if power drops mid-delivery, disconnect the trigger input, enter $(#155A63)?7$() (your order ID) in the receiving controller's order box to inspect delivered/remaining/last posted qty, then $(#155A63)?$() to return. Fix startup logic before clicking $(l)Reviewed, Reset$() and stepping once."
+    }
+  ]
+}

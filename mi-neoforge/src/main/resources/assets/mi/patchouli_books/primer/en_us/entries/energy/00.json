@@ -6,43 +6,23 @@
   "pages": [
     {
       "type": "patchouli:text",
-      "text": "$(li)$(l)Mechanical power$(): electric motor, steam turbine, small steam engine or water wheel → shafts → shaft port. A shaft network shares one speed; if the load exceeds the source's maximum torque it stalls, and if power falls short it slows down. Gearboxes change speed (×2, ×4, ×1/2, ×1/4), "
+      "text": "$(li)$(l)Shaft Power & Torque$(): electric motors (LV 10 kW, 120 rpm, 90%%), steam turbines, small steam engines and water wheels drive shaft networks. Connected shafts form one rigid body; torque above source max $(l)stalls$() the shaft, while power shortage slows it via ω = P / T. $(l)Gearboxes$() "
     },
     {
       "type": "patchouli:text",
-      "text": "with at most 2000 N·m output.$(li)$(l)Steam-age power$(): the $(l)small steam engine$() (3×2×3, attached structure) takes low or high pressure steam at its input port (high pressure first) and drives its shaft port at 120 rpm with up to 20 kW, using about 67 mB/s of low pressure steam at full load (15%% efficiency); 80%% of the exhaust condenses into 60 °C water at the output port. "
+      "text": "(97%% efficiency, 2,000 N·m max output) step speed ×2, ×4, ×1/2 or ×1/4; stepping up multiplies input torque."
     },
     {
       "type": "patchouli:text",
-      "text": "Its usual job is turning a DC generator or a jaw crusher before the turbine set is built. The $(l)water wheel$() is a single wooden wheel whose axle points along the face you click when placing it; each cell of flowing water around the rim that pushes along the wheel's turning direction makes 500 W (water pushing the other way cancels out; water flowing along the axle and source blocks don't count), up to 4 cells and 2 kW, "
+      "text": "$(li)$(l)Five Voltage Tiers & Line Loss$(): LV (400 V / 32 kW), MV (10 kV / 1 MW), HV (110 kV / 20 MW), EHV (500 kV / 200 MW), UHV (1,000 kV / 1 GW). Real current drives I²R losses, scaled on AC networks by $(#155A63)1 + L / 1000$(). Keep substations close to loads and transmit long distances at high voltage."
     },
     {
       "type": "patchouli:text",
-      "text": "at 60 rpm, and the flow decides which way it turns. Connect shafts to the axle ends. The $(l)large water wheel$() is 3 blocks across and samples the ring of 8 cells it sweeps, 750 W each, up to 6 kW; a solid block in that ring jams it. The $(l)steam hammer$() (3×3×4, attached structure) forges 1 ingot into 1 plate with 100 mB of low pressure steam, with no electricity or shaft power, and covers every plate the forge press makes."
+      "text": "$(li)$(l)Protection & Auto-Reset$(): $(l)Breakers$() trip on ~1 s average overload (wrench sets 25/50/75/100%%, empty-hand or PLC $(#155A63).close$() recloses; substation breaker modules also accept $(#155A63)RECLOSE$()). $(l)Overvoltage Protectors$() prevent low-voltage port burnout on higher-voltage lines. Overspeed trips reset once turbines coast below 300 rpm; generator protection lockouts clear after 30 s."
     },
     {
       "type": "patchouli:text",
-      "text": "$(li)$(l)Electricity$(): boiler → steam turbine generator → MV cable → substation steps down → LV cable → facilities. An LV circuit carries at most 32 kW, MV 1 MW."
-    },
-    {
-      "type": "patchouli:text",
-      "text": "$(li)$(l)Circuit breaker$(): one block in series with the cable. It trips open when the network's average power over about 1 second exceeds its setting; right-click with an empty hand to close it, and right-click with a wrench to cycle the setting (25%% / 50%% / 75%% / 100%% of circuit capacity)."
-    },
-    {
-      "type": "patchouli:text",
-      "text": "$(li)$(l)Recovering from a trip$(): a substation with a breaker module that trips on overload is closed again with a wrench or by a PLC writing $(#155A63)RECLOSE$() (the $(#155A63)BREAKER_OPEN$() data point reads its state); a steam turbine coasts down after an overspeed trip and resets by itself below 300 rpm; generator protection lockout clears by itself after 30 seconds. None of this needs a player on site; "
-    },
-    {
-      "type": "patchouli:text",
-      "text": "only worn or burnt blades, windings and coils are replaced by hand.$(li)$(l)Overvoltage protector$(): placed next to an energy port. A low-voltage port connected to MV cable then simply receives no power instead of being destroyed.$(li)$(l)Grid-tie converter$(): the only link between Modern Industry's grid and other mods' energy (FE). One side takes Modern Industry cable, "
-    },
-    {
-      "type": "patchouli:text",
-      "text": "the other sides connect to the other mod's cables or machines. Its screen sets the voltage (LV / MV / HV) and the direction (import: FE → Modern Industry grid; export: Modern Industry grid → FE). Its rated power is the circuit capacity of the selected voltage (LV 32 kW, MV 1 MW, HV 20 MW). By default 1 FE = 2.5 J (the same joule as Mekanism) with 5%% loss per conversion (server config), "
-    },
-    {
-      "type": "patchouli:text",
-      "text": "so shuffling energy back and forth only loses it."
+      "text": "$(li)$(l)Storage & FE Interop$(): LV/MV Supercapacitors (500 kJ / 5 MJ), Flywheel (20 MJ shaft), Battery Bank, Flow Battery, and the $(l)Grid-Tie Converter$() (1 FE = 2.5 J, 5%% conversion loss, selectable LV/MV/HV, direction and AC/DC)."
     }
   ]
 }

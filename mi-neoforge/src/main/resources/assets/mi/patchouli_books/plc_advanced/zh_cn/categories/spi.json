@@ -1,0 +1,6 @@
+{
+  "name": "SPI总线、网卡与键鼠",
+  "description": "工厂中控独有 $(l)X0 / X1$() 两个扩展卡槽，每槽都是独立的 16 位 SPI 模式 0 主机（高位先行，时钟为 CPU 的 1/4，单帧 64 周期）。",
+  "icon": "mi:spi_analog_card",
+  "sortnum": 2
+}

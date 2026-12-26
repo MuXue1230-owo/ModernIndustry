@@ -1,0 +1,6 @@
+{
+  "name": "Integer, Multi-Word & FPU",
+  "description": "Cover hardware multiply/divide, carry-chained multi-word math, RISC III hardware floating-point, and cycle optimization.",
+  "icon": "mi:risc_cpu_3",
+  "sortnum": 3
+}

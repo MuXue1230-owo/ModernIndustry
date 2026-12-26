@@ -1,0 +1,22 @@
+{
+  "name": "Branches, switch & Safe Loops",
+  "icon": "mi:sync_check_relay",
+  "category": "mi:c",
+  "sortnum": 2,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)$(#155A63)if / else if / else$():$() any nonzero value is true, zero is false; wrap multi-line bodies in $(#155A63){ ... }$().$(li)$(l)$(#155A63)switch (expr)$():$() clean integer dispatch for state machines—end every branch with $(l)$(#155A63)break;$()$() to avoid unintended fallthrough, and include $(#155A63)default:$()."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)Watchdog-safe loops:$() $(#155A63)for$(), $(#155A63)while$(), and $(#155A63)do { ... } while$() support $(#155A63)break$() and $(#155A63)continue$(). $(l)Golden industrial rule:$() never write $(#155A63)while (!ready) {}$() waiting on an external sensor—it burns the entire scan budget and trips the watchdog! Poll across scans with $(#155A63)static$() state instead."
+    },
+    {
+      "type": "mi:plc_code",
+      "language": "c",
+      "source": "#include <miplcstd.h>\nMI_SCAN(2);\n\nstatic int step;\nint sum_out;\n\nvoid scan(void) {\n    int acc = 0;\n    for (int i = 1; i <= 10; i++) {\n        if (i == 5) continue;\n        acc += i;\n    }\n    sum_out = acc;\n    switch (step) {\n        case 0: mi_write_bool(\"fan.RUN\", false); step = 1; break;\n        case 1: mi_write_bool(\"fan.RUN\", true);  step = 0; break;\n        default: step = 0; break;\n    }\n}",
+      "trace": ""
+    }
+  ]
+}

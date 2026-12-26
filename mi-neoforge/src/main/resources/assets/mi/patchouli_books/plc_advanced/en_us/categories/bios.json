@@ -1,0 +1,6 @@
+{
+  "name": "Displays, GBR888 & Custom BIOS",
+  "description": "Drive 640×360 monochrome shared VRAM and 24-bit GBR888 color scanout, and author B-slot boot, diagnostic, pre-boot networking and resident firmware.",
+  "icon": "mi:dot_matrix_display",
+  "sortnum": 3
+}

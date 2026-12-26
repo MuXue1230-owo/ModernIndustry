@@ -6,11 +6,15 @@
   "pages": [
     {
       "type": "patchouli:text",
-      "text": "Craft a hand crusher from vanilla materials. Bring food, as cranking costs hunger. Right-click with the ore to load it and with an empty hand to crank.$(br2)Start with one raw iron. Clear the space above the crusher and crank eight times with an empty hand. "
+      "text": "Craft a $(l)Hand Crusher$() from vanilla materials (stick top-center, flint center, cobblestone sides and bottom). Bring food—cranking costs hunger—and keep at least one air block open above it."
     },
     {
       "type": "patchouli:text",
-      "text": "Pick up the crushed iron before loading another piece. One drop is a success. A second is a bonus. Save three crushed copper and one crushed tin for bronze.$(br2)Raw iron gives one ingot when smelted directly and averages 1.5 after crushing. Try raw copper, sphalerite, bauxite, cassiterite, magnetite, hematite or chalcopyrite next. Cobblestone also crushes into gravel, then sand."
+      "text": "$(li)Right-click with 1 raw iron, then empty-hand right-click $(l)8 times$() and pick up the crushed iron before loading the next piece.$(li)Direct smelting yields 1 ingot per raw iron; hand crushing averages $(l)1.5 ingots$() (1 guaranteed crushed ore + 50%% bonus)."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)Raw copper, sphalerite, bauxite, cassiterite, magnetite, hematite and chalcopyrite all crush here; cobblestone also crushes to gravel and sand. Set aside 3 crushed copper and 1 crushed tin for bronze."
     }
   ]
 }

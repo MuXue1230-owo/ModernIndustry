@@ -1,0 +1,22 @@
+{
+  "name": "Interrupts, SVC & Console",
+  "icon": "mi:dot_matrix_display",
+  "category": "mi:system",
+  "sortnum": 0,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)Services$(): $(#155A63)INT imm8$() ($(#155A63)CA$()) and $(#155A63)SVC imm8$() ($(#155A63)CD$()) cost 4 cycles. Key services: $(#155A63)INT 16$() (print byte in $(#155A63)AX$()/$(#155A63)EAX$()), $(#155A63)INT 18$() ($(#155A63)AX,CX,DX,BX$() or $(#155A63)EAX..EBX$() video command), $(#155A63)INT 21$() (hardware info), $(#155A63)INT 24$() (register B-slot display entry)."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)Control$(): $(#155A63)IRET$() ($(#155A63)CB$()) restores flags and returns from IRQ/fault; $(#155A63)WFI$() ($(#155A63)CE$()) idles a resident BIOS until an IRQ arrives; $(#155A63)TRAP$() ($(#155A63)CC$()) raises a debug trap; $(#155A63)PROBE imm16$() ($(#155A63)0FF0$()) inserts a 0-cycle profiler marker; $(#155A63)HLT$() ($(#155A63)F4$()) ends the scan."
+    },
+    {
+      "type": "mi:plc_code",
+      "language": "cisc_2_asm",
+      "source": ".global main\nmain:\n    MOV AX, 79\n    INT 16\n    MOV AX, 75\n    INT 16\n    MOV AX, 10\n    INT 16\n    HLT",
+      "trace": ""
+    }
+  ]
+}

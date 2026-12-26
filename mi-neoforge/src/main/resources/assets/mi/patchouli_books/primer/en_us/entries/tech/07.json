@@ -6,27 +6,15 @@
   "pages": [
     {
       "type": "patchouli:text",
-      "text": "$(li)$(l)Gas Turbine$(): modular; each turbine stage burns at most 800 kW of fuel heat per second (natural gas, fuel gas, refinery gas, hydrogen, diesel, fuel oil), heat → power at 35%%, with fuel matched to what the energy output port can take. 550 °C exhaust leaves through the fluid output port. "
+      "text": "$(li)$(l)Gas Turbine$() (modular 3×1×3) & $(l)Heat Recovery Boiler$() (3×3×4): burns gas/liquid fuels at 35%% thermal efficiency (800 kW fuel/stage) and exhausts 550 °C gas into the HRSB for fuel-free 40 bar steam—~$(l)50%% combined-cycle efficiency$() with a steam turbine. "
     },
     {
       "type": "patchouli:text",
-      "text": "Turbine blades last 400 hours; when worn, right-click the controller holding superalloy blades (4 per stage) to replace them.$(li)$(l)Heat Recovery Boiler$(): 3×3×4; 1000 mB hot exhaust + 120 mB water → 120 mB high-pressure steam at 40 bar, burning no fuel. Feed it to a steam turbine for combined cycle, about 50%% overall efficiency."
+      "text": "Blades last 400 h (4 superalloy blades/stage).$(li)$(l)Superalloy & Precision Casting Furnace$() (3×3×4): EAF smelts 6 Ni + 2 ferrochrome + 1 Al; casting furnace (≥ 1350 °C) pours into ceramic shells for superalloy turbine blades."
     },
     {
       "type": "patchouli:text",
-      "text": "$(li)$(l)Superalloy$(): electric arc furnace: 6 nickel ingots + 2 ferrochrome + 1 aluminum ingot → molten superalloy.$(li)$(l)Precision Casting Furnace$(): 3×3×4; molten superalloy (≥ 1350 °C) poured into a ceramic shell mold → 2 superalloy turbine blades; without a mold it casts ingots. Ceramic shell molds are crafted from quartz sand, clay and alumina."
-    },
-    {
-      "type": "patchouli:text",
-      "text": "$(li)$(l)Superconductors$(): electric arc furnace: titanium tetrachloride + aluminum powder → titanium sponge; titanium sponge + tin + copper → titanium-tin superconducting wire; superconducting cable has zero resistance (EHV tier)."
-    },
-    {
-      "type": "patchouli:text",
-      "text": "$(li)$(l)Flow Battery$(): modular; each section is a layer of flow stack (1 MW) and a 16 m³ electrolyte tank; capacity = vanadium electrolyte filled × 50 kJ/mB (at most 800 MJ per section), 90%% each way. Vanadium electrolyte is made in the chemical reactor from vanadium pentoxide + sulfuric acid."
-    },
-    {
-      "type": "patchouli:text",
-      "text": "$(li)$(l)EHV grid$(): EHV bundled conductor (0.05 mΩ per block), EHV energy port, EHV circuit breaker; the EHV substation is 5×3×5, EHV ↔ HV, 200 MW, 99%% efficient."
+      "text": "$(li)$(l)Superconductors & Flow Battery$(): TiCl₄ + Al → titanium sponge → Ti-Sn wire → zero-resistance EHV $(l)superconducting cable$(). $(l)Flow Battery Station$() (modular 5×2×3) scales energy by vanadium electrolyte volume (50 kJ/mB, up to 800 MJ / 1 MW per section, 90%% efficiency).$(li)$(l)EHV & UHV Grids$(): $(l)EHV Substation$() (5×3×5, 200 MW, 99%%) and $(l)UHV Substation$() (7×3×6, 1 GW, arc contacts + UHV breaker)."
     }
   ]
 }

@@ -17,11 +17,11 @@
     },
     {
       "type": "patchouli:text",
-      "text": "$(l)Test CPU I with one pump$()$(br2)Fit main ROM and S1 in a PLC. Wire and authorize the green guide's First Pump Test. Burn the ST program for $(#155A63)risc_1$(). Leave a bucket of space at the outlet. A single step really drives the pump.$(br2)Step while the rig reports a flood. Expect $(#155A63)RUN$() to be 1. After the source is gone and the rig is dry, step again. Expect 0. "
+      "text": "$(l)CPU I (8-bit Starter RISC · up to 1 MHz)$()$(br2)Fit main ROM and S1 SRAM in a plain PLC, wire the pit drain bench from $(l)PLC Fundamentals$(), and flash $(#155A63)drain.st$() for $(#155A63)risc_1$(). Leave one bucket free in the receiving tank before single-stepping.$(br2)Step with flooding active and verify $(#155A63)RUN = 1$(); once dry, step again for $(#155A63)0$(). "
     },
     {
       "type": "patchouli:text",
-      "text": "If a device is missing, fix the labels and bindings before changing chips.$(br2)Record image size and cycles used. Try adding temperature conversion or a long counter in a copy. Run the busiest scan before deciding on an upgrade."
+      "text": "Missing-device faults come from wiring or bindings—faster chips will not fix a broken cable.$(br2)Its 8-bit bus fetches 4 beats per word, ideal for simple interlocks and counters. $(#155A63)MI_CPU_HZ$() scales up to 1 MHz (50,000 cycles/tick). Upgrade to Tier II/III for heavy float math or strings."
     }
   ]
 }

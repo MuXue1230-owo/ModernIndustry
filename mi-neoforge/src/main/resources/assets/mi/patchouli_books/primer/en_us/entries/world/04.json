@@ -6,15 +6,11 @@
   "pages": [
     {
       "type": "patchouli:text",
-      "text": "Read-only, with no balance tiers:"
+      "text": "$(li)$(l)Read-only Network Inventory$(): sensors, funnels and PLC $(#155A63)mi:inventory_count$() read powered ME networks (Refined Storage 2 works identically); MI never extracts from ME (deep storage belongs to MI: Storage)."
     },
     {
       "type": "patchouli:text",
-      "text": "$(li)$(l)Reading the ME network$(): an inventory sensor or logistics funnel placed against any block on an ME network (cable, drive, energy cell and so on) sees the whole network's items. So does the PLC's $(#155A63)inventory_count$(), which charges the instruction budget by the number of item types. An unpowered network reads as nothing. Modern Industry never takes items out of the ME network."
-    },
-    {
-      "type": "patchouli:text",
-      "text": "$(li)$(l)Materials$(): the jaw crusher turns certus quartz crystals or certus quartz dust into quartz sand (1:1); Modern Industry's metallurgical silicon and polysilicon stand in for AE2 silicon when inscribing silicon circuits."
+      "text": "$(li)$(l)Materials & Protection$(): jaw crusher grinds Certus Quartz into quartz sand; MI silicon joins $(#155A63)c:silicon$(); multiblocks are blacklisted from Spatial IO."
     }
   ]
 }

@@ -1,0 +1,20 @@
+{
+  "name": "Site Scouting & Early Ores",
+  "icon": "mi:hand_crusher",
+  "category": "mi:workshop",
+  "sortnum": 4,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Gather four basics first: coal, vanilla iron ore, riverbed clay and flat ground. Brick furnaces take lots of clay, and coke oven bricks take bricks and sand.$(br2)$(l)Craft a Prospector early.$() Once you have your first iron, scout Overworld ore veins and oil reservoirs. "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Deposits spawn in large concentrated clusters—note coordinates for magnetite, hematite, cassiterite, chalcopyrite, sphalerite, limestone and oil before mining heavily.$(li)Keep 3 crushed copper and 1 crushed tin ready so your brick furnace can smelt 4 bronze ingots right away.$(li)Limestone is both blast furnace flux and slag cement feedstock—bring home a couple of stacks."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)Bauxite spawns shallow and bituminous coal yields extra coke per batch; mark both when found."
+    }
+  ]
+}

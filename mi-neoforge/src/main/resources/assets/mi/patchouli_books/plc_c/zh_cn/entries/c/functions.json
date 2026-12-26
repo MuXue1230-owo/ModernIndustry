@@ -1,0 +1,22 @@
+{
+  "name": "函数、值传递与栈帧安全",
+  "icon": "mi:program_card",
+  "category": "mi:c",
+  "sortnum": 4,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "把重复逻辑拆成带参数和返回值的函数，是构建大工程的基础：$(li)$(l)声明与定义$()：被调函数写在调用方前面，或在文件顶部写原型 $(#155A63)static int clamp_i(int v, int lo, int hi);$()。只在当前文件使用的辅助函数一律加 $(l)$(#155A63)static$()$()，既防命名冲突又方便编译器内联。"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)按值传递$()：调用 $(#155A63)f(x)$() 时会把 $(#155A63)x$() 复制一份传进去，函数内改形参$(l)绝不会$()改外部的 $(#155A63)x$()。需要函数修改调用方变量或大结构体时，请看下一章的指针 $(#155A63)&x$()。$(li)$(l)嵌入式栈深警戒$()：每次函数调用都会把返回地址和局部变量压进从 $(#155A63)0xC000$() 向下生长的栈。避免深层递归，也不要在函数内声明几千字节的局部数组。"
+    },
+    {
+      "type": "mi:plc_code",
+      "language": "c",
+      "source": "#include <miplcstd.h>\nMI_SCAN(2);\n\nstatic int clamp_i(int v, int lo, int hi) {\n    if (v < lo) return lo;\n    if (v > hi) return hi;\n    return v;\n}\n\nvoid scan(void) {\n    int raw = mi_valid(\"kiln.TEMP\") ? mi_read_i32(\"kiln.TEMP\") : 0;\n    int pct = clamp_i((raw - 200) / 10, 0, 100);\n    mi_write_i32(\"valve.OPEN\", pct);\n}",
+      "trace": ""
+    }
+  ]
+}

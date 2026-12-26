@@ -1,0 +1,24 @@
+{
+  "name": "11 Memory Bus: 1 to 64 MiB",
+  "icon": "mi:ram_64m",
+  "category": "mi:experiments",
+  "sortnum": 11,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Strip one RAM III (256 KiB) with a nether star to qualify $(l)4 MHz (1 MiB)$(), $(l)8 MHz (8 MiB)$() and $(l)16 MHz (64 MiB)$() high-speed SRAM sequentially. This lab models real high-speed PCB $(l)signal integrity$():"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)Impedance & eye diagrams:$() excessive drive with mismatched termination creates line reflections that collapse the far-end eye; overly heavy termination damps ringing at the cost of DC heat. Balance drive and termination first to widen both near and far eyes."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)Setup/hold & bus turnaround:$() center the sample point to maximize setup and hold margin, trim far skew for trace flight time so all 16 beats stay ≥ 1, then scale burst length and parallel banks. If read/write turnaround beats drop to 0, back off one step and watch heat and routing budgets."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)Trial sets & wafer fab:$() 4 MHz takes 1 set (2 wafers, 3 ICs, 2 gold wire); 8 MHz takes 2 sets (3 wafers, 4 ICs, 3 gold wire, 1 ender freq ref); 16 MHz takes 3 sets (4 wafers, 5 ICs, 4 gold wire, 1 ender freq ref, 1 Ti-Sn wire). Upgrade RAM III → 1 MiB → 8 MiB → 64 MiB in a cleanliness-4 Wafer Fab (four 64 MiB sticks + backplane = $(l)256 MiB$())."
+    }
+  ]
+}

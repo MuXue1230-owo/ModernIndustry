@@ -17,7 +17,11 @@
     "recipes": [
       "mi:primer",
       "mi:manual",
-      "mi:plc_design"
+      "mi:plc_design",
+      "mi:plc_advanced",
+      "mi:plc_c",
+      "mi:plc_cisc",
+      "mi:plc_risc"
     ]
   }
 }

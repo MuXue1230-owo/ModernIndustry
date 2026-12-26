@@ -1,12 +1,16 @@
 {
-  "name": "Find a Fault",
+  "name": "Stepping, Forcing & F8 Faults",
   "icon": "mi:rom_1",
   "category": "mi:text",
-  "sortnum": 4,
+  "sortnum": 6,
   "pages": [
     {
       "type": "patchouli:text",
-      "text": "Use a spare PLC with a RISC II and no production equipment attached. Back up the program, stop the PLC and choose ST. Flash these three lines and step once."
+      "text": "$(l)Single-stepping & forcing:$()$(li)While stopped, $(l)Step$() executes one real scan against attached devices and increments the scan counter."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)Enter $(#155A63)name=value$() ($(#155A63)rig.FLOODED=1$(), $(#155A63)drain.RUN=0$(), $(#155A63)arr[2]=42$(), $(#155A63)redstone=15$()) in the force bar to override reads and writes (persists in save); remove one with $(#155A63)-name$() or clear all at once.$(br2)$(l)Locate faults with F8$()$(br2)Flash these three ST lines on an isolated RISC II PLC and step once:"
     },
     {
       "type": "mi:plc_code",
@@ -16,21 +20,11 @@
     },
     {
       "type": "patchouli:text",
-      "text": "Division by zero stops the scan. Reopen the editor and press F8. The red line number and underline point to the expression. PC gives the address of the instruction that stopped the CPU.$(br2)$(l)Check before dividing$()$(br2)Keep the first two lines. Replace the third with this guard, flash and step. With zero seconds, rate should be 0."
-    },
-    {
-      "type": "mi:plc_code",
-      "language": "st",
-      "source": "IF seconds > 0 THEN\n  rate := 12 / seconds;\nELSE\n  rate := 0;\nEND_IF",
-      "trace": ""
+      "text": "Divide-by-zero halts the PLC. Reopen the editor and press $(l)F8$(): the cursor jumps straight to the division with a red gutter line and underline while keeping the faulting hex $(l)PC$() at the bottom. Guard with $(#155A63)IF seconds > 0$() and verify.$(br2)$(l)Matching $(#155A63).map$() files:$() toggle $(l)F3 + H$() and hover a ROM item to check $(#155A63)MIRM$() and $(#155A63)MAP$() (16-hex SHA-256 prefixes)—even a blank line changes line numbers. "
     },
     {
       "type": "patchouli:text",
-      "text": "Change the 0 in line 2 to 3. Flash and step again. Look for rate = 4 in the variable list. If a sensor supplies the divisor, check that it is online too.$(br2)F8 also opens a matching C header. Check the original files if the source or header changed. With a binary-only ROM, look up the PC in the map from the original build."
-    },
-    {
-      "type": "patchouli:text",
-      "text": "$(l)Match the map$()$(br2)Press F3 + H and hover over the ROM. Compare MIRM with the first 16 digits of the image SHA-256. If MAP appears, compare it with the .map file too.$(br2)A blank line can move the line numbers without changing the executable. Keep the original map when sharing a binary."
+      "text": "Back up sources via $(l)Copy Package$(), $(l)Share Code$() or $(l)Program Cards$(); export runnable $(#155A63).mirm$() images via $(l)Export Image$()."
     }
   ]
 }

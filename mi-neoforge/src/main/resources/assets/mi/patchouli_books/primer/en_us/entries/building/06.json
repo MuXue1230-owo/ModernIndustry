@@ -6,11 +6,11 @@
   "pages": [
     {
       "type": "patchouli:text",
-      "text": "$(l)Keeping chunks loaded$(): the $(l)industrial chunk loader$() draws LV 2 kW and keeps the surrounding 3×3 chunks loaded while powered, so key lines keep running when you leave; it lets go 2 seconds after losing power.$(br2)$(l)Server administration$(): $(#155A63)/mi profile [count]$() "
+      "text": "$(l)Industrial chunk loader$(): draws 2 kW LV AC to keep its 3×3 chunk area loaded while powered, releasing after 40 ticks (2 s) without power. Overlapping loaders release safely by reference count. Back critical loaders with a supercapacitor or battery bank.$(br2)$(l)Server administration$():"
     },
     {
       "type": "patchouli:text",
-      "text": "lists the structures whose logic takes longest on average (position, average and longest microseconds), and $(#155A63)/mi profile reset$() clears the figures. Blocks removed by a mod update turn into a $(l)legacy placeholder$(): right-click to see what it was, break it to get back the items stored inside. Controller and structure index saves migrate automatically by data version."
+      "text": "$(li)$(#155A63)/mi profile [count]$() (op level 2): ranks formed multiblocks by average logic tick time (µs); $(#155A63)/mi profile reset$() clears stats.$(li)$(l)Legacy placeholders & save migration$(): removed block IDs remap to legacy placeholders that report their old ID and drop stored items when broken; controllers and structure indices migrate cleanly via $(#155A63)mi_data_version$()."
     }
   ]
 }

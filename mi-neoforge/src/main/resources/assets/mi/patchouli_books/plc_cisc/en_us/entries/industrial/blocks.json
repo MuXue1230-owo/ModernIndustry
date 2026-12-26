@@ -1,0 +1,26 @@
+{
+  "name": "Atomic Array & REP Block Ops",
+  "icon": "mi:ram_1m",
+  "category": "mi:industrial",
+  "sortnum": 3,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Two hardware block engines pre-validate bounds and budget before writing (RAM only—never MMIO):$(li)$(l)Atomic array ops$(): $(#155A63)ARR_SUM$() ($(#155A63)61$()), $(#155A63)ARR_FIND$() ($(#155A63)62$()), $(#155A63)ARR_COPY$() ($(#155A63)63$()) take no operands and cost $(l)$(#155A63)2 + ceil(N/2)$()$() base cycles. Point $(#155A63)ESI$()/$(#155A63)SI$() at a 16-byte descriptor:$(li2)$(#155A63)+0$(): $(#155A63)src$() (u32 address)"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li2)$(#155A63)+4$(): search target ($(#155A63)ARR_FIND$()), $(#155A63)dst$() ($(#155A63)ARR_COPY$()), or unused ($(#155A63)ARR_SUM$())$(li2)$(#155A63)+8$(): element count $(#155A63)N$() ($(#155A63)0..256$())$(li2)$(#155A63)+12$(): element width ($(#155A63)1$(), $(#155A63)2$(), or $(#155A63)4$() bytes)$(li2)$(#155A63)ARR_SUM$() writes the sum to $(#155A63)EAX$()/$(#155A63)AX$(); $(#155A63)ARR_FIND$() writes first matching index or $(#155A63)-1$(); $(#155A63)ARR_COPY$() buffers internally so overlapping ranges are safe.$(li)$(l)Dword string ops$() ($(l)$(#155A63)2 + N$()$() base cycles):"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li2)$(#155A63)REP MOVSD$() ($(#155A63)F3A5$()): copies $(#155A63)ECX$()/$(#155A63)CX$() dwords from $(#155A63)ESI$()/$(#155A63)SI$() to $(#155A63)EDI$()/$(#155A63)DI$(), advancing both pointers and zeroing $(#155A63)ECX$().$(li2)$(#155A63)REP STOSD$() ($(#155A63)F3AB$()): fills $(#155A63)ECX$()/$(#155A63)CX$() dwords at $(#155A63)EDI$()/$(#155A63)DI$() with $(#155A63)EAX$()."
+    },
+    {
+      "type": "mi:plc_code",
+      "language": "cisc_3_asm",
+      "source": ".data\n.align 4\nvals: .word 10, 20, 30, 40\ndesc: .word 0, 0, 4, 4\n.bss\n.align 4\nscratch: .space 16\n.text\n.global main\nmain:\n    MOV EDI, scratch\n    MOV ECX, 4\n    MOV EAX, 0\n    REP STOSD\n    MOV EAX, vals\n    MOV [desc], EAX\n    MOV ESI, desc\n    ARR_SUM\n    MOV [59392], EAX\n    HLT",
+      "trace": ""
+    }
+  ]
+}

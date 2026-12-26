@@ -1,0 +1,22 @@
+{
+  "name": "机房运维与 SPI 扩展卡编程",
+  "icon": "mi:network_switch",
+  "category": "mi:control",
+  "sortnum": 2,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)机房四接口$()：$(#155A63)mi_plc_status$() / $(#155A63)mi_plc_flash$() / $(#155A63)mi_plc_start$() / $(#155A63)mi_plc_stop$() 异步返回 $(#155A63)mi_plc_reply$()，务必先判 $(#155A63)r.ok$()，再据 $(#155A63)r.control$()、$(#155A63)r.current$()、$(#155A63)r.transferring$()、$(#155A63)r.running$() 推进状态机。"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)SPI 统一帧$()：$(#155A63)mi_spi(slot, frame)$() 覆盖模拟量（$(#155A63)MI_ADC_READ$()/$(#155A63)MI_PWM_*$()）、网卡（$(#155A63)MI_NIC_*$()）与键鼠（$(#155A63)MI_HID_*$()）。每槽每轮仅锁存最后一次 TX，严禁同轮混用 $(#155A63)mi_spi$() 与直写 $(#155A63)0xF400$()/$(#155A63)0xF800$()。"
+    },
+    {
+      "type": "mi:plc_code",
+      "language": "c",
+      "source": "#include <miplcstd.h>\nMI_SCAN(2);\n\nint adc_val, nic_rate;\n\nvoid scan(void) {\n    mi_spi_reply a = mi_spi(0, MI_ADC_READ);\n    if (a.ok) adc_val = a.rx;\n    mi_spi_reply n = mi_spi(1, MI_NIC_RATE);\n    if (n.ok) nic_rate = n.rx;\n}",
+      "trace": ""
+    }
+  ]
+}

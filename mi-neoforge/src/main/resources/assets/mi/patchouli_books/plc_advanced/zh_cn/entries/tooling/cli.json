@@ -1,0 +1,24 @@
+{
+  "name": "离线CLI、64站与VSCode",
+  "icon": "mi:rom_2",
+  "category": "mi:tooling",
+  "sortnum": 1,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "从 GitHub Release 下载 $(#155A63)mi-plc-cli.jar$()（Java 21 独立运行，放在游戏目录外），常用命令：$(li)$(#155A63)build$() / $(#155A63)check$() / $(#155A63)verify$()：编译单架构或 $(#155A63)--cpu \"risc_2,cisc_2\"$() 双架构 FAT $(#155A63).mirm$()，支持 $(#155A63)--pack$() 数据包、$(#155A63)--lib$()、$(#155A63)--header$()、$(#155A63)-I$()、$(#155A63)--module$() 汇编模块与 $(#155A63)--map$() 符号表。"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(#155A63)test$() / $(#155A63)simulate$() / $(#155A63)asm$() / $(#155A63)disasm$()：脱离 Minecraft 断言输入输出（中文用 $(#155A63)--expect-text-file$()）、查看生成汇编、测周期与功耗，或加 $(#155A63)--ram$()、$(#155A63)--x0$()/$(#155A63)--x1$()、$(#155A63)--main-rom$()/$(#155A63)--lib-rom$()/$(#155A63)--rescue-rom$() 离线验证 B 槽自制 BIOS（检查 $(#155A63)@HOLD$()/$(#155A63)@CPU_HZ$()/$(#155A63)@VIDEO_FORMAT$()/$(#155A63)@INPUT_MASK$()/$(#155A63)@PC$()）。"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(#155A63)cluster rack.micluster$()：单条命令拉起 $(l)64 台独立虚拟 PLC$()，逐刻断言标量连线、输入、变量与中文字符串！$(li)$(#155A63)bios-example <cpu>$()：导出与游戏内「诊断示例」完全一致的汇编源码。$(li)$(#155A63)world-check$() / $(#155A63)migrate$()：只读预检并安全把 0.4.x 旧世界迁移到新目录。"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)安装 VS Code 扩展 $(l)ModernIndustry PLC$()，可享语法高亮、F12 跳头文件、实时检查、一键单测与直接编译 ROM。"
+    }
+  ]
+}

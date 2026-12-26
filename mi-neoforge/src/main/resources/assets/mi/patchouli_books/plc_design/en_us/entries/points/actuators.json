@@ -1,0 +1,24 @@
+{
+  "name": "Actuators & Facility Fields",
+  "icon": "mi:conveyor",
+  "category": "mi:points",
+  "sortnum": 1,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Key $(#155A63)label.field$() points across the network:$(li)$(l)Process facilities:$() read $(#155A63).temperature$(), $(#155A63).pressure$(), $(#155A63).status$() (0–5), $(#155A63).batches$(), $(#155A63).maint$() (0–3), $(#155A63).<part>.remaining$()/$(#155A63).spares$()/$(#155A63).swapping$(); write $(#155A63).run$(), $(#155A63).recipe$() (0 = auto), $(#155A63).quota$() (−1 = unlimited), $(#155A63).<part>.replace$() ($(#155A63)1$() = swap)."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)Logistics:$() conveyors/sorters/arms/funnels take $(#155A63).run$() and report $(#155A63).count$(); conveyors report $(#155A63).speed$(); sorters take $(#155A63).divert$() (0 filter / 1 straight / 2 branch); funnels/sorters/arms take $(#155A63).filter$() (numeric ID via $(#155A63)CALL(\"mi:item_id\")$(), 0 clears)."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)Fluids & power:$() pumps take $(#155A63).run$()/$(#155A63).speed$() (0–100) and report $(#155A63)DRAIN_ARMED$()/$(#155A63)DRAIN_BLOCKED$()/$(#155A63)DRAINED$()/$(#155A63)DRY$(); valves take $(#155A63).open$() (−1 auto); gas compressors take $(#155A63).pressure$() (2–250 bar); gearboxes take $(#155A63).ratio$() (0–3); breakers report $(#155A63).closed$()/$(#155A63).tripped$()/$(#155A63).setting$()/$(#155A63).power$() and take $(#155A63).close$()/$(#155A63).open$()/$(#155A63).setting$(); HVDC stations take $(#155A63).inverting$(); substations take $(#155A63)RECLOSE$()."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)Synchroscope & PMU:$() $(#155A63)FREQ_A$(), $(#155A63)FREQ_B$(), $(#155A63)DF$(), $(#155A63)DV$(), $(#155A63)PHASE$() (0.1°), $(#155A63)ALLOW$(), $(#155A63)BREAKER$(), $(#155A63)CLOSE$(), $(#155A63)OPEN$().$(li)$(l)Cross-PLC reads:$() read another PLC's scalar variable with $(#155A63)otherPlc.var$(), plus $(#155A63)SCAN_USED$() and $(#155A63)SCAN_CAP$()."
+    }
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "name": "Mechanics, Torque & Stall Math",
+  "icon": "mi:electric_motor",
+  "category": "mi:workshop",
+  "sortnum": 2,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "$(l)1. Rigid Shafts and Torque$()$(br2)Connected shafts form one rigid body sharing one $(l)RPM$(). Angular velocity $(#155A63)ω = 2π × rpm ÷ 60$() ($(#155A63)120 rpm ≈ 12.57 rad/s$()), giving:$(li)$(#155A63)P = T × ω$(), so $(#155A63)load torque T = P ÷ ω$()"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(l)2. Worked calculation: why a ×4 gearbox stalls a jaw crusher$()$(br2)Plug in real MI numbers:$(li)$(l)LV Electric Motor:$() 10 kW input × 90%% = $(#155A63)9,000 W$() shaft at $(#155A63)120 rpm$() → rated torque $(#155A63)9000 ÷ 12.57 ≈ 716 N·m$(), $(l)stall limit ≈ 1,590 N·m$() (2× rated).$(li)$(l)Jaw Crusher:$() draws $(#155A63)~400 N·m$()."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)Gearbox (97%% efficient):$() stepping speed up multiplies input torque by $(#155A63)load × ratio ÷ 0.97$():$(li2)At $(l)×4$(): input needs $(#155A63)400 × 4 ÷ 0.97 = 1,649 N·m > 1,590 N·m$() → $(l)INSTANT STALL!$()$(li2)At $(l)×2$(): input needs $(#155A63)400 × 2 ÷ 0.97 = 825 N·m < 1,590 N·m$() → $(l)RUNS AT FULL 240 RPM!$()$(li)If torque stays below stall yet total power exceeds 9 kW, the shaft slows smoothly to $(#155A63)ω = P ÷ T$()."
+    }
+  ]
+}

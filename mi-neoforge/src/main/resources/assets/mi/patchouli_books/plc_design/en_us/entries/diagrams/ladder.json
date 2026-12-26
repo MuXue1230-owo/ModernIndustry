@@ -1,12 +1,16 @@
 {
-  "name": "Ladder Diagram",
+  "name": "Ladder Diagram (LD)",
   "icon": "mi:programmable_controller",
   "category": "mi:diagrams",
   "sortnum": 2,
   "pages": [
     {
       "type": "patchouli:text",
-      "text": "Read left to right. A normally open contact in brackets reads the flood signal. The coil in parentheses writes the answer to the pump.$(br2)Flash the $(#155A63).ld$() file. Step once while wet. The contact and coil should turn green together, as in column 2."
+      "text": "Ladder diagrams express relay interlocks cleanly from left to right: contacts (conditions) on the left, coils or actions on the right of $(#155A63)->$().$(br2)Normally-open $(#155A63)[rig.FLOODED]$() passes power when nonzero; ordinary coil $(#155A63)(drain.RUN)$() writes 1 when true and clears to 0 when false. "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Flash the listing and step while flooded—both elements turn green in the live diagram."
     },
     {
       "type": "mi:plc_code",
@@ -16,7 +20,11 @@
     },
     {
       "type": "patchouli:text",
-      "text": "$(l)Add a stop switch$()$(br2)Insert $(#155A63)[/stop]$() after the first contact. Adjacent contacts are in series. The slash marks a normally closed contact. Water must be present and stop must be off."
+      "text": "$(l)Full contact & coil reference:$()$(li)Contacts: normally-open $(#155A63)[a]$(), normally-closed $(#155A63)[/a]$(), rising edge $(#155A63)[P a]$(), falling edge $(#155A63)[N a]$(), compare $(#155A63)[temp > 1100]$().$(li)Adjacent contacts wire in $(l)series (AND)$(); parentheses with pipes $(#155A63)([a] | [b])$() wire in $(l)parallel (OR)$()."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)Coils & outputs: $(#155A63)(c)$(), negated $(#155A63)(/c)$(), latch $(#155A63)(S c)$(), unlatch $(#155A63)(R c)$(), assign $(#155A63)(x := expr)$(), actions $(#155A63)(START dev)$() $(#155A63)(STOP dev)$() $(#155A63)(VALVE dev pct)$() $(#155A63)(SIGNAL n)$() $(#155A63)(RECIPE dev n)$(), and power-flow blocks $(#155A63){TON t PT := 5s}$().$(br2)$(l)Exercise: emergency stop & latching$()$(br2)Insert a normally-closed stop contact in series before the arrow:"
     },
     {
       "type": "mi:plc_code",
@@ -26,7 +34,7 @@
     },
     {
       "type": "patchouli:text",
-      "text": "Enter $(#155A63)stop=1$() in the force field and step. The second contact opens even if water is present. Enter $(#155A63)-stop$() to release it, then step again. If nothing changes, check whether the output is also forced.$(br2)A plain coil clears on a false rung. A set coil $(#155A63)(S x)$() stays on when the condition disappears. Give it a separate reset rung with $(#155A63)(R x)$() before testing a latch."
+      "text": "Force $(#155A63)stop=1$() and step—the pump stays off despite flooding. Clear with $(#155A63)-stop$(). When using $(#155A63)(S x)$() latches, always pair a matching $(#155A63)(R x)$() reset rung so outputs never stick on forever."
     }
   ]
 }

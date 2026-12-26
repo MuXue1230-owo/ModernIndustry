@@ -1,0 +1,26 @@
+{
+  "name": "伪指令、MOVW/T 与桶形移位",
+  "icon": "mi:circuit_board",
+  "category": "mi:native",
+  "sortnum": 1,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)段与伪指令$()：支持 $(#155A63);$() 注释、$(#155A63).text$() / $(#155A63).rodata$() / $(#155A63).data$() / $(#155A63).bss$() / $(#155A63).retain$() / $(#155A63).section$()、$(#155A63).global$()（$(l)铁律：$(#155A63)main:$() 必须位于 $(#155A63).text$() 0 偏移处，子程序写在 $(#155A63)HLT$() 后面！$()）、$(#155A63).byte$() / $(#155A63).short$() / $(#155A63).word$()（数值常量）、$(#155A63).space$()、$(#155A63).align 1|2|4$()。"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)32 位装数伪指令 $(#155A63)MOV Rd, #imm32$() / $(#155A63)#symbol$()$()：汇编器自动展开为 2 条定长字——$(#155A63)MOVW Rd, #lo16$()（清高 16 位）+ $(#155A63)MOVT Rd, #hi16$()（写高 16 位）。$(#155A63)Rd$() 仅限 $(l)$(#155A63)R0–R12$()$()，且不可带 $(#155A63).S$()。只需要低 16 位常量时直接写单条 $(#155A63)MOVW Rd, #u16$() 省 4 字节！"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)立即数比较伪指令 $(#155A63)CMP Rn, #imm, Rscratch$()$()：显式指定一个与 $(#155A63)Rn$() 不同的临时寄存器（$(#155A63)R0–R12$()，常用 $(#155A63)R12$()），展开为 $(#155A63)MOVW$() + $(#155A63)MOVT$() + $(#155A63)CMP$()（3 字 / 12 字节）。$(li)$(l)内置桶形移位器$()：A 类算术、逻辑、移动与比较指令的最后一个操作数可免费附带 $(#155A63), LSL #n$() / $(#155A63)LSR #n$() / $(#155A63)ASR #n$() / $(#155A63)ROR #n$()（$(#155A63)0..31$()），不增加额外周期！例如 $(#155A63)ADD R0, R1, R2, LSL #2$() 在 1 周期内完成 $(#155A63)R1 + R2 * 4$()。"
+    },
+    {
+      "type": "mi:plc_code",
+      "language": "risc_asm",
+      "source": ".global main\nmain:\n    MOV R1, #57344\n    LDR R0, [R1]\n    ADD R2, R0, R0, LSL #2\n    CMP R2, #100, R12\n    MOVW.GT R2, #100\n    STR R2, [R1, #2048]\n    HLT",
+      "trace": ""
+    }
+  ]
+}

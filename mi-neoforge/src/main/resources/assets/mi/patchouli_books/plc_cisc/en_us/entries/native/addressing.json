@@ -1,0 +1,26 @@
+{
+  "name": "ModR/M & SIB Addressing",
+  "icon": "mi:ram_1m",
+  "category": "mi:native",
+  "sortnum": 2,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "All memory operands use square brackets $(#155A63)[...]$() and fit in at most $(l)7 encoded bytes$():$(li)$(l)Absolute / symbol$(): $(#155A63)[57344]$(), $(#155A63)[buf]$(); 16-bit on CISC II, 24-bit on CISC III$(li)$(l)Register indirect$(): $(#155A63)[ESI]$(), $(#155A63)[BX]$(); Zero-disp ModR/M ($(#155A63)BP$()/$(#155A63)EBP$() uses 8-bit 0 disp)"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)Base + disp$(): $(#155A63)[EBP-8]$(), $(#155A63)[SI+12]$(); Auto 8/16-bit signed disp; $(#155A63):8$()/$(#155A63):16$() forces width$(li)$(l)$(l)Scaled index (SIB)$()$(): $(#155A63)[EBX+ECX*4+8]$(); Scale $(#155A63)1/2/4/8$(); $(l)$(#155A63)ESP$()/$(#155A63)SP$() cannot be index$(); optional $(#155A63)[SIB:...]$()$(li)$(l)Address arithmetic$(): $(#155A63)LEA EAX, [EBX+ECX*4+16]$(); Computes address in 1 cycle with no memory read$(br2)Note CISC does not accept $(#155A63)[symbol+8]$() directly—load the base first ($(#155A63)MOV EBX, "
+    },
+    {
+      "type": "patchouli:text",
+      "text": "sym$()) then index $(#155A63)[EBX+8]$(). Also master the $(l)$(#155A63)LEA$() trick$(): $(#155A63)LEA EAX, [EBX+EBX*4+10]$() computes $(#155A63)5 * EBX + 10$() in $(l)1 cycle$() (8× faster than $(#155A63)MUL$()!). This CISC III loop sums four 32-bit slots using SIB addressing:"
+    },
+    {
+      "type": "mi:plc_code",
+      "language": "cisc_3_asm",
+      "source": ".global main\nmain:\n    MOV EBX, 57344\n    MOV ECX, 0\n    MOV EAX, 0\nloop_sum:\n    ADD EAX, [EBX+ECX*4]\n    INC ECX\n    CMP ECX, 4\n    JL.S loop_sum\n    MOV [59392], EAX\n    HLT",
+      "trace": ""
+    }
+  ]
+}

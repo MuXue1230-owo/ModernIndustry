@@ -6,8 +6,8 @@
   "i18n": true,
   "use_resource_pack": true,
   "show_progress": false,
-  "model": "patchouli:book_purple",
-  "book_texture": "patchouli:textures/gui/book_purple.png",
+  "model": "patchouli:book_red",
+  "book_texture": "patchouli:textures/gui/book_red.png",
   "filler_texture": "patchouli:textures/gui/page_filler.png",
   "creative_tab": "mi:main"
 }

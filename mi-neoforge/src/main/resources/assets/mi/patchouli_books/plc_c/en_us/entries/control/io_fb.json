@@ -1,0 +1,22 @@
+{
+  "name": "I/O, Timers & Anti-Windup PID",
+  "icon": "mi:sync_check_relay",
+  "category": "mi:control",
+  "sortnum": 0,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "$(#155A63)mi_timer$(), $(#155A63)mi_edge$(), and $(#155A63)mi_pid_state$() are plain value structs you can pack into arrays to drive many identical lines:$(li)$(#155A63)mi_ton$() / $(#155A63)mi_tof$() advance by $(#155A63)mi_scan_ticks()$(), keeping presets in ticks across $(#155A63)MI_SCAN$() changes."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(#155A63)mi_rising$() / $(#155A63)mi_falling$() fire for one scan per transition (dedicated $(#155A63)mi_edge$() per signal).$(li)$(#155A63)mi_pid$() uses $(#155A63)dt = mi_scan_ticks() * 0.05f$() seconds and freezes integration while saturated."
+    },
+    {
+      "type": "mi:plc_code",
+      "language": "c",
+      "source": "#include <miplcstd.h>\nMI_SCAN(2);\n\nstatic mi_timer warm;\nstatic mi_pid_state temp_pid;\n\nvoid scan(void) {\n    bool ok = mi_valid(\"kiln.TEMP\");\n    float pv = ok ? mi_read(\"kiln.TEMP\") : 0.0f;\n    bool ready = mi_ton(&warm, ok && pv > 400.0f, 40);\n    float cmd = ready\n        ? mi_pid(&temp_pid, 900.0f, pv, 0.4f, 0.05f, 0.02f, 0.0f, 100.0f)\n        : 0.0f;\n    mi_write(\"valve.OPEN\", cmd);\n}",
+      "trace": ""
+    }
+  ]
+}

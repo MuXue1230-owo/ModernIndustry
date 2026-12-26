@@ -1,0 +1,36 @@
+{
+  "name": "Thermodynamics & Fluid Basics",
+  "icon": "mi:small_boiler_controller",
+  "category": "mi:workshop",
+  "sortnum": 0,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "$(l)1. Energy (J), Power (W) and Ticks$()$(li)$(l)Joules (J)$() measure total stored energy or work; $(l)Watts (W)$() measure rate ($(#155A63)1 W = 1 J/s$(), $(#155A63)1 kW = 1,000 W$(), $(#155A63)1 MJ = 1,000,000 J$()).$(li)Minecraft runs at 20 ticks/s (0.05 s/tick), so a $(#155A63)1 kW$() machine draws $(#155A63)1000 ÷ 20 = 50 J/tick$()."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)Worked example:$() how long does a $(#155A63)100 MJ$() ($(#155A63)100,000 kJ$()) battery module run a $(#155A63)10 kW$() motor? $(#155A63)100,000 ÷ 10 = 10,000 s$() (~2.78 h). How long does a $(#155A63)500 kJ$() LV supercapacitor back up a $(#155A63)2 kW$() chunk loader? $(#155A63)500 ÷ 2 = 250 s$() (slightly less with self-discharge)."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(l)2. Temperature (°C) ≠ Heat Energy (J)$()$(li)$(l)Temperature$() decides *whether* a reaction can proceed (brick furnaces require 1100 °C for iron; blast furnaces need 1200 °C); $(l)heat$() decides *how much* mass heats up."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)Higher specific heat ($(#155A63)J/(kg·K)$()) and larger shells warm slowly yet hold temperature steadily. Every $(#155A63)2 kJ$() lost along a steam pipe condenses $(#155A63)1 mB$() of steam back to water—use $(l)insulated steel pipe$() on long steam runs."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(l)3. Pressure (bar) and Pipe Rules$()$(li)Flow scales with pressure drop: $(#155A63)flow = min_pipe_rating × √(ΔP / 1 bar)$() (capped at 4×). If a gas receiver's backpressure meets or exceeds source pressure, flow halts completely."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)Match the pipe:$() 10 bar LP steam fits copper (16 bar / 250 °C); 40 bar HP steam from a large boiler bursts copper instantly—use steel (64 bar / 600 °C); 1500 °C molten iron needs refractory-lined pipe (1800 °C / 6 bar); acids/chlorine corrode non-resistant pipe every 8 m³ until it leaks at level 3."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)Tank stratification:$() fluid tanks hold up to 4 fluids layered by density (heavy liquid on bottom, gas on top); lower outlets draw bottom layers and upper outlets draw top layers."
+    }
+  ]
+}

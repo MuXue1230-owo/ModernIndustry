@@ -1,0 +1,30 @@
+{
+  "name": "Scan Cycle, Order Trap & Hysteresis",
+  "icon": "mi:sync_check_relay",
+  "category": "mi:logic",
+  "sortnum": 1,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Unlike desktop programs that may block waiting for input, an industrial PLC $(l)must never stall$(). Every $(#155A63)SCAN 1..20$() ticks it runs three deterministic phases:$(li)$(l)Sample snapshot:$() latch every input at scan start so repeated reads see one consistent snapshot."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)Top-to-bottom execution:$() lines run in strict order; exceeding the budget trips the $(l)watchdog$(). Watch out for the $(l)scan-order trap$(): reading variable $(#155A63)ok$() on line 1 when line 5 computes $(#155A63)ok$() uses *last scan's* stale value! Separate every program into $(l)Read Inputs → Compute State → Write Outputs$().$(li)$(l)Atomic commit:$() push all output writes together at scan end."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(l)Two essential engineering habits:$()$(li)$(l)Fail-safe & stop-dominant latches:$() wire emergency stops normally-closed outside the latch ($(#155A63)([start] | [run]) [/stop]$()) so simultaneous start+stop always halts safely."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)Debounce ($(#155A63)TON$()) & hysteresis:$() $(#155A63)pump.RUN := tank.LEVEL < 5000$() causes rapid chattering around 5,000! Use two thresholds (on below 3,000, off above 8,000, hold between) plus $(#155A63)TON$() on noisy contacts:"
+    },
+    {
+      "type": "mi:plc_code",
+      "language": "st",
+      "source": "VAR pumping : BOOL; END_VAR\nIF tank.LEVEL < 3000 THEN\n  pumping := TRUE;\nELSIF tank.LEVEL > 8000 THEN\n  pumping := FALSE;\nEND_IF\npump.RUN := pumping;",
+      "trace": ""
+    }
+  ]
+}

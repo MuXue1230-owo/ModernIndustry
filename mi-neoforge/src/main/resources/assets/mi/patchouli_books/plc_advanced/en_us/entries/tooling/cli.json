@@ -1,0 +1,20 @@
+{
+  "name": "Offline CLI, 64-PLC Cluster & IDE",
+  "icon": "mi:rom_2",
+  "category": "mi:tooling",
+  "sortnum": 1,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Keep $(#155A63)mi-plc-cli.jar$() (Java 21) outside your game directory:$(li)$(#155A63)build$() / $(#155A63)check$() / $(#155A63)verify$(): compile single-ISA or $(#155A63)--cpu \"risc_2,cisc_2\"$() FAT $(#155A63).mirm$() with $(#155A63)--pack$(), $(#155A63)--lib$(), $(#155A63)--header$(), $(#155A63)-I$(), $(#155A63)--module$() and $(#155A63)--map$()."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(#155A63)test$() / $(#155A63)simulate$() / $(#155A63)asm$() / $(#155A63)disasm$(): test scalar/text expectations ($(#155A63)--expect-text-file$() for UTF-8), inspect assembly, profile cycles/power, or test B-slot BIOS with $(#155A63)--ram$(), $(#155A63)--x0$()/$(#155A63)--x1$(), $(#155A63)--main-rom$()/$(#155A63)--lib-rom$()/$(#155A63)--rescue-rom$() ($(#155A63)@HOLD$(), $(#155A63)@CPU_HZ$(), $(#155A63)@VIDEO_FORMAT$(), $(#155A63)@INPUT_MASK$(), $(#155A63)@PC$()).$(li)$(#155A63)cluster rack.micluster$(): launch $(l)64 virtual PLCs$() locally with deterministic tick-by-tick scalar wiring and assertions."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(#155A63)bios-example <cpu>$(): dump the exact stock diagnostic BIOS assembly.$(li)$(#155A63)world-check$() / $(#155A63)migrate$(): inspect and safely migrate 0.4.x saves into a new directory.$(li)Install the $(l)ModernIndustry PLC$() VS Code extension for syntax highlighting, F12 headers, live diagnostics and one-click ROM builds."
+    }
+  ]
+}

@@ -1,0 +1,6 @@
+{
+  "name": "Syntax, Addressing & Drain",
+  "description": "Compare 16-bit and 32-bit drain interlocks, assembler directives, operand suffixes, and ModR/M + SIB addressing.",
+  "icon": "mi:program_card",
+  "sortnum": 1
+}

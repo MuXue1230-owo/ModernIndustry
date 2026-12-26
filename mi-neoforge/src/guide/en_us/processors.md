@@ -1,49 +1,45 @@
 ## risc_1
 
-**Test CPU I with one pump**
+**CPU I (8-bit Starter RISC · up to 1 MHz)**
 
-Fit main ROM and S1 in a PLC. Wire and authorize the green guide's First Pump Test. Burn the ST program for `risc_1`. Leave a bucket of space at the outlet. A single step really drives the pump.
+Fit main ROM and S1 SRAM in a plain PLC, wire the pit drain bench from **PLC Fundamentals**, and flash `drain.st` for `risc_1`. Leave one bucket free in the receiving tank before single-stepping.
 
-Step while the rig reports a flood. Expect `RUN` to be 1. After the source is gone and the rig is dry, step again. Expect 0. If a device is missing, fix the labels and bindings before changing chips.
+Step with flooding active and verify `RUN = 1`; once dry, step again for `0`. Missing-device faults come from wiring or bindings—faster chips will not fix a broken cable.
 
-Record image size and cycles used. Try adding temperature conversion or a long counter in a copy. Run the busiest scan before deciding on an upgrade.
+Its 8-bit bus fetches 4 beats per word, ideal for simple interlocks and counters. `MI_CPU_HZ` scales up to 1 MHz (50,000 cycles/tick). Upgrade to Tier II/III for heavy float math or strings.
 
 ## cisc_2
 
-**Sample two halves**
+**High-Speed Processor (16-bit CISC · up to 4 MHz)**
 
-Back up the old program. Select `cisc_2` and burn the AX version in CISC ASM in the purple guide. Step once with the rig dry and once when flooded. Expect 0 and then 1 at `RUN`.
+Back up existing code, pick `cisc_2`, and flash the 16-bit AX drain example from **PLC: Mastering MI-CISC**. Step dry then flooded to confirm `RUN` toggles 0 → 1.
 
-If even a flood reads zero, check both input reads. All low 16 bits of floating-point 1 are zero. Read the upper half, mask off the sign and combine both halves before testing for zero.
+Because IEEE-754 float `1.0` has zero in its low 16 bits, you must mask the sign bit of the high half at 57346 and OR with 57344. Its strength is hardware RLO ladder ops, 16 hardware industrial Function Blocks and atomic array ops—compact ROM and fast scans for ladder/PID loops.
 
-Run the ST version on those same inputs. Compare outputs and check how much main ROM is left for another interlock. An EAX register error can mean you picked the tier III source.
+Clocks scale up to 4 MHz. Direct addressing stays in 16-bit low space and rejects 32-bit EAX assembly.
 
 ## risc_2
 
-**Delay the pump**
+**RISC CPU II (16-bit Efficient RISC · up to 4 MHz)**
 
-Burn Function Blocks from the purple guide for `risc_2`. Keep four ticks between scans. Apply two wet samples and one dry sample. Watch `RUN`. The pump should stay off because the delay has not elapsed.
+Flash the FBD delay drain program from **PLC Fundamentals** onto `risc_2` at `SCAN 4`. Pulse flooding for two scans to verify `RUN` stays 0, then hold five scans so the 1 s delay turns the pump on at scan 5 and clears on drying.
 
-Now keep the flood active. The fifth consecutive wet input completes the one-second timer. When the rig dries again the next scan clears the output. Compare against the eight samples in the book.
+Compared to `cisc_2`, `risc_2` offers 50% more default cycles (12,288 PLC / 49,152 central) at less than half the wattage (200 W idle / 800 W full), leaving generous thermal headroom.
 
-If the pump starts early, check scan interval and timer preset. If the trace looks right but no water moves, check authorization, intake face and inlet capacity. A faster chip cannot shorten a delay set in seconds.
+Dynamic clocks reach 4 MHz; paired with 4 MHz+ SRAM it is the best all-around production-line CPU.
 
 ## cisc_3
 
-**Move from AX to EAX**
+**CISC CPU III (32-bit FPU Flagship · up to 16 MHz)**
 
-Save the tier II source. Select `cisc_3` and try compiling the old AX program. Check the register diagnostic. Now take the second example in CISC ASM in the purple guide and burn the EAX version.
+Keep your Tier II copy, install `cisc_3` and flash the 32-bit EAX drain program from **PLC: Mastering MI-CISC**. EAX reads a full 32-bit slot in one move, backed by hardware single-precision FPU (`0F10–0F18`), 24-bit linear addressing and MMU paging up to 256 MiB.
 
-One read now covers all 32 bits of the input. Verify dry and flooded behavior before comparing image sizes. Renaming a file leaves its instructions unchanged.
-
-When adding floating-point calculations to a line, recheck its busiest scan. If power cuts out only under load, check full-load power and other equipment on that circuit. Try a dedicated supply.
+Full load draws 8,000 W (1,200 W idle)—a quarter of an LV circuit on its own—so split power feeders and keep away from furnaces. Clocks scale to 16 MHz (800,000 cycles/tick), hitting zero wait states with 64 MiB SRAM.
 
 ## risc_3
 
-**Read the first order**
+**RISC CPU III (32-bit High-Throughput FPU · up to 16 MHz)**
 
-Fit `risc_3` to a factory controller. Burn the mixed program in Read an Order in the purple guide. Start with an empty queue and wait for a reply. Add an order for 9 steel plates. After a few scans the head should request 9.
+Install `risc_3` in a Factory Controller and run the order-book or GBR888 color bar tutorials from **PLC Advanced Control**. Default budgets reach 196,608 cycles/scan in a central controller (49,152 in a plain PLC) with hardware FPU at just 3,000 W full load (600 W idle).
 
-A zero on the first scan may be an old result. Wait for the request to return. Check the chassis. A chip upgrade alone cannot give a regular PLC the order interface. Add a higher priority order and check the head and time left.
-
-If device calls run out first, split inventory work across several scans. Keep pump interlocks in every scan. Check temperature and power under the busiest load and leave headroom for throttling.
+Clocks scale up to 16 MHz; combined with four 64 MiB (256 MiB) 16 MHz SRAM chips and board DMA, it drives 640×360 true-color displays, resident BIOS firmware and 64-station PLC rooms. Note that upgrading a plain PLC CPU never adds an order book or X0/X1 slots.

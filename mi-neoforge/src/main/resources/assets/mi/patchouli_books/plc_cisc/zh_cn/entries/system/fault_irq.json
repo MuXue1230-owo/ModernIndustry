@@ -1,0 +1,22 @@
+{
+  "name": "编写物理 IVT 异常与中断例程",
+  "icon": "mi:plc_backplane",
+  "category": "mi:system",
+  "sortnum": 1,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "在常驻 B 槽或系统固件中接管硬件中断与缺页异常（物理 IVT $(#155A63)0x10$() 向量 4 为访存异常、$(#155A63)0x14$() 向量 5 为同步服务，外设 IRQ 6–13 对应 $(#155A63)0x18..0x34$()），必须遵守三条铁律："
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)现场零破坏$()：入口第一时间 $(#155A63)PUSH$() 全部会改动的寄存器，退出前按严格相反顺序 $(#155A63)POP$()，最后用 $(l)$(#155A63)IRET$()$()（$(#155A63)CB$()）同时恢复标志位并回到 $(#155A63)MI_EPC$()。$(li)$(l)清除中断源（w1c）$()：GPIO/Timer/UART/SPI 外设中断需向对应状态寄存器写 $(#155A63)1$() 清挂起位，否则 $(#155A63)IRET$() 后立刻重入死循环。$(li)$(l)缺页恢复$()：读取 $(#155A63)MI_FAULT_ADDR$()（$(#155A63)0xF350$()）与 $(#155A63)MI_FAULT_INFO$()（$(#155A63)0xF354$()）修好页表项后再 $(#155A63)IRET$()，硬件会自动重试出错指令。"
+    },
+    {
+      "type": "mi:plc_code",
+      "language": "cisc_3_asm",
+      "source": ".global main\nmain:\n    MOV EAX, isr_stub\n    MOV [28], EAX\n    HLT\nisr_stub:\n    PUSH EAX\n    MOV EAX, 1\n    MOV [62092], EAX\n    POP EAX\n    IRET",
+      "trace": ""
+    }
+  ]
+}

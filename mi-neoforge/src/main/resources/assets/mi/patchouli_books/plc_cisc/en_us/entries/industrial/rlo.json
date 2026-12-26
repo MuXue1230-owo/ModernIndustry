@@ -1,0 +1,22 @@
+{
+  "name": "Hardware RLO Ladder Ops",
+  "icon": "mi:level_sensor",
+  "category": "mi:industrial",
+  "sortnum": 0,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Opcodes $(#155A63)0F80–0F8D$() evaluate PLC contact networks directly in the 1-bit $(#155A63)RLO$() flag:$(li)$(l)Contacts$() ($(#155A63)r/m8$(), nonzero = 1): $(#155A63)RLO.LD$() / $(#155A63)RLO.LDN$(), $(#155A63)RLO.AND$() / $(#155A63)RLO.ANDN$(), $(#155A63)RLO.OR$() / $(#155A63)RLO.ORN$().$(li)$(l)Coils$(): $(#155A63)RLO.ST$() (write 0/1 byte), $(#155A63)RLO.SET$() (set to 1 if $(#155A63)RLO=1$()), $(#155A63)RLO.RST$() (clear to 0 if $(#155A63)RLO=1$())."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)Nesting & flow$(): $(#155A63)RLO.PUSH$() / $(#155A63)RLO.POP$(), $(#155A63)SETCC <cc>$() (capture any of the 16 condition codes into $(#155A63)RLO$()), $(#155A63)JR rel16$() / $(#155A63)JNR rel16$() (branch on $(#155A63)RLO$())."
+    },
+    {
+      "type": "mi:plc_code",
+      "language": "cisc_2_asm",
+      "source": ".bss\nstart_btn: .space 1\nstop_btn:  .space 1\nmotor_run: .space 1\n.text\n.global main\nmain:\n    RLO.LD [start_btn]\n    RLO.OR [motor_run]\n    RLO.ANDN [stop_btn]\n    RLO.ST [motor_run]\n    HLT",
+      "trace": ""
+    }
+  ]
+}

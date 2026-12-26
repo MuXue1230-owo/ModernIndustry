@@ -1,0 +1,22 @@
+{
+  "name": "Control Room & SPI Drivers",
+  "icon": "mi:network_switch",
+  "category": "mi:control",
+  "sortnum": 2,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)Fleet calls:$() $(#155A63)mi_plc_status$() / $(#155A63)mi_plc_flash$() / $(#155A63)mi_plc_start$() / $(#155A63)mi_plc_stop$() return $(#155A63)mi_plc_reply$() asynchronously; always check $(#155A63)r.ok$() before reading $(#155A63)r.control$(), $(#155A63)r.current$(), $(#155A63)r.transferring$(), or $(#155A63)r.running$()."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)SPI frames:$() $(#155A63)mi_spi(slot, frame)$() covers analog ($(#155A63)MI_ADC_READ$()/$(#155A63)MI_PWM_*$()), NIC ($(#155A63)MI_NIC_*$()) and HID ($(#155A63)MI_HID_*$()). Only the last TX per slot commits per scan—never mix $(#155A63)mi_spi$() and raw $(#155A63)0xF400$()/$(#155A63)0xF800$() writes on the same slot in one scan."
+    },
+    {
+      "type": "mi:plc_code",
+      "language": "c",
+      "source": "#include <miplcstd.h>\nMI_SCAN(2);\n\nint adc_val, nic_rate;\n\nvoid scan(void) {\n    mi_spi_reply a = mi_spi(0, MI_ADC_READ);\n    if (a.ok) adc_val = a.rx;\n    mi_spi_reply n = mi_spi(1, MI_NIC_RATE);\n    if (n.ok) nic_rate = n.rx;\n}",
+      "trace": ""
+    }
+  ]
+}

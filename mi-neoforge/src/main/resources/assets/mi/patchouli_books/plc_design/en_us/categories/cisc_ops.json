@@ -1,6 +1,0 @@
-{
-  "name": "CISC Opcodes",
-  "icon": "mi:cisc_cpu_3",
-  "sortnum": 6,
-  "description": "Sorted by hex opcode. Cycles appear at the upper right. Hover for format and checks."
-}

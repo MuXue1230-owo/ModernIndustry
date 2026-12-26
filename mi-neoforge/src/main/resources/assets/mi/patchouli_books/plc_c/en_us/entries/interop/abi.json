@@ -1,0 +1,20 @@
+{
+  "name": "Calling Convention, --module & .map",
+  "icon": "mi:risc_cpu_3",
+  "category": "mi:interop",
+  "sortnum": 0,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Link assembly modules with C via $(#155A63)mi-plc-cli.jar --module$() (declare $(#155A63)extern$() in C, $(#155A63).global$() in assembly):$(li)$(l)Arguments$(): First 4 in $(#155A63)R0–R3$(); extras pushed right-to-left ($(#155A63)[SP, #0]$()); All pushed right-to-left by caller, caller cleans ($(#155A63)SP+2$() CISC II, $(#155A63)ESP+4$() CISC III)"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)Scalar return$(): $(#155A63)R0$(); $(#155A63)EAX$() (CISC III); $(#155A63)AX$() or $(#155A63)DX:AX$() (CISC II)$(li)$(l)Struct return$(): Caller passes hidden result-buffer pointer as arg 0; Same—hidden pointer first$(li)$(l)Callee-saved$(): $(#155A63)R4–R11$(), $(#155A63)SP$(); $(#155A63)EBX/BX$(), $(#155A63)ESI/SI$(), $(#155A63)EDI/DI$(), $(#155A63)EBP/BP$(), $(#155A63)SP$()"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)Export $(#155A63).map$() files with $(#155A63)build --map out.map$(); press $(l)F8$() in-game to jump straight to faulting source (including headers), or match $(#155A63)PC$() against $(#155A63).map$() $(#155A63)LINE$() records for binary $(#155A63).mirm$() images."
+    }
+  ]
+}

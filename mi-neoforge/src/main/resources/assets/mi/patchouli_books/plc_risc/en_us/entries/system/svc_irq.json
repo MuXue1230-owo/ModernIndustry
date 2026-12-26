@@ -1,0 +1,22 @@
+{
+  "name": "SVC Console, IRQs & Probes",
+  "icon": "mi:dot_matrix_display",
+  "category": "mi:system",
+  "sortnum": 0,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)$(#155A63)SVC #u13$() ($(#155A63)24$(), 4 cycles)$(): invoke BIOS/board services. $(#155A63)SVC #16$() writes byte $(#155A63)R0$() to console; $(#155A63)SVC #18$() sends $(#155A63)(cmd, x0, y, x1)$() in $(#155A63)R0..R3$(); $(#155A63)SVC #21$() queries hardware info via $(#155A63)R0$(); $(#155A63)SVC #24$() registers a B-slot display entry in $(#155A63)R0$()."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)$(#155A63)IRET$() ($(#155A63)31$(), 4 cycles)$(): restores flags and returns to $(#155A63)EPC$() (IVT $(#155A63)0x10$() access fault, $(#155A63)0x14$() custom service; IRQ 6=GPIO, 7=TIMER, 8/9=UART, 10/11=X0/X1, 12/13=DMA/display fault).$(li)$(l)$(#155A63)WFI$() ($(#155A63)26$())$() idles resident firmware until an IRQ; $(l)$(#155A63)TRAP #u13$() ($(#155A63)25$())$() raises a debug trap; $(l)$(#155A63)PROBE #u13$() ($(#155A63)3F$())$() emits a 0-cycle profiler marker; $(l)$(#155A63)HLT$() ($(#155A63)27$())$() ends the scan."
+    },
+    {
+      "type": "mi:plc_code",
+      "language": "risc_asm",
+      "source": ".global main\nmain:\n    MOVW R0, #79\n    SVC #16\n    MOVW R0, #75\n    SVC #16\n    MOVW R0, #10\n    SVC #16\n    HLT",
+      "trace": ""
+    }
+  ]
+}

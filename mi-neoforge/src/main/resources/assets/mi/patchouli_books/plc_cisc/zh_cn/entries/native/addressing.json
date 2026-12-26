@@ -1,0 +1,26 @@
+{
+  "name": "ModR/M 与 SIB 寻址精通",
+  "icon": "mi:ram_1m",
+  "category": "mi:native",
+  "sortnum": 2,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "MI-CISC 的寻址能力几乎覆盖所有数组与结构体访问模式，全部统一用方括号 $(#155A63)[...]$() 书写：$(li)$(l)绝对地址 / 符号$()：$(#155A63)[57344]$()、$(#155A63)[buf]$()；CISC II 为 16 位，CISC III 为 24 位$(li)$(l)寄存器间接$()：$(#155A63)[ESI]$()、$(#155A63)[BX]$()；零位移单字节 ModR/M（$(#155A63)BP$()/$(#155A63)EBP$() 自动带 8 位 0 位移）"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)基址加位移$()：$(#155A63)[EBP-8]$()、$(#155A63)[SI+12]$()；自动选 8 位或 16 位有符号位移，可加 $(#155A63):8$()/$(#155A63):16$() 强制宽度$(li)$(l)$(l)SIB 比例变址$()$()：$(#155A63)[EBX+ECX*4+8]$()；比例因子支持 $(#155A63)1$()、$(#155A63)2$()、$(#155A63)4$()、$(#155A63)8$()；$(l)$(#155A63)ESP$()/$(#155A63)SP$() 不可作变址$()；可写 $(#155A63)[SIB:...]$() 强制生成 SIB 字节$(li)$(l)有效地址计算$()：$(#155A63)LEA EAX, [EBX+ECX*4+16]$()；只算地址不访存，1 周期完成带偏移的乘加运算$(br2)单条 CISC 指令总长度不得超过 $(l)7 字节$()；"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "注意 CISC 不支持 $(#155A63)[symbol+8]$() 写法，访问结构体成员须先把符号地址装入寄存器（$(#155A63)MOV EBX, sym$()）再用 $(#155A63)[EBX+8]$()！另记住 $(l)$(#155A63)LEA$() 神技$()：$(#155A63)LEA EAX, [EBX+EBX*4+10]$() 仅耗 $(l)1 周期$()就算出 $(#155A63)5 × EBX + 10$()（比 8 周期 $(#155A63)MUL$() 快 8 倍！）。下面用 SIB 寻址 1 周期步进求和 4 个 32 位槽："
+    },
+    {
+      "type": "mi:plc_code",
+      "language": "cisc_3_asm",
+      "source": ".global main\nmain:\n    MOV EBX, 57344\n    MOV ECX, 0\n    MOV EAX, 0\nloop_sum:\n    ADD EAX, [EBX+ECX*4]\n    INC ECX\n    CMP ECX, 4\n    JL.S loop_sum\n    MOV [59392], EAX\n    HLT",
+      "trace": ""
+    }
+  ]
+}

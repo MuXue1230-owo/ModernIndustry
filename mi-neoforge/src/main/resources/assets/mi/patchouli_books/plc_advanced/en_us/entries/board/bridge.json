@@ -1,0 +1,24 @@
+{
+  "name": "Board Bridge & IOMMU Map",
+  "icon": "mi:plc_backplane",
+  "category": "mi:board",
+  "sortnum": 1,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Registers $(#155A63)0xF300–0xF3AC$() are little-endian 32-bit (on 16-bit CISC II write low half first, then high half to strobe):"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)$(#155A63)0xF300$() CPU MMU / $(#155A63)0xF310$() Copy / $(#155A63)0xF320$() Display / $(#155A63)0xF330$() X0 / $(#155A63)0xF340$() X1:$() three 32-bit regs each (+0 physical page table base, +4 virtual base, +8 page count 0..65536). Each 4-byte PTE = $(#155A63)4 KiB phys page | R(1) | W(2) | X(4)$(). Device domains access physical RAM directly until enabled."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)$(#155A63)0xF350$() $(#155A63)MI_FAULT_ADDR$() / $(#155A63)0xF354$() $(#155A63)MI_FAULT_INFO$():$() low byte 1 range / 2 table / 3 rights / 4 unmapped; byte 1: 1 read / 2 write / 4 fetch; high halfword: 0 CPU / 1 Copy / 2 Display / 3 X0 / 4 X1.$(li)$(l)$(#155A63)0xF358$() $(#155A63)MI_EPC$() / $(#155A63)0xF35C$() $(#155A63)MI_SERVICE$():$() fault handler at physical IVT $(#155A63)0x10$() (vector 4) retries via $(#155A63)IRET$() after fixing PTEs; custom SVC at $(#155A63)0x14$() (vector 5) resumes at next instruction."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)$(#155A63)0xF360–0xF36C$() DMA:$() set $(#155A63)SRC$(), $(#155A63)DST$(), $(#155A63)DESC$() (1..4096 bytes or $(#155A63)MI_DMA_X0/X1_TX/RX$()), then strobe $(#155A63)GO$() (reads back 1 ok / 2 fault; IRQ 12 done / IRQ 13 fault).$(li)$(l)$(#155A63)0xF370–0xF3AC$():$() video format/base, clocks/RAM size, control/panel pins, and 4 read-only media lengths (physical windows $(#155A63)0x01000000$() Main, $(#155A63)0x01040000$() LIB, $(#155A63)0x01080000$() Boot, $(#155A63)0x010C0000$() Rescue)."
+    }
+  ]
+}

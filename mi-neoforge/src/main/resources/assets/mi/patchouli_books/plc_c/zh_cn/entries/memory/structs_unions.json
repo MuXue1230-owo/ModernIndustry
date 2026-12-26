@@ -1,0 +1,22 @@
+{
+  "name": "结构体对齐、联合体与枚举",
+  "icon": "mi:circuit_board",
+  "category": "mi:memory",
+  "sortnum": 2,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)结构体与内存对齐排布$()：每个成员按自身字节数对齐，末尾补齐到最大成员对齐。把 $(#155A63)uint8_t a; uint32_t b; uint8_t c;$() 改排为 $(#155A63)uint32_t b; uint8_t a; uint8_t c;$() 可直接把体积从 $(l)12 字节压成 8 字节$()（省出 33%% SRAM！）。通过指针访问成员用箭头 $(#155A63)p->field$()（等价 $(#155A63)(*p).field$()）。"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)$(l)联合体（$(#155A63)union$()）位级透视$()：所有成员共享同一块起始地址！用联合体把 $(#155A63)float$() 按 IEEE 754 原始 32 位整型比特取出，可以零开销检查浮点符号位与指数："
+    },
+    {
+      "type": "mi:plc_code",
+      "language": "c",
+      "source": "#include <miplcstd.h>\n#include <stdint.h>\nMI_SCAN(2);\n\ntypedef union {\n    float f;\n    uint32_t u;\n} FloatBits;\n\ntypedef struct {\n    int32_t sum;\n    uint16_t count;\n    uint8_t fault;\n} Meter;\n\nstatic Meter m;\nuint32_t raw_ieee;\n\nvoid scan(void) {\n    FloatBits fb;\n    fb.f = mi_valid(\"boiler.TEMP\") ? mi_read(\"boiler.TEMP\") : 0.0f;\n    raw_ieee = fb.u;\n    m.sum += (int32_t)fb.f;\n    m.count++;\n}",
+      "trace": ""
+    }
+  ]
+}

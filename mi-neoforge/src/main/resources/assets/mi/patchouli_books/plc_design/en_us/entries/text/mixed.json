@@ -1,12 +1,12 @@
 {
-  "name": "Mixed Programs",
+  "name": "Mixed Source",
   "icon": "mi:program_card",
   "category": "mi:text",
-  "sortnum": 2,
+  "sortnum": 5,
   "pages": [
     {
       "type": "patchouli:text",
-      "text": "A rung stores the flood signal in coil $(#155A63)wet$(). Structured Text reads that coil to drive the pump. Paste the $(#155A63).mipl$() file in mixed mode.$(br2)Change the input from 0 to 1. Step and inspect wet. Lines run in order. The next line can already use the new value."
+      "text": "In Mixed ($(#155A63).mipl$()) mode, combine Ladder rungs, Function Blocks, SFC steps and ST blocks in one file executing strictly top to bottom."
     },
     {
       "type": "mi:plc_code",
@@ -16,11 +16,7 @@
     },
     {
       "type": "patchouli:text",
-      "text": "$(l)Swap the lines$()$(br2)Save a copy. Put the assignment before the rung and flash. Step through a change from dry to wet. The assignment now reads the previous value of wet. Start and stop both lag by one scan."
-    },
-    {
-      "type": "patchouli:text",
-      "text": "Restore the original order. Watch the rung in the diagram and wet in the variable list. If wet is right and RUN is wrong, check later assignments and forced values. Keep one writer per output."
+      "text": "$(l)Ordering trap:$() move $(#155A63)drain.RUN := wet;$() above the rung and step on a 0 → 1 flood transition—ST reads the previous scan's $(#155A63)wet$(), delaying start and stop by one full scan! Always sample and compute before writing outputs, and drive each output from one place."
     }
   ]
 }

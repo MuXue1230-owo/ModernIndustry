@@ -1,0 +1,30 @@
+{
+  "name": "订单簿与异步CALL",
+  "icon": "mi:inventory_sensor",
+  "category": "mi:factory",
+  "sortnum": 0,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "在工厂中控订单页输入 $(#155A63)mi:steel_plate 9 1 12$()（物品 数量 优先级 期限分钟；$(#155A63)-编号$() 删单）。$(#155A63)CALL(\"mi:...\")$() 在主线程执行并在$(l)下一次扫描返回回执$()，首次提交读到的 0 可能仍是上一轮旧值，务必先检 $(#155A63)OK$() 再读字段："
+    },
+    {
+      "type": "mi:plc_code",
+      "language": "mixed",
+      "source": "orders := CALL(\"mi:order_count\");\nIF orders.COUNT > 0 THEN\n  head := CALL(\"mi:order_read\", INDEX := 0);\n  IF head.OK THEN\n    need := head.REMAIN;\n    due := head.DEADLINE;\n  END_IF;\nEND_IF;",
+      "trace": ""
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(l)核心数据接口速查$()：$(li)订单：$(#155A63)mi:order_count$()、$(#155A63)mi:order_read(INDEX)$()（按优先级与期限排序，返回 $(#155A63)ID$()/$(#155A63)ITEM$()/$(#155A63)QTY$()/$(#155A63)REMAIN$()/$(#155A63)DEADLINE$()）、$(#155A63)mi:order_deliver(ID, QTY)$()（返回 $(#155A63)OK$()/$(#155A63)FINISHED$()）。$(li)配方与派单：$(#155A63)mi:recipe_query(ITEM, RECIPE)$()、$(#155A63)mi:recipe_input(...)$()（逐层展开配方树）、$(#155A63)mi:dispatch(DEVICE, RECIPE, QTY)$()、$(#155A63)mi:item_id(ITEM)$()。"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(li)运维与查询：$(#155A63)mi:device_status(DEVICE)$()、$(#155A63)mi:energy_status(DEVICE)$()、$(#155A63)mi:maintain(DEVICE, PART)$()、$(#155A63)mi:inventory_count(DEVICE, ITEM)$()。"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(l)请求结果不明（$(#155A63)PLC_REQUEST_UNCONFIRMED$()）核对$()：报交途中掉电会锁定机箱防止重交。先断开触发输入，在收货中控订单栏输入 $(#155A63)?7$()（替换为实际订单号）回车查看已交付、剩余与最近入账数，查完输入 $(#155A63)?$() 回队列。改好启动条件后再点「已核对，复位」并单步复核。"
+    }
+  ]
+}
