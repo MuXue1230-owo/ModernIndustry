@@ -119,6 +119,7 @@ public final class BoardBios {
 
         public boolean pendingTx() { return waiting() && pending.tx(); }
         public int busyCycles() { return waiting() ? pending.busy : 0; }
+        public double busyWatts() { return waiting() ? pending.watts : 0; }
         public int cycleBudget() {
             return waiting() ? machine().cpu().bus().bridge().budget(pending.budget, 1) : 0;
         }
@@ -320,6 +321,7 @@ public final class BoardBios {
         final FaultTrace trace;
         final ExpansionWindow first, second;
         int frames, busy;
+        double watts;
         long debt;
 
         Session(Control control, int budget, boolean traceFaults) {
@@ -354,7 +356,9 @@ public final class BoardBios {
             // Reset firmware retains the legacy per-frame allowance until it
             // selects an oscillator frequency. An instruction straddling a tick
             // retires once and the excess is debited from the next tick.
-            int allowance = Math.min(available, registers.budget(budget, 1));
+            int clock = registers.clock();
+            int nominal = registers.budget(budget, 1);
+            int allowance = Math.min(available, nominal);
             long start = cpu.ticks();
             long end = start + allowance - debt;
             cpu.prepareScan(control.profile, -1);
@@ -365,6 +369,7 @@ public final class BoardBios {
             }
             // Carry only work, never clock cycles slept in WFI/HLT, into the heat and power sample.
             busy = (int) Math.min(allowance, debt + cpu.ticks() - start);
+            watts = control.profile.watts(busy, clock == 0 ? allowance : nominal, clock);
             debt = Math.max(0, cpu.ticks() - end);
             if (tx() || cpu.runnable()) return new Result(this, true);
             if (cpu.status() == Processor.Status.WAITING || (registers.control() & BoardBridge.RESIDENT) != 0) {

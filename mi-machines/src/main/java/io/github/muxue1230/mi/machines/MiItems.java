@@ -296,6 +296,10 @@ public final class MiItems {
     }
 
     private static RegistryRef<Item> cpu(String name, PlcHardware.CpuSpec spec) {
+        var model = io.github.muxue1230.mi.plc.profile.CpuModel.fromItem(name);
+        int maximum = BoardBridge.maximum(model.hardware.bits());
+        String rated = String.format(java.util.Locale.ROOT, "%.1f", model.ratedHz() / 1e6);
+        String peak = String.format(java.util.Locale.ROOT, "%.2f", model.defaults().watts(1, 1, maximum) / 1000);
         return register(name, () -> new Item(new Item.Properties().stacksTo(16)) {
             @Override
             public void appendHoverText(net.minecraft.world.item.ItemStack stack, TooltipContext ctx, java.util.List<net.minecraft.network.chat.Component> tip, net.minecraft.world.item.TooltipFlag flag) {
@@ -303,8 +307,10 @@ public final class MiItems {
                         spec.isa().id.toUpperCase(java.util.Locale.ROOT), spec.plcBudget(), spec.centralBudget(),
                         String.format(java.util.Locale.ROOT, "%.1f", spec.idleWatts() / 1000.0),
                         String.format(java.util.Locale.ROOT, "%.1f", spec.fullWatts() / 1000.0),
-                        BoardBridge.maximum(4 << spec.tier()) / 1_000_000)
+                        maximum / 1_000_000)
                         .withStyle(net.minecraft.ChatFormatting.GRAY));
+                tip.add(net.minecraft.network.chat.Component.translatable("mi.plc.cpu.rated", rated, peak)
+                        .withStyle(net.minecraft.ChatFormatting.DARK_AQUA));
             }
         });
     }

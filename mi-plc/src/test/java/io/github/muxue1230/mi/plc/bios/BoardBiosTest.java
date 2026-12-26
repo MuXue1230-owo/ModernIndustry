@@ -387,6 +387,29 @@ class BoardBiosTest {
         }));
     }
 
+    @Test void residentFirmwareSamplesItsOwnOscillatorBeforeHandoff() {
+        var fw = PlcToolchain.compile(RISC_3.hardware, SourceLanguage.C, """
+                #!MI-PLC 2
+                #@target bios
+                #@language c
+                #include <miplcstd.h>
+                void scan(void) {
+                    mi_reg_write(MI_CPU_HZ, mi_reg_read(MI_CPU_RATED) + 1000000);
+                    while (1) { mi_reg_read(MI_CPU_HZ); }
+                }
+                """);
+        var boot = BoardBios.reset(hardware(RISC_3), 32768, fw.image(), new byte[0], Bios.Options.BARE, CpuProfiles.defaults());
+        assertTrue(boot.waiting());
+        assertEquals(800_000, boot.cycleBudget());
+        assertEquals(RISC_3.defaults().fullWatts(), boot.busyWatts());
+        var hot = boot.resume(1);
+        assertEquals(800_000, hot.busyCycles());
+        assertEquals(RISC_3.defaults().watts(800_000, 800_000, 16_000_000), hot.busyWatts());
+        var half = hot.resume(2, 400_000);
+        assertEquals(400_000, half.busyCycles());
+        assertEquals(RISC_3.defaults().watts(400_000, 800_000, 16_000_000), half.busyWatts());
+    }
+
     @Test void aResidentFirmwareClocksOnlyOneSpiFramePerPoweredTick() {
         var fw = PlcToolchain.compile(RISC_2.hardware, SourceLanguage.C, """
                 #!MI-PLC 2

@@ -29,6 +29,38 @@ import static org.junit.jupiter.api.Assertions.*;
 class BoardBridgeTest {
     static final int LAST = LINEAR + MAX_RAM - 4096;
 
+    @Test
+    void oscillatorExposesTheFittedChipRatingWithoutChangingTheClock() {
+        for (var model : io.github.muxue1230.mi.plc.profile.CpuModel.values()) {
+            var b = new MemoryBus(model.hardware, new MemoryLayout(16384, 4096));
+            assertEquals(model.ratedHz(), b.read(CPU_RATED, 4));
+            assertEquals(0, b.read(CPU_HZ, 4));
+            b.write(CPU_HZ, 4, Integer.MAX_VALUE);
+            assertEquals(maximum(model.hardware.bits()), b.read(CPU_HZ, 4));
+            assertTrue(b.read(CPU_HZ, 4) > b.read(CPU_RATED, 4));
+            assertThrows(MemoryBus.Fault.class, () -> b.write(CPU_RATED, 4, 123));
+        }
+    }
+
+    @Test
+    void aGuestChangingItsClockCannotRepriceTheCurrentScan() {
+        var image = Linker.link(List.of(Assembler.assemble(C3, "clock",
+                ".global main\nmain:\nMOV EAX, 0\nMMIO.W32 [0xf380], EAX\nHLT"))).image();
+        var hw = new Hardware(C3, 16384, List.of(65536), List.of());
+        var profiles = CpuProfiles.defaults();
+        var m = new PlcMachine(Bios.post(hw, image).machine(), profiles, false);
+        var b = m.bios().cpu().bus();
+        b.write(CPU_HZ, 4, MAX_HZ);
+        var scan = m.scan(1, Map.of(), profiles, 400_000, List.of());
+        assertTrue(scan.success(), () -> String.valueOf(scan.fault()));
+        assertEquals(0, b.bridge().clock());
+        assertEquals(profiles.profile(C3).watts(scan.cycles(), 800_000 * m.layout().scanTicks(), MAX_HZ),
+                scan.watts(), 1e-9);
+        var next = m.scan(2, Map.of(), profiles);
+        assertEquals(profiles.profile(C3).watts(next.cycles(), next.budget()), next.watts());
+    }
+
+
     static MemoryBus board() { return new MemoryBus(R3, new MemoryLayout(MAX_RAM, 8192)); }
 
     static void map(MemoryBus b, int master, int table, int va, int... ptes) {

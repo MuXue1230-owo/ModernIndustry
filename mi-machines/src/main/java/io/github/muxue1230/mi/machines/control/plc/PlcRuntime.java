@@ -95,6 +95,7 @@ public final class PlcRuntime {
     public int ramUsed() { return machine.ramUsed(); }
     public int activeTaskCount() { return machine.activeTasks(); }
     public int lastUsed() { return last == null ? 0 : Math.toIntExact(last.cycles()); }
+    double lastWatts(int idle) { return last == null ? idle : last.watts(); }
     public CpuFault fault() { return machine.fault(); }
     public Set<String> missing() { return last == null ? Set.of() : last.missing(); }
     public List<Metadata.Io> points() { return points; }

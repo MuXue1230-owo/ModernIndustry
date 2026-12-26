@@ -127,6 +127,7 @@ mi_spi_reply mi_spi(int slot, int frame);
 #define MI_RAM_BYTES 0xf38c
 #define MI_BOARD_CONTROL 0xf390
 #define MI_PANEL_PINS 0xf394
+#define MI_CPU_RATED 0xf398
 #define MI_PANEL_CONNECTED 1
 #define MI_DEBUG_PIN 2
 #define MI_RESIDENT 1

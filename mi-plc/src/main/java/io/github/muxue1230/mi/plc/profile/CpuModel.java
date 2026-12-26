@@ -35,6 +35,18 @@ public enum CpuModel {
         this.worldMultiplier = worldMultiplier;
     }
 
+    /** Rated full-load oscillator. The tier limit is shared so both architectures can overclock. */
+    public int ratedHz() { return ratedHz(hardware.isa(), hardware.bits()); }
+
+    public static int ratedHz(Target.Isa isa, int bits) {
+        return switch (bits) {
+            case 8 -> 800_000;
+            case 16 -> isa == CISC ? 3_000_000 : 3_500_000;
+            case 32 -> isa == CISC ? 14_000_000 : 15_000_000;
+            default -> throw new IllegalArgumentException("CPU width " + bits);
+        };
+    }
+
     public static CpuModel fromId(String id) {
         for (var model : MODELS) if (model.id.equals(id)) return model;
         throw new IllegalArgumentException("Unknown CPU model " + id);

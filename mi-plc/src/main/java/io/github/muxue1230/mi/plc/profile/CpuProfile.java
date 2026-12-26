@@ -74,7 +74,16 @@ public record CpuProfile(CpuModel model, int plcBudget, int centralBudget, int i
     public int budget(boolean central) { return central ? centralBudget : plcBudget; }
 
     public double watts(long used, int budget) {
-        double fraction = budget > 0 ? Math.clamp((double) used / budget, 0.0, 1.0) : 0.0;
-        return idleWatts + (fullWatts - idleWatts) * fraction;
+        return watts(used, budget, 0);
+    }
+
+    /** Sample the oscillator before executing the scan. Dynamic draw follows activity * f * V².
+     * The simulated regulator raises voltage by 2% per 10% over the rated clock. The legacy
+     * profile (zero oscillator) retains its data pack load curve, including the idle baseline. */
+    public double watts(long used, int nominal, int hz) {
+        double duty = nominal > 0 ? Math.clamp((double) used / nominal, 0.0, 1.0) : 0.0;
+        double ratio = hz > 0 ? (double) hz / model.ratedHz() : 1.0;
+        double voltage = 1.0 + .2 * Math.max(0, ratio - 1.0);
+        return idleWatts + (fullWatts - idleWatts) * duty * ratio * voltage * voltage;
     }
 }

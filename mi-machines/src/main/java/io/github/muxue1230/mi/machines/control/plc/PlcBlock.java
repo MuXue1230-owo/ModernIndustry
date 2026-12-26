@@ -1560,9 +1560,10 @@ public class PlcBlock extends Block implements EntityBlock {
             boolean powered = true;
             currentWatts = 0;
             if (cpu != null && MiServerConfig.plcRequirePower) {
-                int cap = instructionLimit();
-                double load = (booting() || running && runtime != null) && cap > 0 ? Math.clamp((double) lastUsed() / cap, 0, 1) : 0;
-                double requested = cpu.idleWatts() + (cpu.fullWatts() - cpu.idleWatts()) * load;
+                // A scan can reprogram the next oscillator. Charge the sample taken at its own
+                // entry, not the new clock or a newly throttled instruction limit.
+                double requested = booting() ? startup.busyWatts()
+                        : running && runtime != null ? runtime.lastWatts(cpu.idleWatts()) : cpu.idleWatts();
                 var ups = hw.get(upsSlot());
                 int stored = backupJoules();
                 var draw = PlcSupply.draw(Math.max(1, (int) Math.round(requested / 20)), electric.stored(), stored,

@@ -19,6 +19,28 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class CpuProfileTest {
     @Test
+    void ratedFrequenciesArePhysicalAndOverclockingRaisesEnergyPerCycle() {
+        var models = List.of(RISC_1, CISC_2, RISC_2, CISC_3, RISC_3);
+        int[] rated = {800_000, 3_000_000, 3_500_000, 14_000_000, 15_000_000};
+        for (int i = 0; i < models.size(); i++) {
+            var model = models.get(i);
+            var p = model.defaults();
+            int hz = rated[i], limit = io.github.muxue1230.mi.plc.bus.BoardBridge.maximum(model.hardware.bits());
+            assertEquals(hz, model.ratedHz());
+            assertEquals(p.idleWatts(), p.watts(0, limit / 20, limit));
+            assertEquals(p.fullWatts(), p.watts(hz / 20, hz / 20, hz));
+            assertEquals(p.watts(100, 300), p.watts(100, 300, 0));
+            int fixed = hz / 80;
+            assertEquals(p.watts(fixed, hz / 20, hz), p.watts(fixed, hz / 40, hz / 2), 1e-6);
+            assertTrue(p.watts(fixed, limit / 20, limit) > p.watts(fixed, hz / 20, hz));
+            assertTrue(p.watts(limit / 20, limit / 20, limit) > p.fullWatts());
+            assertEquals(p.watts(limit / 20, limit / 20, limit), p.watts(limit, limit / 20, limit));
+        }
+        assertTrue(CISC_3.defaults().watts(800_000, 800_000, 16_000_000)
+                > RISC_3.defaults().watts(800_000, 800_000, 16_000_000));
+    }
+
+    @Test
     void physicalPartsHaveFixedCapabilitiesWorldLimitsAndIndependentPower() {
         int[][] expected = {{4096, 100, 500, 1}, {8192, 400, 2000, 2}, {12288, 200, 800, 3},
                 {32768, 1200, 8000, 8}, {49152, 600, 3000, 12}};

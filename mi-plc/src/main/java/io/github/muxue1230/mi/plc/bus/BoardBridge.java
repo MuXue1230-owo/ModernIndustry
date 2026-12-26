@@ -1,6 +1,7 @@
 package io.github.muxue1230.mi.plc.bus;
 
 import io.github.muxue1230.mi.plc.peripheral.Spi;
+import io.github.muxue1230.mi.plc.profile.CpuModel;
 
 import java.nio.ByteBuffer;
 import java.util.function.IntConsumer;
@@ -20,7 +21,7 @@ public final class BoardBridge {
     public static final int SRC = 0xf360, DST = 0xf364, DMA = 0xf368, GO = 0xf36c;
     public static final int VIDEO = 0xf370, FRAME = 0xf374;
     public static final int CPU_HZ = 0xf380, CPU_MAX = 0xf384, RAM_HZ = 0xf388, RAM_SIZE = 0xf38c;
-    public static final int CONTROL = 0xf390, PANEL_PINS = 0xf394;
+    public static final int CONTROL = 0xf390, PANEL_PINS = 0xf394, CPU_RATED = 0xf398;
     public static final int RESIDENT = 1, KEEP_BOARD = 2, KEEP_CLOCK = 4;
     public static final int MEDIA_LENGTH = 0xf3a0;
     public static final int MAIN = 0x0100_0000, LIB = 0x0104_0000, BOOT = 0x0108_0000, RESCUE = 0x010c_0000;
@@ -36,13 +37,14 @@ public final class BoardBridge {
     // consecutive failed frames even if both attempted exactly the same address.
     private record DisplayFault(int address, int reason) {}
     private DisplayFault lastDisplayFault;
-    private int maxHz;
+    private int maxHz, ratedHz;
     private int ramHz = 1_000_000, waitStates;
     private IntConsumer irq = ignored -> {};
 
     BoardBridge(MemoryBus bus) {
         this.bus = bus;
         maxHz = maximum(bus.configured().bits());
+        ratedHz = CpuModel.ratedHz(bus.configured().isa(), bus.configured().bits());
         if (bus.serviceWindow()) return;
         for (int master = CPU; master <= SPI1; master++) {
             int base = MMU + master * STRIDE;
@@ -66,6 +68,7 @@ public final class BoardBridge {
         bus.register(RAM_SIZE, 4, 0, () -> bus.layout().ramBytes(), null);
         latch(CONTROL);
         bus.register(PANEL_PINS, 4, 0, () -> panelPins, null);
+        bus.register(CPU_RATED, 4, 0, () -> ratedHz, null);
         for (int i = 0; i < 4; i++) {
             int bar = MAIN + i * CHIP_SIZE;
             bus.register(MEDIA_LENGTH + i * 4, 4, 0, () -> bus.mediaLength(bar), null);
@@ -78,6 +81,7 @@ public final class BoardBridge {
 
     public void connect(IntConsumer irq, int slowestChip, int processorBits) {
         maxHz = maximum(processorBits);
+        ratedHz = CpuModel.ratedHz(bus.configured().isa(), processorBits);
         this.irq = irq;
         ramHz = memoryHz(slowestChip);
         updateTiming();
