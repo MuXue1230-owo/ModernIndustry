@@ -522,6 +522,145 @@ class BlockCompilerTest {
     }
 
     @Test
+    void linkedHelpersPreserveStackTrafficAndEveryWatchdogBoundary() throws ReflectiveOperationException {
+        String source = """
+                MOVW R0, #4660
+                MOVT R0, #43981
+                BL helper
+                HLT
+                helper:
+                PUSH {R0}
+                MOVW R0, #7
+                POP {R1}
+                RET
+                """;
+        for (var t : new io.github.muxue1230.mi.plc.Target[]{R1, R2, R3}) {
+            var ref = load(t, source);
+            var jit = load(t, source);
+            ref.acceleration(false);
+            for (var cpu : new Processor[]{ref, jit}) cpu.bus().write(0xf380, 4, 16_000_000);
+            var initial = ref.save();
+            var blocks = prime(jit);
+            assertEquals(ref.pc() + 16, blocks.at(ref.pc()).layout.link());
+            assertEquals(HotBlock.RETURN, blocks.at(ref.pc() + 16).layout.link());
+            long cost = ref.run(1000);
+            assertEquals(cost, jit.run(1000));
+            JitDifferential.compare(ref, jit);
+            assertEquals(7, jit.compiledInstructions());
+            assertEquals(0xabcd1234, jit.register(1));
+            assertEquals(4, jit.stackUsed());
+            assertEquals(0, jit.callDepth());
+            for (int budget = 0; budget <= cost; budget++) {
+                ref.restore(initial);
+                jit.restore(initial);
+                assertEquals(ref.run(budget), jit.run(budget));
+                JitDifferential.compare(ref, jit);
+            }
+        }
+    }
+
+    @Test
+    void tracedCallsAndNonDirectStacksResumeAtTheExactInstruction() throws ReflectiveOperationException {
+        String source = """
+                MOVW R0, #21
+                BL helper
+                HLT
+                helper:
+                PUSH {R0}
+                MOVW R0, #5
+                POP {R2}
+                RET
+                """;
+        for (int sp : new int[]{0x9000, 0x9001, 0x8000, 0x1004, 0x7000}) {
+            var ref = load(R2, source);
+            var jit = load(R2, source);
+            var trace = new ArrayList<String>();
+            for (var cpu : new Processor[]{ref, jit}) {
+                cpu.setRegister(13, sp);
+                cpu.observeCalls((from, to) -> trace.add(from + ":" + to + ":" + cpu.register(14)));
+            }
+            ref.acceleration(false);
+            prime(jit);
+            assertEquals(ref.run(200), jit.run(200));
+            JitDifferential.compare(ref, jit);
+            assertEquals(2, trace.size());
+            assertEquals(trace.getFirst(), trace.getLast());
+        }
+        for (int lr : new int[]{0, 0x1001, 0xfffffc}) {
+            var ref = load(R2, "MOVW R0, #21\nRET\nHLT");
+            var jit = load(R2, "MOVW R0, #21\nRET\nHLT");
+            ref.acceleration(false);
+            prime(jit);
+            ref.setRegister(14, lr);
+            jit.setRegister(14, lr);
+            assertEquals(ref.run(128), jit.run(128));
+            JitDifferential.compare(ref, jit);
+        }
+    }
+
+    @Test
+    void sourceTraceRecordsTheFaultingCallEvenInCompiledNarrowMath() throws ReflectiveOperationException {
+        var profiles = CpuProfiles.defaults();
+        for (var model : new CpuModel[]{CpuModel.RISC_1, CpuModel.RISC_2}) {
+            var image = PlcToolchain.compile(model.hardware, SourceLanguage.ST, """
+                    VAR a, b, c, d : INT; END_VAR
+                    a := 9;
+                    b := a / 3;
+                    c := 0;
+                    d := b / c;
+                    """).image();
+            var ref = task(model, image, profiles);
+            var jit = task(model, image, profiles);
+            ref.traceFaults();
+            jit.traceFaults();
+            ref.bios().cpu().acceleration(false);
+            var cpu = jit.bios().cpu();
+            cpu.schedule(profiles.profile(model.hardware), profiles.version());
+            prime(cpu);
+            var expected = ref.scan(5, Map.of(), profiles);
+            var got = jit.scan(5, Map.of(), profiles);
+            assertEquals(expected.fault(), got.fault());
+            assertEquals(CpuFault.Code.FAULT_DIVIDE_BY_ZERO, got.fault().code());
+            assertNotEquals(got.fault().pc(), jit.faultSourcePc());
+            assertEquals(ref.faultSourcePc(), jit.faultSourcePc());
+            assertTrue(cpu.compiledInstructions() > 0);
+            JitDifferential.compare(ref.bios().cpu(), cpu);
+        }
+    }
+
+    @Test
+    void pushInvalidatesEarlierAliasesAndIndirectTargetsStillCheckTheMmu() throws ReflectiveOperationException {
+        String source = """
+                STR R0, [R2]
+                PUSH {R1}
+                LDR R3, [R2]
+                POP {R4}
+                RET
+                """;
+        var ref = load(R2, source);
+        var jit = load(R2, source);
+        ref.acceleration(false);
+        for (var cpu : new Processor[]{ref, jit}) {
+            cpu.setRegister(0, 1);
+            cpu.setRegister(1, 999);
+            cpu.setRegister(2, 0x8ffc);
+            cpu.setRegister(13, 0x9000);
+            cpu.setRegister(14, Region.MASK_ROM.base);
+            cpu.bus().write(0xa000, 4, 0x8003);
+            cpu.bus().write(0xf300, 4, 0xa000);
+            cpu.bus().write(0xf304, 4, Region.MASK_ROM.base & -4096);
+            cpu.bus().write(0xf308, 4, 1);
+        }
+        prime(jit);
+        assertEquals(ref.run(200), jit.run(200));
+        assertEquals(CpuFault.Code.FAULT_SEGFAULT, jit.fault().code());
+        assertEquals(999, jit.register(3));
+        assertEquals(999, jit.register(4));
+        assertEquals(4, jit.compiledInstructions());
+        JitDifferential.compare(ref, jit);
+    }
+
+    @Test
     void pendingInterruptIsTakenAtTheCallWithTheSameRegistersAndClock() throws ReflectiveOperationException {
         String source = """
                 MOVW R0, #5

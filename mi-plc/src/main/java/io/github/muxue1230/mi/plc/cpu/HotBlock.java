@@ -8,7 +8,8 @@ import java.util.List;
 /** Immutable class data. No CPU, bus, device or world is retained by a generated class. */
 abstract class HotBlock {
     record Exit(int pc, int next, int opcode, int literal, int fetch, long execution, int transfer, long elapsed) {}
-    record Layout(int bytes, List<Exit> symbols, int backEdge) {
+    static final int NO_LINK = -1, RETURN = -2;
+    record Layout(int bytes, List<Exit> symbols, int backEdge, int link) {
         Layout { symbols = List.copyOf(symbols); }
     }
 

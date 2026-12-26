@@ -15,6 +15,7 @@ import io.github.muxue1230.mi.plc.peripheral.Peripherals;
 import io.github.muxue1230.mi.plc.profile.CpuProfile;
 import io.github.muxue1230.mi.plc.risc.RiscOp;
 import io.github.muxue1230.mi.plc.risc.RiscWord;
+import io.github.muxue1230.mi.plc.runtime.FaultTrace;
 import io.github.muxue1230.mi.plc.runtime.ScanCancellation;
 
 import java.nio.ByteBuffer;
@@ -559,7 +560,8 @@ public final class Processor {
         if (status != Status.RUNNING || pending() >= 0) return false;
         var block = blocks.at(pc);
         if (block == null || block.last.next() > fence || block.last.elapsed() > available
-                || block.last.next() - 1 > bus.addressLimit()) return false;
+                || block.last.next() - 1 > bus.addressLimit()
+                || block.layout.link() >= 0 && block.last.next() > bus.addressLimit()) return false;
         if (bus.bridge().paged()) {
             // A taken jump also checks its target, even outside this block.
             int start = block.layout.backEdge() >= 0 ? Math.min(pc, block.layout.backEdge()) : pc;
@@ -586,8 +588,21 @@ public final class Processor {
             // Any failed memory guard or cancellation resumes at the first instruction
             // not retired. Budget exhaustion is resolved by Tier 0, including partial costs.
             bus.retireBlock(exit.pc(), exit.transfer());
-            checkpoint = exit == block.last && block.layout.backEdge() >= 0;
-            pc = next = checkpoint ? block.layout.backEdge() : exit.next();
+            int link = exit == block.last ? block.layout.link() : HotBlock.NO_LINK;
+            if (link == HotBlock.NO_LINK) {
+                checkpoint = exit == block.last && block.layout.backEdge() >= 0;
+                pc = next = checkpoint ? block.layout.backEdge() : exit.next();
+            } else if (link == HotBlock.RETURN) {
+                returned();
+                pc = next = r[14];
+                checkpoint = pc <= exit.pc();
+            } else {
+                // The built-in source trace only records (call PC, target). Arbitrary
+                // debugger callbacks must run at the exact Tier 0 instruction boundary.
+                pc = exit.pc();
+                call(link);
+                pc = next;
+            }
             ticks += elapsed;
             compiledInstructions += count;
             budget = available - elapsed + exit.fetch() + exit.execution() + exit.transfer() * (1 + compiledWaits);
@@ -602,6 +617,16 @@ public final class Processor {
     }
 
     // Entry points called only by the fixed templates in BlockCode.
+    boolean jitLink(int address) {
+        return (callObserver == null || callObserver instanceof FaultTrace)
+                && blocks.containsWord(address) && address <= bus.addressLimit() - 3
+                && bus.bridge().direct(address, 4);
+    }
+
+    void accountStack(int value) {
+        if (Region.LOW_RAM.contains(value, 1)) lowestSp = Math.min(lowestSp, value);
+    }
+
     long jitRead(int address, int width) { return bus.tryReadRam(address, width); }
     boolean jitWrite(int address, int width, int value) { return bus.tryWriteRam(address, width, value); }
 
@@ -863,7 +888,7 @@ public final class Processor {
             branch(Integer.toUnsignedLong(value));
         } else {
             if (risc && index == 14) validateRegister(index, value);
-            if (index == sp && Region.LOW_RAM.contains(value, 1)) lowestSp = Math.min(lowestSp, value);
+            if (index == sp) accountStack(value);
             r[index] = value;
         }
     }

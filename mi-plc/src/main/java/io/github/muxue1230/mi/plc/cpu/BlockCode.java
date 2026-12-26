@@ -135,6 +135,8 @@ final class BlockCode {
         }
     }
 
+    void forgetStores() { java.util.Arrays.fill(words, null); }
+
     void remember(int register, int base, int offset, int width) {
         for (int i = 0; i < words.length; i++) {
             var w = words[i];

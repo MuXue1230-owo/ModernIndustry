@@ -23,7 +23,7 @@ final class BlockCompiler {
     private final BlockCode out;
     private final List<HotBlock.Exit> exits = new ArrayList<>();
     private long total;
-    private int pc, backEdge = -1;
+    private int pc, backEdge = -1, link = HotBlock.NO_LINK;
 
     BlockCompiler(Target target, Processor.Schedule schedule, int waits) {
         ramBeat = 1 + waits;
@@ -50,14 +50,15 @@ final class BlockCompiler {
             if (!emitted || !out.finishInstruction(backEdge == entry)) {
                 if (emitted) exits.removeLast();
                 backEdge = -1;
+                link = HotBlock.NO_LINK;
                 out.rollback(mark);
                 break;
             }
-            if (backEdge >= 0) break;
+            if (backEdge >= 0 || link != HotBlock.NO_LINK) break;
             pc = exits.getLast().next();
         }
         if (exits.size() < 2) return null;
-        return out.define(new HotBlock.Layout(out.length(), exits, backEdge));
+        return out.define(new HotBlock.Layout(out.length(), exits, backEdge, link));
     }
 
     private void retire(InstructionSpec op, int length, int literal, int bytes) {
@@ -131,6 +132,45 @@ final class BlockCompiler {
                 if (destination < base || destination > pc || (destination & 3) != 0) return false;
                 backEdge = (int) destination;
             }
+            case BL -> {
+                long destination = w.branchAddress(pc);
+                if (destination < 0 || destination > 0xffffff || pc + 4 > 0xffffff) return false;
+                link = (int) destination;
+                out.cpu();
+                out.number(link);
+                out.call("jitLink", "(I)Z");
+                out.guard();
+                out.number(pc + 4);
+                out.write(14);
+            }
+            case PUSH, POP -> {
+                // The integer helpers on narrow boards save one general register.
+                // Multi-register transfers still require a full atomic preflight.
+                int register = Integer.numberOfTrailingZeros(w.regList());
+                if (Integer.bitCount(w.regList()) != 1 || register >= 13) return false;
+                out.read(13);
+                if (op == RiscOp.PUSH) {
+                    out.number(4);
+                    out.sub();
+                    store(register, 4);
+                    out.forgetStores(); // the old SP no longer identifies the address
+                    out.scratch();
+                } else {
+                    load(4);
+                    out.scratch();
+                    out.write(register);
+                    out.read(13);
+                    out.number(4);
+                    out.add();
+                }
+                out.write(13);
+                out.cpu();
+                out.read(13);
+                out.call("accountStack", "(I)V");
+                // Stack ops use the non-memory execution tariff plus one data transfer.
+                retire(op, 4, w.word(), 4, schedule.execute(op, bits, true, false, 0));
+                return true;
+            }
             case MOVW, MOVT -> {
                 if (rd >= 13) return false;
                 out.read(rd);
@@ -165,6 +205,14 @@ final class BlockCompiler {
                 out.write(rd);
             }
             case MOV -> {
+                if (rd == 15 && w.rm() == 14 && !w.setFlags() && w.shiftCount() == 0) {
+                    link = HotBlock.RETURN;
+                    out.cpu();
+                    out.read(14);
+                    out.call("jitLink", "(I)Z");
+                    out.guard();
+                    break;
+                }
                 if (rd >= 13 || w.setFlags() && w.shiftCount() != 0) return false;
                 readOperand(w.rm());
                 if (w.shiftCount() != 0) {

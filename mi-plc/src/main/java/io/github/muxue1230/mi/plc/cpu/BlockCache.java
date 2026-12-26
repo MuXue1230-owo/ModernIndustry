@@ -103,6 +103,12 @@ final class BlockCache {
         return null;
     }
 
+    // Only complete aligned instructions in the two immutable RISC images.
+    boolean containsWord(int pc) {
+        return (pc & 3) == 0 && (pc >= key.base && pc - key.base <= text.length - 4
+                || pc >= Region.MASK_ROM.base && pc - Region.MASK_ROM.base <= mask.length - 4);
+    }
+
     private boolean mapped(int pc) {
         return pc >= key.base && pc - key.base < text.length
                 || pc >= Region.MASK_ROM.base && pc - Region.MASK_ROM.base < mask.length;
