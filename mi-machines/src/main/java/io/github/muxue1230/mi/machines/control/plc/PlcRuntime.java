@@ -175,6 +175,9 @@ public final class PlcRuntime {
 
     int estimate(int budget) {
         // Cold estimate uses the executable text. Subsequent estimates use measured logical time.
+        // The short scan that selects a new clock says nothing about its
+        // first full workload. Reserve worker capacity for the new budget.
+        if (measured() && last.budget() != budget) return budget;
         int ticks = last == null ? machine.layout().programBytes() : lastUsed();
         return Math.min(budget, Math.max(1, ticks));
     }

@@ -140,7 +140,7 @@ public final class ScanBatch<T> implements AutoCloseable {
         Packet packet;
         final Job<T> job;
         final String warmingImage;
-        final boolean pairable;
+        final int group;
         final CountDownLatch ready;
         final ScanCancellation cancel = new ScanCancellation();
         int queued;
@@ -152,8 +152,8 @@ public final class ScanBatch<T> implements AutoCloseable {
         RuntimeException error;
         Status rejected;
 
-        Ticket(Job<T> job, CountDownLatch ready, String warmingImage, boolean pairable) {
-            this.pairable = pairable;
+        Ticket(Job<T> job, CountDownLatch ready, String warmingImage, int group) {
+            this.group = group;
             this.job = job;
             this.warmingImage = job.estimate >= DIRECT_LIMIT ? warmingImage : null;
             this.ready = ready;
@@ -236,15 +236,17 @@ public final class ScanBatch<T> implements AutoCloseable {
          * cores than executing the block. Do not hold up the first submission. */
         public void add(Job<T> job, String warmingImage) { add(job, warmingImage, false); }
 
-        /** Only pair adjacent, measured medium scans when the burst could
-         * overflow the bounded FIFO. Keep cold and heavy work independent. */
+        /** A measured burst can outgrow the FIFO even before the first
+         * core finishes. Use at most four consecutive heavy scans per slot.
+         * Cold work has no reliable cost or load balance yet. */
         public void add(Job<T> job, String warmingImage, boolean measured) {
             if (sealed || closed || jobs.size() == maximum) throw new IllegalStateException("Batch full or closed");
             if (!jobs.isEmpty() && jobs.getLast().job.id.compareTo(job.id) >= 0)
                 throw new IllegalArgumentException("Expected distinct chassis in UUID order");
-            boolean pairable = maximum > capacity && measured
-                    && job.estimate >= DIRECT_LIMIT / 2 && job.estimate < DIRECT_LIMIT;
-            jobs.add(new Ticket(job, ready, maximum <= capacity ? warmingImage : null, pairable));
+            int group = 1;
+            if (maximum > capacity && measured && job.estimate >= DIRECT_LIMIT / 2)
+                group = job.estimate < DIRECT_LIMIT ? 2 : Math.min(4, Math.ceilDiv(maximum, capacity));
+            jobs.add(new Ticket(job, ready, maximum <= capacity ? warmingImage : null, group));
             cycles += job.estimate;
             if (cycles >= DIRECT_LIMIT) {
                 direct = false;
@@ -276,9 +278,10 @@ public final class ScanBatch<T> implements AutoCloseable {
         private void dispatch(boolean last) {
             while (submitted < jobs.size()) {
                 int start = submitted, end = start + 1;
-                if (jobs.get(start).pairable) {
-                    if (!last && end == jobs.size()) return;
-                    if (end < jobs.size() && jobs.get(end).pairable) end++;
+                int group = jobs.get(start).group;
+                if (group > 1) {
+                    while (end < jobs.size() && end - start < group && jobs.get(end).group == group) end++;
+                    if (!last && end == jobs.size() && end - start < group) return;
                 } else {
                     int total = jobs.get(start).job.estimate;
                     while (end < jobs.size() && end - start < 8
@@ -413,7 +416,7 @@ public final class ScanBatch<T> implements AutoCloseable {
                     || (event.status != Status.TIMEOUT && event.status != Status.OVERLOAD))) {
                 throw new IllegalArgumentException("Invalid replay event");
             }
-            batch.jobs.add(new Ticket(job, batch.ready, null, false));
+            batch.jobs.add(new Ticket(job, batch.ready, null, 1));
         }
         batch.finishPre(recorded);
         return batch.post();

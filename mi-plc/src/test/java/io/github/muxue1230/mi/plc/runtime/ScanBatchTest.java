@@ -444,6 +444,46 @@ class ScanBatchTest {
         }
     }
 
+    @Test void measuredHeavyScansFillFourPlacesPerSlotAndStillRejectExcess() {
+        var release = new CountDownLatch(1);
+        var started = new CountDownLatch(1);
+        try (var pool = new ScanBatch<Integer>(1, TimeUnit.SECONDS.toNanos(5))) {
+            var blocker = pool.pre(List.of(job(1, DIRECT_LIMIT, cancel -> {
+                started.countDown();
+                await(release);
+                return 1;
+            })));
+            try {
+                await(started);
+                int accepted = pool.capacity() * 4;
+                var batch = pool.beginOrdered(accepted + 1);
+                var ran = new AtomicInteger();
+                for (int i = 0; i <= accepted; i++) {
+                    int id = i + 2;
+                    batch.add(job(id, 800_000, cancel -> {
+                        ran.incrementAndGet();
+                        if (id == 3) throw new IllegalArgumentException("one chassis only");
+                        return id;
+                    }), null, true);
+                }
+                batch.finishPre();
+                release.countDown();
+                assertTrue(blocker.post().getFirst().success());
+                var results = batch.post();
+                assertEquals(accepted, ran.get());
+                for (int i = 0; i < accepted; i++) {
+                    var result = results.get(i);
+                    assertEquals(i / 4, result.event().queueDepth());
+                    if (i == 1) assertEquals(Status.FAILED, result.event().status());
+                    else assertEquals(i + 2, result.value());
+                }
+                assertEquals(Status.OVERLOAD, results.getLast().event().status());
+            } finally {
+                release.countDown();
+            }
+        }
+    }
+
     @Test void independentSmallScansShareQueueSlotsAndKeepIndividualResults() {
         var release = new CountDownLatch(1);
         var started = new CountDownLatch(1);

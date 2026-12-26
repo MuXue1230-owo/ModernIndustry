@@ -367,9 +367,14 @@ final class BlockCode {
 
     Mark start() {
         var m = new Mark(code.size(), reads, writes, flags, rlo, exits.size());
-        code.emit(0x19, TOKEN);
-        invoke(ScanCancellation.class, "getAsBoolean", "()Z");
-        exitIf(0x9a);
+        // One cancellation poll per bounded straight-line block. A counted
+        // repeat jumps back through this guard on every iteration (<= 64
+        // instructions). Arbitrary observers remain on the interpreter.
+        if (code.size() == 0) {
+            code.emit(0x19, TOKEN);
+            invoke(ScanCancellation.class, "getAsBoolean", "()Z");
+            exitIf(0x9a);
+        }
         return m;
     }
 
