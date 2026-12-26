@@ -17,6 +17,26 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class FirmwareTransferTest {
     @Test
+    void onlyOwnedSingleChunkSnapshotsTransferTheirArray() {
+        var tag = new CompoundTag();
+        for (int size : new int[]{0, 1, BinaryTags.CHUNK, BinaryTags.CHUNK + 1}) {
+            var data = new byte[size];
+            Arrays.fill(data, (byte) 79);
+            BinaryTags.put(tag, "borrowed", data, LIMIT);
+            BinaryTags.putOwned(tag, "state", data, LIMIT);
+            assertArrayEquals(data, BinaryTags.get(tag, "state", LIMIT));
+            if (size > 0) {
+                var chunk = ((ByteArrayTag) ((ListTag) tag.get("state")).get(0)).getAsByteArray();
+                if (size <= BinaryTags.CHUNK) assertSame(data, chunk);
+                else assertNotSame(data, chunk);
+                data[0] = 0;
+                assertEquals(79, BinaryTags.get(tag, "borrowed", LIMIT)[0]);
+            } else assertFalse(tag.contains("state"));
+        }
+        assertThrows(IllegalArgumentException.class, () -> BinaryTags.putOwned(tag, "state", new byte[8], 7));
+    }
+
+    @Test
     void draftIsAtomicAcrossChunkBoundariesAndSeparateMenus() {
         String source = "a".repeat(4089) + "🟢" + "泵".repeat(27909);
         var draft = new ProgramHost.Draft(source, Map.of("主泵", "东线"), Map.of("limit", 12.5));

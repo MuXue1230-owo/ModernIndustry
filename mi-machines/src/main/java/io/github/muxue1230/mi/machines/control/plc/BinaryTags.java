@@ -14,13 +14,23 @@ final class BinaryTags {
     private BinaryTags() {}
 
     static void put(CompoundTag tag, String key, byte[] data, int limit) {
+        put(tag, key, data, limit, false);
+    }
+
+    /** Only for a freshly serialized boundary whose array has no other owner. */
+    static void putOwned(CompoundTag tag, String key, byte[] data, int limit) {
+        put(tag, key, data, limit, true);
+    }
+
+    private static void put(CompoundTag tag, String key, byte[] data, int limit, boolean owned) {
         if (data.length > limit) throw new IllegalArgumentException("Oversized " + key);
         if (data.length == 0) {
             tag.remove(key);
             return;
         }
         ListTag chunks = new ListTag();
-        for (int offset = 0; offset < data.length; offset += CHUNK) {
+        if (owned && data.length <= CHUNK) chunks.add(new ByteArrayTag(data));
+        else for (int offset = 0; offset < data.length; offset += CHUNK) {
             chunks.add(new ByteArrayTag(Arrays.copyOfRange(data, offset, Math.min(offset + CHUNK, data.length))));
         }
         tag.put(key, chunks);

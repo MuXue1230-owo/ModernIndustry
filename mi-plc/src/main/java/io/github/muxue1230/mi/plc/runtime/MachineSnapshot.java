@@ -1,6 +1,7 @@
 package io.github.muxue1230.mi.plc.runtime;
 
 import io.github.muxue1230.mi.plc.bios.Bios;
+import io.github.muxue1230.mi.plc.bus.MemoryBus;
 import io.github.muxue1230.mi.plc.bus.MemoryLayout;
 import io.github.muxue1230.mi.plc.bus.Region;
 import io.github.muxue1230.mi.plc.cpu.Processor;
@@ -22,7 +23,7 @@ import static io.github.muxue1230.mi.plc.bus.Region.*;
 public final class MachineSnapshot {
     private MachineSnapshot() {}
     private static final int MAGIC = 0x5350494d; // MIPS (MI PLC state)
-    private static final int VERSION = 2;
+    private static final int VERSION = 3;
     static final int LIMIT = 1 << 20;
     static int limit(MemoryLayout layout) {
         return LIMIT + 256 + Math.ceilDiv(layout.highRam(), 4096) * 4100;
@@ -209,12 +210,16 @@ public final class MachineSnapshot {
             continuation(w, cpu.suspendBoard());
         } else continuation(w, cpu.suspend());
 
-        // The version-1 record puts RAM between two variable-length sections. Size
-        // those first, then copy each physical bank directly into its final place.
+        // The bank sizes are known from the installed hardware. A shorter
+        // record stores only nonzero blocks. Dense data never grows on disk.
         byte[] header = w.finish();
         var layout = bus.layout();
         int fixed = header.length + 4;
-        for (var bank : BANKS) fixed += 4 + size(layout, bank);
+        int[] lengths = new int[BANKS.length];
+        for (int i = 0; i < BANKS.length; i++) {
+            lengths[i] = Math.min(size(layout, BANKS[i]), bus.sparseBank(BANKS[i], null));
+            fixed += Integer.BYTES + lengths[i];
+        }
         if (fixed > LIMIT) throw new IllegalArgumentException("Binary record too large");
         w = new Writer(LIMIT - fixed);
         devices(w, bios.devices().save());
@@ -231,13 +236,44 @@ public final class MachineSnapshot {
         if (size > limit(layout)) throw new IllegalArgumentException("Board record too large");
         var record = ByteBuffer.allocate(size).order(ByteOrder.LITTLE_ENDIAN);
         record.put(header);
-        for (var bank : BANKS) {
-            record.putInt(size(layout, bank));
-            bus.copySavedBank(bank, record);
+        for (int i = 0; i < BANKS.length; i++) {
+            record.putInt(lengths[i]);
+            if (lengths[i] == size(layout, BANKS[i])) bus.copySavedBank(BANKS[i], record);
+            else if (lengths[i] != 0 && bus.sparseBank(BANKS[i], record) != lengths[i])
+                throw new IllegalStateException("Bank changed during save");
         }
         bus.writeExtension(record);
         record.put(tail);
         return Binary.finishChecked(record);
+    }
+
+    private static void readBank(Reader r, MemoryBus bus, Region bank, int count, int version) {
+        int bytes = r.i32();
+        if (bytes == count) {
+            if (count != 0) bus.initialize(bank.base, r.raw(count));
+            return;
+        }
+        if (version < 3 || bytes < 0 || bytes > count || bytes > r.remainder().remaining())
+            throw new IllegalArgumentException("Bank size mismatch");
+        if (bytes == 0) {
+            bus.clearSavedBank(bank);
+            return;
+        }
+        // Never allocate from an on-disk length. The installed chip bounds the
+        // expansion. Require canonical order, including for a partial last block.
+        byte[] data = new byte[count];
+        int previous = -1;
+        while (bytes > 0) {
+            if (bytes < Short.BYTES) throw new IllegalArgumentException("Truncated bank index");
+            int start = r.u16() * MemoryBus.SAVE_BLOCK;
+            int n = Math.min(MemoryBus.SAVE_BLOCK, count - start);
+            if (start <= previous || n <= 0 || bytes - Short.BYTES < n)
+                throw new IllegalArgumentException("Invalid bank block");
+            r.remainder().get(data, start, n);
+            previous = start;
+            bytes -= Short.BYTES + n;
+        }
+        bus.initialize(bank.base, data);
     }
 
     static int read(PlcMachine machine, TaskScheduler tasks, boolean central, byte[] bytes) {
@@ -256,7 +292,7 @@ public final class MachineSnapshot {
         var hw = cpu.boot().hardware();
         if (r.i32() != (tasks == null ? BOOT : MAGIC)) throw new IllegalArgumentException("Invalid PLC boundary");
         int version = r.u16();
-        if ((version != VERSION && (version != 1 || tasks == null)) || !identity.equals(r.name())
+        if (version < (tasks == null ? 2 : 1) || version > VERSION || !identity.equals(r.name())
                 || !bios.rescueDigest().equals(r.name()) || r.bool() != central
                 || r.u8() != hw.cpu().isa().id || r.u8() != hw.cpu().bits() || r.bool() != hw.cpu().fpu()
                 || r.i32() != hw.romBytes() || !hw.ram().equals(values(r, 4)) || !hw.nvram().equals(values(r, 4))) {
@@ -287,11 +323,7 @@ public final class MachineSnapshot {
             throw new IllegalArgumentException("Not a scan boundary");
         }
         var layout = bus.layout();
-        for (var bank : BANKS) {
-            int count = size(layout, bank);
-            if (r.i32() != count) throw new IllegalArgumentException("Bank size mismatch");
-            if (count > 0) bus.initialize(bank.base, r.raw(count));
-        }
+        for (var bank : BANKS) readBank(r, bus, bank, size(layout, bank), version);
         if (version == 1) bus.resetExtension();
         else {
             // The board precedes device and task continuations. They may resume

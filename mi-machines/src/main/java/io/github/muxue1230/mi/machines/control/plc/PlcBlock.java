@@ -2366,7 +2366,7 @@ public class PlcBlock extends Block implements EntityBlock {
             if (powerFault) tag.putBoolean("power_loss", true);
             if (booting()) {
                 if (startup.pendingTx()) tag.putBoolean("bios_pending", true);
-                else BinaryTags.put(tag, "bios_boundary", startup.saveBoundary(), startup.boundaryLimit());
+                else BinaryTags.putOwned(tag, "bios_boundary", startup.saveBoundary(), startup.boundaryLimit());
             } else if (startup != null && startup.frames() > 0 && !startup.held()) {
                 tag.putString("bios_digest", startup.identity());
                 tag.putInt("bios_frames", startup.frames());
@@ -2417,7 +2417,7 @@ public class PlcBlock extends Block implements EntityBlock {
             if (reviewRequired) tag.putBoolean("plc_review", true);
             else if (!powerFault && runtime != null && runtime.fault() == null && bootFault.isEmpty()) {
                 if (startup != null) tag.putString("bios_digest", startup.identity());
-                BinaryTags.put(tag, "plc_boundary", runtime.machine().save(), runtime.machine().snapshotLimit());
+                BinaryTags.putOwned(tag, "plc_boundary", runtime.machine().save(), runtime.machine().snapshotLimit());
                 if (videoRegisters != null) tag.putByteArray("video_regs", videoRegisters);
                 else if (display != null && display.active() && !display.direct()) tag.putByteArray("video_regs", display.registers());
                 requests.save(tag);

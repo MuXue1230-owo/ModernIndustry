@@ -50,9 +50,36 @@ public final class MemoryBus {
         }
     }
 
-    private record Segment(byte[] data, boolean writable, boolean executable, int offset, int length) {
+    // The 640 KiB extension dwarfs a typical control program. Give an untouched
+    // full-size bank a read-only zero backing. Keep the Segment itself stable:
+    // cached address lookups must see the first store, including a firmware alias.
+    private static final byte[] EMPTY_EXT = new byte[EXT_RAM.size()];
+
+    private static final class Segment {
+        private byte[] data;
+        final boolean writable, executable;
+        final int offset, length;
+
+        Segment(byte[] data, boolean writable, boolean executable, int offset, int length) {
+            this.data = data;
+            this.writable = writable;
+            this.executable = executable;
+            this.offset = offset;
+            this.length = length;
+        }
+
         Segment(byte[] data, boolean writable, boolean executable) {
             this(data, writable, executable, 0, data.length);
+        }
+
+        byte[] forWrite() {
+            if (data == EMPTY_EXT) data = new byte[length];
+            return data;
+        }
+
+        void replace(byte[] source) {
+            if (source != EMPTY_EXT || data != EMPTY_EXT)
+                System.arraycopy(source, 0, forWrite(), 0, source.length);
         }
     }
     private record Register(int width, int waitCycles, IntSupplier read, IntConsumer write) {}
@@ -66,7 +93,7 @@ public final class MemoryBus {
     private final PagedRam high;
     private int[] frozenPages;
     private final java.util.BitSet pinned = new java.util.BitSet();
-    private final byte[][] workerBanks;
+    private final Segment[] workerBanks;
     // Ordinary CPUs always have the full low bank. A service view can bank-switch this
     // address range and must go through the segment lookup even for stack accesses.
     private final byte[] lowRam;
@@ -103,7 +130,7 @@ public final class MemoryBus {
             latches = bus.bridge.snapshot();
             for (int i = 0; i < BANKS.length; i++) {
                 var segment = bus.memory.get(BANKS[i].base);
-                if (segment != null) data[i] = segment.data.clone();
+                if (segment != null) data[i] = segment.data == EMPTY_EXT ? EMPTY_EXT : segment.data.clone();
             }
         }
 
@@ -120,14 +147,38 @@ public final class MemoryBus {
     /** Copy a physical bank from a committed boundary into an owned save buffer.
      * No guest addressing, device reads or references to the live arrays escape. */
     public void copySavedBank(Region region, ByteBuffer destination) {
+        var segment = savedBank(region);
+        if (segment != null) destination.put(segment.data);
+    }
+
+    private Segment savedBank(Region region) {
         if (workerBanks == null) throw new IllegalStateException("Service bus has no physical banks");
-        for (int i = 0; i < State.BANKS.length; i++) {
-            if (State.BANKS[i] == region) {
-                if (workerBanks[i] != null) destination.put(workerBanks[i]);
-                return;
-            }
-        }
+        for (int i = 0; i < State.BANKS.length; i++) if (State.BANKS[i] == region) return workerBanks[i];
         throw new IllegalArgumentException("Not a saved bank " + region);
+    }
+
+    /** World snapshot v3. Each populated block has an unsigned 16-bit index
+     * followed by up to 1 KiB of data. Callers use the dense form if smaller. */
+    public static final int SAVE_BLOCK = 1024;
+
+    public int sparseBank(Region region, ByteBuffer out) {
+        var segment = savedBank(region);
+        if (segment == null || segment.data == EMPTY_EXT) return 0;
+        byte[] data = segment.data;
+        int bytes = 0;
+        for (int start = 0; start < data.length; start += SAVE_BLOCK) {
+            int n = Math.min(SAVE_BLOCK, data.length - start);
+            if (java.util.Arrays.equals(data, start, start + n, EMPTY_EXT, 0, n)) continue;
+            if (out != null) out.putShort((short) (start / SAVE_BLOCK)).put(data, start, n);
+            bytes += Short.BYTES + n;
+        }
+        return bytes;
+    }
+
+    /** Restore also replaces bytes dirtied after the saved boundary. */
+    public void clearSavedBank(Region region) {
+        var segment = savedBank(region);
+        if (segment != null && segment.data != EMPTY_EXT) java.util.Arrays.fill(segment.data, (byte) 0);
     }
 
     /** A handoff keeps the ISA mode selected by the new image. */
@@ -135,7 +186,7 @@ public final class MemoryBus {
         if (service || !layout.equals(state.layout) || state.configured.isa() != configured.isa())
             throw new IllegalArgumentException("Incompatible board");
         for (int i = 0; i < State.BANKS.length; i++) {
-            if (state.data[i] != null) initialize(State.BANKS[i].base, state.data[i]);
+            if (state.data[i] != null) workerBanks[i].replace(state.data[i]);
         }
         high.share(state.high);
         bridge.restore(state.latches);
@@ -159,7 +210,7 @@ public final class MemoryBus {
                 || !layout.equals(source.layout)) throw new IllegalArgumentException("Incompatible worker memory");
         for (int i = 0; i < workerBanks.length; i++) {
             var from = source.workerBanks[i];
-            if (from != null) System.arraycopy(from, 0, workerBanks[i], 0, from.length);
+            if (from != null) workerBanks[i].replace(from.data);
         }
         high.share(source.high);
         bridge.copyFrom(source.bridge);
@@ -213,15 +264,15 @@ public final class MemoryBus {
         allocate(IO_OUT, IO_OUT.size(), true, true);
         // Only the fixed physical data banks are copied for a worker. Executable ROM
         // and the service aperture can be mapped later and are never part of this list.
-        workerBanks = new byte[State.BANKS.length][];
-        for (int i = 0; i < workerBanks.length; i++) {
-            var bank = memory.get(State.BANKS[i].base);
-            if (bank != null) workerBanks[i] = bank.data;
-        }
+        workerBanks = new Segment[State.BANKS.length];
+        for (int i = 0; i < workerBanks.length; i++) workerBanks[i] = memory.get(State.BANKS[i].base);
     }
 
     private void allocate(Region region, int size, boolean write, boolean execute) {
-        if (size > 0) memory.put(region.base, new Segment(new byte[size], write, execute));
+        if (size > 0) {
+            byte[] bytes = region == EXT_RAM && size == EMPTY_EXT.length ? EMPTY_EXT : new byte[size];
+            memory.put(region.base, new Segment(bytes, write, execute));
+        }
     }
 
     /** The 16-bit firmware aperture can also see SRAM above a CISC II program's address limit.
@@ -238,7 +289,7 @@ public final class MemoryBus {
             throw new IllegalArgumentException("Overlapping firmware window");
         }
         var bank = Region.at(address);
-        memory.put(base, new Segment(board.memory.get(bank.base).data, true, false, address - bank.base, bytes));
+        memory.put(base, new Segment(board.memory.get(bank.base).forWrite(), true, false, address - bank.base, bytes));
         dataBank = null;
     }
 
@@ -449,7 +500,7 @@ public final class MemoryBus {
                 || address - region.base > segment.data.length - data.length) {
             throw new IllegalArgumentException("Initialization outside backing store");
         }
-        System.arraycopy(data, 0, segment.data, address - region.base, data.length);
+        System.arraycopy(data, 0, segment.forWrite(), address - region.base, data.length);
         if (segment.executable && !segment.writable) codeRevision++;
     }
 
@@ -560,7 +611,7 @@ public final class MemoryBus {
         else if (a >= PagedRam.BASE) store(high.page(a, true), a & 4095, width, value);
         else {
             var entry = segment(a, width, Access.WRITE);
-            store(entry.getValue().data, entry.getValue().offset + a - entry.getKey(), width, value);
+            store(entry.getValue().forWrite(), entry.getValue().offset + a - entry.getKey(), width, value);
         }
     }
 
@@ -722,7 +773,7 @@ public final class MemoryBus {
             start = a & 4095;
         } else {
             var entry = segment(a, n, write ? Access.WRITE : Access.READ);
-            bytes = entry.getValue().data;
+            bytes = write ? entry.getValue().forWrite() : entry.getValue().data;
             start = entry.getValue().offset + a - entry.getKey();
         }
         if (write) System.arraycopy(data, offset, bytes, start, n);
@@ -798,7 +849,8 @@ public final class MemoryBus {
         if (bank == null || !bank.writable && region != IO_IN || offset > bank.data.length - width) {
             throw new IllegalArgumentException("Invalid host bank");
         }
-        for (int i = 0; i < width; i++) bank.data[offset + i] = (byte) (value >>> (i * 8));
+        byte[] data = bank.forWrite();
+        for (int i = 0; i < width; i++) data[offset + i] = (byte) (value >>> (i * 8));
     }
 
     public int read(long address, int width) {

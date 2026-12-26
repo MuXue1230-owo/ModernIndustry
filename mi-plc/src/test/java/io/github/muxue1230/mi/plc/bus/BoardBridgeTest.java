@@ -22,6 +22,7 @@ import java.util.Map;
 import static io.github.muxue1230.mi.plc.bus.BoardBridge.*;
 import static io.github.muxue1230.mi.plc.bus.MemoryBus.Access.*;
 import static io.github.muxue1230.mi.plc.bus.MemoryLayout.*;
+import static io.github.muxue1230.mi.plc.bus.Region.*;
 import static io.github.muxue1230.mi.plc.cpu.ProcessorTest.*;
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -234,6 +235,76 @@ class BoardBridgeTest {
         }
     }
 
+    @Test
+    void lazyBankIsPrivateForEveryWritePathAndSurvivesRecycling() {
+        var spare = board();
+        int address = EXT_RAM.base;
+        for (int path = 0; path < 5; path++) {
+            var b = board();
+            var blank = b.save();
+            int value = 53 + path;
+            assertEquals(0, b.read(address, 1));
+            switch (path) {
+                case 0 -> {
+                    map(b, CPU, 0x8000, 0xa000, (LINEAR + LOW_RAM.size()) | 3);
+                    b.write(0xa000, 1, value);
+                }
+                case 1 -> b.supply(address, 1, value);
+                case 2 -> b.initialize(address, new byte[]{(byte) value});
+                case 3 -> b.deviceWrite(COPY, address, new byte[]{(byte) value});
+                case 4 -> {
+                    var firmware = MemoryBus.service(R3, b.layout());
+                    firmware.mapSram(USER_ROM.base, b, address, 4);
+                    firmware.write(USER_ROM.base, 1, value);
+                }
+            }
+            spare.copyBanksFrom(b);
+            assertEquals(value, spare.read(address, 1));
+            spare.write(address, 1, value + 1);
+            assertEquals(value, b.read(address, 1));
+            b.restore(blank);
+            assertEquals(0, b.read(address, 1));
+            assertEquals(value + 1, spare.read(address, 1));
+            spare.copyBanksFrom(board());
+            assertEquals(0, spare.read(address, 1));
+        }
+    }
+
+    @Test
+    void sparseAndDenseRecordsClearHolesAndRejectBadBlockIdsAtomically() {
+        var machine = computer(64 << 20);
+        var b = machine.bios().cpu().bus();
+        var empty = machine.save();
+        int marker = 0x6dea23b5;
+        b.write(EXT_RAM.base, 4, marker);
+        b.write(EXT_RAM.end - 1, 1, 88);
+        var sparse = machine.save();
+        assertEquals(2 * (MemoryBus.SAVE_BLOCK + 2), sparse.length - empty.length);
+        byte[] fill = new byte[EXT_RAM.size()];
+        Arrays.fill(fill, (byte) 17);
+        b.initialize(EXT_RAM.base, fill);
+        var dense = machine.save();
+        assertEquals(EXT_RAM.size(), dense.length - empty.length);
+        machine.restore(sparse);
+        assertEquals(marker, b.read(EXT_RAM.base, 4));
+        assertEquals(0, b.read(EXT_RAM.base + 3000, 1));
+        assertEquals(88, b.read(EXT_RAM.end - 1, 1));
+        machine.restore(empty);
+        assertEquals(0, b.read(EXT_RAM.end - 1, 1));
+        machine.restore(dense);
+        assertArrayEquals(fill, b.snapshot(EXT_RAM.base, fill.length));
+
+        var bad = ByteBuffer.wrap(Arrays.copyOf(sparse, sparse.length - 4)).order(ByteOrder.LITTLE_ENDIAN);
+        int offset = 0;
+        while (bad.getInt(offset) != marker) offset++;
+        int second = offset + MemoryBus.SAVE_BLOCK;
+        for (int id : new int[]{0, EXT_RAM.size() / MemoryBus.SAVE_BLOCK, 65535}) {
+            bad.putShort(second, (short) id);
+            assertThrows(IllegalArgumentException.class, () -> machine.restore(Binary.checked(bad.array())));
+            assertArrayEquals(dense, machine.save());
+        }
+    }
+
     private static PlcMachine computer(int chip) {
         var image = Linker.link(List.of(Assembler.assemble(R3, "test",
                 ".global main\nmain:\nLDR R0, [R1]\nSTR R0, [R1]\nHLT"))).image();
@@ -269,7 +340,7 @@ class BoardBridgeTest {
         b.write(CPU_HZ, 4, MAX_HZ);
         b.write(0x400fff, 1, 99);
         var bytes = machine.save();
-        assertTrue(bytes.length < 1 << 20);
+        assertTrue(bytes.length < 16 << 10, "One high page should not serialize empty physical RAM");
         var copy = computer(64 << 20);
         copy.restore(bytes);
         var restored = copy.bios().cpu().bus();
@@ -290,10 +361,30 @@ class BoardBridgeTest {
         ByteBuffer.wrap(bad).order(ByteOrder.LITTLE_ENDIAN).putInt(offset + b.bridge().bytes() + 4, 65536);
         assertThrows(IllegalArgumentException.class, () -> copy.restore(Binary.checked(bad)));
         assertArrayEquals(bytes, copy.save());
-        var v1 = ByteBuffer.allocate(bytes.length - 4 - extension.capacity());
-        v1.put(bytes, 0, offset).put(bytes, offset + extension.capacity(), v1.remaining());
-        v1.put(4, (byte) 1);
-        copy.restore(Binary.checked(v1.array()));
+        // Reconstruct actual dense v2 and v1 banks. Relabelling a sparse
+        // record as an older version must never be accepted.
+        byte[] wrong = Arrays.copyOf(bytes, bytes.length - 4);
+        wrong[4] = 2;
+        assertThrows(IllegalArgumentException.class, () -> copy.restore(Binary.checked(wrong)));
+        assertArrayEquals(bytes, copy.save());
+        var banks = List.of(IVT, LOW_RAM, EXT_RAM, NVRAM, IO_IN, IO_OUT);
+        var state = b.save();
+        int header = offset;
+        for (var bank : banks) header -= 4 + Math.min(state.bank(bank).length, b.sparseBank(bank, null));
+        var dense = ByteBuffer.allocate(1 << 20).order(ByteOrder.LITTLE_ENDIAN);
+        dense.put(bytes, 0, header);
+        for (var bank : banks) {
+            var data = state.bank(bank);
+            dense.putInt(data.length).put(data);
+        }
+        int end = dense.position();
+        dense.put(bytes, offset, bytes.length - offset - 4).putShort(4, (short) 2);
+        copy.restore(Binary.checked(Arrays.copyOf(dense.array(), dense.position())));
+        assertArrayEquals(bytes, copy.save());
+        dense.position(end);
+        int tail = offset + extension.capacity();
+        dense.put(bytes, tail, bytes.length - tail - 4).putShort(4, (short) 1);
+        copy.restore(Binary.checked(Arrays.copyOf(dense.array(), dense.position())));
         assertEquals(0, restored.bridge().clock());
         assertFalse(restored.bridge().paged());
         map(restored, CPU, 0xa000, 0x400000, LAST | 3);
