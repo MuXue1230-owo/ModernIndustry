@@ -31,6 +31,9 @@ public final class MiSounds {
     public static final Cycle FURNACE_ROAR_SOUNDS = cycle("machine.furnace_roar", 12);
     public static final Cycle ARC_FURNACE_SOUNDS = cycle("machine.arc_furnace", 6);
     public static final Cycle GAS_TURBINE_SOUNDS = cycle("machine.gas_turbine", 17);
+    public static final Cycle STEAM_TURBINE_SOUNDS = cycle("machine.steam_turbine", 14);
+    public static final Cycle STEAM_HAMMER_SOUNDS = cycle("machine.steam_hammer", 8);
+    public static final Cycle STEAM_ENGINE_SOUNDS = cycle("machine.steam_engine", 10);
 
     // Keep the original run-event references available to callers.
     public static final RegistryRef<SoundEvent> MOTOR_RUN = MOTOR_RUN_SOUNDS.run();
@@ -42,9 +45,9 @@ public final class MiSounds {
     public static final RegistryRef<SoundEvent> FURNACE_ROAR = FURNACE_ROAR_SOUNDS.run();
     public static final RegistryRef<SoundEvent> ARC_FURNACE = ARC_FURNACE_SOUNDS.run();
     public static final RegistryRef<SoundEvent> GAS_TURBINE = GAS_TURBINE_SOUNDS.run();
-    public static final RegistryRef<SoundEvent> STEAM_TURBINE = register("machine.steam_turbine");
-    public static final RegistryRef<SoundEvent> STEAM_ENGINE = register("machine.steam_engine");
-    public static final RegistryRef<SoundEvent> STEAM_HAMMER = register("machine.steam_hammer");
+    public static final RegistryRef<SoundEvent> STEAM_TURBINE = STEAM_TURBINE_SOUNDS.run();
+    public static final RegistryRef<SoundEvent> STEAM_HAMMER = STEAM_HAMMER_SOUNDS.run();
+    public static final RegistryRef<SoundEvent> STEAM_ENGINE = STEAM_ENGINE_SOUNDS.run();
     public static final RegistryRef<SoundEvent> CRUSHER = register("machine.crusher");
     public static final RegistryRef<SoundEvent> ROLLING_MILL = register("machine.rolling_mill");
     public static final RegistryRef<SoundEvent> MACHINING = register("machine.machining");

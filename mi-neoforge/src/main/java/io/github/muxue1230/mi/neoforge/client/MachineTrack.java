@@ -16,7 +16,10 @@ enum MachineTrack {
     CHEMICAL_LOOP(MiSounds.CHEMICAL_LOOP_SOUNDS, 0.44f, 1f),
     FURNACE_ROAR(MiSounds.FURNACE_ROAR_SOUNDS, 0.61f, 1f),
     ARC_FURNACE(MiSounds.ARC_FURNACE_SOUNDS, 0.63f, 1f),
-    GAS_TURBINE(MiSounds.GAS_TURBINE_SOUNDS, 0.63f, 1f);
+    GAS_TURBINE(MiSounds.GAS_TURBINE_SOUNDS, 0.63f, 1f),
+    STEAM_TURBINE(MiSounds.STEAM_TURBINE_SOUNDS, 0.54f, 1f),
+    STEAM_HAMMER(MiSounds.STEAM_HAMMER_SOUNDS, 0.72f, 1f),
+    STEAM_ENGINE(MiSounds.STEAM_ENGINE_SOUNDS, 0.57f, 1f);
 
     final MiSounds.Cycle cycle;
     final float volume, pitch;
@@ -32,14 +35,19 @@ enum MachineTrack {
         if (block instanceof WaterPumpBlock) return PUMP;
         if (block instanceof AirBlowerBlock) return BLOWER;
         if (!(block instanceof MachineControllerBlock controller)) return null;
-        return switch (controller.kind()) {
-            case ELECTRIC -> TRANSFORMER_HUM;
-            case CLEAN -> CLEAN_HUM;
-            case CHEMICAL -> CHEMICAL_LOOP;
-            case FURNACE -> FURNACE_ROAR;
-            case ARC -> ARC_FURNACE;
-            case GAS_TURBINE -> GAS_TURBINE;
-            default -> null;
+        return switch (controller.machineName()) {
+            case "steam_hammer_controller" -> STEAM_HAMMER;
+            case "steam_engine_controller" -> STEAM_ENGINE;
+            default -> switch (controller.kind()) {
+                case ELECTRIC -> TRANSFORMER_HUM;
+                case CLEAN -> CLEAN_HUM;
+                case CHEMICAL -> CHEMICAL_LOOP;
+                case FURNACE -> FURNACE_ROAR;
+                case ARC -> ARC_FURNACE;
+                case GAS_TURBINE -> GAS_TURBINE;
+                case STEAM -> STEAM_TURBINE;
+                default -> null;
+            };
         };
     }
 }

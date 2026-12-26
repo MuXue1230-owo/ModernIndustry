@@ -28,6 +28,8 @@ public class MachineControllerBlock extends ControllerBlock {
         return kind;
     }
 
+    public String machineName() { return name; }
+
     @Override
     public void animateTick(BlockState state, Level level, BlockPos pos, RandomSource random) {
         if (state.getValue(MiBlockStateProperties.ACTIVE)) {

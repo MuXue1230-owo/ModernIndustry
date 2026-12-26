@@ -47,19 +47,28 @@
   "machine.steam_turbine": {
     "subtitle": "subtitles.mi.machine.steam_turbine",
     "sounds": [
-      "mi:machine/steam_turbine"
+      {
+        "name": "mi:machine/steam_turbine",
+        "preload": true
+      }
     ]
   },
   "machine.steam_engine": {
     "subtitle": "subtitles.mi.machine.steam_engine",
     "sounds": [
-      "mi:machine/steam_engine"
+      {
+        "name": "mi:machine/steam_engine",
+        "preload": true
+      }
     ]
   },
   "machine.steam_hammer": {
     "subtitle": "subtitles.mi.machine.steam_hammer",
     "sounds": [
-      "mi:machine/steam_hammer"
+      {
+        "name": "mi:machine/steam_hammer",
+        "preload": true
+      }
     ]
   },
   "machine.gas_turbine": {
@@ -334,6 +343,60 @@
     "sounds": [
       {
         "name": "mi:machine/gas_turbine_stop",
+        "preload": true
+      }
+    ]
+  },
+  "machine.steam_turbine_start": {
+    "subtitle": "subtitles.mi.machine.steam_turbine_start",
+    "sounds": [
+      {
+        "name": "mi:machine/steam_turbine_start",
+        "preload": true
+      }
+    ]
+  },
+  "machine.steam_turbine_stop": {
+    "subtitle": "subtitles.mi.machine.steam_turbine_stop",
+    "sounds": [
+      {
+        "name": "mi:machine/steam_turbine_stop",
+        "preload": true
+      }
+    ]
+  },
+  "machine.steam_hammer_start": {
+    "subtitle": "subtitles.mi.machine.steam_hammer_start",
+    "sounds": [
+      {
+        "name": "mi:machine/steam_hammer_start",
+        "preload": true
+      }
+    ]
+  },
+  "machine.steam_hammer_stop": {
+    "subtitle": "subtitles.mi.machine.steam_hammer_stop",
+    "sounds": [
+      {
+        "name": "mi:machine/steam_hammer_stop",
+        "preload": true
+      }
+    ]
+  },
+  "machine.steam_engine_start": {
+    "subtitle": "subtitles.mi.machine.steam_engine_start",
+    "sounds": [
+      {
+        "name": "mi:machine/steam_engine_start",
+        "preload": true
+      }
+    ]
+  },
+  "machine.steam_engine_stop": {
+    "subtitle": "subtitles.mi.machine.steam_engine_stop",
+    "sounds": [
+      {
+        "name": "mi:machine/steam_engine_stop",
         "preload": true
       }
     ]
