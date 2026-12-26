@@ -4,6 +4,7 @@
 - 模型引用的 mi:block/ 贴图都存在；方块状态引用的 mi: 模型都存在。
 - 随模组发布的物品和方块贴图按 16×16 像素绘制，动画按帧检查。
 - 动画渲染器（KineticRenderers.java）用到的部件模型都存在。
+- 定位音效的注册、单声道 Vorbis 资源和双语字幕完整。
 """
 import glob
 import json
@@ -46,7 +47,8 @@ def check_sprite(path):
 
 
 def main():
-    problems = []
+    from sfx import check_events
+    sounds, problems = check_events(ROOT)
     sprites = 0
     for root in Path(ROOT).glob("mi-*/src/main/resources/assets/mi/textures"):
         for group in ("item", "block"):
@@ -93,7 +95,7 @@ def main():
                 problems.append(f"KineticRenderers：部件模型 block/{ref} 不存在")
     for p in problems:
         print("✗", p)
-    print(f"模型检查：{len(models)} 个模型，{sprites} 张贴图，{len(problems)} 个问题")
+    print(f"模型检查：{len(models)} 个模型，{sprites} 张贴图，{sounds} 个音效，{len(problems)} 个问题")
     return 1 if problems else 0
 
 

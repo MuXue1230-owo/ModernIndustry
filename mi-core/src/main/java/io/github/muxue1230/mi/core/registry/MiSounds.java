@@ -8,8 +8,8 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.sounds.SoundEvent;
 
 /**
- * MI 自己的音效。声音文件由 tools/sfx.py 从零合成（不含外部采样），
- * 写进 assets/mi/sounds/，sounds.json 和字幕键与这里的名字一一对应。
+ * 单声道定位音效。OpenAI Sound 声源经剪辑、分层混音后导出为 Vorbis。
+ * assets/mi/sounds/、sounds.json 和中英文字幕键与这里的名字一一对应。
  */
 public final class MiSounds {
     private static final Registrar<SoundEvent> SOUNDS = MiPlatform.get().registrar(Registries.SOUND_EVENT, MiConstants.MOD_ID);
