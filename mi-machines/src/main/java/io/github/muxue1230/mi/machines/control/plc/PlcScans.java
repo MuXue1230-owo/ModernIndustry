@@ -47,6 +47,10 @@ public final class PlcScans {
     static synchronized void primeInterpreters() {
         if (primed) return;
         long start = System.nanoTime();
+        // NeoForge transforms each nested class on first load. Resolve the queue
+        // types and level-side records here, without starting workers or touching a world.
+        int linked = ScanBatch.class.getDeclaredClasses().length
+                + List.of(PlcBlockEntity.Prepared.class, PlcBlockEntity.Forecast.class, Early.class).size();
         var profiles = CpuProfiles.defaults();
         for (var model : CpuModel.values()) {
             // Small inputs keep the software multiply and add routines within
@@ -71,7 +75,8 @@ public final class PlcScans {
             if (model.tier == 3) primeIntegers(model, profiles);
         }
         primed = true;
-        com.mojang.logging.LogUtils.getLogger().info("PLC interpreters ready in {} ms", (System.nanoTime() - start) / 1_000_000);
+        com.mojang.logging.LogUtils.getLogger().info("PLC interpreters ready in {} ms ({} scan types preloaded)",
+                (System.nanoTime() - start) / 1_000_000, linked);
     }
 
     private static Map<String, Double> exercise(CpuModel model, CpuProfiles profiles, byte[] image, int scans) {
