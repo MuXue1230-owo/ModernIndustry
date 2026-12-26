@@ -416,6 +416,15 @@ public final class Processor {
         checkpoint = true;
     }
 
+    /** A cyclic PLC restarts at the installed entry point. Its actual first fetch
+     * belongs to the guest, including any page fault caused by the preceding scan. */
+    public void restartScan() {
+        if (status != Status.HALTED || frame != null || request != null) throw new IllegalStateException("Not halted");
+        pc = next = boot.entry();
+        status = Status.RUNNING;
+        checkpoint = true;
+    }
+
     public void scanEntry() { checkpoint = true; }
 
     public void scanEntry(long scan, int dtMs) {
@@ -653,6 +662,14 @@ public final class Processor {
         if (available < 0 || !runnable()) throw new IllegalStateException("CPU cannot step");
         if (!accelerate || !currentBlocks() || !eligible() || !runBlock(available, fence, false))
             perform(available, false);
+    }
+
+    /** Unlike a watchdog, a board tick is a time slice. Only the last single
+     * instruction may run into the next slice. All MMIO remains an exit. */
+    public void runFirmwareStep(long remaining) {
+        if (remaining <= 0 || !runnable()) throw new IllegalStateException("CPU cannot step");
+        if (!accelerate || !currentBlocks() || !eligible() || !runBlock(remaining, Integer.MAX_VALUE, true))
+            perform(BoardBridge.MAX_HZ / 20, false);
     }
 
     private Step executeOne(long available, boolean stepping) {

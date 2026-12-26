@@ -349,7 +349,7 @@ public final class BoardBios {
             long end = start + allowance - debt;
             cpu.prepareScan(control.profile, -1);
             while (cpu.runnable() && cpu.ticks() < end) {
-                cpu.runTaskStep(800_000, Integer.MAX_VALUE);
+                cpu.runFirmwareStep(end - cpu.ticks());
                 if (cpu.fault() != null) throw new BootFault(cpu.fault(), trace);
                 if (tx()) break;
             }

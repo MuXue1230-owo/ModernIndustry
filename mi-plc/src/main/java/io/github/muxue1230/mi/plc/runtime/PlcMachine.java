@@ -273,7 +273,7 @@ public final class PlcMachine {
         calls.clear();
         io.begin(inputs);
         bios.beginScan(cpu.scan() + 1, tick, layout.scanTicks() * 50, profiles);
-        if (cpu.status() == HALTED) cpu.startAt(cpu.boot().entry());
+        if (cpu.status() == HALTED) cpu.restartScan();
         if (accept(receipts)) {
             cpu.run(budget);
             peak();

@@ -915,6 +915,67 @@ class BlockCompilerTest {
     }
 
     @Test
+    void restartedMainFetchFaultsOnTheGuestBoardAndCanRetryThroughVectorFour() throws ReflectiveOperationException {
+        var profiles = CpuProfiles.defaults();
+        for (var model : new CpuModel[]{CpuModel.RISC_3, CpuModel.CISC_3}) {
+            var image = PlcToolchain.compile(model.hardware, SourceLanguage.ST,
+                    "VAR count : INT; END_VAR\ncount := count + 1;").image();
+            for (boolean repair : new boolean[]{false, true}) {
+                if (repair && model != CpuModel.RISC_3) continue;
+                var machine = task(model, image, profiles);
+                assertTrue(machine.scan(5, Map.of(), profiles).success());
+                var cpu = machine.bios().cpu();
+                var bus = cpu.bus();
+                int entry = cpu.boot().entry();
+                if (repair) {
+                    int address = 0x9800;
+                    for (var op : new String[]{"MOVW R1, #0xf308", "MOVW R0, #0", "STR R0, [R1]", "IRET"}) {
+                        bus.initialize(address, io.github.muxue1230.mi.plc.risc.RiscAssembler.encode(R3, op).bytes());
+                        address += 4;
+                    }
+                    cpu.installVector(4, 0x9800);
+                }
+                bus.write(0xa000, 4, 0x8003); // R/W, no execute
+                bus.write(0xf300, 4, 0xa000);
+                bus.write(0xf304, 4, entry & -4096);
+                bus.write(0xf308, 4, 1);
+                cpu.prepareBlocks().populate(entry);
+                var second = machine.scan(10, Map.of(), profiles);
+                assertEquals(entry, bus.read(0xf350, 4));
+                if (repair) {
+                    assertTrue(second.success(), () -> String.valueOf(second.fault()));
+                    assertEquals(2, machine.inspect("count"));
+                } else {
+                    assertEquals(CpuFault.Code.FAULT_SEGFAULT, second.fault().code());
+                    assertEquals(entry, second.fault().pc());
+                }
+            }
+        }
+    }
+
+    @Test
+    void firmwareMayOverrunASliceByOnlyTheLastInstruction() throws ReflectiveOperationException {
+        var source = "loop:\nADD R0, R0, R1\nSTR R0, [R2]\nB loop";
+        var ref = load(R3, source);
+        var jit = load(R3, source);
+        for (var cpu : new Processor[]{ref, jit}) {
+            cpu.setRegister(1, 1);
+            cpu.setRegister(2, 0x8000);
+            cpu.bus().write(0xf380, 4, 16_000_000);
+        }
+        ref.acceleration(false);
+        var block = prime(jit).at(jit.pc());
+        long edge = block.last.elapsed();
+        for (long slice : new long[]{1, 4, 5, edge - 1, edge, edge + 1, 91, 999, 800_000, 23}) {
+            long end = ref.ticks() + slice;
+            while (ref.ticks() < end) ref.runInstruction(800_000);
+            while (jit.ticks() < end) jit.runFirmwareStep(end - jit.ticks());
+            JitDifferential.compare(ref, jit);
+        }
+        assertTrue(jit.compiledInstructions() > 20_000);
+    }
+
+    @Test
     void hotImageCanRunOnTheFirstTurnOfTheAlternateSnapshot() throws ReflectiveOperationException {
         var profiles = CpuProfiles.defaults();
         var model = CpuModel.RISC_3;
