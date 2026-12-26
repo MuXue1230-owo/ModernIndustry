@@ -14,16 +14,17 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
- * Writer for one stateless subclass with a forward-only run method.
+ * Writer for one stateless subclass. The only backward JVM branch is a
+ * host-counted repeat of the entire prefix, with a fixed target and decrement.
  * Class names, templates and descriptors come from the host. Guest data can supply only integer constants.
  * The standalone PLC toolchain requires Java 21 and has no bytecode library dependency.
  */
 final class BlockCode {
     static final int MAX_BYTES = 1200;
     private static final String PKG = Processor.class.getPackageName().replace('.', '/') + "/";
-    private static final MethodType TYPE = MethodType.methodType(int.class, Processor.class, int[].class);
-    // this, Processor, int[], then the locals promoted by this block.
-    private static final int COUNT = 3, FLAGS = 4, SCRATCH = 6, FIRST = 7;
+    private static final MethodType TYPE = MethodType.methodType(int.class, Processor.class, int[].class, int.class);
+    // this, Processor, int[], host repeat count, then the locals promoted by this block.
+    private static final int REPEATS = 3, COUNT = 4, FLAGS = 5, SCRATCH = 7, FIRST = 8;
     private static final int CONSTRUCTOR_BYTES = 6;
     private static final int SAVED = FIRST + 16, WORDS = 4;
     private static final int LOCALS = SAVED + WORDS;
@@ -35,7 +36,7 @@ final class BlockCode {
     private final Word[] words = new Word[WORDS];
     private int nextWord;
     private int reads, writes;
-    private boolean flags;
+    private boolean flags, loop;
     private final int mask;
     private final boolean risc;
 
@@ -304,21 +305,24 @@ final class BlockCode {
         while (exits.size() > m.guards) exits.removeLast();
     }
 
-    boolean finishInstruction() {
+    boolean finishInstruction(boolean selfEdge) {
         code.emit(0x84, COUNT, 1);
-        return length() <= MAX_BYTES;
+        loop = selfEdge;
+        if (length() <= MAX_BYTES) return true;
+        loop = false;
+        return false;
     }
 
     // Same prologue and epilogue for every exit, including cancellation before
     // the first store. All promoted destinations therefore need their old values.
     int length() {
-        return CONSTRUCTOR_BYTES + 4 + 6 * Integer.bitCount(reads | writes) + 6 * Integer.bitCount(writes)
+        return CONSTRUCTOR_BYTES + 6 + (loop ? 7 : 0) + 6 * Integer.bitCount(reads | writes) + 6 * Integer.bitCount(writes)
                 + (flags ? 10 + 12 : 0) + code.size();
     }
 
     private byte[] body() {
         var out = new Bytes();
-        out.emit(0x03, 0x3e); // completed = 0
+        out.emit(0x03, 0x36, COUNT); // completed = 0
         for (int r = 0; r < 16; r++) {
             if (((reads | writes) & (1 << r)) != 0)
                 out.emit(0x2c, 0x10, r, 0x2e, 0x36, FIRST + r);
@@ -328,8 +332,15 @@ final class BlockCode {
             out.u2(method("Processor", "flags", "()I"));
             out.emit(0x85, 0x10, 32, 0x79, 0x37, FLAGS);
         }
-        for (int exit : exits) code.patch(exit, code.size() - exit);
+        int end = code.size() + (loop ? 7 : 0);
+        for (int exit : exits) code.patch(exit, end - exit);
         out.writeBytes(code.toByteArray());
+        if (loop) {
+            // The only backward host edge. Jump to the first guest instruction,
+            // keeping promoted state. All guards skip this trailer and commit.
+            out.emit(0x84, REPEATS, -1, 0x1d, 0x9d); // --admitted; iload_3; ifgt
+            out.u2(-(code.size() + 4));
+        }
         for (int r = 0; r < 16; r++) {
             if ((writes & (1 << r)) != 0)
                 out.emit(0x2c, 0x10, r, 0x15, FIRST + r, 0x4f);
@@ -338,7 +349,7 @@ final class BlockCode {
             out.emit(0x2b, 0x10, mask, 0x16, FLAGS, 0x10, 32, 0x7d, 0x88, 0xb6);
             out.u2(method("Processor", "flags", "(II)V"));
         }
-        out.emit(0x1d, 0xac);
+        out.emit(0x15, COUNT, 0xac);
         if (out.size() + CONSTRUCTOR_BYTES != length() || length() > MAX_BYTES) throw new AssertionError("Block size " + out.size());
         return out.toByteArray();
     }

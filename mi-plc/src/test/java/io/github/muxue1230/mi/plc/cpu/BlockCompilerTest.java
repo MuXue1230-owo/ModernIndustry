@@ -281,6 +281,76 @@ class BlockCompilerTest {
     }
 
     @Test
+    void repeatedBlocksKeepFlagsTimersAndExactExitAfterMoreThanOneHostBatch()
+            throws ReflectiveOperationException {
+        for (var target : new io.github.muxue1230.mi.plc.Target[]{R3, C3}) {
+            String source = target == R3 ? """
+                    loop:
+                    ADD R0, R0, R2
+                    CMP R0, R1
+                    B.GE done
+                    B loop
+                    done:
+                    HLT
+                    """ : """
+                    loop:
+                    INC EAX
+                    CMP EAX, 2061
+                    JGE.S done
+                    JMP.S loop
+                    done:
+                    HLT
+                    """;
+            var ref = load(target, source);
+            var jit = load(target, source);
+            ref.acceleration(false);
+            long price = prime(jit).at(jit.pc()).last.elapsed();
+            var initial = ref.save();
+            var left = new Peripherals(ref);
+            var right = new Peripherals(jit);
+            var timer = new Timers.ChannelState(44, 47, Timers.ENABLE | Timers.PERIODIC | Timers.IRQ, false);
+            for (long budget : new long[]{1024 * price - 1, 1024 * price, 1024 * price + 1, 2061 * price, 3000 * price}) {
+                for (var cpu : new Processor[]{ref, jit}) {
+                    cpu.restore(initial);
+                    cpu.setRegister(1, 2061);
+                    cpu.setRegister(2, 1);
+                }
+                for (var clock : new Peripherals[]{left, right}) clock.timers().restore(new Timers.State(timer, timer));
+                assertEquals(ref.run(budget), jit.run(budget));
+                JitDifferential.compare(ref, jit);
+                assertEquals(left.save(), right.save());
+                assertTrue(jit.compiledInstructions() >= 1023 * 4);
+            }
+            assertEquals(2061, jit.register(0));
+            assertEquals(Processor.Status.HALTED, jit.status());
+        }
+    }
+
+    @Test
+    void repeatedStoresExitOnFirstGuardWithoutLosingTheLastBackEdge() throws ReflectiveOperationException {
+        String source = """
+                loop:
+                STR R0, [R1]
+                ADD R1, R1, R2
+                ADD R0, R0, R3
+                B loop
+                """;
+        var ref = load(R3, source);
+        var jit = load(R3, source);
+        ref.acceleration(false);
+        var block = prime(jit).at(jit.pc());
+        for (var cpu : new Processor[]{ref, jit}) {
+            cpu.setRegister(1, Region.LOW_RAM.end - 3888);
+            cpu.setRegister(2, 4);
+            cpu.setRegister(3, 1);
+        }
+        long budget = block.last.elapsed() * 1050L;
+        assertEquals(ref.run(budget), jit.run(budget));
+        JitDifferential.compare(ref, jit);
+        assertEquals(971, jit.bus().read(Region.LOW_RAM.end - 4, 4));
+    }
+
+    @Test
     void ciscPredicatesReadAllLiveFlagsAndChargeTheCurrentProfile() throws ReflectiveOperationException {
         var defaults = CpuModel.CISC_3.defaults();
         var fees = new HashMap<>(defaults.prices());

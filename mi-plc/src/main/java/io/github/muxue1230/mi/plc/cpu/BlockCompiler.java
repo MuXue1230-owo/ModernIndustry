@@ -46,7 +46,7 @@ final class BlockCompiler {
                 // Decode errors are visible only if execution reaches this PC.
                 emitted = false;
             }
-            if (!emitted || !out.finishInstruction()) {
+            if (!emitted || !out.finishInstruction(backEdge == entry)) {
                 if (emitted) exits.removeLast();
                 backEdge = -1;
                 out.rollback(mark);

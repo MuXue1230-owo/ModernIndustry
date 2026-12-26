@@ -559,26 +559,32 @@ public final class Processor {
                 || block.last.next() - 1 > bus.addressLimit()) return false;
         int entry = pc, size = block.layout.symbols().size();
         boolean retired = false;
-        // A whole loop may fit in one block. Keep checking the peripheral clock,
-        // IRQ and budget on every edge. Task steps always return at the first edge.
+        // A pure block cannot touch device registers, IRQ enables or the clock.
+        // With all interrupts masked, additive clocks need only see the elapsed
+        // total. Otherwise keep the per-edge poll. Tasks always stop on edge one.
+        boolean batch = repeat && block.layout.backEdge() == entry && (irq.mask() == 0 || flag(I) || frame != null);
         do {
-            int count = block.run(this, r);
+            int admitted = batch ? (int) Math.min(1024, available / block.last.elapsed()) : 1;
+            int count = block.run(this, r, admitted);
             if (count == 0) return retired;
-            var exit = count == size ? block.last : block.layout.symbols().get(count - 1);
+            int whole = count == size * admitted ? admitted - 1 : (count - 1) / size;
+            int tail = count - whole * size;
+            var exit = tail == size ? block.last : block.layout.symbols().get(tail - 1);
+            long elapsed = whole * block.last.elapsed() + exit.elapsed();
             // Any failed memory guard or cancellation resumes at the first instruction
             // not retired. Budget exhaustion is resolved by Tier 0, including partial costs.
             bus.retireBlock(exit.pc(), exit.transfer());
             checkpoint = exit == block.last && block.layout.backEdge() >= 0;
             pc = next = checkpoint ? block.layout.backEdge() : exit.next();
-            ticks += exit.elapsed();
+            ticks += elapsed;
             compiledInstructions += count;
-            budget = available - exit.elapsed() + exit.fetch() + exit.execution() + exit.transfer();
+            budget = available - elapsed + exit.fetch() + exit.execution() + exit.transfer();
             fetch = exit.fetch();
             execution = exit.execution();
             extension = 0;
-            advance.accept(exit.elapsed());
+            advance.accept(elapsed);
             retired = true;
-            available -= exit.elapsed();
+            available -= elapsed;
         } while (repeat && checkpoint && pc == entry && available >= block.last.elapsed() && pending() < 0);
         return true;
     }

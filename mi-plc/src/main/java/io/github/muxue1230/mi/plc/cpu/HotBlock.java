@@ -19,7 +19,9 @@ abstract class HotBlock {
 
     // One virtual call per block. Generated code receives live registers only
     // for the duration of this invocation. Never replay a partially executed block.
-    abstract int run(Processor cpu, int[] registers);
+    // The host admits 1..1024 complete iterations. Count every retired instruction
+    // across all iterations, including a possibly partial last one.
+    abstract int run(Processor cpu, int[] registers, int admitted);
 
     final Class<?> hiddenClass() { return getClass(); }
 }
