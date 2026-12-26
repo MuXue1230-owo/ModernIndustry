@@ -98,6 +98,12 @@ final class BlockCompiler {
 
     private boolean risc(RiscWord w, int base) {
         if (w.condition() != RiscCondition.AL) {
+            if ((w.op() == RiscOp.MOVW || w.op() == RiscOp.MOVT) && w.rd() < 13) {
+                long active = schedule.execute(w.op(), bits, true, false, 0);
+                out.moveHalf(w.word(), w.rd(), w.immediate(), w.op() == RiscOp.MOVT, active == 1);
+                retire(w.op(), 4, w.word(), 0, active);
+                return true;
+            }
             // An inactive B costs one execution cycle and never validates its target.
             // For a taken branch exit before the instruction so Tier 0 owns the
             // actual transfer, including any back-edge IRQ checkpoint or PC fault.
@@ -276,6 +282,12 @@ final class BlockCompiler {
             long destination = i.branchAddress(pc);
             if (destination < base || destination > pc) return false;
             backEdge = (int) destination;
+            retire(op, i.length(), i.immediate(), 0);
+            return true;
+        }
+        if (code == 0x0f8b || code == 0x0f86 && !i.memory()) {
+            if (code == 0x0f8b) out.setCondition(i.immediate());
+            else out.storeRlo(i.rm());
             retire(op, i.length(), i.immediate(), 0);
             return true;
         }

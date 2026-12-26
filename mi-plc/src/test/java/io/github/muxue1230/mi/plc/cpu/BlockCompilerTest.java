@@ -168,6 +168,51 @@ class BlockCompilerTest {
     }
 
     @Test
+    void predicatedHalfwordMovesKeepBothHalvesAndTheCyclePrice() throws ReflectiveOperationException {
+        for (var condition : RiscCondition.values()) {
+            String suffix = condition == RiscCondition.AL ? "" : "." + condition;
+            String source = "NOP\nMOVW" + suffix + " R2, #125\nMOVT" + suffix + " R2, #219\nHLT";
+            var ref = load(R3, source);
+            var jit = load(R3, source);
+            ref.acceleration(false);
+            var initial = ref.save();
+            assertEquals(3, prime(jit).at(jit.pc()).layout.symbols().size());
+            for (int f = 0; f < 16; f++) {
+                ref.restore(initial);
+                jit.restore(initial);
+                for (var cpu : new Processor[]{ref, jit}) {
+                    cpu.flags(15, f);
+                    cpu.setRegister(2, 0x55aa7711);
+                }
+                assertEquals(ref.run(80), jit.run(80));
+                JitDifferential.compare(ref, jit);
+            }
+        }
+    }
+
+    @Test
+    void setccAndBothByteLanesRetireTogetherWithTheLoopTest() throws ReflectiveOperationException {
+        for (var condition : CiscCondition.values()) {
+            String source = "SETCC " + condition + "\nMOV EBX, 0x33445566\nRLO.ST BL\nRLO.ST AH\nOR EAX, EAX\nHLT";
+            var ref = load(C3, source);
+            var jit = load(C3, source);
+            ref.acceleration(false);
+            var initial = ref.save();
+            assertEquals(5, prime(jit).at(jit.pc()).layout.symbols().size());
+            for (int f = 0; f < 64; f++) {
+                ref.restore(initial);
+                jit.restore(initial);
+                for (var cpu : new Processor[]{ref, jit}) {
+                    cpu.flags(63, f);
+                    cpu.setRegister(0, 0x77665544);
+                }
+                assertEquals(ref.run(80), jit.run(80));
+                JitDifferential.compare(ref, jit);
+            }
+        }
+    }
+
+    @Test
     void everyPredicateUsesLiveFlagsAndOnlyTheInactivePathFallsThrough() throws ReflectiveOperationException {
         for (var condition : RiscCondition.values()) {
             if (condition == RiscCondition.AL) continue;

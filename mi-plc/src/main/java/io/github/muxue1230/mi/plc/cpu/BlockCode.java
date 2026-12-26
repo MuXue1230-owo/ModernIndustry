@@ -223,7 +223,7 @@ final class BlockCode {
                 (flags & Arithmetic.P) != 0, (flags & Arithmetic.C) != 0, (flags & Arithmetic.V) != 0);
     }
 
-    void requireFallthrough(int instruction) {
+    private void predicate(int instruction) {
         // Exactly five low flag bits feed any predicate. Compile its truth table
         // once and select the live bit with iushr (the JVM masks int shifts by 31).
         int table = 0;
@@ -235,7 +235,54 @@ final class BlockCode {
         previous();
         number(32);
         code.emit(0x7d, 0x88, 0x7c, 0x04, 0x7e); // lushr, l2i, iushr, iconst_1, iand
+    }
+
+    void requireFallthrough(int instruction) {
+        predicate(instruction);
         exitIf(0x9a);
+    }
+
+    /** Fixed-price predicated MOVW/MOVT: skip only the register write, not
+     * retirement. For split prices the inactive case exits before the op. */
+    void moveHalf(int instruction, int rd, int immediate, boolean upper, boolean fixedPrice) {
+        predicate(instruction);
+        int skip = code.size();
+        if (fixedPrice) code.emit(0x99, 0, 0); // ifeq
+        else guard();
+        read(rd);
+        number(upper ? 0xffff : 0xffff0000);
+        and();
+        number(upper ? immediate << 16 : immediate);
+        or();
+        write(rd);
+        if (fixedPrice) code.patch(skip, code.size() - skip);
+    }
+
+    // RLO lives outside the lazy arithmetic flag mask. Commit it at SETCC,
+    // so any subsequent guard sees the state of exactly the retired prefix.
+    void setCondition(int condition) {
+        cpu();
+        number(Arithmetic.RLO);
+        predicate(condition);
+        number(Integer.numberOfTrailingZeros(Arithmetic.RLO));
+        shl();
+        call("flags", "(II)V");
+    }
+
+    void storeRlo(int register) {
+        int dest = register & 3;
+        int shift = register < 4 ? 0 : 8;
+        read(dest);
+        number(~(255 << shift));
+        and();
+        cpu();
+        call("rlo", "()Z");
+        if (shift != 0) {
+            number(shift);
+            shl();
+        }
+        or();
+        write(dest);
     }
 
     record Mark(int offset, int reads, int writes, boolean flags, int guards) {}
