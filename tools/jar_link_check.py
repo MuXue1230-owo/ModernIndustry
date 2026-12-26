@@ -5,7 +5,7 @@
 开发环境跑的是 classes 目录，被 jar 任务排除的类（例如 gametest 包）在那里照样存在，
 只有检查打出来的 jar 才能发现这种「生产环境一加载就 NoClassDefFoundError」的问题。
 
-用法：python tools/jar_link_check.py mi-neoforge/build/libs/modern-industry-neoforge-<版本>.jar
+用法：python tools/jar_link_check.py mi-neoforge/build/libs/industrial-continuum-neoforge-<版本>.jar
 """
 import re
 import struct

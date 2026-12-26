@@ -1,8 +1,8 @@
-# 《现代工业》Modern Industry — MI Core
+# Industrial Continuum (InCon)
 
 Minecraft 1.21.1 · NeoForge 21.1.268 · Java 21 · Mojmap + Parchment 2024.11.17 · ModDevGradle 2.0.149 · Gradle 9.2.1（Wrapper）
 
-当前版本 0.7.0（[更新记录](CHANGELOG.md)）。从手摇破碎台和砖砌熔炉起步，建造多方块钢厂、交直流并网电站与石化电子产线，完成 10 项逆向工程实验室研发，用可编程控制器、16 MHz / 256 MiB 硬件平台、GBR888 彩显与自制 BIOS 协调全厂生产。
+当前版本 0.7.0（[更新记录](CHANGELOG.md)，原名 Modern Industry；保留 `mod_id = mi` 兼容既有存档与附属）。从手摇破碎台和砖砌熔炉起步，建造多方块钢厂、交直流并网电站与石化电子产线，完成 10 项逆向工程实验室研发，用可编程控制器、16 MHz / 256 MiB 硬件平台、GBR888 彩显与自制 BIOS 协调全厂生产。
 
 **从 0.6.0 升级**　停服并完整备份世界，在副本上同步更新客户端和服务端。旧物品按 8 级处理，无取样的在制批次按旧流程完成。若安装了配套 MI-P，请给[分级产品](docs/mi-p.md)预留多个出料格。
 
@@ -14,12 +14,12 @@ Minecraft 1.21.1 · NeoForge 21.1.268 · Java 21 · Mojmap + Parchment 2024.11.1
 
 ## 下载与验证
 
-从 [GitHub Releases](https://github.com/MuXue1230-owo/ModernIndustry/releases) 下载。客户端和服务端的 `mods` 目录只放 `modern-industry-neoforge-0.7.0.jar`。`mi-plc-cli.jar` 是单独运行的[编译和存档迁移工具](mi-plc/README.md#升级旧世界)，请放在游戏目录外。
+从 [GitHub Releases](https://github.com/MuXue1230-owo/IndustrialContinuum/releases) 下载。客户端和服务端的 `mods` 目录只放发行版模组 JAR（`0.7.0` 为 `modern-industry-neoforge-0.7.0.jar`，下一版起为 `industrial-continuum-neoforge-<版本>.jar`）。`mi-plc-cli.jar` 是单独运行的[编译和存档迁移工具](mi-plc/README.md#升级旧世界)，请放在游戏目录外。
 
 从 0.5.0 起，GitHub Actions 为两个 JAR 和 `SHA256SUMS` 出具[构建来源证明](https://docs.github.com/en/actions/how-tos/secure-your-work/use-artifact-attestations/use-artifact-attestations)。清单记录版本标签、源码提交、构建链接和文件摘要。使用已登录的 [GitHub CLI](https://cli.github.com/manual/gh_attestation_verify)，在下载目录打开 PowerShell。以下命令同时核对仓库、发布工作流、主分支和标签指向的提交。
 
 ```powershell
-$repo = 'MuXue1230-owo/ModernIndustry'
+$repo = 'MuXue1230-owo/IndustrialContinuum'
 $tag = 'v0.7.0'
 $sha = gh api "repos/$repo/git/ref/tags/$tag" --jq '.object.sha'
 if ($LASTEXITCODE -ne 0 -or $sha -notmatch '^[0-9a-f]{64}$') { throw 'Cannot resolve release tag' }
@@ -347,12 +347,12 @@ SCAN 4
 
 ## 开发衍生模组
 
-在已有的 Minecraft 1.21.1、NeoForge 和 Java 21 项目中加入下列依赖。公开 Maven 仓库可匿名下载。运行时请安装提供对应 API 的 Modern Industry，避免把接口类打进自己的模组。
+在已有的 Minecraft 1.21.1、NeoForge 和 Java 21 项目中加入下列依赖。公开 Maven 仓库可匿名下载。运行时请安装提供对应 API 的 Industrial Continuum（`mod_id = mi`），避免把接口类打进自己的模组。
 
 ```groovy
 repositories {
     maven {
-        url = uri('https://raw.githubusercontent.com/MuXue1230-owo/ModernIndustry/maven')
+        url = uri('https://raw.githubusercontent.com/MuXue1230-owo/IndustrialContinuum/maven')
         content { includeModule 'io.github.muxue1230.mi', 'mi-api' }
     }
 }
@@ -393,20 +393,20 @@ dependencies {
 
 首批：机械动力（Create）、通用机械（Mekanism）、沉浸工程按 C0 深度兼容，应用能源 2（AE2）、Refined Storage 2、JEI、原生 EMI、KubeJS 按 C1 兼容，主流 FE 模组按 C3 经并网变流器互通。代码在 `mi-neoforge/.../compat/`，每个模组一个独立适配器，对方没装就不加载，`config/mi-common.toml` 可以单独关掉，且初始化自带异常隔离。
 
-- **平衡方式**：创建世界的「更多」页有「现代工业兼容…」按钮，每个模组选「原始数值 / MI 平衡（默认）/ 自定义」。实现上是内置数据包 `mi-neoforge/src/main/resources/compat/<模组>_balanced`（MI 平衡）和 `<模组>_custom`（标记包；世界启动时把平衡包复制到存档 `datapacks/mi_custom_<模组>` 供编辑，删掉就恢复）。开世界后也能 `/datapack` 切换。平衡数值只放数据包，不改对方文件。
-- **并网变流器**：现代工业电网 ↔ FE 的唯一通道，双向、有损（默认 1 FE = 2.5 J、损耗 5%，服务端配置 `compat.joulesPerFe` / `compat.converterLoss`）。外部能量不直接进入现代工业的电压体系。
+- **平衡方式**：创建世界的「更多」页有「Industrial Continuum 兼容…」按钮，每个模组选「原始数值 / InCon 平衡（默认）/ 自定义」。实现上是内置数据包 `mi-neoforge/src/main/resources/compat/<模组>_balanced`（InCon 平衡）和 `<模组>_custom`（标记包；世界启动时把平衡包复制到存档 `datapacks/mi_custom_<模组>` 供编辑，删掉就恢复）。开世界后也能 `/datapack` 切换。平衡数值只放数据包，不改对方文件。
+- **并网变流器**：InCon 电网 ↔ FE 的唯一通道，双向、有损（默认 1 FE = 2.5 J、损耗 5%，服务端配置 `compat.joulesPerFe` / `compat.converterLoss`）。外部能量不直接进入 InCon 的电压体系。
 - **套利检测**　`python tools/arbitrage_check.py --matrix` 一次检查四模组平衡包和四个单模组的原始配方。用 `--mods create --tier native` 可单查 Create。需要 NumPy、SciPy 和 Gradle 缓存里的对应模组。每组独立合并配方、标签和加载条件，发现正收益循环时列出配方与相对运行次数并返回失败。
-- **材料统一**：`tools/unify.py` 给现代工业的材料物品写 `c:` 标签（79 个），`gen_mvp.py` / `gen_recipes.py` 生成配方时原料改用这些标签。矿石方块按矿物名挂 `c:ores/sphalerite` 等，不挂金属名，免得别的模组把它们直接熔成锭；颚式破碎机另有配方接收别的模组的锌、铝、镍粗矿和矿石。
-- **机械动力**：动力耦合器（`compat/create/`，Create 应力 ↔ 现代工业轴功，默认 1 SU = 4 W，配置 `compat.wattsPerSu` 等）；互通配方和 MI 平衡包由 `tools/gen_compat.py` 生成（粉碎轮处理现代工业矿石 / 矿物、辊压机压现代工业的板；平衡档把矿石粉碎额外产量 75% → 50%、黄铜改成 2 铜 + 1 锌 = 3）。
+- **材料统一**：`tools/unify.py` 给 InCon 的材料物品写 `c:` 标签（79 个），`gen_mvp.py` / `gen_recipes.py` 生成配方时原料改用这些标签。矿石方块按矿物名挂 `c:ores/sphalerite` 等，不挂金属名，免得别的模组把它们直接熔成锭；颚式破碎机另有配方接收别的模组的锌、铝、镍粗矿和矿石。
+- **机械动力**：动力耦合器（`compat/create/`，Create 应力 ↔ InCon 轴功，默认 1 SU = 4 W，配置 `compat.wattsPerSu` 等）；互通配方和 InCon 平衡包由 `tools/gen_compat.py` 生成（粉碎轮处理 InCon 矿石 / 矿物、辊压机压 InCon 的板；平衡档把矿石粉碎额外产量 75% → 50%、黄铜改成 2 铜 + 1 锌 = 3）。
 
   ![动力耦合器](docs/img/coupler.png)
-- **通用机械**：`compat/mekanism/` 把现代工业流体口包装成 Mekanism 化学品接口（氢、氯、二氧化硫、硫酸、乙烯、盐水、蒸汽 1:1）；方铅精矿 → 铅；MI 平衡包把矿处理 2/3/4/5 倍压到 1.5/2/2.5/3 倍。并网变流器额定功率 = 电压等级的回路容量。
+- **通用机械**：`compat/mekanism/` 把 InCon 流体口包装成 Mekanism 化学品接口（氢、氯、二氧化硫、硫酸、乙烯、盐水、蒸汽 1:1）；方铅精矿 → 铅；InCon 平衡包把矿处理 2/3/4/5 倍压到 1.5/2/2.5/3 倍。并网变流器额定功率 = 电压等级的回路容量。
 
   ![并网变流器送 FE 给 Mekanism 线缆](docs/img/grid_tie.png)
 
   ![并网变流器（左）与动力耦合器正面、背面（右）](docs/img/compat_blocks.png)
-- **沉浸工程**：纯数据互通（`tools/gen_compat.py`）：破碎机、金属压模机、电弧炉处理现代工业材料；柴油发电机烧现代工业柴油 / 燃料油，现代工业锅炉和燃气轮机烧生物柴油；煤焦油进 `c:creosote`。MI 平衡包把矿处理压到每块矿 1.5。
-- **应用能源 2**（C1，只读）：`compat/ae2/Ae2Compat` 经 `InventoryApi.registerProvider` 注册整网库存视图，库存传感器与 PLC 能读 ME 网络；赛特斯石英 → 石英砂，现代工业的硅进 `c:silicon`。
+- **沉浸工程**：纯数据互通（`tools/gen_compat.py`）：破碎机、金属压模机、电弧炉处理 InCon 材料；柴油发电机烧 InCon 柴油 / 燃料油，InCon 锅炉和燃气轮机烧生物柴油；煤焦油进 `c:creosote`。InCon 平衡包把矿处理压到每块矿 1.5。
+- **应用能源 2**（C1，只读）：`compat/ae2/Ae2Compat` 经 `InventoryApi.registerProvider` 注册整网库存视图，库存传感器与 PLC 能读 ME 网络；赛特斯石英 → 石英砂，InCon 的硅进 `c:silicon`。
 - **开发**：`-Pwith_create`、`-Pwith_mekanism`、`-Pwith_ie`、`-Pwith_ae2`，或 `-Pwith_compat` 一次装上四个；`MI_GUICHECK_SCENE=compat` 截兼容界面。
 
 ![兼容平衡方式](docs/img/compat_balance.png)
@@ -421,4 +421,4 @@ dependencies {
 
 ## 许可证
 
-ModernIndustry 按 [GNU LGPL 3.0](LICENSE)（`LGPL-3.0-only`）发布。LGPL 是在 [GNU GPL 3.0](COPYING) 之上附加的许可，所以两份全文都放在仓库根目录。
+Industrial Continuum（InCon）按 [GNU LGPL 3.0](LICENSE)（`LGPL-3.0-only`）发布。LGPL 是在 [GNU GPL 3.0](COPYING) 之上附加的许可，所以两份全文都放在仓库根目录。

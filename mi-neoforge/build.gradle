@@ -6,7 +6,7 @@ def commonProjects = [':mi-api', ':mi-plc', ':mi-platform', ':mi-core', ':mi-mat
                       ':mi-process', ':mi-energy', ':mi-logistics', ':mi-machines']
 
 base {
-    archivesName = 'modern-industry-neoforge'
+    archivesName = 'industrial-continuum-neoforge'
 }
 
 neoForge {

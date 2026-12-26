@@ -14,17 +14,17 @@ on:
 permissions: {}
 
 concurrency:
-  group: modern-industry-release
+  group: industrial-continuum-release
   cancel-in-progress: false
 
 env:
   VERSION: ${{ inputs.version }}
   TAG: v${{ inputs.version }}
-  MOD: modern-industry-neoforge-${{ inputs.version }}.jar
+  MOD: industrial-continuum-neoforge-${{ inputs.version }}.jar
 
 jobs:
   build:
-    if: github.repository == 'MuXue1230-owo/ModernIndustry' && github.ref == 'refs/heads/main'
+    if: github.repository == 'MuXue1230-owo/IndustrialContinuum' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -196,7 +196,7 @@ jobs:
           ensure_tag
           files=("$MOD" mi-plc-cli.jar SHA256SUMS)
           gh release create "$TAG" "${files[@]}" --repo "$repo" --verify-tag --draft \
-            --target "$GITHUB_SHA" --title "现代工业 $VERSION" --notes-file notes.md
+            --target "$GITHUB_SHA" --title "Industrial Continuum $VERSION" --notes-file notes.md
           # Work by draft ID. Neither an old release nor another tag can be edited here.
           draft=$(gh api "repos/$repo/releases?per_page=100" |
             jq -ce --arg tag "$TAG" '[.[] | select(.tag_name == $tag and .draft)] |

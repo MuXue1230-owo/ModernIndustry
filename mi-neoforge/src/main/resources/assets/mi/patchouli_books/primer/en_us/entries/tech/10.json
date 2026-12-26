@@ -6,11 +6,11 @@
   "pages": [
     {
       "type": "patchouli:text",
-      "text": "Vanilla advancements include 7 Modern Industry tabs (T0–T6) as a progression checklist with no locks or rewards:$(br2)<!-- milestones:start -->"
+      "text": "Vanilla advancements include 7 Industrial Continuum tabs (T0–T6) as a progression checklist with no locks or rewards:$(br2)<!-- milestones:start -->"
     },
     {
       "type": "patchouli:text",
-      "text": "$(li)$(l)T0$(): Modern Industry: Before Power (Get a hand crusher, a brick furnace or coke oven bricks); Crank It (Crush iron ore by hand); Brick by Brick (Form a brick furnace); Dry Distillation (Form a coke oven); Better Than Coal (Get coke)"
+      "text": "$(li)$(l)T0$(): Industrial Continuum: Before Power (Get a hand crusher, a brick furnace or coke oven bricks); Crank It (Crush iron ore by hand); Brick by Brick (Form a brick furnace); Dry Distillation (Form a coke oven); Better Than Coal (Get coke)"
     },
     {
       "type": "patchouli:text",

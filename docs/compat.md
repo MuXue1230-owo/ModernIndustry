@@ -1,8 +1,8 @@
-# 现代工业（MI Core）模组兼容矩阵
+# Industrial Continuum（InCon）模组兼容矩阵
 
-本文档说明把 MI Core（Minecraft 1.21.1 / NeoForge）放入科技整合包后，与主流模组的交互行为、配置开关、平衡档位、防搬动保护、流体状态规则及整合包自定义方式。
+本文档说明把 Industrial Continuum（简称 InCon，Minecraft 1.21.1 / NeoForge）放入科技整合包后，与主流模组的交互行为、配置开关、平衡档位、防搬动保护、流体状态规则及整合包自定义方式。
 
-> **关于名称区分**：本模组为 **Modern Industry（MI Core，模组 ID `mi`）**，与 Fabric/NeoForge 上另一个同名简称模组 **Modern Industrialization（`modern_industrialization`）** 是完全不同的两个项目，命名空间互不冲突。
+> **关于名称区分**：本模组为 **Industrial Continuum（简称 InCon，原名 Modern Industry，模组 ID 沿用 `mi` 以兼容旧存档）**，与 Fabric/NeoForge 上的 **Modern Industrialization（`modern_industrialization`）** 是完全不同的两个项目，命名空间互不冲突。
 
 [MI-P 材料学联动](mi-p.md)介绍工程材料表、采掘与多工序质检、成品属性、锻压模芯及良品率数据点。
 
@@ -12,7 +12,7 @@
 
 | 等级 | 互通方式 |
 |---|---|
-| **C0** | 深度适配：独立方块/能力逻辑 + 互通配方 + 内置 MI 平衡包 |
+| **C0** | 深度适配：独立方块/能力逻辑 + 互通配方 + 内置 InCon 平衡包 |
 | **C1** | 只读或单向适配：库存读取、配方查看器、脚本结构定义 |
 | **C2** | 纯数据适配：配方、标签、燃料、推荐配置、防搬动黑名单 |
 | **C3** | 通用接口（FE / `IItemHandler` / `IFluidHandler` / `InventoryApi`）互通：零适配代码 |
@@ -25,9 +25,9 @@
 
 | 模组 | 等级 | 实测版本范围 | 装了会发生什么 | 能否关闭 | 平衡档 |
 |---|---|---|---|---|---|
-| **Create（机械动力）** | C0 | `[6.0.11,7)` | 注册动力耦合器 `mi:power_coupler`（双向，默认 1 SU = 4 W）；20 条粉碎轮 + 9 条辊压机互通配方；锌锭/黄铜锭产物统一到 Create；全部 113 个 MI 多方块成员挂 `#create:non_movable` + `PushReaction.BLOCK` 防机械活塞/运动结构搬走 | `mi-common.toml` `[compat] create = false`（仅停用耦合器行为，保留方块注册防双端注册表不一致） | 原始 / MI 平衡（默认）/ 自定义 |
-| **Mekanism（通用机械）** | C0 | `[10.7.19,10.8)` | MI 流体口经纯公开 API（`mekanism:chemical_handler` + `IChemicalHandler`）暴露 Mekanism 化学品能力（7 种流体 1:1 互换，见 §4）；**仅放行默认状态（常温常压工业级）流体**；铅/锡/青铜锭产物统一到 Mekanism（无 IE 时钢锭回退 Mekanism）；方铅精矿 → 铅 2 条配方；MI 多方块成员经 `#c:relocation_not_supported` 自动进入纸箱黑名单 | `[compat] mekanism = false` | 原始 / MI 平衡（默认，矿处理压到 1.5/2/2.5/3 倍 + 修复 Create 灵魂火把循环）/ 自定义 |
-| **Immersive Engineering（沉浸工程）** | C0 | `[12.4.2,13)` | 破碎机 21 + 金属压模机 8 + 电弧炉 1 条互通配方；柴油发电机烧 MI 柴油/燃料油；MI 锅炉与燃气轮机烧生物柴油（36 kJ/mB）；煤焦油入 `c:creosote`；煤焦炭经 `c:coal_coke` 双向互通；钢/铝/镍锭产物统一到 IE（无 Mekanism 时铅锭回退 IE） | `[compat] immersiveengineering = false` | 原始 / MI 平衡（默认，矿处理压到 1.5×）/ 自定义 |
+| **Create（机械动力）** | C0 | `[6.0.11,7)` | 注册动力耦合器 `mi:power_coupler`（双向，默认 1 SU = 4 W）；20 条粉碎轮 + 9 条辊压机互通配方；锌锭/黄铜锭产物统一到 Create；全部 113 个 InCon 多方块成员挂 `#create:non_movable` + `PushReaction.BLOCK` 防机械活塞/运动结构搬走 | `mi-common.toml` `[compat] create = false`（仅停用耦合器行为，保留方块注册防双端注册表不一致） | 原始 / InCon 平衡（默认）/ 自定义 |
+| **Mekanism（通用机械）** | C0 | `[10.7.19,10.8)` | InCon 流体口经纯公开 API（`mekanism:chemical_handler` + `IChemicalHandler`）暴露 Mekanism 化学品能力（7 种流体 1:1 互换，见 §4）；**仅放行默认状态（常温常压工业级）流体**；铅/锡/青铜锭产物统一到 Mekanism（无 IE 时钢锭回退 Mekanism）；方铅精矿 → 铅 2 条配方；InCon 多方块成员经 `#c:relocation_not_supported` 自动进入纸箱黑名单 | `[compat] mekanism = false` | 原始 / InCon 平衡（默认，矿处理压到 1.5/2/2.5/3 倍 + 修复 Create 灵魂火把循环）/ 自定义 |
+| **Immersive Engineering（沉浸工程）** | C0 | `[12.4.2,13)` | 破碎机 21 + 金属压模机 8 + 电弧炉 1 条互通配方；柴油发电机烧 InCon 柴油/燃料油；InCon 锅炉与燃气轮机烧生物柴油（36 kJ/mB）；煤焦油入 `c:creosote`；煤焦炭经 `c:coal_coke` 双向互通；钢/铝/镍锭产物统一到 IE（无 Mekanism 时铅锭回退 IE） | `[compat] immersiveengineering = false` | 原始 / InCon 平衡（默认，矿处理压到 1.5×）/ 自定义 |
 | **Applied Energistics 2（AE2）** | C1 | `[19.2.20,20)` | 传感器与 PLC 可经 `InventoryApi` 只读查询整座 ME 网络库存；赛特斯石英 → 石英砂 2 条配方；MI 硅入 `c:silicon`；MI 多方块成员经 `#c:relocation_not_supported` 自动进入 `#ae2:blacklisted/spatial` 空间塔黑名单 | `[compat] ae2 = false` | 无 |
 | **Refined Storage 2** | C1 | `[2.0.9,3)` | 传感器与 PLC 可经 `InventoryApi` 只读查询整座 RS2 存储网络库存（与 AE2 对称，仓储深度对接归 MI: Storage） | `[compat] refinedstorage = false` | 无 |
 | **JEI** | C1 | `19.76+` | 每种工艺一个配方分类 + 可旋转切层的 3D 多方块结构分类；自动隐藏产物统一后被替代的 MI 锭；设施/设备界面排除区域 | 随 JEI 自动扫描 | — |
@@ -110,7 +110,7 @@ Almost Unified 的通用配方统一器（`GenericRecipeUnifier`）只扫描标�
 
 ### 3.3 通用工业 `c:` 标签层
 
-除全部金属锭/粒/粉/板/杆/丝/齿轮与 17 种油气流体标签外，MI Core 现已挂齐：
+除全部金属锭/粒/粉/板/杆/丝/齿轮与 17 种油气流体标签外，InCon Core 现已挂齐：
 - **物品**：`c:coal_coke`（`mi:coke`，MI 全部 13 条耗焦炭配方同步接受 `#c:coal_coke`）、`c:slag`、`c:plastics`（`mi:polyethylene`）、`c:rubbers`（`mi:synthetic_rubber`）、`c:silicon`、`c:dusts/sulfur`（`mi:native_sulfur`）。
 - **流体**：`c:sulfuric_acid`、`c:chlorine`、`c:hydrogen`、`c:ammonia`、`c:brine`、`c:sulfur_dioxide`、`c:steam`（`mi:low_pressure_steam`，仅对外单向开放），以及 12 种 `c:molten_<metal>`（144 mB 体系）。
 

@@ -2,9 +2,11 @@
 
 ## 未发布 / Unreleased
 
+- 项目更名为 **Industrial Continuum（简称 InCon）**：GitHub / Gitee 主仓更名为 `IndustrialContinuum`，Modrinth 页面更名为 `Industrial Continuum`（slug `industrial-continuum`），发布包更名为 `industrial-continuum-neoforge-<版本>.jar`；保留 `mod_id = mi` 与包名/API 契约以完整兼容既有存档与衍生模组。
 - 与配套 MI-P 联动（`mi_physics:service/v1`）：五档电缆按材质、批次、温度和实际负载计算电阻、线损与发热，热管和传动轴按零件结算传热或摩擦损失；电机、加热器、齿轮箱（青铜轴瓦检修保轴）及汽轮机/燃气轮机检修件影响性能与寿命，支持在设备上换件、读取温度、回收余热和带磨损拆装，详见[选材与检修](docs/mi-p.md#导线热管和动力设备)。
 - 高速内存总线、256 MiB 分页 SRAM、16 MHz 动态主频与 GBR888 真彩直出：新增第 10 项实验室课题「内存总线」（1/8/64 MiB 高速 SRAM）、`0xF300–0xF3AC` 主板桥（动态时钟、4 KiB CPU MMU、四域 IOMMU、DMA 引擎）、640×360 GBR888 硬件直出以及常驻/链式引导 B 槽 BIOS（`MI_RESIDENT`、`MI_KEEP_CLOCK`、`MI_KEEP_BOARD`）。
 - 全量文档重写与七本游戏内中英双语 Patchouli 百科体系（从零基础物理/电路/数字逻辑到高水平软硬件与裸机内核工程师）：《工业基础入门》（绿皮，开局赠送）、《高级工程师指南》（蓝皮，书+燧石）、《PLC基础入门》（红皮，书+红石粉）、《PLC高阶控制指南》（紫皮，书+红石粉+红石中继器）、《PLC编程：MI-C语言精通》（青皮，书+红石粉+铜锭）、《PLC编程：MI-CISC语言精通》（棕皮，书+红石粉+铁锭，含 204 条指令表）、《PLC编程：MI-RISC语言精通》（灰皮，书+红石粉+金锭，含 53 条指令表）。
+- Renamed the project to **Industrial Continuum (InCon)** (GitHub/Gitee `IndustrialContinuum`, Modrinth `industrial-continuum`, JAR `industrial-continuum-neoforge-<version>.jar`) while keeping `mod_id = mi` and package/API contracts intact for full save and add-on compatibility.
 - With a matching `mi_physics:service/v1` MI-P build, cables, heat pipes, shafts, gearboxes, motors, heaters and turbine spares compute real losses, heat, torque and wear with live re-coring and waste-heat recovery.
 - Added the 10th R&D project (Memory Bus: 1/8/64 MiB SRAM up to 256 MiB), 16 MHz dynamic clocks, 4 KiB MMU / 4-domain IOMMU / DMA, 640×360 GBR888 true-color scanout, and resident / chainloading B-slot BIOS.
 - Rewrote all repository documentation and expanded the in-game Patchouli library into seven bilingual zero-to-expert engineering books unlocked on first join.
@@ -17,7 +19,7 @@
 
 Install `modern-industry-neoforge-0.7.0.jar` on both client and server. No other mods are required. Patchouli adds in-game guides. JEI or EMI can show recipes. Keep the optional `mi-plc-cli.jar` outside the game directory.
 
-[中文玩家手册](https://github.com/MuXue1230-owo/ModernIndustry/blob/v0.7.0/docs/manual.md) · [English player manual](https://github.com/MuXue1230-owo/ModernIndustry/blob/v0.7.0/docs/manual.en.md) · [PLC 编程](https://github.com/MuXue1230-owo/ModernIndustry/blob/v0.7.0/docs/plc.md) · [PLC examples](https://github.com/MuXue1230-owo/ModernIndustry/tree/v0.7.0/mi-plc/examples)
+[中文玩家手册](https://github.com/MuXue1230-owo/IndustrialContinuum/blob/v0.7.0/docs/manual.md) · [English player manual](https://github.com/MuXue1230-owo/IndustrialContinuum/blob/v0.7.0/docs/manual.en.md) · [PLC 编程](https://github.com/MuXue1230-owo/IndustrialContinuum/blob/v0.7.0/docs/plc.md) · [PLC examples](https://github.com/MuXue1230-owo/IndustrialContinuum/tree/v0.7.0/mi-plc/examples)
 
 ### 首次游玩 / Getting started
 
@@ -43,9 +45,9 @@ Start with one iron ingot from raw iron and coal. You can leave power grids, PLC
 
 Stop the server, back up the whole world and update both sides on a copy. The world data version stays at 1. Existing ungraded items count as grade 8. Batches already running without a sample finish under the previous rules. Leave extra output slots for separate grades if you use a quality add-on. To roll back, restore the old mods and the complete backup.
 
-保留 PLC 源码与 ROM。先用一台停机设备检查程序和接线，再对整组操作。0.4.x 及更早的控制器存档请先读[旧世界迁移步骤](https://github.com/MuXue1230-owo/ModernIndustry/blob/v0.7.0/mi-plc/README.md#升级旧世界)。
+保留 PLC 源码与 ROM。先用一台停机设备检查程序和接线，再对整组操作。0.4.x 及更早的控制器存档请先读[旧世界迁移步骤](https://github.com/MuXue1230-owo/IndustrialContinuum/blob/v0.7.0/mi-plc/README.md#升级旧世界)。
 
-Keep your PLC sources and ROMs. Verify the program and wiring on one stopped controller before operating a group. For controller worlds from 0.4.x or earlier, run the [offline migration checks](https://github.com/MuXue1230-owo/ModernIndustry/blob/v0.7.0/mi-plc/README.md#升级旧世界) first.
+Keep your PLC sources and ROMs. Verify the program and wiring on one stopped controller before operating a group. For controller worlds from 0.4.x or earlier, run the [offline migration checks](https://github.com/MuXue1230-owo/IndustrialContinuum/blob/v0.7.0/mi-plc/README.md#升级旧世界) first.
 
 ### 0.7.0 主要变化 / What’s new in 0.7.0
 
@@ -53,7 +55,7 @@ Keep your PLC sources and ROMs. Verify the program and wiring on one stopped con
 
   **Process research.** Press T at the reverse engineering workbench to explore four independent branches. Tune casting, rubber polymerization, superconducting wire or arc furnace dust recovery. Diagnose a failed test on the graph, revise the prototype for free and spend materials on physical trials. After qualification, try saving materials or improving throughput. Existing recipes still produce every sample.
 
-- **材料与质检。** 在物品栏按住 Shift 查看材料性能。装有配套的可选 MI-P 时，矿石品位、工具磨损和工况会影响支持质检的产线。制造等级随产品传到下一道工序。[查看工序和出料规则](https://github.com/MuXue1230-owo/ModernIndustry/blob/v0.7.0/docs/mi-p.md)。
+- **材料与质检。** 在物品栏按住 Shift 查看材料性能。装有配套的可选 MI-P 时，矿石品位、工具磨损和工况会影响支持质检的产线。制造等级随产品传到下一道工序。[查看工序和出料规则](https://github.com/MuXue1230-owo/IndustrialContinuum/blob/v0.7.0/docs/mi-p.md)。
 
   **Materials and inspection.** Hold Shift over an item for its engineering properties. With a compatible optional MI-P build, ore grade, tool wear and operating conditions affect inspected processes. Product grades carry over to downstream production. MI-P is separate from this download.
 
@@ -61,11 +63,11 @@ Keep your PLC sources and ROMs. Verify the program and wiring on one stopped con
 
   **ST programming.** Use early returns, named arguments and defaults. Store Unicode labels in bounded strings and import reusable libraries with `#@use`. The CLI can check exact text, build ST and C programs and link matching assembly modules for C or assembly entries.
 
-- **机房联调。** 在中控观察已配对的副机，固定一帧比较读数，确认后给最多 16 台已停机的副机各执行一次扫描。用[离线场景](https://github.com/MuXue1230-owo/ModernIndustry/blob/v0.7.0/mi-plc/examples/rack.micluster)给 64 台虚拟 PLC 接线，逐刻验证输入、输出和变量。
+- **机房联调。** 在中控观察已配对的副机，固定一帧比较读数，确认后给最多 16 台已停机的副机各执行一次扫描。用[离线场景](https://github.com/MuXue1230-owo/IndustrialContinuum/blob/v0.7.0/mi-plc/examples/rack.micluster)给 64 台虚拟 PLC 接线，逐刻验证输入、输出和变量。
 
   **PLC commissioning.** Compare live readings from paired controllers against one pinned sample. Confirm a single scan on up to 16 stopped stations. The included offline rack connects 64 virtual PLCs and checks their inputs, outputs and variables at specified ticks.
 
-- **衍生模组。** Core 内置 mi-api 0.8.1，修复大库存计数和跨维度预留问题。[独立示例](https://github.com/MuXue1230-owo/ModernIndustry/tree/v0.7.0/mi-api/examples/icebox)使用公开的 0.8.0 编译，演示冷链条件和只读 PLC 指令。
+- **衍生模组。** Core 内置 mi-api 0.8.1，修复大库存计数和跨维度预留问题。[独立示例](https://github.com/MuXue1230-owo/IndustrialContinuum/tree/v0.7.0/mi-api/examples/icebox)使用公开的 0.8.0 编译，演示冷链条件和只读 PLC 指令。
 
   **Add-ons.** Core includes mi-api 0.8.1 with fixes for large inventories and cross-dimension reservations. The standalone example compiles against public 0.8.0 and registers a cold-storage rule and a read-only PLC command.
 
@@ -83,7 +85,7 @@ Offline wires carry scalar signals only. Use a test world for logistics transact
 
 Install `modern-industry-neoforge-0.6.0.jar` on both client and server. No other mods are required. Patchouli adds in-game guides. JEI or EMI can show recipes. Keep the optional `mi-plc-cli.jar` outside the game directory.
 
-[中文玩家手册](https://github.com/MuXue1230-owo/ModernIndustry/blob/v0.6.0/docs/manual.md) · [English player manual](https://github.com/MuXue1230-owo/ModernIndustry/blob/v0.6.0/docs/manual.en.md) · [PLC 接线与编程](https://github.com/MuXue1230-owo/ModernIndustry/blob/v0.6.0/docs/plc.md) · [PLC examples](https://github.com/MuXue1230-owo/ModernIndustry/tree/v0.6.0/mi-plc/examples)
+[中文玩家手册](https://github.com/MuXue1230-owo/IndustrialContinuum/blob/v0.6.0/docs/manual.md) · [English player manual](https://github.com/MuXue1230-owo/IndustrialContinuum/blob/v0.6.0/docs/manual.en.md) · [PLC 接线与编程](https://github.com/MuXue1230-owo/IndustrialContinuum/blob/v0.6.0/docs/plc.md) · [PLC examples](https://github.com/MuXue1230-owo/IndustrialContinuum/tree/v0.6.0/mi-plc/examples)
 
 ### 首次游玩 / Getting started
 
@@ -105,9 +107,9 @@ Your first goal is one iron ingot from raw iron. You can do this without power, 
 
 ### 从 0.5.0 升级 / Upgrading from 0.5.0
 
-- **先停服或退出游戏，完整备份世界，在副本上升级。** 0.5.0 世界无需批量迁移。两端一起换包，勿留两份 MI。回退时恢复旧模组和完整备份。0.4.x 及更早版本的旧控制器请先按[离线迁移指南](https://github.com/MuXue1230-owo/ModernIndustry/blob/v0.6.0/mi-plc/README.md#升级旧世界)检查。
+- **先停服或退出游戏，完整备份世界，在副本上升级。** 0.5.0 世界无需批量迁移。两端一起换包，勿留两份 MI。回退时恢复旧模组和完整备份。0.4.x 及更早版本的旧控制器请先按[离线迁移指南](https://github.com/MuXue1230-owo/IndustrialContinuum/blob/v0.6.0/mi-plc/README.md#升级旧世界)检查。
 
-  **Stop the server or exit the game, back up the entire world and upgrade a copy first.** Worlds on 0.5.0 need no bulk conversion. Replace the old MI file on both ends. Restore the old mods and full backup to roll back. For controllers from 0.4.x or earlier, follow the [offline migration steps](https://github.com/MuXue1230-owo/ModernIndustry/blob/v0.6.0/mi-plc/README.md#升级旧世界).
+  **Stop the server or exit the game, back up the entire world and upgrade a copy first.** Worlds on 0.5.0 need no bulk conversion. Replace the old MI file on both ends. Restore the old mods and full backup to roll back. For controllers from 0.4.x or earlier, follow the [offline migration steps](https://github.com/MuXue1230-owo/IndustrialContinuum/blob/v0.6.0/mi-plc/README.md#升级旧世界).
 
 - **首次远程刷写前，分别备份副机源码和 ROM。** 刷写会替换主片程序和源码附件，仅传编译后的镜像。副机保留本地绑定，写入后停机。先核对绑定、单步检查输出，再启动。
 
@@ -123,13 +125,13 @@ Your first goal is one iron ingot from raw iron. You can do this without power, 
 
   **Wired and radio networks.** Take a basic network card to the lab. Tune flow control and buffering to handle congestion, then reuse the prototype to tackle radio fading. Upgrade the 1 KiB/tick path with faster cards, ports, switches, fiber and bridges. Wired links reach 8 KiB/tick and radio reaches 4. Transfers share busy links.
 
-- **SPI 与自制 BIOS。** 中控 X0、X1 可装网卡、模拟量卡或键鼠卡。自制 BIOS 能在主程序启动前交换数据、读取启动介质、采样红石、输出脉冲并保留指定 SRAM 交给主程序。[双机冷启动示例](https://github.com/MuXue1230-owo/ModernIndustry/blob/v0.6.0/mi-plc/examples/boot-link.c) 演示断线时停机等待。
+- **SPI 与自制 BIOS。** 中控 X0、X1 可装网卡、模拟量卡或键鼠卡。自制 BIOS 能在主程序启动前交换数据、读取启动介质、采样红石、输出脉冲并保留指定 SRAM 交给主程序。[双机冷启动示例](https://github.com/MuXue1230-owo/IndustrialContinuum/blob/v0.6.0/mi-plc/examples/boot-link.c) 演示断线时停机等待。
 
-  **SPI and custom BIOS.** Fit network, ADC/PWM or keyboard and mouse cards in X0 and X1. Before MAIN starts, firmware can exchange packets, inspect ROMs, sample redstone, send pulses and pass a selected region of SRAM to the program. The [two-board boot example](https://github.com/MuXue1230-owo/ModernIndustry/blob/v0.6.0/mi-plc/examples/boot-link.c) shows how to hold on a lost link.
+  **SPI and custom BIOS.** Fit network, ADC/PWM or keyboard and mouse cards in X0 and X1. Before MAIN starts, firmware can exchange packets, inspect ROMs, sample redstone, send pulses and pass a selected region of SRAM to the program. The [two-board boot example](https://github.com/MuXue1230-owo/IndustrialContinuum/blob/v0.6.0/mi-plc/examples/boot-link.c) shows how to hold on a lost link.
 
-- **点阵屏输入。** 原厂 BIOS 不处理键鼠。先为 B 槽烧录[输入服务](https://github.com/MuXue1230-owo/ModernIndustry/blob/v0.6.0/mi-plc/examples/boot-input.c)，再从屏幕接入。按 **Ctrl+Alt+Z** 释放。切出窗口也会释放。服务器和固件能收到输入，请勿键入真实密码。
+- **点阵屏输入。** 原厂 BIOS 不处理键鼠。先为 B 槽烧录[输入服务](https://github.com/MuXue1230-owo/IndustrialContinuum/blob/v0.6.0/mi-plc/examples/boot-input.c)，再从屏幕接入。按 **Ctrl+Alt+Z** 释放。切出窗口也会释放。服务器和固件能收到输入，请勿键入真实密码。
 
-  **Display input.** The stock BIOS has no keyboard or mouse driver. Flash the [input service](https://github.com/MuXue1230-owo/ModernIndustry/blob/v0.6.0/mi-plc/examples/boot-input.c) to B, then connect from the display. Press **Ctrl+Alt+Z** or switch windows to release. The server and firmware receive input. Never type real passwords.
+  **Display input.** The stock BIOS has no keyboard or mouse driver. Flash the [input service](https://github.com/MuXue1230-owo/IndustrialContinuum/blob/v0.6.0/mi-plc/examples/boot-input.c) to B, then connect from the display. Press **Ctrl+Alt+Z** or switch windows to release. The server and firmware receive input. Never type real passwords.
 
 - **执行与检修。** 两种架构都会加速重复执行的指令块，减少扫描和存档时的复制。模拟 CPU 的周期预算保持不变。汽轮机检修示例会等停机后再换件，已烧录的旧程序需自行更新。
 
@@ -153,7 +155,7 @@ Your first goal is one iron ingot from raw iron. You can do this without power, 
 
 Install the same MI version on the client and server. No other mods are required. Patchouli adds in-game guides. JEI or EMI can show recipes.
 
-[中文玩家手册](https://github.com/MuXue1230-owo/ModernIndustry/blob/main/docs/manual.md) · [English player manual](https://github.com/MuXue1230-owo/ModernIndustry/blob/main/docs/manual.en.md) · [砖砌熔炉](https://github.com/MuXue1230-owo/ModernIndustry/blob/main/docs/manual-reference.md#砖砌熔炉) · [Brick Furnace](https://github.com/MuXue1230-owo/ModernIndustry/blob/main/docs/manual-reference.en.md#brick-furnace)
+[中文玩家手册](https://github.com/MuXue1230-owo/IndustrialContinuum/blob/main/docs/manual.md) · [English player manual](https://github.com/MuXue1230-owo/IndustrialContinuum/blob/main/docs/manual.en.md) · [砖砌熔炉](https://github.com/MuXue1230-owo/IndustrialContinuum/blob/main/docs/manual-reference.md#砖砌熔炉) · [Brick Furnace](https://github.com/MuXue1230-owo/IndustrialContinuum/blob/main/docs/manual-reference.en.md#brick-furnace)
 
 ### 首次游玩 / Getting Started
 
@@ -183,9 +185,9 @@ You can start without a PLC, custom BIOS or research. Explore programming later 
 
 **Before opening an old world in 0.5.0, quit the game or stop the server and back up the entire world.** Keep the original and backup intact. Work on a separate copy.
 
-- 有旧 PLC 或基础控制器时，对副本运行 [离线工具](https://github.com/MuXue1230-owo/ModernIndustry/blob/main/mi-plc/README.md#升级旧世界) 的 `world-check`。需要转换时，用 `migrate` 写入新目录。逐项处理报告里的 `REVIEW`，补齐缺少的库并检查 ROM 容量。
+- 有旧 PLC 或基础控制器时，对副本运行 [离线工具](https://github.com/MuXue1230-owo/IndustrialContinuum/blob/main/mi-plc/README.md#升级旧世界) 的 `world-check`。需要转换时，用 `migrate` 写入新目录。逐项处理报告里的 `REVIEW`，补齐缺少的库并检查 ROM 容量。
 
-  For legacy PLCs or basic controllers, run `world-check` on the copy with the [offline tool](https://github.com/MuXue1230-owo/ModernIndustry/blob/main/mi-plc/README.md#升级旧世界). If conversion is needed, use `migrate` with a new output folder. Resolve each `REVIEW` entry, supply missing libraries and check ROM capacity.
+  For legacy PLCs or basic controllers, run `world-check` on the copy with the [offline tool](https://github.com/MuXue1230-owo/IndustrialContinuum/blob/main/mi-plc/README.md#升级旧世界). If conversion is needed, use `migrate` with a new output folder. Resolve each `REVIEW` entry, supply missing libraries and check ROM capacity.
 
 - 只打开迁移后的新副本。机箱会保持停机，基础控制器需重新编译。旧任务从头开始，开机前核对绑定、单位、安全输出、库存和订单。**回退要恢复旧版模组和完整备份，切勿用旧版打开已升级的世界。**
 
@@ -213,9 +215,9 @@ You can start without a PLC, custom BIOS or research. Explore programming later 
 
   **Reusing layouts.** Survey a line and supply real blocks to the Factory Builder. Configuration copies and Create schematics leave stock, fluids, energy, wear and programmed chips behind.
 
-- **衍生模组。** [mi-api 0.8.0](https://github.com/MuXue1230-owo/ModernIndustry/blob/main/CHANGELOG-api.md) 增加维护口、PLC 调用回执、诊断和扩展卡寄存器。
+- **衍生模组。** [mi-api 0.8.0](https://github.com/MuXue1230-owo/IndustrialContinuum/blob/main/CHANGELOG-api.md) 增加维护口、PLC 调用回执、诊断和扩展卡寄存器。
 
-  **Add-ons.** [mi-api 0.8.0](https://github.com/MuXue1230-owo/ModernIndustry/blob/main/CHANGELOG-api.md) adds maintenance ports, PLC command receipts, diagnostics and expansion card registers.
+  **Add-ons.** [mi-api 0.8.0](https://github.com/MuXue1230-owo/IndustrialContinuum/blob/main/CHANGELOG-api.md) adds maintenance ports, PLC command receipts, diagnostics and expansion card registers.
 
 ### 已知限制 / Known limitations
 
@@ -231,11 +233,11 @@ You can start without a PLC, custom BIOS or research. Explore programming later 
 
   **Shared display memory.** The 640 × 360 monochrome display uses 28,800 bytes of SRAM. A stack overwrite can change the picture. Switch the display off to reclaim the memory.
 
-[PLC 示例 / PLC examples](https://github.com/MuXue1230-owo/ModernIndustry/tree/main/mi-plc/examples) · [联动版本 / Compatibility](https://github.com/MuXue1230-owo/ModernIndustry/blob/main/docs/compat.md) · [问题反馈 / Report an issue](https://github.com/MuXue1230-owo/ModernIndustry/issues)
+[PLC 示例 / PLC examples](https://github.com/MuXue1230-owo/IndustrialContinuum/tree/main/mi-plc/examples) · [联动版本 / Compatibility](https://github.com/MuXue1230-owo/IndustrialContinuum/blob/main/docs/compat.md) · [问题反馈 / Report an issue](https://github.com/MuXue1230-owo/IndustrialContinuum/issues)
 
 ### 下载与验证 / Downloads and verification
 
-只把 `modern-industry-neoforge-0.5.0.jar` 放进 `mods`。需要离线编译或迁移世界时，另从 [GitHub Release](https://github.com/MuXue1230-owo/ModernIndustry/releases/tag/v0.5.0) 下载 `mi-plc-cli.jar`，放在游戏目录外。两个 JAR 和 `SHA256SUMS` 均有 GitHub Actions 构建来源证明。[在 PowerShell 中核对工作流和提交](https://github.com/MuXue1230-owo/ModernIndustry/blob/v0.5.0/README.md#下载与验证)。
+只把 `modern-industry-neoforge-0.5.0.jar` 放进 `mods`。需要离线编译或迁移世界时，另从 [GitHub Release](https://github.com/MuXue1230-owo/IndustrialContinuum/releases/tag/v0.5.0) 下载 `mi-plc-cli.jar`，放在游戏目录外。两个 JAR 和 `SHA256SUMS` 均有 GitHub Actions 构建来源证明。[在 PowerShell 中核对工作流和提交](https://github.com/MuXue1230-owo/IndustrialContinuum/blob/v0.5.0/README.md#下载与验证)。
 
 Install only `modern-industry-neoforge-0.5.0.jar` in `mods`. The separate `mi-plc-cli.jar` on GitHub is for offline compilation and world migration. Keep it outside the game folder. The release workflow attests both JARs and `SHA256SUMS`. To verify a download with the [GitHub CLI](https://cli.github.com/manual/gh_attestation_verify), run these commands in a Bash shell. Substitute the tool or manifest filename to check either of those downloads.
 

@@ -44,7 +44,7 @@ def has(kind, x):
 ERAS = {
     "t0": ("root", "mi:hand_crusher", "minecraft:textures/block/bricks.png", [
         ("root", "mi:hand_crusher", "item", ["mi:hand_crusher", "mi:brick_furnace_controller", "mi:coke_oven_bricks"],
-         "Modern Industry: Before Power", "现代工业：通电之前",
+         "Industrial Continuum: Before Power", "Industrial Continuum：通电之前",
          "Get a hand crusher, a brick furnace or coke oven bricks", "做出手摇破碎台、砖炉或焦炉砖"),
         ("hand_crush", "mi:crushed_iron_ore", "item", ["mi:crushed_iron_ore"],
          "Crank It", "摇起来", "Crush iron ore by hand", "第一次手摇破碎铁矿石"),

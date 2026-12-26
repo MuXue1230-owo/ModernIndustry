@@ -18,7 +18,7 @@
     },
     {
       "type": "patchouli:text",
-      "text": "$(li)Extended minerals (ilmenite, rutile, zircon) and advanced metallurgy live in $(l)MI: Physics (MI-P)$(); dedicated bulk warehousing belongs to $(l)MI: Storage$(). MI Core runs completely standalone."
+      "text": "$(li)Extended minerals (ilmenite, rutile, zircon) and advanced metallurgy live in $(l)MI: Physics (MI-P)$(); dedicated bulk warehousing belongs to $(l)MI: Storage$(). Industrial Continuum Core runs completely standalone."
     }
   ]
 }

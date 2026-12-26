@@ -6,11 +6,11 @@
   "pages": [
     {
       "type": "patchouli:text",
-      "text": "装有 Create、Mekanism、Immersive Engineering、AE2、Refined Storage 2、JEI、EMI、Jade、Ponder、Patchouli、KubeJS 等科技模组时，现代工业会自动加载独立隔离的兼容层。创建世界时可在「更多 → 现代工业兼容…」为 Create / Mekanism / IE 选择$(l)原始数值$()、$(l)MI 平衡$()（默认）或$(l)自定义$()平衡档，"
+      "text": "装有 Create、Mekanism、Immersive Engineering、AE2、Refined Storage 2、JEI、EMI、Jade、Ponder、Patchouli、KubeJS 等科技模组时，Industrial Continuum 会自动加载独立隔离的兼容层。创建世界时可在「更多 → Industrial Continuum 兼容…」为 Create / Mekanism / IE 选择$(l)原始数值$()、$(l)InCon 平衡$()（默认）"
     },
     {
       "type": "patchouli:text",
-      "text": "也可在 $(#155A63)config/mi-common.toml$() 单独开关。完整 C0–C3 生态矩阵、10 种重名锭数据驱动统一表（$(#155A63)unification.json$()）、Almost Unified 推荐配置、防搬动黑名单与 KubeJS $(#155A63)mi:process$() 示例见模组兼容矩阵。"
+      "text": "或$(l)自定义$()平衡档，也可在 $(#155A63)config/mi-common.toml$() 单独开关。完整 C0–C3 生态矩阵、10 种重名锭数据驱动统一表（$(#155A63)unification.json$()）、Almost Unified 推荐配置、防搬动黑名单与 KubeJS $(#155A63)mi:process$() 示例见模组兼容矩阵。"
     }
   ]
 }

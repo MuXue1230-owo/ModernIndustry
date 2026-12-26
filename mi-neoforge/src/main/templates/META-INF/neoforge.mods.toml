@@ -1,7 +1,7 @@
 modLoader="javafml"
 loaderVersion="${loader_version_range}"
 license="${mod_license}"
-issueTrackerURL="https://github.com/MuXue1230-owo/ModernIndustry/issues"
+issueTrackerURL="https://github.com/MuXue1230-owo/IndustrialContinuum/issues"
 
 [[mods]]
 modId="${mod_id}"
@@ -9,9 +9,9 @@ version="${mod_version}"
 displayName="${mod_name}"
 authors="MuXue1230"
 logoFile="mi_logo.png"
-displayURL="https://github.com/MuXue1230-owo/ModernIndustry"
+displayURL="https://github.com/MuXue1230-owo/IndustrialContinuum"
 description='''
-《现代工业》MI Core：以多方块设施、真实工艺和系统化生产链为核心的基础工业模组，同时为 MI 生态的衍生模组提供统一底层系统。
+Industrial Continuum（InCon）：以多方块设施、真实工艺和系统化生产链为核心的基础工业模组，同时为衍生模组提供统一底层系统。
 '''
 
 [[mixins]]
@@ -34,7 +34,7 @@ file="META-INF/accesstransformer.cfg"
     ordering="NONE"
     side="BOTH"
 
-# 可选：装了帕秋莉（Patchouli）时有游戏内的《现代工业手册》（书 + 铜线合成）
+# 可选：装了帕秋莉（Patchouli）时有游戏内的七本中英双语手册
 [[dependencies.${mod_id}]]
     modId="patchouli"
     type="optional"

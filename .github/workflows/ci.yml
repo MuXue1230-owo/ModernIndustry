@@ -190,7 +190,7 @@ jobs:
           git -C "$P" checkout -q --detach FETCH_HEAD
           ./gradlew :mi-neoforge:jar --no-daemon --console=plain
           CORE_VERSION=$(sed -n 's/^mod_version=//p' gradle.properties)
-          CORE="$PWD/mi-neoforge/build/libs/modern-industry-neoforge-$CORE_VERSION.jar"
+          CORE="$PWD/mi-neoforge/build/libs/industrial-continuum-neoforge-$CORE_VERSION.jar"
           test -s "$CORE"
           ./gradlew -p "$P" :mi-physics-neoforge:jar :mi-physics-engine:test "-Pmi_core_jar=$CORE" --no-daemon --console=plain
           JAR="$P/mi-physics-neoforge/build/libs/mi-physics-neoforge-0.0.1.jar"
@@ -269,7 +269,7 @@ jobs:
       - name: Jar link check
         env:
           PYTHONIOENCODING: utf-8
-        run: python3 tools/jar_link_check.py mi-neoforge/build/libs/modern-industry-neoforge-*.jar
+        run: python3 tools/jar_link_check.py mi-neoforge/build/libs/industrial-continuum-neoforge-*.jar
       - name: Arbitrage check (balanced + per-mod native)
         env:
           PYTHONIOENCODING: utf-8
@@ -318,7 +318,7 @@ jobs:
           mkdir -p server/mods && cd server
           for i in 1 2 3; do curl -fsSL -o installer.jar "https://maven.neoforged.net/releases/net/neoforged/neoforge/$NEO/neoforge-$NEO-installer.jar" && break; sleep $((i * 10)); done
           java -jar installer.jar --installServer > installer.log 2>&1 || { tail -50 installer.log; exit 1; }
-          cp ../jar/modern-industry-neoforge-*.jar mods/
+          cp ../jar/industrial-continuum-neoforge-*.jar mods/
           ls -l mods
           echo 'eula=true' > eula.txt
           printf 'online-mode=false\nlevel-type=minecraft\\:flat\ngenerate-structures=false\nspawn-protection=0\n' > server.properties
@@ -335,7 +335,7 @@ jobs:
             sleep 1
           done
           if grep -q 'Done (' server.log; then
-            # 放一个现代工业的方块，能放下就说明模组真的加载并注册了方块
+            # 放一个 Industrial Continuum 的方块，能放下就说明模组真的加载并注册了方块
             echo 'setblock 0 100 0 mi:machine_casing' > console
             for i in $(seq 1 20); do grep -qE 'Changed the block|Could not set the block|Unknown block' server.log && break; sleep 1; done
             echo stop > console

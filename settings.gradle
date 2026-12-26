@@ -9,7 +9,7 @@ plugins {
     id 'org.gradle.toolchains.foojay-resolver-convention' version '1.0.0'
 }
 
-rootProject.name = 'modern-industry'
+rootProject.name = 'industrial-continuum'
 
 // 依赖方向（见主规格 7.1）：api ← platform ← core ← {material, multiblock} ← process / energy / logistics ← machines ← neoforge
 // mi-plc 只用 Java 21 和 mi-api 的纯 Java 类型。其他通用模块使用 MDG Vanilla。

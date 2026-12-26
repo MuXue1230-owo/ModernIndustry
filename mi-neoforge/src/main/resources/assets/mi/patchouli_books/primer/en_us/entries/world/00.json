@@ -6,7 +6,7 @@
   "pages": [
     {
       "type": "patchouli:text",
-      "text": "MI automatically loads isolated compatibility adapters for Create, Mekanism, Immersive Engineering, AE2, Refined Storage 2, JEI, EMI, Jade, Ponder, Patchouli and KubeJS. Choose $(l)Original$(), $(l)MI Balance$() (default) or $(l)Custom$() presets at world creation (\"More → Modern Industry Compatibility…\") "
+      "text": "Industrial Continuum automatically loads isolated compatibility adapters for Create, Mekanism, Immersive Engineering, AE2, Refined Storage 2, JEI, EMI, Jade, Ponder, Patchouli and KubeJS. Choose $(l)Original$(), $(l)InCon Balanced$() (default) or $(l)Custom$() presets at world creation (\"More → Industrial Continuum Compatibility…\") "
     },
     {
       "type": "patchouli:text",

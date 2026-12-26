@@ -1,7 +1,7 @@
 name: Publish mi-api
 
 # 推送 api-v<版本> 标签（或手动运行）时，把 mi-api 发布到本仓库的 maven 分支，
-# 衍生模组用 https://raw.githubusercontent.com/MuXue1230-owo/ModernIndustry/maven 作为 maven 仓库。
+# 衍生模组用 https://raw.githubusercontent.com/MuXue1230-owo/IndustrialContinuum/maven 作为 maven 仓库。
 # 已发布的版本不覆盖（发布即不可变），改了 API 要先升 mi_api_version。
 on:
   push:

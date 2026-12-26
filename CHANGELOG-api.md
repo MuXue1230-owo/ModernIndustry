@@ -67,7 +67,7 @@
 
 **新增**
 - `control.ControlPoint`：信息网络上可读写的设备（`标签.字段`），PLC 通过它控制传送带、机械臂、漏斗、水泵等执行器；第三方设备实现后即可被 PLC 读写。
-- 说明：第三方库存经 `InventoryApi.registerProvider` 接入的用法有了正式示例：现代工业自带的应用能源 2 适配器以优先级 50 注册只读来源，让库存传感器和 PLC 读到整个 ME 网络。
+- 说明：第三方库存经 `InventoryApi.registerProvider` 接入的用法有了正式示例：Industrial Continuum 自带的应用能源 2 适配器以优先级 50 注册只读来源，让库存传感器和 PLC 读到整个 ME 网络。
 
 ## 0.3.0（2026-12-11）
 

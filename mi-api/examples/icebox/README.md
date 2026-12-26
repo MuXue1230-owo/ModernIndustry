@@ -1,6 +1,6 @@
 # 蓝冰仓储与 PLC 指令示例
 
-这是一个可独立编译的 NeoForge 模组。它只在编译期依赖公开的 `mi-api:0.8.0`，运行时由 Modern Industry 提供接口实现。完整源码见 [Icebox.java](src/main/java/example/icebox/Icebox.java)。
+这是一个可独立编译的 NeoForge 模组。它只在编译期依赖公开的 `mi-api:0.8.0`，运行时由 Industrial Continuum（`mod_id = mi`）提供接口实现。完整源码见 [Icebox.java](src/main/java/example/icebox/Icebox.java)。
 
 ## 先从零跑起来
 
@@ -16,7 +16,7 @@
 复制整个 `icebox` 目录也能在其他工程中使用。独立构建可用 Gradle 9.2.1。要用示例工程启动开发客户端，传入本体游戏 JAR 的绝对路径，再运行 `runClient`。路径包含空格时为整个参数加引号。
 
 ```sh
-./gradlew -p mi-api/examples/icebox runClient "-Pmi_core_jar=/absolute/path/to/modern-industry-neoforge-0.7.0.jar"
+./gradlew -p mi-api/examples/icebox runClient "-Pmi_core_jar=/absolute/path/to/industrial-continuum-neoforge-0.8.0.jar"
 ```
 
 ## 在游戏里验证

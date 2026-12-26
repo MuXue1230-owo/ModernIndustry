@@ -278,7 +278,7 @@ run_smoke() {
   echo "=== [4/4] 构建发布 jar、链接检查与开服冒烟 ==="
   ./gradlew :mi-neoforge:jar --console=plain
   local mi_jar
-  mi_jar="$ROOT/mi-neoforge/build/libs/modern-industry-neoforge-$(prop mod_version).jar"
+  mi_jar="$ROOT/mi-neoforge/build/libs/industrial-continuum-neoforge-$(prop mod_version).jar"
   PYTHONIOENCODING=utf-8 "$PY" tools/jar_link_check.py "$mi_jar"
 
   # 仅 MI 冒烟

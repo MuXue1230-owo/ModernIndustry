@@ -29,7 +29,7 @@ import java.util.stream.Stream;
  * <li>自定义：启用标记包 {@code mod/mi:compat/<模组>_custom}；世界第一次启动时把 MI 平衡包复制成存档里可编辑的
  * {@code datapacks/mi_custom_<模组>}，删掉它就回到 MI 平衡的数值。</li>
  * </ul>
- * 创建世界时在「现代工业兼容」界面里选；开世界后也可以用 /datapack enable|disable 切换。
+ * 创建世界时在「Industrial Continuum 兼容」界面里选；开世界后也可以用 /datapack enable|disable 切换。
  */
 public final class CompatBalance {
     public enum Tier {
@@ -85,7 +85,7 @@ public final class CompatBalance {
         // 条件数据映射包：仅在安装了 Create: Liquid Fuel 时挂载，避免未装时 NeoForge DataMapLoader 报未知 DataMap 警告
         if (ModList.get().isLoaded("createliquidfuel") && hasPack("createliquidfuel_data")) {
             event.addPackFinders(ResourceLocation.fromNamespaceAndPath(MiConstants.MOD_ID, "compat/createliquidfuel_data"),
-                    PackType.SERVER_DATA, Component.literal("MI Create: Liquid Fuel"), PackSource.BUILT_IN, true, Pack.Position.TOP);
+                    PackType.SERVER_DATA, Component.literal("InCon Create: Liquid Fuel"), PackSource.BUILT_IN, true, Pack.Position.TOP);
         }
     }
 
@@ -121,9 +121,9 @@ public final class CompatBalance {
             try {
                 copyTree(source, target);
                 Files.writeString(target.resolve("README.txt"), """
-                        Custom balance for %1$s (Modern Industry). Edit the files under data/ freely.
-                        Delete this folder to go back to the MI Balanced numbers.
-                        现代工业 · %1$s 的自定义数值：data/ 下的文件可以随意改；删掉整个文件夹就恢复 MI 平衡的数值。
+                        Custom balance for %1$s (Industrial Continuum). Edit the files under data/ freely.
+                        Delete this folder to go back to the InCon Balanced numbers.
+                        Industrial Continuum · %1$s 的自定义数值：data/ 下的文件可以随意改；删掉整个文件夹就恢复 InCon 平衡的数值。
                         """.formatted(a.displayName()));
                 added.add("file/" + customFolder(a.modId()));
             } catch (IOException e) {

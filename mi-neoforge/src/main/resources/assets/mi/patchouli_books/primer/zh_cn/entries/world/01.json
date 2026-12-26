@@ -6,11 +6,11 @@
   "pages": [
     {
       "type": "patchouli:text",
-      "text": "$(li)$(l)动力耦合器$()：正面接 Create 传动杆，背面接 MI 传动轴，双向换算应力与轴功（默认 1 SU = 4 W）。"
+      "text": "$(li)$(l)动力耦合器$()：正面接 Create 传动杆，背面接 InCon 传动轴，双向换算应力与轴功（默认 1 SU = 4 W）。"
     },
     {
       "type": "patchouli:text",
-      "text": "$(li)$(l)安全原理图$()：接入 Create 6.0.11 $(#155A63)SafeNbtWriterRegistry$()，只传递设备安全配置，不复制任何存货或芯片；全部 113 个多方块成员加入 $(#155A63)#create:non_movable$() 防止被机械结构拆走。$(li)$(l)互通与平衡$()：粉碎轮可破 MI 矿石，辊压机可压 MI 金属板；MI 平衡档下矿石粉碎额外产率调至 50%%，黄铜按 2 铜 + 1 锌 = 3 统一。"
+      "text": "$(li)$(l)安全原理图$()：接入 Create 6.0.11 $(#155A63)SafeNbtWriterRegistry$()，只传递设备安全配置，不复制任何存货或芯片；全部 113 个多方块成员加入 $(#155A63)#create:non_movable$() 防止被机械结构拆走。$(li)$(l)互通与平衡$()：粉碎轮可破 InCon 矿石，辊压机可压 InCon 金属板；InCon 平衡档下矿石粉碎额外产率调至 50%%，黄铜按 2 铜 + 1 锌 = 3 统一。"
     }
   ]
 }

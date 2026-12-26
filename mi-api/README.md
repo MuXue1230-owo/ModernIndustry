@@ -1,4 +1,4 @@
-# 为 Modern Industry 开发衍生模组
+# 为 Industrial Continuum (InCon) 开发衍生模组
 
 这份指南使用 Minecraft 1.21.1、NeoForge 21.1.268 和 Java 21。已发布的编译依赖是 `io.github.muxue1230.mi:mi-api:0.8.0`。Core 0.7.0 内置 0.8.1，已有衍生模组可以继续按 0.8.0 编译。模组版本、API 版本和世界数据版本分别管理。
 
@@ -14,14 +14,14 @@
 repositories {
     exclusiveContent {
         forRepository {
-            maven { url = uri('https://raw.githubusercontent.com/MuXue1230-owo/ModernIndustry/maven') }
+            maven { url = uri('https://raw.githubusercontent.com/MuXue1230-owo/IndustrialContinuum/maven') }
         }
         filter { includeModule 'io.github.muxue1230.mi', 'mi-api' }
     }
 }
 dependencies {
     compileOnly 'io.github.muxue1230.mi:mi-api:0.8.0'
-    // 仅开发运行时需要。用 -Pmi_core_jar=/path/to/modern-industry-neoforge-....jar 指定本体。
+    // 仅开发运行时需要。用 -Pmi_core_jar=/path/to/industrial-continuum-neoforge-....jar 指定本体。
     if (providers.gradleProperty('mi_core_jar').isPresent()) {
         runtimeOnly files(rootProject.file(providers.gradleProperty('mi_core_jar').get()))
     }

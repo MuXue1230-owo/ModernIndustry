@@ -1,6 +1,6 @@
-# Modern Industry (MI Core) Player Manual
+# Industrial Continuum (InCon) Player Manual
 
-Welcome to **Modern Industry (MI Core)**. This mod centers on multiblock industrial plants, real thermodynamic and metallurgical processes, synchronized AC/DC power grids, unattended mining and maintenance, and dual-ISA native firmware PLCs. Start with a hand crusher and brick furnace, then grow into integrated steelworks, nonferrous refineries, petrochemical crackers, cleanroom wafer fabs, an interactive reverse engineering lab, and a networked fleet of programmable controllers.
+Welcome to **Industrial Continuum (InCon, mod ID `mi`)**. This mod centers on multiblock industrial plants, real thermodynamic and metallurgical processes, synchronized AC/DC power grids, unattended mining and maintenance, and dual-ISA native firmware PLCs. Start with a hand crusher and brick furnace, then grow into integrated steelworks, nonferrous refineries, petrochemical crackers, cleanroom wafer fabs, an interactive reverse engineering lab, and a networked fleet of programmable controllers.
 
 For exact dimensions, port rules and complete recipes of all 55 facilities, see the [Facility Reference](manual-reference.en.md). For line sizing and ratios, see [production ratios](balance.md) (Chinese). For PLC programming, hardware selection and assembly, see the [PLC guide](plc.md) and [assembly reference](plc-asm.md). For engineering properties and optional MI-P inspection, see [MI-P documentation](mi-p.md); for tech-pack interoperability, see the [compatibility matrix](compat.md).
 
@@ -258,10 +258,10 @@ Hold **Shift** over any item, block or fluid bucket to view its built-in enginee
 
 ### Milestones (advancements)
 
-Vanilla advancements include 7 Modern Industry tabs (T0–T6) as a progression checklist with no locks or rewards:
+Vanilla advancements include 7 Industrial Continuum tabs (T0–T6) as a progression checklist with no locks or rewards:
 
 <!-- milestones:start -->
-- **T0**: Modern Industry: Before Power (Get a hand crusher, a brick furnace or coke oven bricks); Crank It (Crush iron ore by hand); Brick by Brick (Form a brick furnace); Dry Distillation (Form a coke oven); Better Than Coal (Get coke)
+- **T0**: Industrial Continuum: Before Power (Get a hand crusher, a brick furnace or coke oven bricks); Crank It (Crush iron ore by hand); Brick by Brick (Form a brick furnace); Dry Distillation (Form a coke oven); Better Than Coal (Get coke)
 - **T1**: Iron and Steam (Make a blast furnace or boiler controller); Hot Metal (Form a blast furnace); Let There Be Power (Form a steam turbine); Full Steam Ahead (Form a small steam engine); Step Down (Form a substation); Froth (Form a flotation plant)
 - **T2**: The Steel Age (Get a steel ingot); Blow Oxygen (Form a converter); Continuous (Form a continuous caster); Chips Fly (Form a machining center); Nonferrous (Form a copper-zinc plant); Crack It (Form a petrochemical plant); Solid Electricity (Get an aluminum ingot)
 - **T3**: A Reason to Go to the Nether (Make rock wool from basalt); No Coke Needed (Form a direct reduction furnace); High Voltage (Form an HV substation)
@@ -351,7 +351,7 @@ Data cables join sensors, actuators and controllers into one data domain address
 
 ## 7.5 Mod Compatibility
 
-MI automatically loads isolated compatibility adapters for Create, Mekanism, Immersive Engineering, AE2, Refined Storage 2, JEI, EMI, Jade, Ponder, Patchouli and KubeJS. Choose **Original**, **MI Balance** (default) or **Custom** presets at world creation ("More → Modern Industry Compatibility…") or toggle adapters in `config/mi-common.toml`. See the [compatibility matrix](compat.md) for the complete C0–C3 ecosystem table, data-driven `unification.json`, Almost Unified config, relocation blacklists and KubeJS `mi:process` schema.
+Industrial Continuum automatically loads isolated compatibility adapters for Create, Mekanism, Immersive Engineering, AE2, Refined Storage 2, JEI, EMI, Jade, Ponder, Patchouli and KubeJS. Choose **Original**, **InCon Balanced** (default) or **Custom** presets at world creation ("More → Industrial Continuum Compatibility…") or toggle adapters in `config/mi-common.toml`. See the [compatibility matrix](compat.md) for the complete C0–C3 ecosystem table, data-driven `unification.json`, Almost Unified config, relocation blacklists and KubeJS `mi:process` schema.
 
 ### Create
 
@@ -409,4 +409,4 @@ MI automatically loads isolated compatibility adapters for Create, Mekanism, Imm
 - AC grid frequency tracks generator RPM analytically rather than simulating sub-cycle AC waveforms.
 - Factory Controllers do not include a black-box auto-scheduler: splitting orders, reserving stock and handling faults belong to player programs (enable the built-in `mi_examples` data pack for complete reference programs).
 - Offline cluster simulation (`mi-plc-cli.jar cluster`) transfers scalar signals only and does not simulate world logistics, physical NIC framing or hardware receipts; test physical hardware and HID input on an in-world test bench.
-- Extended minerals (ilmenite, rutile, zircon) and advanced metallurgy live in **MI: Physics (MI-P)**; dedicated bulk warehousing belongs to **MI: Storage**. MI Core runs completely standalone.
+- Extended minerals (ilmenite, rutile, zircon) and advanced metallurgy live in **MI: Physics (MI-P)**; dedicated bulk warehousing belongs to **MI: Storage**. Industrial Continuum Core runs completely standalone.

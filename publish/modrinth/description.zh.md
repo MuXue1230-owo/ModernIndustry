@@ -1,10 +1,10 @@
-《**现代工业**》让你从一台手摇破碎台起步，亲手搭起一座钢厂。等到第一炉钢浇铸成形，你已经要考虑铁水往哪里送、炉渣怎么用，以及下一炉的热量从哪里来。
+**Industrial Continuum（简称 InCon）**让你从一台手摇破碎台起步，亲手搭起一座钢厂。等到第一炉钢浇铸成形，你已经要考虑铁水往哪里送、炉渣怎么用，以及下一炉的热量从哪里来。
 
 **Minecraft Java 1.21.1 · NeoForge 21.1.268+ (1.21.1) · Java 21**
 
 客户端和服务端安装同一版本，无需其他前置模组。
 
-[Player manual](https://github.com/MuXue1230-owo/ModernIndustry/blob/v0.7.0/docs/manual.en.md) · [中文玩家手册](https://github.com/MuXue1230-owo/ModernIndustry/blob/v0.7.0/docs/manual.md) · [Facility reference](https://github.com/MuXue1230-owo/ModernIndustry/blob/v0.7.0/docs/manual-reference.en.md) · [设施参考](https://github.com/MuXue1230-owo/ModernIndustry/blob/v0.7.0/docs/manual-reference.md)
+[Player manual](https://github.com/MuXue1230-owo/IndustrialContinuum/blob/v0.7.0/docs/manual.en.md) · [中文玩家手册](https://github.com/MuXue1230-owo/IndustrialContinuum/blob/v0.7.0/docs/manual.md) · [Facility reference](https://github.com/MuXue1230-owo/IndustrialContinuum/blob/v0.7.0/docs/manual-reference.en.md) · [设施参考](https://github.com/MuXue1230-owo/IndustrialContinuum/blob/v0.7.0/docs/manual-reference.md)
 
 ## 首次游玩
 
@@ -36,4 +36,4 @@
 
 Patchouli 提供游戏内手册，JEI 或 EMI 可查配方和结构，Jade 显示设备读数，机械动力可接入轴功率。
 
-[兼容说明](https://github.com/MuXue1230-owo/ModernIndustry/blob/v0.7.0/docs/compat.md) · [PLC 示例](https://github.com/MuXue1230-owo/ModernIndustry/tree/v0.7.0/mi-plc/examples) · [图库](https://modrinth.com/mod/modernindustry/gallery) · [源码](https://github.com/MuXue1230-owo/ModernIndustry) · [问题反馈](https://github.com/MuXue1230-owo/ModernIndustry/issues)
+[兼容说明](https://github.com/MuXue1230-owo/IndustrialContinuum/blob/v0.7.0/docs/compat.md) · [PLC 示例](https://github.com/MuXue1230-owo/IndustrialContinuum/tree/v0.7.0/mi-plc/examples) · [图库](https://modrinth.com/mod/industrial-continuum/gallery) · [源码](https://github.com/MuXue1230-owo/IndustrialContinuum) · [问题反馈](https://github.com/MuXue1230-owo/IndustrialContinuum/issues)

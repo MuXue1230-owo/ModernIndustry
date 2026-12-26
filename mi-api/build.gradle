@@ -30,8 +30,8 @@ publishing {
             artifactId = 'mi-api'
             from components.java
             pom {
-                name = 'Modern Industry API'
-                description = 'MI（现代工业）对外 API：衍生模组 compileOnly 依赖它，运行期由 MI Core 提供实现。'
+                name = 'Industrial Continuum API'
+                description = 'Industrial Continuum (InCon) 对外 API：衍生模组 compileOnly 依赖它，运行期由 InCon Core (modId=mi) 提供实现。'
             }
         }
     }

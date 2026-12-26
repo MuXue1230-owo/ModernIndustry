@@ -12,8 +12,8 @@ repositories {
     exclusiveContent {
         forRepository {
             maven {
-                name = 'modernIndustryGithubMaven'
-                url = uri('https://raw.githubusercontent.com/MuXue1230-owo/ModernIndustry/maven')
+                name = 'industrialContinuumGithubMaven'
+                url = uri('https://raw.githubusercontent.com/MuXue1230-owo/IndustrialContinuum/maven')
             }
         }
         filter { includeModule 'io.github.muxue1230.mi', 'mi-api' }
