@@ -1,15 +1,23 @@
 package io.github.muxue1230.mi.neoforge.client;
 
+import io.github.muxue1230.mi.api.MiConstants;
 import io.github.muxue1230.mi.api.energy.EnergyMedium;
 import io.github.muxue1230.mi.core.registry.MiSounds;
 import io.github.muxue1230.mi.machines.MiPower;
 import io.github.muxue1230.mi.machines.power.ElectricMotorBlock;
+import io.github.muxue1230.mi.multiblock.block.MiBlockStateProperties;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+
+import java.util.EnumSet;
+import java.util.HashSet;
 
 /** MI_GUICHECK_SCENE=audio, MI_GUICHECK_CREATE=1. Test world only. */
 final class DevGuiCheckAudio {
@@ -26,6 +34,7 @@ final class DevGuiCheckAudio {
     static void tick(Minecraft mc, int t) {
         var manager = mc.getSoundManager();
         if (t == 0) {
+            checkResources(mc);
             manager.addListener((sound, event, range) -> {
                 if (sound.getLocation().equals(MiSounds.MOTOR_RUN_SOUNDS.start().id())) starts++;
                 else if (sound.getLocation().equals(MiSounds.MOTOR_RUN.id())) {
@@ -58,13 +67,7 @@ final class DevGuiCheckAudio {
             if (t == 396) sp.teleportTo(.5, 90, .5);
         });
         if (t == 45) require(!powered(mc, FIRST) && !powered(mc, LAST), "idle drives");
-        if (t == 325 || t == 355 || t == 383) {
-            com.mojang.logging.LogUtils.getLogger().info("[mi-audio] test {} listener={} state={} entity={} camera={}",
-                    t, manager.getListenerTransform().position(), mc.level.getBlockState(FAR),
-                    mc.level.getBlockEntity(FAR), mc.gameRenderer.getMainCamera().getPosition());
-            DevGuiCheck.server((level, sp) -> com.mojang.logging.LogUtils.getLogger().info(
-                    "[mi-audio] test {} server={} entity={}", t, level.getBlockState(FAR), level.getBlockEntity(FAR)));
-        }
+        if (t == 325) require(powered(mc, FAR) && !drives.containsKey(FAR), "distant station already running");
         if (t == 95 || t == 245 || t == 383) {
             int expectedStops = t == 95 ? 0 : t == 245 ? COUNT - 1 : COUNT;
             require(starts == COUNT && loops == (t == 383 ? COUNT + 1 : COUNT) && stops == expectedStops, "edges at " + t);
@@ -86,6 +89,45 @@ final class DevGuiCheckAudio {
             com.mojang.logging.LogUtils.getLogger().info("[mi-audio] PASS " + counts());
             mc.stop();
         }
+    }
+
+    /** Resolve against the real client registries, loaded subtitle keys and resource packs. */
+    private static void checkResources(Minecraft mc) {
+        var missing = EnumSet.allOf(MachineTrack.class);
+        var machineSounds = new HashSet<ResourceLocation>();
+        int mapped = 0;
+        for (var block : BuiltInRegistries.BLOCK) {
+            var id = BuiltInRegistries.BLOCK.getKey(block);
+            if (!MiConstants.MOD_ID.equals(id.getNamespace())) continue;
+            var track = MachineTrack.of(block);
+            if (track == null) continue;
+            var state = block.defaultBlockState();
+            require(state.hasProperty(MiBlockStateProperties.ACTIVE) || state.hasProperty(BlockStateProperties.POWERED),
+                    "no synchronized power flag for " + id);
+            missing.remove(track);
+            var cycle = track.cycle;
+            machineSounds.add(cycle.start().id());
+            machineSounds.add(cycle.run().id());
+            machineSounds.add(cycle.stop().id());
+            mapped++;
+        }
+        require(missing.isEmpty(), "unreachable machine tracks " + missing);
+        int assets = 0;
+        var random = RandomSource.create(1);
+        for (var id : BuiltInRegistries.SOUND_EVENT.keySet()) {
+            if (!MiConstants.MOD_ID.equals(id.getNamespace())) continue;
+            var event = mc.getSoundManager().getSoundEvent(id);
+            require(event != null && event.getWeight() > 0, "missing event " + id);
+            var subtitle = event.getSubtitle();
+            require(subtitle != null && !subtitle.getString().startsWith("subtitles.mi."), "missing subtitle " + id);
+            var sound = event.getSound(random);
+            require(mc.getResourceManager().getResource(sound.getPath()).isPresent(), "missing audio " + id);
+            if (machineSounds.remove(id)) require(sound.shouldPreload() && !sound.shouldStream(), "preload " + id);
+            assets++;
+        }
+        require(machineSounds.isEmpty(), "missing machine sounds " + machineSounds);
+        com.mojang.logging.LogUtils.getLogger().info("[mi-audio] mapped={} tracks={} resources={}",
+                mapped, MachineTrack.values().length, assets);
     }
 
     private static boolean powered(Minecraft mc, BlockPos pos) {
