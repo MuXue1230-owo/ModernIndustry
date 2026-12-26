@@ -279,7 +279,10 @@ public final class PlcLoadGameTests {
             if (board.model() != MODEL || board.romCapacity() != 32768 || board.ramCapacity() != (CLOCK ? 64 << 20 : 65536)
                     || board.scanTicks() != PERIOD || !board.running() || firmware.arch() != MODEL.hardware.isa().id
                     || !firmware.text(MODEL.hardware.isa()).target().equals(MODEL.hardware)) {
-                throw new IllegalStateException("Unexpected load fixture at " + board.getBlockPos());
+                throw new IllegalStateException("Unexpected load fixture at " + board.getBlockPos()
+                        + " model=" + board.model() + " ROM=" + board.romCapacity() + " RAM=" + board.ramCapacity()
+                        + " period=" + board.scanTicks() + " running=" + board.running() + " scans=" + board.scans()
+                        + " last=" + board.lastUsed() + "/" + board.instructionLimit() + " fault=" + board.fault());
             }
             if (program == null) program = image;
             else if (!Arrays.equals(program, image)) throw new IllegalStateException("PLC load images differ");
@@ -289,17 +292,25 @@ public final class PlcLoadGameTests {
         private void tick(ServerTickEvent.Post event) {
             if (event.getServer() != level.getServer()) return;
             try {
+                if (batch != null && batch.failed() != 0) {
+                    // Correlate misses with -Xlog:gc,safepoint:stdout:timemillis,tags without
+                    // adding a clock read per instruction or changing the recorded tick.
+                    checks.add("event_time_ms=" + System.currentTimeMillis() + " server_tick="
+                            + event.getServer().getTickCount() + " plcs=" + boards.size()
+                            + " startup=" + (room != null && !room.ready())
+                            + " warmup=" + (warmup.count() < WARMUP) + " " + batch);
+                }
                 if (room != null) {
                     room.hub.accept(20_000, 0);
                     if (!room.ready()) {
                         room.advance();
+                        batch = null;
                         if (room.ready()) {
                             for (int i = 0; i < boards.size(); i++) {
                                 var p = boards.get(i);
                                 verifyBoard(p);
                                 if (p.scans() != expected(i, 0)) throw new AssertionError("Startup scans on " + i);
                             }
-                            batch = null;
                             warmup.begin();
                         }
                         return;
@@ -312,13 +323,6 @@ public final class PlcLoadGameTests {
                     long cycles = batch == null ? 0 : batch.cycles();
                     minCycles = Math.min(minCycles, cycles);
                     maxCycles = Math.max(maxCycles, cycles);
-                }
-                if (batch != null && batch.failed() != 0) {
-                    // Correlate misses with -Xlog:gc,safepoint:stdout:timemillis,tags without
-                    // adding a clock read per instruction or changing the recorded tick.
-                    checks.add("event_time_ms=" + System.currentTimeMillis() + " server_tick="
-                            + event.getServer().getTickCount() + " plcs=" + boards.size()
-                            + " warmup=" + warming + " " + batch);
                 }
                 batch = null;
                 // Refill identical LV buffers between samples, outside the server's timed section.

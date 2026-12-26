@@ -403,6 +403,47 @@ class ScanBatchTest {
         }
     }
 
+    @Test void measuredStationPairsFitOneBoundedQueueAndIsolateErrorsAndRejections() {
+        for (boolean measured : new boolean[]{false, true}) {
+            var release = new CountDownLatch(1);
+            var started = new CountDownLatch(1);
+            try (var pool = new ScanBatch<Integer>(1, TimeUnit.SECONDS.toNanos(5))) {
+                var blocker = pool.pre(List.of(job(1, DIRECT_LIMIT, cancel -> {
+                    started.countDown();
+                    await(release);
+                    return 1;
+                })));
+                try {
+                    await(started);
+                    int accepted = pool.capacity() * (measured ? 2 : 1);
+                    var batch = pool.beginOrdered(accepted + 1);
+                    var runs = new AtomicInteger();
+                    for (int i = 0; i <= accepted; i++) {
+                        int id = i + 2;
+                        batch.add(job(id, 3208, cancel -> {
+                            runs.incrementAndGet();
+                            if (id == 2) throw new IllegalStateException("only this station");
+                            return id;
+                        }), null, measured);
+                    }
+                    batch.finishPre();
+                    release.countDown();
+                    assertTrue(blocker.post().getFirst().success());
+                    var results = batch.post();
+                    assertEquals(accepted, runs.get());
+                    assertEquals(Status.FAILED, results.getFirst().event().status());
+                    for (int i = 1; i < accepted; i++) {
+                        assertEquals(i + 2, results.get(i).value());
+                        assertEquals(i / (measured ? 2 : 1), results.get(i).event().queueDepth());
+                    }
+                    assertEquals(Status.OVERLOAD, results.getLast().event().status());
+                } finally {
+                    release.countDown();
+                }
+            }
+        }
+    }
+
     @Test void independentSmallScansShareQueueSlotsAndKeepIndividualResults() {
         var release = new CountDownLatch(1);
         var started = new CountDownLatch(1);

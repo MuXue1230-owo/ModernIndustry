@@ -170,6 +170,9 @@ public final class PlcRuntime {
         return workerScans > 0 && workerScans < STARTUP_SCANS ? identity() : null;
     }
 
+    /** The first estimate comes from the image size. Never treat it as measured work. */
+    boolean measured() { return workerScans > 0 && last != null && last.success(); }
+
     int estimate(int budget) {
         // Cold estimate uses the executable text. Subsequent estimates use measured logical time.
         int ticks = last == null ? machine.layout().programBytes() : lastUsed();

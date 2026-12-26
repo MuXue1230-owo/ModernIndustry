@@ -194,7 +194,7 @@ public final class PlcScans {
                             continue;
                         }
                         scans.add(scan);
-                        pending.add(scan.job(), scan.runtime().warmingImage());
+                        pending.add(scan.job(), scan.runtime().warmingImage(), scan.runtime().measured());
                     }
                     if (observer != null) preNanos = System.nanoTime() - start;
                     pending.finishPre();

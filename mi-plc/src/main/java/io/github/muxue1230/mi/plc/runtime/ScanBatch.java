@@ -140,6 +140,7 @@ public final class ScanBatch<T> implements AutoCloseable {
         Packet packet;
         final Job<T> job;
         final String warmingImage;
+        final boolean pairable;
         final CountDownLatch ready;
         final ScanCancellation cancel = new ScanCancellation();
         int queued;
@@ -151,7 +152,8 @@ public final class ScanBatch<T> implements AutoCloseable {
         RuntimeException error;
         Status rejected;
 
-        Ticket(Job<T> job, CountDownLatch ready, String warmingImage) {
+        Ticket(Job<T> job, CountDownLatch ready, String warmingImage, boolean pairable) {
+            this.pairable = pairable;
             this.job = job;
             this.warmingImage = job.estimate >= DIRECT_LIMIT ? warmingImage : null;
             this.ready = ready;
@@ -232,11 +234,17 @@ public final class ScanBatch<T> implements AutoCloseable {
         /** A hint for adjacent heavy scans sharing newly generated code. A cold
          * JVM can spend more time updating the same profiling counters across
          * cores than executing the block. Do not hold up the first submission. */
-        public void add(Job<T> job, String warmingImage) {
+        public void add(Job<T> job, String warmingImage) { add(job, warmingImage, false); }
+
+        /** Only pair adjacent, measured medium scans when the burst could
+         * overflow the bounded FIFO. Keep cold and heavy work independent. */
+        public void add(Job<T> job, String warmingImage, boolean measured) {
             if (sealed || closed || jobs.size() == maximum) throw new IllegalStateException("Batch full or closed");
             if (!jobs.isEmpty() && jobs.getLast().job.id.compareTo(job.id) >= 0)
                 throw new IllegalArgumentException("Expected distinct chassis in UUID order");
-            jobs.add(new Ticket(job, ready, maximum <= capacity ? warmingImage : null));
+            boolean pairable = maximum > capacity && measured
+                    && job.estimate >= DIRECT_LIMIT / 2 && job.estimate < DIRECT_LIMIT;
+            jobs.add(new Ticket(job, ready, maximum <= capacity ? warmingImage : null, pairable));
             cycles += job.estimate;
             if (cycles >= DIRECT_LIMIT) {
                 direct = false;
@@ -268,14 +276,18 @@ public final class ScanBatch<T> implements AutoCloseable {
         private void dispatch(boolean last) {
             while (submitted < jobs.size()) {
                 int start = submitted, end = start + 1;
-                int total = jobs.get(start).job.estimate;
-                while (end < jobs.size() && end - start < 8
-                        && jobs.get(end).job.estimate <= DIRECT_LIMIT / 2 - total) {
-                    total += jobs.get(end++).job.estimate;
+                if (jobs.get(start).pairable) {
+                    if (!last && end == jobs.size()) return;
+                    if (end < jobs.size() && jobs.get(end).pairable) end++;
+                } else {
+                    int total = jobs.get(start).job.estimate;
+                    while (end < jobs.size() && end - start < 8
+                            && jobs.get(end).job.estimate <= DIRECT_LIMIT / 2 - total) {
+                        total += jobs.get(end++).job.estimate;
+                    }
+                    // Hold an incomplete packet only until the next capture or end of Pre.
+                    if (!last && end == jobs.size() && end - start < 8 && total < DIRECT_LIMIT / 2) return;
                 }
-                // Keep a small unfinished packet until another job arrives. Do not
-                // turn a burst of cheap jobs into a burst of individual queue slots.
-                if (!last && end == jobs.size() && end - start < 8 && total < DIRECT_LIMIT / 2) return;
                 for (int i = start; i < end; i++) jobs.get(i).dispatched();
                 Queued work = end == start + 1 ? jobs.get(start)
                         : new Packet(new ArrayList<>(jobs.subList(start, end)));
@@ -401,7 +413,7 @@ public final class ScanBatch<T> implements AutoCloseable {
                     || (event.status != Status.TIMEOUT && event.status != Status.OVERLOAD))) {
                 throw new IllegalArgumentException("Invalid replay event");
             }
-            batch.jobs.add(new Ticket(job, batch.ready, null));
+            batch.jobs.add(new Ticket(job, batch.ready, null, false));
         }
         batch.finishPre(recorded);
         return batch.post();
