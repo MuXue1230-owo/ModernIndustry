@@ -1,7 +1,6 @@
 package io.github.muxue1230.mi.plc.cpu;
 
 import io.github.muxue1230.mi.plc.bus.MemoryLayout;
-import io.github.muxue1230.mi.plc.bus.Region;
 import io.github.muxue1230.mi.plc.cisc.CiscCondition;
 import io.github.muxue1230.mi.plc.cisc.CiscForm;
 import io.github.muxue1230.mi.plc.cisc.CiscInstruction;
@@ -139,9 +138,7 @@ final class CiscExecution {
         } else {
             switch (code) {
                 case 0x64, 0x65 -> {
-                    if (address < 0 || address > 0xffffff || !Region.at((int) address).mmio()) {
-                        throw new CpuFault.Stop(FAULT_SEGFAULT, address, 4);
-                    }
+                    cpu.bus.checkMmio(address, 4, code == 0x64 ? READ : WRITE);
                     if (code == 0x64) reg(insn.reg(), rm());
                     else rm(reg(insn.reg()));
                 }

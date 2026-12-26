@@ -171,6 +171,7 @@ final class TaskScheduler {
                 if (cpu.fault() != null) return;
                 machine.collect();
             }
+            if (cpu.fault() != null) return; // the waiting task may have lost its reply mapping
             if (cpu.status() == Processor.Status.HALTED) s.finish(false, false);
             else s.suspended = cpu.suspend();
             publish(s);

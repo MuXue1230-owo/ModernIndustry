@@ -152,6 +152,41 @@ class FunctionBlocksTest {
     }
 
     @Test
+    void mailboxReceiptFollowsTheCurrentTwoPageMappingOrWritesNothing() {
+        var symbols = new Metadata(List.of(), List.of(new Metadata.Mailbox("order", 12)), List.of(), List.of());
+        var obj = Assembler.assemble(C2, "mail", ".global main\nmain: HW.MBOX [0x7ff0]\nHLT");
+        var script = new LinkScript(0, 0, 0, 0, 0, 16, 0, Map.of(), symbols.sections());
+        var image = Linker.link(List.of(obj), "main", script).image();
+        for (boolean revoke : new boolean[]{false, true}) {
+            var cpu = new Processor(Loader.load(Hardware.minimum(C2), image));
+            var bus = cpu.bus();
+            bus.write(0xb000, 4, 0x9003);
+            bus.write(0xb004, 4, 0xa003);
+            bus.write(0xf300, 4, 0xb000);
+            bus.write(0xf304, 4, 0x7000);
+            bus.write(0xf308, 4, 2);
+            bus.write(0x7ff0, 4, 1);
+            bus.write(0x7ff8, 4, 12);
+            cpu.run(1024);
+            assertNotNull(cpu.request());
+            cpu.resume(cpu.suspend());
+            cpu.scanEntry(1, 50);
+            bus.write(0xb004, 4, revoke ? 0xa001 : 0x9003);
+            assertEquals(!revoke, cpu.complete(cpu.request(), true, 77));
+            assertEquals(revoke ? 0 : 1, bus.read(0x9ff4, 4));
+            assertEquals(revoke ? 0 : 77, bus.read(0x9008, 4));
+            assertEquals(0, bus.read(0xa008, 4));
+            if (revoke) {
+                assertEquals(CpuFault.Code.FAULT_SEGFAULT, cpu.fault().code());
+                assertEquals(0x8000, bus.read(0xf350, 4));
+            } else {
+                assertNull(cpu.fault());
+                assertEquals(2, bus.read(0x8004, 4));
+            }
+        }
+    }
+
+    @Test
     void boundsAndBudgetAreCheckedBeforeMutatingAnyInstanceWord() {
         var bad = load(C2, "HW.TON [0xbff0]\nHLT");
         bad.run(100);

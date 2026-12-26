@@ -1,6 +1,5 @@
 package io.github.muxue1230.mi.plc.cpu;
 
-import io.github.muxue1230.mi.plc.bus.Region;
 import io.github.muxue1230.mi.plc.cisc.CiscInstruction;
 
 import static io.github.muxue1230.mi.plc.bus.MemoryBus.Access.*;
@@ -18,9 +17,6 @@ final class CiscBlocks {
             return;
         }
         long descriptor = unsigned(cpu.r[6], insn.addressBits());
-        if (descriptor > 0xffffff || !Region.at((int) descriptor).contains((int) descriptor, 16)) {
-            throw new CpuFault.Stop(FAULT_SEGFAULT, descriptor, 16);
-        }
         cpu.require(cpu.bus.estimateBlock(descriptor, 4, 4, READ));
         long source = Integer.toUnsignedLong(cpu.bus.read(descriptor, 4));
         int argument = cpu.bus.read(descriptor + 4, 4);

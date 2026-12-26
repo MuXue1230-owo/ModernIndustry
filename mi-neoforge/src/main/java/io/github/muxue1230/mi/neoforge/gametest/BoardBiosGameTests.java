@@ -300,6 +300,9 @@ public final class BoardBiosGameTests {
                     MOVW R0, #0
                     MOVW R2, #1
                     MOVW R3, #12
+                    MOVW R4, #0xf380
+                    MOV R5, #16000000
+                    STR R5, [R4]
                 again:
                     WFI
                     ADD R0, R0, R2
@@ -312,6 +315,9 @@ public final class BoardBiosGameTests {
         h.runAfterDelay(6, () -> {
             int ticks = meta(h, host).getInt("bios_frames");
             var saved = host.saveWithFullMetadata(level.registryAccess());
+            check(h, host.fault() == null && host.hasAllHardware() && host.missingHardwareParts().isEmpty()
+                    && host.scanTicks() == 1 && host.instructionLimit() == 800_000
+                    && host.lastUsed() > 0 && host.lastUsed() < 1024, "B-only board, selected clock and WFI load");
             check(h, ticks >= 3 && saved.contains("bios_boundary") && !saved.contains("bios_pending"),
                     "Expected a quiescent B-bank snapshot, got " + ticks);
             host.loadWithComponents(saved, level.registryAccess());

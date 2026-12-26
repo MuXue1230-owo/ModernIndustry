@@ -6,7 +6,7 @@ import static io.github.muxue1230.mi.plc.bus.MemoryBus.Access.*;
 import static io.github.muxue1230.mi.plc.cpu.Arithmetic.*;
 import static io.github.muxue1230.mi.plc.cpu.CpuFault.Code.*;
 
-/** CISC 工业功能块。一个实例在同一已安装 SRAM 或 NVRAM 区间内，按 4 B 槽读写。 */
+/** CISC 工业功能块。实例按 4 B 对齐，读写和跨页预检由总线完成。 */
 public final class FunctionBlocks {
     private FunctionBlocks() {}
 
@@ -23,9 +23,7 @@ public final class FunctionBlocks {
 
     static void execute(Processor cpu, int opcode, long address) {
         int n = words(opcode);
-        if (address < 0 || address > 0xffffff || (address & 3) != 0
-                || !(cpu.bus.layout().inRam((int) address, n * 4)
-                || cpu.bus.layout().inNvram((int) address, n * 4))) {
+        if ((address & 3) != 0) {
             throw new CpuFault.Stop(FAULT_SEGFAULT, address, n * 4);
         }
         long writeCycles = cpu.bus.estimateBlock(address, 4, n, WRITE);

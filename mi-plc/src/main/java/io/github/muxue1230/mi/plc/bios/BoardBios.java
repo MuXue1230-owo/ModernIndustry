@@ -112,6 +112,10 @@ public final class BoardBios {
         }
 
         public boolean pendingTx() { return waiting() && pending.tx(); }
+        public int busyCycles() { return waiting() ? pending.busy : 0; }
+        public int cycleBudget() {
+            return waiting() ? machine().cpu().bus().bridge().budget(pending.budget, 1) : 0;
+        }
 
         public int boundaryLimit() { return MachineSnapshot.firmwareLimit(machine()); }
 
@@ -153,11 +157,14 @@ public final class BoardBios {
         }
 
         /** Resume only after the physical card accepted the latched write. Stale handles cannot replay it. */
-        public Result resume(long tick) {
+        public Result resume(long tick) { return resume(tick, cycleBudget()); }
+
+        public Result resume(long tick, int available) {
             var bios = machine();
             if (pending.tx()) throw new IllegalStateException("BIOS_TX_PENDING");
+            if (available <= 0) throw new IllegalArgumentException("Unpowered board");
             bios.beginScan(++pending.frames, tick, 50);
-            return pending.run();
+            return pending.run(available);
         }
 
         /** The selected SRAM range survives POST at the same physical address. */
@@ -293,7 +300,7 @@ public final class BoardBios {
         var control = new Control(bios, mainCapacity, main, library, profile);
         cpu.services(control::invoke);
         cpu.schedule(profile);
-        return new Session(control, profile.budget(true), traceFaults).run();
+        return new Session(control, profile.budget(true), traceFaults).run(Integer.MAX_VALUE);
     }
 
     private static final class Session {
@@ -302,7 +309,7 @@ public final class BoardBios {
         final String identity;
         final FaultTrace trace;
         final ExpansionWindow first, second;
-        int frames;
+        int frames, busy;
         long debt;
 
         Session(Control control, int budget, boolean traceFaults) {
@@ -331,13 +338,13 @@ public final class BoardBios {
             return first != null && first.pending(Spi.TX) || second != null && second.pending(Spi.TX);
         }
 
-        Result run() {
+        Result run(int available) {
             var cpu = control.bios.cpu();
             var registers = cpu.bus().bridge();
             // Reset firmware retains the legacy per-frame allowance until it
             // selects an oscillator frequency. An instruction straddling a tick
             // retires once and the excess is debited from the next tick.
-            int allowance = registers.budget(budget, 1);
+            int allowance = Math.min(available, registers.budget(budget, 1));
             long start = cpu.ticks();
             long end = start + allowance - debt;
             cpu.prepareScan(control.profile, -1);
@@ -346,6 +353,8 @@ public final class BoardBios {
                 if (cpu.fault() != null) throw new BootFault(cpu.fault(), trace);
                 if (tx()) break;
             }
+            // Carry only work, never clock cycles slept in WFI/HLT, into the heat and power sample.
+            busy = (int) Math.min(allowance, debt + cpu.ticks() - start);
             debt = Math.max(0, cpu.ticks() - end);
             if (tx() || cpu.runnable()) return new Result(this, true);
             if (cpu.status() == Processor.Status.WAITING || (registers.control() & BoardBridge.RESIDENT) != 0) {

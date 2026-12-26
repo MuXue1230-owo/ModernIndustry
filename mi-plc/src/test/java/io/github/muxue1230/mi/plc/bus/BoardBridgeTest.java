@@ -40,6 +40,33 @@ class BoardBridgeTest {
     }
 
     @Test
+    void ciscMmioChecksTheMappedPeripheralAndReportsTheOriginalOperand() {
+        var cpu = load(C3, "MOV EAX, 16000000\nMMIO.W32 [0x9380], EAX\nMMIO.R32 EAX, [0x9384]\nHLT");
+        var b = cpu.bus();
+        map(b, CPU, 0x8000, 0x9000, 0xf003);
+        cpu.run(200);
+        assertNull(cpu.fault());
+        assertEquals(16_000_000, b.bridge().clock());
+        assertEquals(16_000_000, cpu.register(0));
+        var invalid = assertThrows(MemoryBus.Fault.class, () -> b.write(0x9384, 4, 0));
+        assertEquals(0x9384, invalid.address);
+        map(b, CPU, 0x8000, 0xf000, 0x9003);
+        assertThrows(MemoryBus.Fault.class, () -> b.checkMmio(CPU_HZ, 4, READ));
+        b.write(CPU_HZ, 4, 42);
+        assertEquals(42, b.read(0x9380, 4));
+        assertEquals(16_000_000, b.bridge().clock());
+    }
+
+    @Test
+    void executablePageWithoutBackingReportsTheVirtualProgramCounter() {
+        var b = board();
+        map(b, CPU, 0x8000, 0x400000, 0x20000000 | EXECUTABLE);
+        var invalid = assertThrows(MemoryBus.Fault.class, () -> b.fetchWord(0x400004));
+        assertEquals(0x400004, invalid.address);
+        assertEquals(FETCH, invalid.access);
+    }
+
+    @Test
     void highestByteIsRealRamAndWorkerForkIsIsolated() {
         var b = board();
         map(b, CPU, 0xa000, 0x400000, LINEAR | 7, (LINEAR + 16384) | 7, LAST | 7);

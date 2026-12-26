@@ -574,6 +574,22 @@ public final class MemoryBus {
         return physical;
     }
 
+    /** Explicit MMIO opcodes use the same bus address translation as loads and stores. */
+    public void checkMmio(long address, int width, Access access) {
+        int a = checkedAddress(address, width, access);
+        int physical = translate(a, access);
+        if (!mmio(physical) || span(a, width) != width) throw failure(a, width, access, BoardBridge.UNMAPPED);
+    }
+
+    private Register mappedRegister(int a, int physical, int width, Access access) {
+        try {
+            return registerFor(physical, width, access);
+        } catch (Fault invalid) {
+            if (a == physical) throw invalid;
+            throw failure(a, width, access, invalid.reason);
+        }
+    }
+
     private int delay(int physical, int width) {
         if (bridge.waits() == 0) return 0;
         return physical == -1 || isSram(physical, width) ? (int) transfer(physical, width) * bridge.waits() : 0;
@@ -589,7 +605,7 @@ public final class MemoryBus {
         if (access == Access.FETCH || !validWidth(width)) throw new IllegalArgumentException("Invalid data transfer");
         int a = checkedAddress(address, width, access);
         int physical = dataAddress(a, width, access);
-        int wait = mmio(physical) ? ioDelay(physical, registerFor(physical, width, access), access) : delay(physical, width);
+        int wait = mmio(physical) ? ioDelay(physical, mappedRegister(a, physical, width, access), access) : delay(physical, width);
         return transfer(a, width) + wait;
     }
 
@@ -715,6 +731,25 @@ public final class MemoryBus {
         return load(entry.getValue().data, entry.getValue().offset + address - entry.getKey(), width);
     }
 
+    /** The reply is one bus transaction at a later scan boundary. Translation
+     * is sampled again there and all three words commit together, without
+     * MMIO side effects or a second charge for the requesting instruction. */
+    public void reply(int base, boolean success, int value) {
+        if ((base & 3) != 0) throw failure(base, 28, Access.WRITE, BoardBridge.RANGE);
+        beginInstruction(pc);
+        try {
+            estimateBlock(base, 4, 7, Access.WRITE);
+            int flag = translate(base + 4, Access.WRITE);
+            int status = translate(base + 20, Access.WRITE);
+            int data = translate(base + 24, Access.WRITE);
+            rawWrite(flag, 4, success ? 1 : 0);
+            rawWrite(status, 4, success ? 2 : 3);
+            rawWrite(data, 4, value);
+        } finally {
+            pinned.clear();
+        }
+    }
+
     public void supply(int address, int width, int value) {
         if (!validWidth(width) || address < 0 || address > 0xffffff) {
             throw new IllegalArgumentException("Invalid host write");
@@ -734,7 +769,7 @@ public final class MemoryBus {
         int physical = dataAddress(a, width, Access.READ);
         int value, wait;
         if (mmio(physical)) {
-            Register reg = registerFor(physical, width, Access.READ);
+            Register reg = mappedRegister(a, physical, width, Access.READ);
             wait = ioDelay(physical, reg, Access.READ);
             value = reg.read.getAsInt() & mask(width);
         } else {
@@ -755,7 +790,7 @@ public final class MemoryBus {
         int physical = dataAddress(a, width, Access.WRITE);
         int wait;
         if (mmio(physical)) {
-            Register reg = registerFor(physical, width, Access.WRITE);
+            Register reg = mappedRegister(a, physical, width, Access.WRITE);
             wait = ioDelay(physical, reg, Access.WRITE);
             reg.write.accept(value & mask(width));
         } else {
@@ -775,12 +810,17 @@ public final class MemoryBus {
         int a = checkedAddress(address, 4, Access.FETCH);
         if ((a & 3) != 0) throw new Fault(pc, address, 4, Access.FETCH);
         int physical = translate(a, Access.FETCH);
-        if (physical >= PagedRam.BASE) {
-            ordinary(physical, 4, Access.FETCH);
-            return rawRead(physical, 4);
+        try {
+            if (physical >= PagedRam.BASE) {
+                ordinary(physical, 4, Access.FETCH);
+                return rawRead(physical, 4);
+            }
+            var entry = segment(physical, 4, Access.FETCH);
+            return load(entry.getValue().data, entry.getValue().offset + physical - entry.getKey(), 4);
+        } catch (Fault invalid) {
+            if (a == physical) throw invalid;
+            throw failure(a, 4, Access.FETCH, invalid.reason);
         }
-        var entry = segment(physical, 4, Access.FETCH);
-        return load(entry.getValue().data, entry.getValue().offset + physical - entry.getKey(), 4);
     }
 
     public int fetchByte(long start, int offset) {

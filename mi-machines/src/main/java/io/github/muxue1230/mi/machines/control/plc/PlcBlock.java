@@ -353,7 +353,7 @@ public class PlcBlock extends Block implements EntityBlock {
                     spi.capture(level);
                     spi.commitReset(startup.machine(), now);
                 }
-                var next = startup.resume(now);
+                var next = startup.resume(now, instructionLimit());
                 if (next.waiting()) {
                     startup = next;
                     if (spi != null) spi.tick(level, now, true);
@@ -560,13 +560,18 @@ public class PlcBlock extends Block implements EntityBlock {
             return new Hardware(cpu == null ? null : cpu.hardware, romCapacity(), installedRam(), nvramSizes());
         }
 
-        public boolean hasAllHardware() {
+        private boolean hasMainHardware() {
             return romSpec() != null && ramCapacity() > 0 && cpuSpec() != null;
+        }
+
+        public boolean hasAllHardware() {
+            return hasMainHardware() || (booting() || startup != null && startup.held())
+                    && ramCapacity() > 0 && cpuSpec() != null;
         }
 
         public List<String> missingHardwareParts() {
             List<String> list = new ArrayList<>(3);
-            if (romSpec() == null) list.add("ROM");
+            if (romSpec() == null && !hasAllHardware()) list.add("ROM");
             if (ramCapacity() <= 0) list.add("RAM");
             if (cpuSpec() == null) list.add("CPU");
             return list;
@@ -650,6 +655,7 @@ public class PlcBlock extends Block implements EntityBlock {
         public int instructionLimit() {
             PlcHardware.CpuSpec c = cpuSpec();
             if (c == null) return 0;
+            if (booting()) return PlcSupply.cycles(startup.cycleBudget(), temperature);
             int nominal = c.budget(central());
             return PlcSupply.cycles(runtime == null ? nominal : runtime.machine().cycleBudget(nominal), temperature);
         }
@@ -906,7 +912,7 @@ public class PlcBlock extends Block implements EntityBlock {
                 return;
             }
             if (image.length == 0) throw new IllegalArgumentException("INVALID_FORMAT");
-            if (hasAllHardware() && !powerFault) {
+            if (hasMainHardware() && !powerFault) {
                 activate(post(image));
                 if (!source.isEmpty()) runtime.machine().traceFaults();
                 if (requiredRom != null && requiredRom.equals(PlcRequirements.describe(central(), image))) requiredRom = null;
@@ -954,7 +960,7 @@ public class PlcBlock extends Block implements EntityBlock {
         }
 
         private void tryFlushPendingProgram() {
-            if (pendingTried || pendingProgram.isEmpty() || !hasAllHardware() || isPowerStarvedNow()) return;
+            if (pendingTried || pendingProgram.isEmpty() || !hasMainHardware() || isPowerStarvedNow()) return;
             if (PlcRomItem.hasProgram(hw.get(mainRomSlot()))) return;
             pendingTried = true;
             var config = staged == null ? settings() : staged;
@@ -1236,7 +1242,7 @@ public class PlcBlock extends Block implements EntityBlock {
         String serviceFault() {
             if (reviewRequired || !central() && requests.hasTransactions()) return "review";
             if (quarantined() || temperature > PlcSupply.SHUTDOWN_C) return "fault";
-            if (!hasAllHardware()) return "hardware";
+            if (!hasMainHardware()) return "hardware";
             if (isPowerStarvedNow()) return "power";
             if (!pendingProgram.isEmpty() || staged != null || migrationStop) return "migration";
             if (central() && (booting() || !bootFault().isEmpty())) return "fault";
@@ -1300,7 +1306,7 @@ public class PlcBlock extends Block implements EntityBlock {
 
         String remoteRun(ServerLevel server, boolean on) {
             if (!on) {
-                if (!hasAllHardware()) return "hardware";
+                if (!hasMainHardware()) return "hardware";
                 if (isPowerStarvedNow()) return "power";
                 if (running) {
                     cachedVersion = -1;
@@ -1388,9 +1394,10 @@ public class PlcBlock extends Block implements EntityBlock {
         }
 
         public @Nullable PlcRuntime runtime() { return runtime; }
-        public int scanTicks() { return runtime == null ? 4 : runtime.scanTicks(); }
-        public int lastUsed() { return runtime == null ? 0 : runtime.lastUsed(); }
+        public int scanTicks() { return booting() ? 1 : runtime == null ? 4 : runtime.scanTicks(); }
+        public int lastUsed() { return booting() ? startup.busyCycles() : runtime == null ? 0 : runtime.lastUsed(); }
         public long compiledInstructions() {
+            if (booting()) return startup.machine().cpu().compiledInstructions();
             return runtime == null ? 0 : runtime.machine().bios().cpu().compiledInstructions();
         }
         public int activeTaskCount() { return runtime == null ? 0 : runtime.activeTaskCount(); }
@@ -1546,7 +1553,7 @@ public class PlcBlock extends Block implements EntityBlock {
             currentWatts = 0;
             if (cpu != null && MiServerConfig.plcRequirePower) {
                 int cap = instructionLimit();
-                double load = running && runtime != null && cap > 0 ? Math.clamp((double) lastUsed() / cap, 0, 1) : 0;
+                double load = (booting() || running && runtime != null) && cap > 0 ? Math.clamp((double) lastUsed() / cap, 0, 1) : 0;
                 double requested = cpu.idleWatts() + (cpu.fullWatts() - cpu.idleWatts()) * load;
                 var ups = hw.get(upsSlot());
                 int stored = backupJoules();

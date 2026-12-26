@@ -343,7 +343,7 @@ public final class Processor {
             throw new IllegalArgumentException("Invalid task PC or SP", ex);
         }
         var req = state.request;
-        if (req != null && ((req.instance & 3) != 0 || !bus.layout().inRam(req.instance, 28)
+        if (req != null && ((req.instance & 3) != 0 || req.instance < 0 || req.instance > bus.addressLimit() - 27
                 || req.sequence <= 0 || req.sequence > sequence || req.scan < 0 || req.scan > scan
                 || boot.metadata().mailboxes().stream().noneMatch(box -> box.id() == req.command))) {
             throw new IllegalArgumentException("Invalid pending request");
@@ -444,10 +444,14 @@ public final class Processor {
     /** 主机在后续扫描验证回执后恢复。过期或重复回执不能唤醒新的请求。 */
     public boolean complete(Request expected, boolean success, int value) {
         if (request == null || !request.equals(expected) || status != Status.WAITING || request.scan >= scan) return false;
-        int base = request.instance;
-        bus.initialize(base + 4, ByteBuffer.allocate(4).order(ByteOrder.LITTLE_ENDIAN).putInt(success ? 1 : 0).array());
-        bus.initialize(base + 20, ByteBuffer.allocate(8).order(ByteOrder.LITTLE_ENDIAN)
-                .putInt(success ? 2 : 3).putInt(value).array());
+        try {
+            bus.reply(request.instance, success, value);
+        } catch (MemoryBus.Fault invalid) {
+            bus.bridge().fault(BoardBridge.CPU, (int) invalid.address, invalid.access, invalid.reason);
+            request = null;
+            fail(FAULT_SEGFAULT, invalid.address, invalid.bytes);
+            return false;
+        }
         request = null;
         flags(RLO, success ? RLO : 0);
         irq.latch(3);
