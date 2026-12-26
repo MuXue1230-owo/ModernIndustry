@@ -33,7 +33,7 @@ public final class BoardBridge {
     private final MemoryBus bus;
     private int panelPins;
     private int maxHz;
-    private int ramHz = 1_000_000;
+    private int ramHz = 1_000_000, waitStates;
     private IntConsumer irq = ignored -> {};
 
     BoardBridge(MemoryBus bus) {
@@ -56,7 +56,7 @@ public final class BoardBridge {
         bus.register(GO, 4, 0, () -> get(GO), v -> start());
         latch(VIDEO);
         latch(FRAME);
-        bus.register(CPU_HZ, 4, 0, this::clock, v -> set(CPU_HZ, Math.min(maxHz, Math.max(0, v))));
+        bus.register(CPU_HZ, 4, 0, this::clock, this::programClock);
         bus.register(CPU_MAX, 4, 0, () -> maxHz, null);
         bus.register(RAM_HZ, 4, 0, () -> ramHz, null);
         bus.register(RAM_SIZE, 4, 0, () -> bus.layout().ramBytes(), null);
@@ -76,6 +76,7 @@ public final class BoardBridge {
         maxHz = maximum(processorBits);
         this.irq = irq;
         ramHz = memoryHz(slowestChip);
+        updateTiming();
     }
 
     public static int memoryHz(int bytes) {
@@ -103,7 +104,28 @@ public final class BoardBridge {
     public void epc(int pc) { set(EPC, pc); }
     public void service(int number) { set(SERVICE, number); }
     public boolean paged() { return get(MMU + 8) != 0; }
-    public int waits() { return clock() <= ramHz ? 0 : (clock() - 1) / ramHz; }
+    public int waits() { return waitStates; }
+
+    private void programClock(int value) {
+        set(CPU_HZ, Math.clamp(value, 0, maxHz));
+        updateTiming();
+    }
+
+    private void updateTiming() {
+        waitStates = clock() <= ramHz ? 0 : (clock() - 1) / ramHz;
+    }
+
+    /** A checked CPU range outside the virtual aperture is always direct.
+     * Even an unrelated range must fault if the aperture itself is malformed.
+     * Never inspect PTEs speculatively: the running guest can change them. */
+    public boolean direct(int address, int bytes) {
+        int count = get(MMU + 8);
+        if (count == 0) return true;
+        int first = get(MMU + 4);
+        if (count < 0 || count > 65536 || (first & (PAGE - 1)) != 0) return false;
+        int page = first >>> 12;
+        return ((address + bytes - 1) >>> 12) < page || (address >>> 12) >= page + count;
+    }
 
     /** Zero retains the installed profile's scan budget, including older data packs. */
     public int budget(int profile, int ticks) {
@@ -114,6 +136,7 @@ public final class BoardBridge {
     void restore(int[] data) {
         System.arraycopy(data, 0, state, 0, COUNT);
         if (clock() < 0 || clock() > maxHz) throw new IllegalArgumentException("Invalid oscillator");
+        updateTiming();
     }
     /** Physical inputs are sampled, never persisted as guest control latches. */
     public void panel(boolean connected, boolean debug) {

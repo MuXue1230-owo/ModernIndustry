@@ -31,7 +31,7 @@ final class BlockCache {
             new ArrayBlockingQueue<>(MAX_REQUESTS), Thread.ofPlatform().daemon().name("mi-plc-compiler").factory());
 
     private record Key(String text, String mask, int base, Target active, Target installed,
-                       Processor.Schedule schedule, long version) {}
+                       Processor.Schedule schedule, long version, int waits) {}
     private record Entry(int pc, HotBlock block) {}
 
     private final AtomicReferenceArray<Entry> slots = new AtomicReferenceArray<>(SLOTS);
@@ -56,7 +56,7 @@ final class BlockCache {
         var text = cpu.bus.executableCopy(base);
         var mask = cpu.risc ? cpu.bus.executableCopy(Region.MASK_ROM.base) : new byte[0];
         var key = new Key(Binary.digest(text), Binary.digest(mask), base, active,
-                cpu.boot.hardware().cpu(), schedule, version);
+                cpu.boot.hardware().cpu(), schedule, version, cpu.bus.bridge().waits());
         synchronized (IMAGES) {
             var ref = IMAGES.get(key);
             var cached = ref == null ? null : ref.get();
@@ -123,7 +123,7 @@ final class BlockCache {
         var bytes = pc >= key.base ? text : mask;
         int end = Math.min(base + bytes.length, pc + 192);
         while (pc < end && slots.get(index(pc)) == null) {
-            var block = new BlockCompiler(key.active, key.schedule).compile(bytes, base, pc);
+            var block = new BlockCompiler(key.active, key.schedule, key.waits).compile(bytes, base, pc);
             if (block != null && !retain(block)) {
                 full = true;
                 return;

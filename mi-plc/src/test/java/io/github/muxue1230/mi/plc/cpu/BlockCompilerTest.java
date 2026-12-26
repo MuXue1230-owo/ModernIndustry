@@ -105,6 +105,76 @@ class BlockCompilerTest {
     }
 
     @Test
+    void directBanksStayHotUnderPagingAndChargeTheInstalledRamSpeed() throws ReflectiveOperationException {
+        for (var target : new io.github.muxue1230.mi.plc.Target[]{R3, C3}) {
+            String source = target == R3 ? "LDR R0, [R1]\nADD R0, R0, R2\nSTR R0, [R1]\nHLT"
+                    : "MOV EAX, [ECX]\nINC EAX\nMOV [ECX], EAX\nHLT";
+            var ref = load(target, source);
+            var jit = load(target, source);
+            ref.acceleration(false);
+            long fast = prime(jit).at(jit.pc()).last.elapsed();
+            for (int mhz : new int[]{16, 8, 4, 1, 0}) {
+                for (var cpu : new Processor[]{ref, jit}) {
+                    cpu.startAt(cpu.boot().entry());
+                    cpu.setRegister(1, 0x8000);
+                    cpu.setRegister(2, 1);
+                    cpu.bus().write(0x8000, 4, 1234);
+                    cpu.bus().write(0xf304, 4, 0x400000);
+                    cpu.bus().write(0xf308, 4, 65536);
+                    cpu.bus().write(0xf380, 4, mhz * 1_000_000);
+                }
+                long start = ref.ticks();
+                long compiled = jit.compiledInstructions();
+                var block = prime(jit).at(jit.pc());
+                long price = fast + 2L * Math.max(0, mhz - 1);
+                assertEquals(price, block.last.elapsed());
+                for (int i = 0; i < 3; i++) ref.runInstruction(price - (ref.ticks() - start));
+                jit.runTaskStep(price, block.last.next());
+                assertEquals(3, jit.compiledInstructions() - compiled);
+                JitDifferential.compare(ref, jit);
+                assertEquals(1235, jit.bus().read(0x8000, 4));
+            }
+        }
+    }
+
+    @Test
+    void movingTheApertureCannotReuseCompiledCodeOrBypassAPageTableWrite() throws ReflectiveOperationException {
+        for (var target : new io.github.muxue1230.mi.plc.Target[]{R3, C3}) {
+            String source = target == R3 ? "LDR R0, [R1]\nADD R0, R0, R2\nSTR R0, [R1]\nHLT"
+                    : "MOV EAX, [ECX]\nINC EAX\nMOV [ECX], EAX\nHLT";
+            var cpu = load(target, source);
+            int entry = cpu.pc();
+            var bus = cpu.bus();
+            cpu.setRegister(1, 0x8000);
+            cpu.setRegister(2, 1);
+            bus.write(0x8000, 4, 51);
+            bus.write(0x9000, 4, 123);
+            bus.write(0xa000, 4, 0x9003);
+            bus.write(0xf300, 4, 0xa000);
+            bus.write(0xf304, 4, 0x8000);
+            bus.write(0xf308, 4, 1);
+            prime(cpu);
+            cpu.run(1000);
+            assertEquals(124, bus.read(0x9000, 4));
+            bus.write(0xf304, 4, 0x7000);
+            assertEquals(51, bus.read(0x8000, 4));
+            cpu.startAt(entry);
+            long prior = cpu.compiledInstructions();
+            cpu.run(1000);
+            assertTrue(cpu.compiledInstructions() >= prior + 3);
+            assertEquals(52, bus.read(0x8000, 4));
+            cpu.startAt(entry);
+            prior = cpu.compiledInstructions();
+            bus.write(0xf304, 4, entry & -4096);
+            cpu.run(1000); // no X permission through this PTE
+            assertEquals(CpuFault.Code.FAULT_SEGFAULT, cpu.fault().code());
+            assertEquals(entry, bus.read(0xf350, 4));
+            assertEquals(prior, cpu.compiledInstructions());
+            assertEquals(52, bus.read(0x8000, 4));
+        }
+    }
+
+    @Test
     void aTaskStepAlwaysReturnsAtTheFirstSelfEdge() throws ReflectiveOperationException {
         var cpu = load(R3, "loop: ADD R0, R0, R1\nB loop\nHLT");
         int entry = cpu.pc();

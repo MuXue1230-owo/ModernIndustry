@@ -291,7 +291,8 @@ public final class MemoryBus {
     }
 
     public boolean plainRam(int address, int bytes) {
-        return lowRam != null && fixedTiming() && validWidth(bytes) && LOW_RAM.contains(address, bytes) && address <= addressLimit - bytes + 1
+        return lowRam != null && validWidth(bytes) && LOW_RAM.contains(address, bytes)
+                && address <= addressLimit - bytes + 1 && bridge.direct(address, bytes)
                 && (address & (bytes - 1)) == 0 && observer == null && (scanIo == null || !scanIo.observesRam());
     }
 
@@ -316,7 +317,7 @@ public final class MemoryBus {
     public void retireBlock(int pc, int transfer) {
         this.pc = pc;
         transferCycles = transfer;
-        waitCycles = 0;
+        waitCycles = transfer * bridge.waits();
     }
 
     public void observe(Observer observer) { this.observer = observer; }

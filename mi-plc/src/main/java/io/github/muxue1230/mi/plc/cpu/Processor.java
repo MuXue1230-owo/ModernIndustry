@@ -95,6 +95,7 @@ public final class Processor {
     private Schedule compiledPrices;
     private long compiledVersion, compiledRevision, compiledInstructions;
     private Target compiledMode;
+    private int compiledWaits;
     private IntConsumer probes = ignored -> {};
     private Consumer<Step> observer;
     private CallObserver callObserver;
@@ -513,7 +514,7 @@ public final class Processor {
     // A callback may inspect or mutate the processor at each instruction. Only
     // the built-in additive clocks and monotonic cancellation token may be folded.
     private boolean eligible() {
-        return bus.fixedTiming() && observer == null && (advance == IDLE || advance instanceof Peripherals)
+        return observer == null && (advance == IDLE || advance instanceof Peripherals)
                 && cancelled instanceof ScanCancellation && (schedule == STANDARD || schedule instanceof CpuProfile);
     }
 
@@ -521,7 +522,8 @@ public final class Processor {
 
     private boolean matches(Schedule prices, long version) {
         return blocks != null && compiledPrices == prices && compiledVersion == version
-                && compiledMode == bus.target() && compiledRevision == bus.codeRevision();
+                && compiledMode == bus.target() && compiledRevision == bus.codeRevision()
+                && compiledWaits == bus.bridge().waits();
     }
 
     /** The two worker snapshots alternate. Warmth belongs to the executed program,
@@ -543,6 +545,7 @@ public final class Processor {
         compiledPrices = prices;
         compiledVersion = version;
         compiledMode = bus.target();
+        compiledWaits = bus.bridge().waits();
         compiledRevision = bus.codeRevision();
         warm = BlockCache.WARM_SCANS;
         return blocks = table;
@@ -557,6 +560,11 @@ public final class Processor {
         var block = blocks.at(pc);
         if (block == null || block.last.next() > fence || block.last.elapsed() > available
                 || block.last.next() - 1 > bus.addressLimit()) return false;
+        if (bus.bridge().paged()) {
+            // A taken jump also checks its target, even outside this block.
+            int start = block.layout.backEdge() >= 0 ? Math.min(pc, block.layout.backEdge()) : pc;
+            if (!bus.bridge().direct(start, block.last.next() - start)) return false;
+        }
         int entry = pc, size = block.layout.symbols().size();
         boolean retired = false;
         // A pure block cannot touch device registers, IRQ enables or the clock.
@@ -578,7 +586,7 @@ public final class Processor {
             pc = next = checkpoint ? block.layout.backEdge() : exit.next();
             ticks += elapsed;
             compiledInstructions += count;
-            budget = available - elapsed + exit.fetch() + exit.execution() + exit.transfer();
+            budget = available - elapsed + exit.fetch() + exit.execution() + exit.transfer() * (1 + compiledWaits);
             fetch = exit.fetch();
             execution = exit.execution();
             extension = 0;
@@ -704,7 +712,7 @@ public final class Processor {
     private RiscWord decodeRisc() {
         // Firmware writes bump the executable revision. Keep the two tables
         // separate so a mask call cannot evict its return site in user TEXT.
-        if (bus.bridge().paged() || pc < Region.BIOS.base) return new RiscWord(bus.fetchWord(pc));
+        if (!bus.bridge().direct(pc, 4) || pc < Region.BIOS.base) return new RiscWord(bus.fetchWord(pc));
         var cache = riscWords;
         if (pc < Region.USER_ROM.base) {
             cache = firmwareWords;

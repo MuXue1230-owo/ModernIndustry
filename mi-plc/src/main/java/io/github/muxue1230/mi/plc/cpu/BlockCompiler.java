@@ -18,14 +18,15 @@ final class BlockCompiler {
     static final int MAX_INSTRUCTIONS = 64;
     private final Target target;
     private final Processor.Schedule schedule;
-    private final int bits;
+    private final int bits, ramBeat;
     private final boolean risc;
     private final BlockCode out;
     private final List<HotBlock.Exit> exits = new ArrayList<>();
     private long total;
     private int pc, backEdge = -1;
 
-    BlockCompiler(Target target, Processor.Schedule schedule) {
+    BlockCompiler(Target target, Processor.Schedule schedule, int waits) {
+        ramBeat = 1 + waits;
         this.target = target;
         this.schedule = schedule;
         bits = target.bits();
@@ -66,7 +67,7 @@ final class BlockCompiler {
     private void retire(InstructionSpec op, int length, int literal, int bytes, long exec) {
         int fetch = Math.ceilDiv(length, target.busBytes());
         int transfer = Math.ceilDiv(bytes, target.busBytes());
-        total = Math.addExact(total, Math.addExact(exec, fetch + transfer));
+        total = Math.addExact(total, Math.addExact(exec, fetch + transfer * ramBeat));
         exits.add(new HotBlock.Exit(pc, pc + length, op.code(), literal, fetch, exec, transfer, total));
     }
 

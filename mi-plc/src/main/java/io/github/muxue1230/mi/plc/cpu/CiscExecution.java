@@ -40,17 +40,18 @@ final class CiscExecution {
 
     CiscInstruction decode() {
         int pc = cpu.pc;
-        if (cpu.bus.bridge().paged()) return CiscInstruction.fetch(cpu.bus, pc);
         int index = pc & (decoded.length - 1);
         var hit = decoded[index];
         // Only immutable executable ROM is cached. A narrower CR_LIMIT must still fault on
         // the first inaccessible byte, so the miss path performs the normal incremental fetch.
         if (hit != null) {
             var cached = hit.lookup(pc, cpu.bits());
-            if (cached != null && pc + cached.length() - 1 <= cpu.bus.addressLimit()) return cached;
+            if (cached != null && pc + cached.length() - 1 <= cpu.bus.addressLimit()
+                    && cpu.bus.bridge().direct(pc, cached.length())) return cached;
         }
         var result = CiscInstruction.fetch(cpu.bus, pc);
-        if (MemoryLayout.inUserRom(pc, result.length())) decoded[index] = new Decoded(pc, result, hit);
+        if (MemoryLayout.inUserRom(pc, result.length()) && cpu.bus.bridge().direct(pc, result.length()))
+            decoded[index] = new Decoded(pc, result, hit);
         return result;
     }
 
