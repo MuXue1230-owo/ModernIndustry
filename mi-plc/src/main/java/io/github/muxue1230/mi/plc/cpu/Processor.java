@@ -636,6 +636,13 @@ public final class Processor {
         if (Region.LOW_RAM.contains(value, 1)) lowestSp = Math.min(lowestSp, value);
     }
 
+    // Retain the carry from SIB arithmetic. An out-of-range address must
+    // never wrap into ordinary RAM, even on a narrowed address bus.
+    int jitAddress(int base, int index, int scale, int displacement) {
+        long address = Integer.toUnsignedLong(base) + Integer.toUnsignedLong(index) * scale + displacement;
+        return address >= 0 && address <= bus.addressLimit() ? (int) address : -1;
+    }
+
     long jitRead(int address, int width) { return bus.tryReadRam(address, width); }
     boolean jitWrite(int address, int width, int value) { return bus.tryWriteRam(address, width, value); }
 

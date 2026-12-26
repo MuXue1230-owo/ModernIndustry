@@ -154,8 +154,24 @@ final class Arithmetic {
         };
     }
 
+    // Negative means that the block must stop before the operation. Tier 0
+    // owns the precise fault and its original instruction and memory costs.
+    static int tryAddress(int base, int offset, boolean subtract) {
+        if (((base | offset) & 0xff000000) != 0) return -1;
+        int result = subtract ? base - offset : base + offset;
+        return (result & 0xff000000) == 0 ? result : -1;
+    }
+
+    static int tryCompare(int x, int y, boolean risc) {
+        float a = Float.intBitsToFloat(x), b = Float.intBitsToFloat(y);
+        return Float.isFinite(a) && Float.isFinite(b) ? compare(a, b, risc) : -1;
+    }
+
     static int compareFloat(int x, int y, boolean risc) {
-        float a = finite(x), b = finite(y);
+        return compare(finite(x), finite(y), risc);
+    }
+
+    private static int compare(float a, float b, boolean risc) {
         if (risc) return a < b ? N : a == b ? Z | C : C;
         return a < b ? N | C : a == b ? Z : 0;
     }

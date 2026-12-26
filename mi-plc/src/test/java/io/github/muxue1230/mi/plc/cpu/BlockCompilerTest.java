@@ -36,6 +36,129 @@ class BlockCompilerTest {
     }
 
     @Test
+    void ladderBitsPreserveByteLanesFlagsAndBranchPolarity() throws ReflectiveOperationException {
+        for (String branch : new String[]{"JR", "JNR"}) {
+            String source = """
+                    RLO.LD [32768]
+                    RLO.ANDN AH
+                    RLO.OR [32769]
+                    RLO.ST [32768]
+                    RLO.LDN [32768]
+                    RLO.AND BL
+                    RLO.ORN BH
+                    RLO.ST CL
+                    %s done
+                    MOV EDX, 33
+                    done:
+                    HLT
+                    """.formatted(branch);
+            var ref = load(C3, source);
+            var jit = load(C3, source);
+            ref.acceleration(false);
+            assertEquals(10, prime(jit).at(jit.pc()).layout.symbols().size());
+            var initial = ref.save();
+            for (int bits = 0; bits < 32; bits++) {
+                for (var cpu : new Processor[]{ref, jit}) {
+                    cpu.restore(initial);
+                    cpu.flags(63, bits | Arithmetic.RLO);
+                    cpu.setRegister(0, (bits & 4) << 6);
+                    cpu.setRegister(1, 0x123456ff);
+                    cpu.setRegister(3, ((bits & 8) >> 3) | ((bits & 16) << 4));
+                    cpu.bus().supply(0x8000, 4, 0xabcd8080 | (bits & 1) | ((bits & 2) << 7));
+                }
+                long before = jit.compiledInstructions();
+                assertEquals(ref.run(256), jit.run(256));
+                JitDifferential.compare(ref, jit);
+                assertEquals(bits, jit.flags() & 31);
+                assertEquals(0x12345600 | (jit.rlo() ? 1 : 0), jit.register(1));
+                assertEquals(jit.rlo() == branch.equals("JR") ? 8 : 10, jit.compiledInstructions() - before);
+            }
+        }
+    }
+
+    @Test
+    void scaledAccessKeepsTheCarryAndLeaDoesNotReadMemory() throws ReflectiveOperationException {
+        for (String op : new String[]{"MOV EAX, [EBX+ECX*4]", "MOV [EBX+ECX*4], EAX",
+                "LEA EAX, [EBX+ECX*4]", "RLO.ST [EBX+ECX*4]"}) {
+            String source = "MOV EDX, 1\nMOV ESI, 2\n" + op + "\nMOV EDX, 3\nHLT";
+            var ref = load(C3, source);
+            var jit = load(C3, source);
+            ref.acceleration(false);
+            assertEquals(4, prime(jit).at(jit.pc()).layout.symbols().size());
+            var initial = ref.save();
+            for (int index : new int[]{0, 1, 0x40000000, -1}) {
+                for (var cpu : new Processor[]{ref, jit}) {
+                    cpu.restore(initial);
+                    cpu.setRegister(0, 0x1badcafe);
+                    cpu.setRegister(1, index);
+                    cpu.setRegister(3, 0x8000);
+                    cpu.bus().supply(0x8000, 4, 0x12345678);
+                    cpu.bus().supply(0x8004, 4, 0xabcdef01);
+                }
+                long before = jit.compiledInstructions();
+                assertEquals(ref.run(256), jit.run(256));
+                JitDifferential.compare(ref, jit);
+                boolean wrapped = index < 0 || index == 0x40000000;
+                assertEquals(wrapped ? 2 : 4, jit.compiledInstructions() - before);
+                if (wrapped) {
+                    assertNotNull(jit.fault());
+                    assertEquals(0x12345678, jit.bus().read(0x8000, 4));
+                } else if (op.startsWith("LEA")) assertEquals(0x8000 + index * 4, jit.register(0));
+            }
+        }
+    }
+
+    @Test
+    void addressArithmeticValidatesEachOperandAndCommitsTheStackAtTheRightInstruction()
+            throws ReflectiveOperationException {
+        String source = "NOP\nNOP\nSUBA R13, R0, R1\nADDA R4, R13, R1\nHLT";
+        var ref = load(R3, source);
+        var jit = load(R3, source);
+        ref.acceleration(false);
+        assertEquals(4, prime(jit).at(jit.pc()).layout.symbols().size());
+        var initial = ref.save();
+        for (var values : new int[][]{{0xc000, 36}, {0xffffff, 0}, {1, 2}, {0x1008000, 0x1000000}, {-1, -1}}) {
+            for (var cpu : new Processor[]{ref, jit}) {
+                cpu.restore(initial);
+                cpu.setRegister(0, values[0]);
+                cpu.setRegister(1, values[1]);
+            }
+            long before = jit.compiledInstructions();
+            assertEquals(ref.run(256), jit.run(256));
+            JitDifferential.compare(ref, jit);
+            assertEquals(ref.fault() == null ? 4 : 2, jit.compiledInstructions() - before);
+            if (values[0] == 0xc000) assertEquals(36, jit.stackUsed());
+        }
+    }
+
+    @Test
+    void floatCompareTrapsOnlyAtTheOriginalInstructionOnBothCores() throws ReflectiveOperationException {
+        for (var target : new io.github.muxue1230.mi.plc.Target[]{R3, C3}) {
+            String source = target == R3 ? "NOP\nNOP\nFCMP R0, R1\nNOP\nHLT"
+                    : "MOV EBX, 1\nMOV EDX, 2\nFCMP EAX, [32768]\nMOV EBX, 3\nHLT";
+            var ref = load(target, source);
+            var jit = load(target, source);
+            ref.acceleration(false);
+            assertEquals(4, prime(jit).at(jit.pc()).layout.symbols().size());
+            var initial = ref.save();
+            int[] operands = {0, 0x80000000, 0x3f800000, 0xc0000000, 0x7f800000, 0x7fc00001};
+            for (int a : operands) for (int b : operands) {
+                for (var cpu : new Processor[]{ref, jit}) {
+                    cpu.restore(initial);
+                    cpu.flags(63, 63);
+                    cpu.setRegister(0, a);
+                    cpu.setRegister(1, b);
+                    cpu.bus().supply(0x8000, 4, b);
+                }
+                long before = jit.compiledInstructions();
+                assertEquals(ref.run(256), jit.run(256));
+                JitDifferential.compare(ref, jit);
+                assertEquals(ref.fault() == null ? 4 : 2, jit.compiledInstructions() - before);
+            }
+        }
+    }
+
+    @Test
     void repeatedReadsSurviveFloatScratchButNotStoresThroughAliasesOrBaseChanges()
             throws ReflectiveOperationException {
         String source = """

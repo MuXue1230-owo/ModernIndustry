@@ -112,10 +112,9 @@ final class BlockCompiler {
                 retire(w.op(), 4, w.word(), 0, active);
                 return true;
             }
-            // An inactive B costs one execution cycle and never validates its target.
-            // For a taken branch exit before the instruction so Tier 0 owns the
-            // actual transfer, including any back-edge IRQ checkpoint or PC fault.
-            if (w.op() != RiscOp.B) return false;
+            // Inactive branches and service calls cost one cycle with no side
+            // effects. A taken transfer must re-enter Tier 0 before the instruction.
+            if (w.op() != RiscOp.B && w.op() != RiscOp.SVC) return false;
             out.requireFallthrough(w.word());
             retire(w.op(), 4, w.word(), 0, 1);
             return true;
@@ -164,9 +163,7 @@ final class BlockCompiler {
                     out.add();
                 }
                 out.write(13);
-                out.cpu();
-                out.read(13);
-                out.call("accountStack", "(I)V");
+                accountStack(13);
                 // Stack ops use the non-memory execution tariff plus one data transfer.
                 retire(op, 4, w.word(), 4, schedule.execute(op, bits, true, false, 0));
                 return true;
@@ -199,6 +196,22 @@ final class BlockCompiler {
                     } else load(bytes, w.rn(), w.immediate());
                 }
                 if (!write) { out.scratch(); out.write(rd); }
+            }
+            case ADDA, SUBA -> {
+                if (rd == 15) return false;
+                readOperand(w.rn());
+                readOperand(w.rm());
+                out.number(op == RiscOp.SUBA ? 1 : 0);
+                out.arithmetic("tryAddress", "(IIZ)I");
+                out.checkedInt();
+                out.write(rd);
+                if (rd == 13) accountStack(13);
+            }
+            case FCMP -> {
+                if (!target.fpu()) return false;
+                readOperand(w.rn());
+                readOperand(w.rm());
+                out.compareFloats();
             }
             case FADD, FSUB, FMUL, I2F -> {
                 if (rd >= 13 || !floating(op.name(), w.rn(), w.rm())) return false;
@@ -320,6 +333,12 @@ final class BlockCompiler {
         out.arithmetic("subtract", "(IIIIZ)J");
     }
 
+    private void accountStack(int register) {
+        out.cpu();
+        out.read(register);
+        out.call("accountStack", "(I)V");
+    }
+
     private void writeCisc(int dest) {
         if (bits < 32) {
             out.narrow(bits);
@@ -331,14 +350,53 @@ final class BlockCompiler {
         out.write(dest);
     }
 
+    private void checkedAddress(CiscInstruction i) {
+        out.cpu();
+        if (i.absolute()) out.number(0);
+        else { out.read(i.base()); out.narrow(i.addressBits()); }
+        if (i.index() < 0) out.number(0);
+        else { out.read(i.index()); out.narrow(i.addressBits()); }
+        out.number(i.scale());
+        out.number(i.displacement());
+        out.call("jitAddress", "(IIII)I");
+    }
+
+    // Indexed operands are guarded but never forwarded. Register 15 never
+    // denotes a stable base (PC on RISC, no such register on CISC).
+    private void memory(CiscInstruction i, int origin, int bytes, boolean write) {
+        if (!write && out.forward(origin, i.displacement(), bytes)) return;
+        if (i.index() >= 0) checkedAddress(i);
+        else if (i.absolute()) out.number(i.displacement());
+        else {
+            // The signed 16-bit displacement cannot wrap into LOW_RAM.
+            out.read(i.base());
+            out.narrow(i.addressBits());
+            out.number(i.displacement());
+            out.add();
+        }
+        if (!write) load(bytes, origin, i.displacement());
+    }
+
+    private void storeBit() {
+        out.saveScratch();
+        out.cpu();
+        out.scratch();
+        out.number(1);
+        out.readRlo();
+        out.call("jitWrite", "(III)Z");
+        out.guard();
+        out.forgetWords();
+    }
+
     private boolean cisc(CiscInstruction i, int base) {
         var op = i.op();
         var form = op.form();
         int code = op.code();
-        if (op.conditionalJump()) {
+        if (op.conditionalJump() || code == 0x0f8c || code == 0x0f8d) {
             // CISC prices the untaken edge from the active profile. A taken edge
             // resumes in Tier 0 before the branch and its target checks.
-            out.requireFallthrough(code & 15);
+            if (op.conditionalJump()) out.requireFallthrough(code & 15);
+            else out.requireRloFallthrough(code == 0x0f8c);
             retire(op, i.length(), i.immediate(), 0, schedule.execute(op, bits, false, false, 0));
             return true;
         }
@@ -349,26 +407,42 @@ final class BlockCompiler {
             retire(op, i.length(), i.immediate(), 0);
             return true;
         }
-        if (code == 0x0f8b || code == 0x0f86 && !i.memory()) {
-            if (code == 0x0f8b) out.setCondition(i.immediate());
-            else out.storeRlo(i.rm());
+        if (code == 0x0f8b) {
+            out.setCondition(i.immediate());
             retire(op, i.length(), i.immediate(), 0);
             return true;
         }
-        if (form.byteOperand() || i.index() >= 0) return false;
+        if (code == 0x8c) {
+            if (i.reg() == 4) return false;
+            checkedAddress(i);
+            out.checkedInt();
+            writeCisc(i.reg());
+            // LEA pays the memory-form execution fee but transfers no data.
+            retire(op, i.length(), i.immediate(), 0, schedule.execute(op, bits, true, true, 0));
+            return true;
+        }
+        int origin = i.index() >= 0 ? 15 : i.absolute() ? -1 : i.base();
+        if (form == CiscForm.BIT) {
+            if (code > 0x0f86) return false;
+            boolean store = code == 0x0f86;
+            if (i.memory()) memory(i, origin, 1, store);
+            if (!store) out.bitLogic(code, i.memory() ? -1 : i.rm());
+            else if (i.memory()) storeBit();
+            else out.storeRlo(i.rm());
+            retire(op, i.length(), i.immediate(), i.memory() ? 1 : 0);
+            return true;
+        }
+        if (form.byteOperand()) return false;
         int bytes = i.memory() ? bits / 8 : 0;
         boolean write = i.memory() && code == 0x89;
-        int origin = i.absolute() ? -1 : i.base();
-        if (i.memory() && (write || !out.forward(origin, i.displacement(), bytes))) {
-            if (!i.absolute()) {
-                out.read(i.base());
-                out.narrow(i.addressBits());
-                out.number(i.displacement());
-                out.add();
-            } else out.number(i.displacement());
-            if (!write) load(bytes, origin, i.displacement());
-        }
-        if (form == CiscForm.FLOAT) {
+        if (i.memory()) memory(i, origin, bytes, write);
+        if (code == 0x0f15) {
+            if (!target.fpu() || bits != 32) return false;
+            out.read(i.reg());
+            if (i.memory()) out.scratch();
+            else out.read(i.rm());
+            out.compareFloats();
+        } else if (form == CiscForm.FLOAT) {
             if (i.reg() == 4 || !floating(op.mnemonic(), i.reg(), i.memory() ? -1 : i.rm())) return false;
             out.write(i.reg());
         } else if (write) {

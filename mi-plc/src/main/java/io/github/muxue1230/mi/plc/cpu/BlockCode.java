@@ -233,6 +233,21 @@ final class BlockCode {
     }
     void guard() { exitIf(0x99); }
 
+    void checkedInt() {
+        saveScratch();
+        scratch();
+        exitIf(0x9b); // iflt
+        scratch();
+    }
+
+    void compareFloats() {
+        number(risc ? 1 : 0);
+        arithmetic("tryCompare", "(IIZ)I");
+        checkedInt();
+        code.emit(0x85, 0x10, 32, 0x79); // place NZCV in the upper word
+        result(false);
+    }
+
     void guardRead(int base, int offset, int width) {
         code.emit(0x5c, 0x88); // dup2, l2i
         scratch = base == 15 ? SCRATCH : saveWord(base, offset, width);
@@ -288,12 +303,39 @@ final class BlockCode {
         if (fixedPrice) code.patch(skip, code.size() - skip);
     }
 
-    // CISC SETCC and RLO.ST share a single bit outside the arithmetic flags.
-    // Keep that bit live across iterations and write it back at every exit.
+    // Keep the one-bit result of logic outside the arithmetic flags.
     void setCondition(int condition) {
         predicate(condition);
+        writeRlo();
+    }
+
+    private void writeRlo() {
         rlo = true;
         code.emit(0x36, RLO);
+    }
+
+    void readRlo() {
+        rlo = true;
+        code.emit(0x15, RLO);
+    }
+
+    void requireRloFallthrough(boolean jumpIfSet) {
+        readRlo();
+        exitIf(jumpIfSet ? 0x9a : 0x99);
+    }
+
+    void bitLogic(int op, int register) {
+        if (register < 0) scratch();
+        else {
+            read(register & 3);
+            if (register >= 4) { number(8); shr(); }
+        }
+        number(1);
+        and();
+        if ((op & 1) != 0) { number(1); xor(); }
+        if ((op & 6) == 2) { readRlo(); and(); }
+        if ((op & 6) == 4) { readRlo(); or(); }
+        writeRlo();
     }
 
     void storeRlo(int register) {
@@ -302,8 +344,7 @@ final class BlockCode {
         read(dest);
         number(~(255 << shift));
         and();
-        rlo = true;
-        code.emit(0x15, RLO);
+        readRlo();
         if (shift != 0) {
             number(shift);
             shl();
