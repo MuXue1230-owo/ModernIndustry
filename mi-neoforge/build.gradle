@@ -74,6 +74,9 @@ neoForge {
             def plcCpu = project.findProperty('mi_plc_cpu')
             def plcClock = project.hasProperty('mi_plc_clock')
             def plcPaced = project.hasProperty('mi_plc_paced')
+            def plcCatchup = project.hasProperty('mi_plc_catchup')
+            if (plcCatchup && !(plcClock && plcRoom && plcPaced))
+                throw new GradleException('Use -Pmi_plc_catchup with -Pmi_plc_room -Pmi_plc_clock -Pmi_plc_paced')
             def plcPrime = project.hasProperty('mi_plc_prime')
             def plcIce = project.hasProperty('mi_plc_ice')
             if (plcIce && !(plcRoom && plcClock))
@@ -95,6 +98,7 @@ neoForge {
                 systemProperty 'mi.plcLoadPrime', plcPrime.toString()
                 systemProperty 'mi.plcLoadIce', plcIce.toString()
                 systemProperty 'mi.plcLoadPaced', plcPaced.toString()
+                systemProperty 'mi.plcLoadCatchup', plcCatchup.toString()
                 def defaults = plcRoom ? (cpu == 'risc_1' ? '8' : '16') :
                         (cpu == 'risc_1' ? '4' : cpu.endsWith('_2') ? '16' : '512')
                 def terms = project.findProperty('mi_plc_terms') ?: defaults

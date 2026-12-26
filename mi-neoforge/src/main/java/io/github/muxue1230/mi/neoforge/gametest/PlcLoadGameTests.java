@@ -54,6 +54,7 @@ public final class PlcLoadGameTests {
     private static final boolean CLOCK = Boolean.getBoolean("mi.plcLoadClock");
     private static final boolean ICE = Boolean.getBoolean("mi.plcLoadIce");
     private static final boolean PACED = Boolean.getBoolean("mi.plcLoadPaced");
+    private static final boolean CATCH_UP = Boolean.getBoolean("mi.plcLoadCatchup");
     private static final long PERIOD_NS = 1_000_000_000L / 20;
     private static final boolean ROOM = Boolean.getBoolean("mi.plcLoadRoom");
     private static final int STATIONS = 64;
@@ -423,7 +424,16 @@ public final class PlcLoadGameTests {
         private void pace() throws InterruptedException {
             long now = System.nanoTime();
             if (nextTick == 0) nextTick = now;
-            nextTick += PERIOD_NS;
+            // Diagnostic only. Reproduce a long pause followed by two back-to-back
+            // server ticks. The pair still gets 100 ms in total, with no extra
+            // time at the world's scan barrier or inside the CPU watchdog.
+            int periods = 1;
+            if (CATCH_UP && !boards.isEmpty() && warmup.count() == WARMUP) {
+                int n = measured.count();
+                if (n % 10 == 8 && n + 2 <= ticks) periods = 2;
+                if (n % 10 == 9) periods = 0;
+            }
+            nextTick += periods * PERIOD_NS;
             long remaining = nextTick - now;
             if (remaining > 0) java.util.concurrent.TimeUnit.NANOSECONDS.sleep(remaining);
             else nextTick = now; // Do not burst to make up for a missed tick.
@@ -510,7 +520,7 @@ public final class PlcLoadGameTests {
                         + " rom=ROM_2 period=" + PERIOD + " seed=" + level.getSeed()
                         + " terms=" + terms + " warmup=" + WARMUP + " samples=" + ticks
                         + " host_cpus=" + Runtime.getRuntime().availableProcessors()
-                        + " pacing=" + (PACED ? "20tps" : "unpaced") + "\n");
+                        + " pacing=" + (CATCH_UP ? "catchup" : PACED ? "20tps" : "unpaced") + "\n");
                 text.append("java=").append(Runtime.version()).append(" max_heap=").append(Runtime.getRuntime().maxMemory())
                         .append(" gc=").append(java.lang.management.ManagementFactory.getGarbageCollectorMXBeans()
                                 .stream().map(java.lang.management.MemoryManagerMXBean::getName).toList()).append('\n');
