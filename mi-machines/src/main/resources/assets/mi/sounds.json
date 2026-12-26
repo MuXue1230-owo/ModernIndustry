@@ -2,19 +2,28 @@
   "machine.motor_run": {
     "subtitle": "subtitles.mi.machine.motor_run",
     "sounds": [
-      "mi:machine/motor_run"
+      {
+        "name": "mi:machine/motor_run",
+        "preload": true
+      }
     ]
   },
   "machine.pump": {
     "subtitle": "subtitles.mi.machine.pump",
     "sounds": [
-      "mi:machine/pump"
+      {
+        "name": "mi:machine/pump",
+        "preload": true
+      }
     ]
   },
   "machine.blower": {
     "subtitle": "subtitles.mi.machine.blower",
     "sounds": [
-      "mi:machine/blower"
+      {
+        "name": "mi:machine/blower",
+        "preload": true
+      }
     ]
   },
   "machine.furnace_roar": {
@@ -141,6 +150,60 @@
     "subtitle": "subtitles.mi.machine.rom_written",
     "sounds": [
       "mi:machine/rom_written"
+    ]
+  },
+  "machine.motor_run_start": {
+    "subtitle": "subtitles.mi.machine.motor_run_start",
+    "sounds": [
+      {
+        "name": "mi:machine/motor_run_start",
+        "preload": true
+      }
+    ]
+  },
+  "machine.motor_run_stop": {
+    "subtitle": "subtitles.mi.machine.motor_run_stop",
+    "sounds": [
+      {
+        "name": "mi:machine/motor_run_stop",
+        "preload": true
+      }
+    ]
+  },
+  "machine.pump_start": {
+    "subtitle": "subtitles.mi.machine.pump_start",
+    "sounds": [
+      {
+        "name": "mi:machine/pump_start",
+        "preload": true
+      }
+    ]
+  },
+  "machine.pump_stop": {
+    "subtitle": "subtitles.mi.machine.pump_stop",
+    "sounds": [
+      {
+        "name": "mi:machine/pump_stop",
+        "preload": true
+      }
+    ]
+  },
+  "machine.blower_start": {
+    "subtitle": "subtitles.mi.machine.blower_start",
+    "sounds": [
+      {
+        "name": "mi:machine/blower_start",
+        "preload": true
+      }
+    ]
+  },
+  "machine.blower_stop": {
+    "subtitle": "subtitles.mi.machine.blower_stop",
+    "sounds": [
+      {
+        "name": "mi:machine/blower_stop",
+        "preload": true
+      }
     ]
   }
 }

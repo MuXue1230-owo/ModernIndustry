@@ -38,14 +38,6 @@ public class ElectricMotorBlock extends ServiceBlock implements EntityBlock {
     }
 
     @Override
-    public void animateTick(BlockState state, Level level, BlockPos pos, net.minecraft.util.RandomSource random) {
-        if (state.getValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.POWERED)) {
-            io.github.muxue1230.mi.machines.effect.MachineEffects.ambientSound(level, pos, random,
-                    io.github.muxue1230.mi.core.registry.MiSounds.MOTOR_RUN.get(), 0.4f);
-        }
-    }
-
-    @Override
     protected void createBlockStateDefinition(net.minecraft.world.level.block.state.StateDefinition.Builder<Block, BlockState> builder) {
         builder.add(net.minecraft.world.level.block.state.properties.BlockStateProperties.POWERED);
     }

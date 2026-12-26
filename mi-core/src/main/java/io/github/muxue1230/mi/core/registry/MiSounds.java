@@ -14,9 +14,22 @@ import net.minecraft.sounds.SoundEvent;
 public final class MiSounds {
     private static final Registrar<SoundEvent> SOUNDS = MiPlatform.get().registrar(Registries.SOUND_EVENT, MiConstants.MOD_ID);
 
-    public static final RegistryRef<SoundEvent> MOTOR_RUN = register("machine.motor_run");
-    public static final RegistryRef<SoundEvent> PUMP = register("machine.pump");
-    public static final RegistryRef<SoundEvent> BLOWER = register("machine.blower");
+    /** Lead is the number of client ticks before the preloaded run loop fades in. */
+    public record Cycle(RegistryRef<SoundEvent> start, RegistryRef<SoundEvent> run,
+                        RegistryRef<SoundEvent> stop, int leadTicks) {}
+
+    private static Cycle cycle(String stem, int leadTicks) {
+        return new Cycle(register(stem + "_start"), register(stem), register(stem + "_stop"), leadTicks);
+    }
+
+    public static final Cycle MOTOR_RUN_SOUNDS = cycle("machine.motor_run", 7);
+    public static final Cycle PUMP_SOUNDS = cycle("machine.pump", 8);
+    public static final Cycle BLOWER_SOUNDS = cycle("machine.blower", 9);
+
+    // Keep the original run-event references available to callers.
+    public static final RegistryRef<SoundEvent> MOTOR_RUN = MOTOR_RUN_SOUNDS.run();
+    public static final RegistryRef<SoundEvent> PUMP = PUMP_SOUNDS.run();
+    public static final RegistryRef<SoundEvent> BLOWER = BLOWER_SOUNDS.run();
     public static final RegistryRef<SoundEvent> FURNACE_ROAR = register("machine.furnace_roar");
     public static final RegistryRef<SoundEvent> ARC_FURNACE = register("machine.arc_furnace");
     public static final RegistryRef<SoundEvent> STEAM_TURBINE = register("machine.steam_turbine");

@@ -40,7 +40,6 @@ public class AirBlowerBlock extends Block implements EntityBlock {
         if (!state.getValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.POWERED) || !io.github.muxue1230.mi.core.config.MiClientConfig.smallParticles(random)) return;
         level.addParticle(net.minecraft.core.particles.ParticleTypes.CLOUD, pos.getX() + random.nextDouble(), pos.getY() + 1.0,
                 pos.getZ() + random.nextDouble(), 0, 0.03, 0);
-        io.github.muxue1230.mi.machines.effect.MachineEffects.ambientSound(level, pos, random, io.github.muxue1230.mi.core.registry.MiSounds.BLOWER.get(), 0.5f);
     }
 
     @Override

@@ -232,11 +232,6 @@ public final class MachineEffects {
         }
     }
 
-    /** 小型动方块（电机、泵、鼓风机）的运转声：从 animateTick 调，约一半的调用放一段。 */
-    public static void ambientSound(Level level, BlockPos pos, RandomSource r, SoundEvent sound, float volume) {
-        sound(level, pos, r, sound, 2, volume, 1f);
-    }
-
     private static void sound(Level level, BlockPos pos, RandomSource r, SoundEvent sound, int oneIn, float volume, float pitch) {
         if (r.nextInt(oneIn) == 0) level.playLocalSound(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, sound, SoundSource.BLOCKS,
                 volume, pitch * (0.9f + r.nextFloat() * 0.2f), false);

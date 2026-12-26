@@ -11,7 +11,11 @@ def check_events(root):
     root = Path(root)
     assets = root / "mi-machines/src/main/resources/assets/mi"
     registry = root / "mi-core/src/main/java/io/github/muxue1230/mi/core/registry/MiSounds.java"
-    ids = re.findall(r'= register\("([a-z0-9_.]+)"\);', registry.read_text("utf-8"))
+    source = registry.read_text("utf-8")
+    ids = re.findall(r'= register\("([a-z0-9_.]+)"\);', source)
+    cycles = re.findall(r'= cycle\("([a-z0-9_.]+)", \d+\);', source)
+    positional = {key + suffix for key in cycles for suffix in ("", "_start", "_stop")}
+    ids.extend(key + suffix for key in cycles for suffix in ("", "_start", "_stop"))
     events = json.loads((assets / "sounds.json").read_text("utf-8"))
     captions = {lang: json.loads((assets / "lang" / f"{lang}.json").read_text("utf-8"))
                 for lang in ("zh_cn", "en_us")}
@@ -29,7 +33,12 @@ def check_events(root):
         samples = event.get("sounds", [])
         if not samples:
             errors.append(f"{key} 没有音频")
+        if key in positional and len(samples) != 1:
+            errors.append(f"{key} 需要独立的单段声音")
         for entry in samples:
+            if key in positional and (not isinstance(entry, dict) or entry.get("stream", False)
+                                      or not entry.get("preload") or entry.get("name") != "mi:" + key.replace(".", "/")):
+                errors.append(f"{key} 需要独立预载的非流式文件")
             name = entry if isinstance(entry, str) else entry["name"]
             if not re.fullmatch(r"mi:[a-z0-9_/]+", name):
                 errors.append(f"{key} 无效声音路径 {name}")
