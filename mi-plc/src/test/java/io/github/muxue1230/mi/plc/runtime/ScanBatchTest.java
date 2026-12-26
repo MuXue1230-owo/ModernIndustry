@@ -6,10 +6,11 @@ import io.github.muxue1230.mi.plc.image.Hardware;
 import io.github.muxue1230.mi.plc.profile.CpuModel;
 import io.github.muxue1230.mi.plc.profile.CpuProfiles;
 import org.junit.jupiter.api.Test;
-import java.util.Map;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
@@ -440,6 +441,83 @@ class ScanBatchTest {
                 } finally {
                     release.countDown();
                 }
+            }
+        }
+    }
+
+    @Test void forecastsMixWithCurrentInputsInOrderAndMoveTheCompletionBarrierOnce() {
+        var started = new CountDownLatch(1);
+        var release = new CountDownLatch(1);
+        try (var pool = new ScanBatch<Integer>(2, TimeUnit.SECONDS.toNanos(3))) {
+            var hits = new AtomicInteger();
+            Job<Integer> slow = job(2, DIRECT_LIMIT, cancel -> {
+                started.countDown();
+                await(release);
+                return hits.incrementAndGet();
+            });
+            Job<Integer> fast = job(4, DIRECT_LIMIT, cancel -> 44);
+            var early = pool.advanceOrdered(List.of(slow, fast));
+            try {
+                await(started);
+                var batch = pool.beginOrdered(5);
+                batch.add(job(1, 2, cancel -> 11));
+                assertThrows(IllegalArgumentException.class, () -> batch.adopt(fast, early.getFirst()));
+                batch.adopt(slow, early.getFirst());
+                assertThrows(IllegalStateException.class, early.getFirst()::discard);
+                batch.add(job(3, 25, cancel -> 33));
+                batch.adopt(fast, early.getLast());
+                batch.finishPre();
+                assertFalse(batch.direct());
+                release.countDown();
+                var out = batch.post();
+                assertEquals(List.of(11, 1, 33, 44), out.stream().map(Result::value).toList());
+                assertEquals(1, hits.get());
+                assertThrows(IllegalStateException.class, () -> pool.beginOrdered(1).adopt(fast, early.getLast()));
+                assertThrows(IllegalArgumentException.class,
+                        () -> pool.advanceOrdered(List.of(job(1, DIRECT_LIMIT - 1, cancel -> 0))));
+            } finally {
+                release.countDown();
+            }
+        }
+    }
+
+    @Test void cancelledForecastDoesNotDropValidSiblingsInTheSamePacket() {
+        var release = new CountDownLatch(1);
+        var started = new CountDownLatch(1);
+        try (var pool = new ScanBatch<Integer>(1, TimeUnit.SECONDS.toNanos(3))) {
+            var blocker = pool.pre(List.of(job(1, DIRECT_LIMIT, cancel -> {
+                started.countDown();
+                await(release);
+                return 1;
+            })));
+            try {
+                await(started);
+                var jobs = new ArrayList<Job<Integer>>();
+                int count = pool.capacity() * 4;
+                for (int i = 0; i < count; i++) {
+                    int id = i + 2;
+                    jobs.add(job(id, 800_000, cancel -> id == 3 ? fail("Invalidated scan ran") : id));
+                }
+                var early = pool.advanceOrdered(jobs);
+                var actual = pool.beginOrdered(count);
+                var exited = early.get(1).discard();
+                for (int i = 0; i < count; i++) {
+                    if (i == 1) continue;
+                    assertTrue(early.get(i).admitted());
+                    actual.adopt(jobs.get(i), early.get(i));
+                }
+                actual.finishPre();
+                release.countDown();
+                assertTrue(blocker.post().getFirst().success());
+                var out = actual.post();
+                assertEquals(count - 1, out.size());
+                assertTrue(out.stream().allMatch(Result::success));
+                assertEquals(2, out.getFirst().value());
+                assertEquals(4, out.get(1).value());
+                assertTrue(exited.getAsBoolean());
+                assertThrows(IllegalArgumentException.class, () -> pool.advanceOrdered(Collections.nCopies(count + 1, jobs.getFirst())));
+            } finally {
+                release.countDown();
             }
         }
     }

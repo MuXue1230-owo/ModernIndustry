@@ -784,6 +784,7 @@ public class PlcBlock extends Block implements EntityBlock {
         }
 
         private void invalidateRuntime() {
+            invalidateForecast();
             epoch++;
             bootGeneration++;
             if (runtime != null || booting()) safeStop();
@@ -1409,9 +1410,16 @@ public class PlcBlock extends Block implements EntityBlock {
         public List<String> missing() { return missing; }
         public boolean running() { return running; }
 
+        private void invalidateForecast() {
+            if (level instanceof ServerLevel server) PlcScans.invalidate(server, this);
+        }
+
         public void setRunning(boolean on) {
             if (on && (reviewRequired || quarantined() || temperature > PlcSupply.SHUTDOWN_C)) return;
-            if (running != on) epoch++;
+            if (running != on) {
+                invalidateForecast();
+                epoch++;
+            }
             if (!on && spi != null && !booting()) spi.reset();
             if (on && !bootFault.isEmpty()) reloadRom();
             running = on && bootFault().isEmpty();
@@ -1605,6 +1613,7 @@ public class PlcBlock extends Block implements EntityBlock {
         }
 
         void trip(String reason) {
+            invalidateForecast();
             programStop = null;
             if (PlcRequests.UNCONFIRMED.equals(reason) || requests.hasTransactions()) reviewRequired = true;
             bootFault = reason;
@@ -1624,6 +1633,7 @@ public class PlcBlock extends Block implements EntityBlock {
             if (runtime == null) return false;
             try {
                 if (!runtime.force(name, value)) return false;
+                invalidateForecast();
                 epoch++;
             } catch (IllegalArgumentException invalid) {
                 return false;
@@ -1634,6 +1644,7 @@ public class PlcBlock extends Block implements EntityBlock {
 
         public boolean release(String name) {
             if (runtime == null || !runtime.release(name)) return false;
+            invalidateForecast();
             epoch++;
             setChanged();
             return true;
@@ -1682,16 +1693,55 @@ public class PlcBlock extends Block implements EntityBlock {
                     || !bindFault.isEmpty() || !bindingTypes().isEmpty() || requests.hasTickets();
         }
 
+        // The only input to a local scan between boundaries is the next tick
+        // number. No devices, external commands, panel DMA, SPI or pending
+        // replies. Conditions are checked again after the actual power tick.
+        private boolean local(long now) {
+            return runtime != null && running && poweredLastTick && !booting() && scanTicks() == 1
+                    && now == lastScan + 1 && spi == null && panelSeen == Long.MIN_VALUE && display == null
+                    && pendingProgram.isEmpty() && !room().busy() && runtime.measured()
+                    && !usesDevices(runtime) && fault() == null && !quarantined();
+        }
+
+        record Forecast(PlcRuntime runtime, long scans, ScanBatch.Job<PlcMachine.Scan> job) {}
+
+        @Nullable Forecast forecast(long next) {
+            if (!local(next)) return null;
+            int limit = instructionLimit();
+            int estimate = runtime.estimate(limit);
+            if (estimate < ScanBatch.DIRECT_LIMIT) return null;
+            var work = runtime.prepare(next, Map.of(), PlcCpuProfiles.INSTANCE.machine(), limit, List.of());
+            return new Forecast(runtime, scans, new ScanBatch.Job<>(chassisId, epoch, estimate, work));
+        }
+
+        boolean matches(Forecast forecast, long now) {
+            var job = forecast.job;
+            var work = (PlcRuntime.Work) job.work();
+            return runtime == forecast.runtime && scans == forecast.scans && epoch == job.epoch()
+                    && chassisId.equals(job.id()) && work.tick() == now && local(now)
+                    && work.budget() == instructionLimit() && work.profiles() == PlcCpuProfiles.INSTANCE.machine()
+                    && work.forces().equals(runtime.forced());
+        }
+
+        Prepared adopt(ServerLevel level, long now, Forecast forecast) {
+            expireDevices(now);
+            return new Prepared(this, forecast.runtime, new WorldIo(level, now), forecast.job, Map.of());
+        }
+
+        private void expireDevices(long now) {
+            if (cachedVersion >= 0 && (cachedVersion != DataNetwork.version() || now - cachedAt > 100)) {
+                devices = List.of();
+                cachedVersion = -1;
+            }
+        }
+
         @Nullable Prepared prepare(ServerLevel level, long now) {
             if (runtime == null) return null;
             // A purely local scan does not sample the cable graph. Menus, remote control
             // and the physical NIC still discover their own live endpoints independently.
             boolean devicesNeeded = usesDevices(runtime);
             if (devicesNeeded) refreshDevices(level, now);
-            else if (cachedVersion >= 0 && (cachedVersion != DataNetwork.version() || now - cachedAt > 100)) {
-                devices = List.of();
-                cachedVersion = -1;
-            }
+            else expireDevices(now);
             if (fault() != null || quarantined()) return null;
             var io = new WorldIo(level, now);
             Map<String, Double> inputs = devicesNeeded ? new java.util.LinkedHashMap<>() : Map.of();
@@ -2306,6 +2356,7 @@ public class PlcBlock extends Block implements EntityBlock {
                 }
                 case 7 -> {
                     if (runtime != null) runtime.releaseAll();
+                    invalidateForecast();
                     epoch++;
                     setChanged();
                 }

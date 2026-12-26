@@ -345,6 +345,10 @@ public final class PlcLoadGameTests {
                                 verifyBoard(p);
                                 if (p.scans() != expected(i, 0)) throw new AssertionError("Startup scans on " + i);
                             }
+                            // Commissioning runs unpaced. Start a fresh pacing
+                            // clock here so the first two live scans get the
+                            // same inter-tick interval as all later scans.
+                            nextTick = 0;
                             warmup.begin();
                         }
                         return;

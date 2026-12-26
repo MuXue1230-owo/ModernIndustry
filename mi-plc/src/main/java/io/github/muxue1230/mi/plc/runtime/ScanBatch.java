@@ -141,7 +141,7 @@ public final class ScanBatch<T> implements AutoCloseable {
         final Job<T> job;
         final String warmingImage;
         final int group;
-        final CountDownLatch ready;
+        private CountDownLatch ready;
         final ScanCancellation cancel = new ScanCancellation();
         int queued;
         long started;
@@ -177,10 +177,17 @@ public final class ScanBatch<T> implements AutoCloseable {
             }
         }
 
-        void finish() {
+        synchronized void finish() {
             finished = System.nanoTime();
             exited = true;
             ready.countDown();
+        }
+
+        // Transfer the completion notification to the real tick. A worker
+        // finishing concurrently must release that barrier exactly once.
+        synchronized void attach(CountDownLatch barrier) {
+            if (exited) barrier.countDown();
+            else ready = barrier;
         }
 
         @Override public void reject(Status reason) {
@@ -212,6 +219,54 @@ public final class ScanBatch<T> implements AutoCloseable {
         }
     }
 
+    /**
+     * A single-use, detached local computation. It has no authority to publish.
+     * At the real Pre the caller either validates the full input boundary and
+     * adopts it, or cancels just this member without touching its neighbours.
+     */
+    public final class Advance {
+        private Ticket ticket;
+        private Advance(Ticket ticket) { this.ticket = ticket; }
+
+        private Ticket current(ScanBatch<T> owner) {
+            if (owner != ScanBatch.this || ticket == null) throw new IllegalStateException("Not a live forecast");
+            return ticket;
+        }
+
+        public boolean admitted() { return current(ScanBatch.this).rejected == null; }
+
+        public BooleanSupplier discard() {
+            var t = current(ScanBatch.this);
+            ticket = null;
+            if (!t.exited) {
+                t.cancel.request();
+                // A grouped packet can still have valid siblings.
+                if (t.packet == null) remove(t);
+            }
+            return t.exitFlag();
+        }
+    }
+
+    /** Start heavy deterministic local work only, in a bounded packet batch.
+     * No result, exception or side effect can escape until the next real Post. */
+    public List<Advance> advanceOrdered(List<Job<T>> jobs) {
+        if (jobs.size() > capacity * 4) throw new IllegalArgumentException("Forecast too large");
+        var batch = beginOrdered(jobs.size());
+        try {
+            for (var job : jobs) {
+                if (job.estimate < DIRECT_LIMIT) throw new IllegalArgumentException("Small forecast");
+                batch.add(job, null, true);
+            }
+            batch.finishPre();
+            var handles = new ArrayList<Advance>(jobs.size());
+            for (var t : batch.jobs) handles.add(new Advance(t));
+            return handles;
+        } catch (RuntimeException | Error failure) {
+            batch.cancel();
+            throw failure;
+        }
+    }
+
     public final class Pending {
         private final List<Ticket> jobs;
         private final CountDownLatch ready;
@@ -236,13 +291,17 @@ public final class ScanBatch<T> implements AutoCloseable {
          * cores than executing the block. Do not hold up the first submission. */
         public void add(Job<T> job, String warmingImage) { add(job, warmingImage, false); }
 
+        private void checkNext(Job<T> job) {
+            if (sealed || closed || jobs.size() == maximum) throw new IllegalStateException("Batch full or closed");
+            if (!jobs.isEmpty() && jobs.getLast().job.id.compareTo(job.id) >= 0)
+                throw new IllegalArgumentException("Expected distinct chassis in UUID order");
+        }
+
         /** A measured burst can outgrow the FIFO even before the first
          * core finishes. Use at most four consecutive heavy scans per slot.
          * Cold work has no reliable cost or load balance yet. */
         public void add(Job<T> job, String warmingImage, boolean measured) {
-            if (sealed || closed || jobs.size() == maximum) throw new IllegalStateException("Batch full or closed");
-            if (!jobs.isEmpty() && jobs.getLast().job.id.compareTo(job.id) >= 0)
-                throw new IllegalArgumentException("Expected distinct chassis in UUID order");
+            checkNext(job);
             int group = 1;
             if (maximum > capacity && measured && job.estimate >= DIRECT_LIMIT / 2)
                 group = job.estimate < DIRECT_LIMIT ? 2 : Math.min(4, Math.ceilDiv(maximum, capacity));
@@ -252,6 +311,20 @@ public final class ScanBatch<T> implements AutoCloseable {
                 direct = false;
                 dispatch(false);
             }
+        }
+
+        /** Adopt the very same job only after validating the current tick's inputs. */
+        public void adopt(Job<T> job, Advance advance) {
+            var ticket = advance.current(ScanBatch.this);
+            if (ticket.job != job || ticket.rejected != null) throw new IllegalArgumentException("Different or rejected forecast");
+            checkNext(job);
+            direct = false;
+            cycles += job.estimate;
+            dispatch(true);
+            ticket.attach(ready);
+            jobs.add(ticket);
+            submitted++;
+            advance.ticket = null;
         }
 
         /** Close registration before entering the world tick, including any partial packet. */

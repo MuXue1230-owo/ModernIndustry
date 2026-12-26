@@ -24,6 +24,7 @@ import net.neoforged.neoforge.event.level.LevelEvent;
 import net.neoforged.neoforge.event.server.ServerStartedEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.tick.LevelTickEvent;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
 
 /** MI Core 的 NeoForge 入口：绑定平台层、初始化通用代码，把 NeoForge 事件转发给 {@link PlatformEvents}。 */
 @Mod(MiConstants.MOD_ID)
@@ -99,6 +100,7 @@ public final class MiNeoForge {
         });
         bus.addListener(net.neoforged.neoforge.event.RegisterCommandsEvent.class, e -> MiCommands.register(e.getDispatcher()));
         bus.addListener(ServerStartedEvent.class, e -> events.fireServerStarted(e.getServer()));
+        bus.addListener(ServerTickEvent.Post.class, e -> events.fireServerTickEnd(e.getServer()));
         bus.addListener(ServerStoppedEvent.class, e -> events.fireServerStopped(e.getServer()));
         bus.addListener(AddReloadListenerEvent.class, e -> {
             events.serverReloadListeners().values().forEach(e::addListener);

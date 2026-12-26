@@ -70,7 +70,9 @@ public final class PlcRuntime {
         }
         var metadata = bios.cpu().boot().metadata();
         validatePoints(metadata.io());
-        return new PlcRuntime(new PlcMachine(bios, profiles, central), metadata.io(), chips);
+        var machine = new PlcMachine(bios, profiles, central);
+        bios.cpu().predecode(profiles, central);
+        return new PlcRuntime(machine, metadata.io(), chips);
     }
 
     static void validatePoints(List<Metadata.Io> points) {

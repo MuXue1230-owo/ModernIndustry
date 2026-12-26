@@ -159,6 +159,16 @@ public final class PlcScans {
             var world = server.worlds.remove(level);
             if (world != null) world.cancel();
         });
+        events.onServerTickEnd(key -> {
+            var server = SERVERS.get(key);
+            if (server == null) return;
+            // No speculative work competes with the next dimension's normal
+            // Pre/Post barrier in this tick.
+            for (var level : key.getAllLevels()) {
+                var world = server.worlds.get(level);
+                if (world != null) world.dispatch();
+            }
+        });
         events.onServerStopped(key -> {
             var server = SERVERS.remove(key);
             if (server == null) return;
@@ -176,7 +186,16 @@ public final class PlcScans {
         var server = SERVERS.get(level.getServer());
         if (server == null) return;
         var world = server.worlds.get(level);
-        if (world != null) world.loaded.remove(plc);
+        if (world != null) {
+            world.loaded.remove(plc);
+            world.invalidate(plc);
+        }
+    }
+
+    static void invalidate(ServerLevel level, PlcBlockEntity plc) {
+        var server = SERVERS.get(level.getServer());
+        var world = server == null ? null : server.worlds.get(level);
+        if (world != null) world.invalidate(plc);
     }
 
     static boolean quarantined(ServerLevel level, UUID id) {
@@ -192,6 +211,8 @@ public final class PlcScans {
                 && level.getBlockEntity(plc.getBlockPos()) == plc;
     }
 
+    private record Early(PlcBlockEntity.Forecast scan, ScanBatch<PlcMachine.Scan>.Advance handle) {}
+
     private final class World {
         final Set<PlcBlockEntity> loaded = new LinkedHashSet<>();
         final List<PlcBlockEntity> active = new ArrayList<>();
@@ -199,17 +220,59 @@ public final class PlcScans {
         final List<PlcBlockEntity.Prepared> scans = new ArrayList<>();
         ScanBatch<PlcMachine.Scan>.Pending pending;
         java.util.function.Consumer<Sample> observer;
+        final List<PlcBlockEntity> candidates = new ArrayList<>();
+        final List<PlcBlockEntity.Forecast> snapshots = new ArrayList<>();
+        final Map<PlcBlockEntity, Early> early = new IdentityHashMap<>();
+        long tick;
         long preNanos;
+
+        void invalidate(PlcBlockEntity plc) {
+            var slot = early.remove(plc);
+            if (slot != null) discard(slot);
+            int i = candidates.indexOf(plc);
+            if (i >= 0) {
+                candidates.remove(i);
+                snapshots.remove(i);
+            }
+        }
+
+        private void discard(Early slot) {
+            var exited = slot.handle.discard();
+            if (!exited.getAsBoolean()) quarantine.put(slot.scan.job().id(), exited);
+        }
+
+        void dispatch() {
+            if (snapshots.isEmpty()) return;
+            var handles = pool.advanceOrdered(snapshots.stream().map(PlcBlockEntity.Forecast::job).toList());
+            for (int i = 0; i < snapshots.size(); i++) {
+                var handle = handles.get(i);
+                if (handle.admitted()) early.put(candidates.get(i), new Early(snapshots.get(i), handle));
+                else handle.discard(); // The real Pre still gets its normal chance to enqueue.
+            }
+            candidates.clear();
+            snapshots.clear();
+        }
+
+        private void clearEarly() {
+            for (var slot : early.values()) discard(slot);
+            early.clear();
+            candidates.clear();
+            snapshots.clear();
+        }
 
         void pre(ServerLevel level) {
             if (pending != null) cancel();
             preNanos = 0;
-            if (loaded.isEmpty()) return;
+            if (loaded.isEmpty()) {
+                clearEarly();
+                return;
+            }
             long start = observer == null ? 0 : System.nanoTime();
             active.clear();
             for (var plc : loaded) if (ticking(level, plc)) active.add(plc);
             active.sort(Comparator.comparing(PlcBlockEntity::chassisId));
             long now = level.getGameTime();
+            tick = now;
             boolean staging = false;
             for (var plc : active) {
                 plc.powerTick(level, now);
@@ -218,20 +281,38 @@ public final class PlcScans {
             for (var plc : active) if (plc.booting() && ticking(level, plc)) plc.clockBios(level, now);
             // Complete staging only after both power rails have sampled this tick, before any scan takes a snapshot.
             if (staging) for (var plc : active) if (plc.room().busy()) plc.room().tick(level, now);
+            // Commit eligibility always comes from this Pre. Discard stale
+            // inputs before due() consults the per-chassis quarantine.
+            if (!early.isEmpty()) {
+                var it = early.entrySet().iterator();
+                while (it.hasNext()) {
+                    var entry = it.next();
+                    var plc = entry.getKey();
+                    if (!loaded.contains(plc) || !ticking(level, plc) || !plc.matches(entry.getValue().scan, now)) {
+                        discard(entry.getValue());
+                        it.remove();
+                    }
+                }
+            }
             for (var plc : active) if (plc.due(now)) due.add(plc);
             if (!due.isEmpty()) {
                 pending = pool.beginOrdered(due.size());
                 try {
                     for (var plc : due) {
                         if (!ticking(level, plc)) continue;
-                        var scan = plc.prepare(level, now);
+                        var slot = early.get(plc);
+                        var scan = slot == null ? plc.prepare(level, now) : plc.adopt(level, now, slot.scan);
                         if (scan == null) continue;
                         if (!scans.isEmpty() && scans.getLast().job().id().equals(scan.job().id())) {
                             plc.trip("DUPLICATE_CHASSIS");
                             continue;
                         }
                         scans.add(scan);
-                        pending.add(scan.job(), scan.runtime().warmingImage(), scan.runtime().measured());
+                        if (slot == null) pending.add(scan.job(), scan.runtime().warmingImage(), scan.runtime().measured());
+                        else {
+                            pending.adopt(scan.job(), slot.handle);
+                            early.remove(plc);
+                        }
                     }
                     if (observer != null) preNanos = System.nanoTime() - start;
                     pending.finishPre();
@@ -242,6 +323,7 @@ public final class PlcScans {
                     due.clear();
                 }
             } else if (observer != null) preNanos = System.nanoTime() - start;
+            if (!early.isEmpty()) clearEarly();
         }
 
         void post(ServerLevel level) {
@@ -263,6 +345,25 @@ public final class PlcScans {
                 scans.clear();
             }
             for (var plc : active) if (ticking(level, plc)) plc.checkpoint();
+            // All publications and retention writes are now visible. A forecast
+            // owns only a private CPU copy and has at most one tick of lead.
+            if (batch != null && !batch.direct()) {
+                for (var plc : active) {
+                    if (snapshots.size() >= pool.capacity() * 4) break;
+                    if (!ticking(level, plc)) continue;
+                    if (!snapshots.isEmpty() && snapshots.getLast().job().id().compareTo(plc.chassisId()) >= 0) continue;
+                    try {
+                        var forecast = plc.forecast(tick + 1);
+                        if (forecast != null) {
+                            candidates.add(plc);
+                            snapshots.add(forecast);
+                        }
+                    } catch (RuntimeException ignored) {
+                        // Speculation cannot trip the board. Its next real Pre
+                        // reports any failure that is still present.
+                    }
+                }
+            }
             active.clear();
             if (probe != null) {
                 long post = System.nanoTime() - start;
@@ -282,6 +383,7 @@ public final class PlcScans {
         }
 
         void cancel() {
+            clearEarly();
             if (pending != null) quarantine.putAll(pending.cancelAndTrack());
             pending = null;
             active.clear();

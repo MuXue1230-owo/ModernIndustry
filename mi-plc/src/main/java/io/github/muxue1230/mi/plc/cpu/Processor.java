@@ -13,6 +13,7 @@ import io.github.muxue1230.mi.plc.isa.InstructionSpec;
 import io.github.muxue1230.mi.plc.peripheral.InterruptController;
 import io.github.muxue1230.mi.plc.peripheral.Peripherals;
 import io.github.muxue1230.mi.plc.profile.CpuProfile;
+import io.github.muxue1230.mi.plc.profile.CpuProfiles;
 import io.github.muxue1230.mi.plc.risc.RiscOp;
 import io.github.muxue1230.mi.plc.risc.RiscWord;
 import io.github.muxue1230.mi.plc.runtime.FaultTrace;
@@ -540,9 +541,18 @@ public final class Processor {
      * so one long scan or eight short scans should warm both. Resolve the immutable
      * cache key before dispatch, without changing the price table or running code. */
     public void prepareScan(CpuProfile profile, long version) {
-        if (!accelerate || (ticks < BlockCache.WARM_CYCLES && scan < BlockCache.WARM_SCANS)
+        if (!accelerate || (bus.bridge().clock() == 0 && ticks < BlockCache.WARM_CYCLES && scan < BlockCache.WARM_SCANS)
                 || matches(profile, version) || !eligible()) return;
         activate(profile, version).at(boot.entry());
+    }
+
+    /** Register an immutable image for asynchronous compilation. */
+    public void predecode(CpuProfiles profiles, boolean central) {
+        if (accelerate && eligible() && boot.hardware().cpu().bits() == 32) {
+            var table = activate(profiles.profile(boot.hardware().cpu()), profiles.version());
+            table.at(boot.firmware().text(bus.target().isa()).address());
+            table.installed(boot.hardware(), boot.firmware(), profiles, central);
+        }
     }
 
     BlockCache prepareBlocks() {
@@ -550,7 +560,7 @@ public final class Processor {
         return activate(schedule, profileVersion);
     }
 
-    private BlockCache activate(Schedule prices, long version) {
+    BlockCache activate(Schedule prices, long version) {
         var table = BlockCache.acquire(this, prices, version);
         compiledPrices = prices;
         compiledVersion = version;

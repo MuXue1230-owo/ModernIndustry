@@ -28,6 +28,7 @@ public final class PlatformEvents {
     private final List<BiConsumer<ServerLevel, ChunkAccess>> chunkLoad = new ArrayList<>();
     private final List<BiConsumer<ServerLevel, ChunkAccess>> chunkUnload = new ArrayList<>();
     private final List<Consumer<MinecraftServer>> serverStarted = new ArrayList<>();
+    private final List<Consumer<MinecraftServer>> serverTickEnd = new ArrayList<>();
     private final List<Consumer<MinecraftServer>> serverStopped = new ArrayList<>();
     private final List<BlockChangeListener> blockChanged = new ArrayList<>();
     private final Map<ResourceLocation, PreparableReloadListener> serverReloadListeners = new LinkedHashMap<>();
@@ -56,6 +57,7 @@ public final class PlatformEvents {
     public void onChunkLoad(BiConsumer<ServerLevel, ChunkAccess> c) { chunkLoad.add(c); }
     public void onChunkUnload(BiConsumer<ServerLevel, ChunkAccess> c) { chunkUnload.add(c); }
     public void onServerStarted(Consumer<MinecraftServer> c) { serverStarted.add(c); }
+    public void onServerTickEnd(Consumer<MinecraftServer> c) { serverTickEnd.add(c); }
     public void onServerStopped(Consumer<MinecraftServer> c) { serverStopped.add(c); }
     public void onBlockChanged(BlockChangeListener l) { blockChanged.add(l); }
     /** 作物（以及仙人掌、甘蔗等按生长阶段长的方块）随机刻里准备长一级。 */
@@ -81,6 +83,7 @@ public final class PlatformEvents {
     public void fireChunkLoad(ServerLevel level, ChunkAccess chunk) { for (var c : chunkLoad) c.accept(level, chunk); }
     public void fireChunkUnload(ServerLevel level, ChunkAccess chunk) { for (var c : chunkUnload) c.accept(level, chunk); }
     public void fireServerStarted(MinecraftServer server) { for (var c : serverStarted) c.accept(server); }
+    public void fireServerTickEnd(MinecraftServer server) { for (var c : serverTickEnd) c.accept(server); }
     public void fireServerStopped(MinecraftServer server) { for (var c : serverStopped) c.accept(server); }
 
     public boolean fireCropGrowVeto(ServerLevel level, BlockPos pos) {

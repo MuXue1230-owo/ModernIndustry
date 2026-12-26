@@ -1,13 +1,20 @@
 package io.github.muxue1230.mi.plc.cpu;
 
 import io.github.muxue1230.mi.plc.Target;
+import io.github.muxue1230.mi.plc.bios.Bios;
 import io.github.muxue1230.mi.plc.bus.Region;
 import io.github.muxue1230.mi.plc.cisc.CiscInstruction;
+import io.github.muxue1230.mi.plc.image.Firmware;
+import io.github.muxue1230.mi.plc.image.Hardware;
+import io.github.muxue1230.mi.plc.image.Mirm;
 import io.github.muxue1230.mi.plc.isa.EncodingException;
+import io.github.muxue1230.mi.plc.profile.CpuProfiles;
 import io.github.muxue1230.mi.plc.runtime.Binary;
+import io.github.muxue1230.mi.plc.runtime.PlcMachine;
 
 import java.lang.ref.WeakReference;
 import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.WeakHashMap;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.RejectedExecutionException;
@@ -15,6 +22,7 @@ import java.util.concurrent.Semaphore;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReferenceArray;
 
 /** Tier 1 is advisory. Neither the server nor the scan worker waits for the compiler.
@@ -41,6 +49,8 @@ final class BlockCache {
     private final int shift;
     private volatile boolean full;
     private int compiled;
+    private final AtomicInteger installs = new AtomicInteger();
+    private static final Semaphore PROFILING = new Semaphore(1);
 
     private BlockCache(Key key, byte[] text, byte[] mask) {
         this.key = key;
@@ -66,6 +76,42 @@ final class BlockCache {
             var table = new BlockCache(key, text, mask);
             IMAGES.put(key, new WeakReference<>(table));
             return table;
+        }
+    }
+
+    /** A common image would otherwise spend its first burst contending on
+     * HotSpot profiling counters. Train once on the compiler thread, with
+     * a fresh unconnected test CPU. Never expose a live CPU, chip, slot,
+     * callback, retained data or result. Single global slot, no backlog. */
+    void installed(Hardware hardware, Firmware firmware, CpuProfiles profiles, boolean central) {
+        if (installs.incrementAndGet() != WARM_SCANS || !PROFILING.tryAcquire()) return;
+        try {
+            COMPILER.execute(() -> {
+                try {
+                    profile(hardware, firmware, profiles, central);
+                } catch (RuntimeException | LinkageError ignored) {
+                    // A firmware needing actual inputs, peripherals or a
+                    // particular BIOS is not eligible. Normal execution decides.
+                } finally {
+                    PROFILING.release();
+                }
+            });
+        } catch (RejectedExecutionException busy) {
+            PROFILING.release();
+        }
+    }
+
+    private static void profile(Hardware hardware, Firmware firmware, CpuProfiles profiles, boolean central) {
+        var boot = Bios.post(hardware, Mirm.write(firmware));
+        if (!boot.ready()) return;
+        var vm = new PlcMachine(boot.machine(), profiles, central);
+        if (!vm.layout().commands().isEmpty() || !vm.bios().cpu().boot().metadata().io().isEmpty()) return;
+        var prices = profiles.profile(hardware.cpu());
+        vm.bios().cpu().activate(prices, profiles.version());
+        for (int i = 1; i <= 4; i++) {
+            int budget = Math.min(800_000, vm.cycleBudget(prices.budget(central)));
+            var result = vm.scan(i * (long) vm.layout().scanTicks(), Map.of(), profiles, budget, java.util.List.of());
+            if (!result.success() || !result.requests().isEmpty() || vm.bios().cpu().bus().bridge().clock() == 0) return;
         }
     }
 
@@ -137,7 +183,11 @@ final class BlockCache {
             slots.set(index(pc), new Entry(pc, block));
             if (block != null) {
                 if (++compiled >= MAX_BLOCKS) { full = true; return; }
-                pc = block.last.next();
+                // A straight-line prelude may end in the first iteration of a
+                // loop. Compile its actual header as well, before workers
+                // encounter the back edge. Decoding still advances strictly.
+                int edge = block.layout.backEdge();
+                pc = edge > pc && edge < block.last.next() && mapped(edge) ? edge : block.last.next();
             } else if (shift == 2) pc += 4;
             else {
                 try {
