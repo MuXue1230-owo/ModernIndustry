@@ -338,12 +338,42 @@ class BoardBridgeTest {
     }
 
     private static PlcMachine computer(int chip) {
+        return computer(chip, CpuProfiles.defaults());
+    }
+
+    private static PlcMachine computer(int chip, CpuProfiles profiles) {
         var image = Linker.link(List.of(Assembler.assemble(R3, "test",
                 ".global main\nmain:\nLDR R0, [R1]\nSTR R0, [R1]\nHLT"))).image();
         var hw = new Hardware(R3, 16384, List.of(chip, chip, chip, chip), List.of());
-        var machine = new PlcMachine(Bios.post(hw, image).machine(), CpuProfiles.defaults(), false);
+        var machine = new PlcMachine(Bios.post(hw, image).machine(), profiles, false);
         machine.bios().cpu().setRegister(1, 0x8000);
         return machine;
+    }
+
+    @Test
+    void firstWorkerReusesPostButKeepsPrivateRamAndReadOnlyChips() {
+        var profiles = CpuProfiles.defaults();
+        var base = computer(64 << 20, profiles);
+        var host = base.bios().cpu().bus();
+        host.mount(LIB, new byte[] {9, 8, 7, 6});
+        map(host, CPU, 0xa000, 0x400000, MAIN | 3, LIB | 3, LAST | 3);
+        host.write(0x402000, 4, 137);
+        var copy = base.detached(null, profiles);
+        assertNotSame(base.segments(), base.detached(null, profiles.replace(CpuProfiles.defaults().models())).segments());
+        var worker = copy.bios().cpu().bus();
+        assertSame(base.bios().cpu().boot().firmware(), copy.bios().cpu().boot().firmware());
+        assertSame(base.layout(), copy.layout());
+        assertSame(base.segments(), copy.segments());
+        assertEquals(base.identity(), copy.identity());
+        assertNotSame(host, worker);
+        assertEquals(host.read(0x400000, 4), worker.read(0x400000, 4));
+        assertEquals(0x06070809, worker.read(0x401000, 4));
+        assertEquals(137, worker.read(0x402000, 4));
+        worker.write(0x402000, 4, 1);
+        assertEquals(137, host.read(0x402000, 4));
+        assertThrows(MemoryBus.Fault.class, () -> worker.write(0x400000, 4, -1));
+        assertThrows(MemoryBus.Fault.class, () -> worker.write(0x401000, 4, -1));
+        assertEquals(0x06070809, host.read(0x401000, 4));
     }
 
     @Test

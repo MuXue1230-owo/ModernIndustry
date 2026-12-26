@@ -51,6 +51,11 @@ public final class PlcMachine {
     private FaultTrace trace;
 
     public PlcMachine(Bios bios, CpuProfiles profiles, boolean central) {
+        this(bios, central, Binary.digest(Mirm.write(bios.cpu().boot().firmware())));
+        price(profiles.profile(cpu.boot().hardware().cpu()));
+    }
+
+    private PlcMachine(Bios bios, boolean central, String identity) {
         this.bios = Objects.requireNonNull(bios);
         this.central = central;
         cpu = bios.cpu();
@@ -60,8 +65,7 @@ public final class PlcMachine {
         io = new ScanIo(bus, cpu.boot().metadata());
         background = new TaskScheduler(this);
         for (var command : layout.commands()) commands.put(command.address(), command);
-        identity = Binary.digest(Mirm.write(cpu.boot().firmware()));
-        price(profiles.profile(cpu.boot().hardware().cpu()));
+        this.identity = identity;
     }
 
     public void traceFaults() {
@@ -99,7 +103,8 @@ public final class PlcMachine {
      */
     public PlcMachine detached(PlcMachine spare, CpuProfiles profiles) {
         if (fault != null || spare == this) throw new IllegalStateException("No boundary to copy");
-        var dst = spare == null ? new PlcMachine(bios.sibling(), profiles, central) : spare;
+        // The first worker inherits the validated identity and plan below, just like a recycled one.
+        var dst = spare == null ? new PlcMachine(bios.sibling(), central, identity) : spare;
         if (central != dst.central || !identity.equals(dst.identity)) throw new IllegalArgumentException("Mismatched image");
         if (trace != null) dst.traceFaults();
         dst.bios.copyBoundaryFrom(bios);

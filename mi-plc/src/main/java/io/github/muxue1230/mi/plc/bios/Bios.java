@@ -78,7 +78,7 @@ public final class Bios {
         try {
             var boot = Loader.load(hardware, media, committed, options.bindings, options.libraries,
                     m -> System.arraycopy(m.safeOutputs(), 0, outputs, 0, outputs.length));
-            var bios = new Bios(boot, options);
+            var bios = new Bios(boot, options, ProgramLayout.read(boot));
             boot.bus().mount("bios".equals(bios.layout.contract().target()) ? BoardBridge.BOOT : BoardBridge.MAIN, media);
             boot.bus().mount(BoardBridge.RESCUE, options.rescue);
             return new Post(bios, null, outputs);
@@ -87,8 +87,8 @@ public final class Bios {
         }
     }
 
-    private Bios(Loader.Boot boot, Options options) {
-        layout = ProgramLayout.read(boot);
+    private Bios(Loader.Boot boot, Options options, ProgramLayout layout) {
+        this.layout = layout;
         if (options == Options.BARE && !layout.libraries().isEmpty()) {
             throw new ImageException(ImageException.Code.MISSING_LIBRARY, layout.libraries().keySet().toString());
         }
@@ -147,13 +147,11 @@ public final class Bios {
 
     /** Allocate a private second execution context once; never transfer the host's POST predicates. */
     public Bios sibling() {
-        var boot = cpu.boot();
-        var media = io.github.muxue1230.mi.plc.image.Mirm.write(boot.firmware());
-        var copy = post(boot.hardware(), media, null, new byte[IO_OUT.size()],
-                new Options(fw -> true, fw -> true, rescue, first, second));
-        if (!copy.ready()) throw copy.failure();
-        cpu.bus().media().attach(copy.machine().cpu().bus());
-        return copy.machine();
+        // Only the validated, immutable description and the physical ROM chips are shared.
+        // A real boot with different media still goes through post(), including all host checks.
+        var copy = new Bios(cpu.boot().sibling(), new Options(fw -> true, fw -> true, rescue, first, second), layout);
+        cpu.bus().media().attach(copy.cpu.bus());
+        return copy;
     }
 
     public State save() { return new State(this); }

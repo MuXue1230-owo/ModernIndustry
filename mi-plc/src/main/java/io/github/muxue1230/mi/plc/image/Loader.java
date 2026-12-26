@@ -21,6 +21,12 @@ public final class Loader {
                        int imageBytes, Metadata metadata) {
         public Target target() { return bus.configured(); }
         public int stackTop() { return LOW_RAM.end; }
+
+        /** Rebuild private banks from the same decoded image, without retaining host predicates or NVRAM. */
+        public Boot sibling() {
+            return map(hardware, hardware.layout(), firmware, firmware.text(target().isa()),
+                    stackBottom, imageBytes, metadata, null);
+        }
     }
 
     /** 无外部依赖的裸机镜像。含 IO_MAP 的镜像须由主机提供绑定检查。 */
@@ -72,7 +78,12 @@ public final class Loader {
         if (!bindings.test(firmware)) throw new ImageException(BINDING_MISMATCH, "IO_MAP");
         if (!libraries.test(firmware)) throw new ImageException(MISSING_LIBRARY, "Library ROM");
 
-        var bus = new MemoryBus(target, layout);
+        return map(hardware, layout, firmware, text, bottom, parsed.length(), metadata, committed);
+    }
+
+    private static Boot map(Hardware hardware, MemoryLayout layout, Firmware firmware, Section text,
+                            int bottom, int imageBytes, Metadata metadata, byte[] committed) {
+        var bus = new MemoryBus(text.target(), layout);
         bus.initialize(IO_OUT.base, metadata.safeOutputs());
         bus.mapRom(text.address(), text.bytes(), true);
         int mirror = Firmware.requiredRetain(firmware.sections(), 0);
@@ -93,7 +104,7 @@ public final class Loader {
                 default -> { } // 非活动 TEXT 与元数据无客户地址映射。
             }
         }
-        return new Boot(firmware, hardware, bus, text.address(), bottom, parsed.length(), metadata);
+        return new Boot(firmware, hardware, bus, text.address(), bottom, imageBytes, metadata);
     }
 
     private static byte[] restored(Section section, byte[] committed, int offset) {
