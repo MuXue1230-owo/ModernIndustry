@@ -18,7 +18,7 @@
     },
     {
       "type": "patchouli:text",
-      "text": "$(li)安装 VS Code 扩展 $(l)ModernIndustry PLC$()，可享语法高亮、F12 跳头文件、实时检查、一键单测与直接编译 ROM。"
+      "text": "$(li)安装 VS Code 扩展 $(l)Industrial Continuum PLC$()，可享语法高亮、F12 跳头文件、实时检查、一键单测与直接编译 ROM。"
     }
   ]
 }

@@ -10,7 +10,7 @@
 
 ## 发布与校验
 
-在公开仓库的 `main` 提交通过 CI 后，从该分支运行 [Release 工作流](https://github.com/MuXue1230-owo/IndustrialContinuum/actions/workflows/release.yml)，版本填 `0.8.0`。工作流构建并验证模组、离线工具和清单，检查标签与提交一致，逐文件核对草稿下载后才公开。
+在公开仓库的 `main` 提交通过 CI 后，从该分支运行 [Release 工作流](https://github.com/MuXue1230-owo/IndustrialContinuum/actions/workflows/release.yml)，版本填 `0.8.0`。工作流构建并验证模组、离线工具和清单，检查标签与提交一致，逐文件核对草稿下载后公开 GitHub Release；若仓库 Secrets 中已配置 `MODRINTH_TOKEN`，还会自动核验来源证明并直传模组 JAR 至 Modrinth（并校验 SHA-512 一致、同步 Wiki 链接）；若已配置 `VSCODE_SYNC_TOKEN`，则同时向 [IndustrialContinuum-PLC-VSCode](https://github.com/MuXue1230-owo/IndustrialContinuum-PLC-VSCode) 派发 `incon-released` 事件自动创建 SDK 同步 PR。
 
 依照[玩家验证步骤](../../README.md#下载与验证)检查发行版下载。Modrinth 只上传校验过的模组 JAR，使用版本更新记录作为该版的变更说明。上传后核对下载件与 GitHub 上的 JAR 一致。离线工具和清单留在 GitHub。
 

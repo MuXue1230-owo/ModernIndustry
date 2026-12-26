@@ -400,4 +400,4 @@ Keep `mi-plc-cli.jar` (Java 21) outside your game directory:
 - `cluster rack.micluster`: launch **64 virtual PLCs** locally with deterministic tick-by-tick scalar wiring and assertions.
 - `bios-example <cpu>`: dump the exact stock diagnostic BIOS assembly.
 - `world-check` / `migrate`: inspect and safely migrate 0.4.x saves into a new directory.
-- Install the **ModernIndustry PLC** VS Code extension for syntax highlighting, F12 headers, live diagnostics and one-click ROM builds.
+- Install the **Industrial Continuum PLC** VS Code extension for syntax highlighting, F12 headers, live diagnostics and one-click ROM builds.

@@ -401,4 +401,4 @@ observed := bench.LAB_VALUE;
 - `cluster rack.micluster`：单条命令拉起 **64 台独立虚拟 PLC**，逐刻断言标量连线、输入、变量与中文字符串！
 - `bios-example <cpu>`：导出与游戏内「诊断示例」完全一致的汇编源码。
 - `world-check` / `migrate`：只读预检并安全把 0.4.x 旧世界迁移到新目录。
-- 安装 VS Code 扩展 **ModernIndustry PLC**，可享语法高亮、F12 跳头文件、实时检查、一键单测与直接编译 ROM。
+- 安装 VS Code 扩展 **Industrial Continuum PLC**，可享语法高亮、F12 跳头文件、实时检查、一键单测与直接编译 ROM。

@@ -14,7 +14,7 @@
     },
     {
       "type": "patchouli:text",
-      "text": "$(li)$(#155A63)bios-example <cpu>$(): dump the exact stock diagnostic BIOS assembly.$(li)$(#155A63)world-check$() / $(#155A63)migrate$(): inspect and safely migrate 0.4.x saves into a new directory.$(li)Install the $(l)ModernIndustry PLC$() VS Code extension for syntax highlighting, F12 headers, live diagnostics and one-click ROM builds."
+      "text": "$(li)$(#155A63)bios-example <cpu>$(): dump the exact stock diagnostic BIOS assembly.$(li)$(#155A63)world-check$() / $(#155A63)migrate$(): inspect and safely migrate 0.4.x saves into a new directory.$(li)Install the $(l)Industrial Continuum PLC$() VS Code extension for syntax highlighting, F12 headers, live diagnostics and one-click ROM builds."
     }
   ]
 }

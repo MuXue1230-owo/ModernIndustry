@@ -674,7 +674,7 @@ observed := bench.LAB_VALUE;
 
 ## 在 VS Code 里测试
 
-安装 [VS Code 扩展（Modern Industry PLC）](https://marketplace.visualstudio.com/items?itemName=MuXue1230-owo.modernindustry-plc) 并配置 Java 21 后，执行「新建 PLC 项目」，在 `mi-plc.json` 的 `inputs` / `expect` 中编排正常、断线、满载与停机测试用例。C 项目支持 `include` 指定本地头文件目录、`dataPacks` 指定同版世界数据包并支持 **F12 跳转定义**与未保存头文件的实时诊断。详见[插件仓库](https://github.com/MuXue1230-owo/ModernIndustry-PLC-VSCode)与[离线 CLI 手册](../mi-plc/README.md)。
+安装 [VS Code 扩展（Industrial Continuum PLC）](https://marketplace.visualstudio.com/items?itemName=MuXue1230-owo.modernindustry-plc) 并配置 Java 21 后，执行「新建 PLC 项目」，在 `mi-plc.json` 的 `inputs` / `expect` 中编排正常、断线、满载与停机测试用例。C 项目支持 `include` 指定本地头文件目录、`dataPacks` 指定同版世界数据包并支持 **F12 跳转定义**与未保存头文件的实时诊断。详见[插件仓库](https://github.com/MuXue1230-owo/IndustrialContinuum-PLC-VSCode)与[离线 CLI 手册](../mi-plc/README.md)。
 
 - 选单架构编译生成单芯片 `build/main.mirm` 与 `.map`；同时选一颗 RISC 与一颗 CISC 则打包双架构 FAT 镜像，可在两家族 CPU 上实测周期与 ROM 占用（烧录目标芯片须装得下整份文件）。
 - 耗时较长的盘点或排序应放进后台任务分段执行，将急停与安全联锁留在周期主扫描中。
