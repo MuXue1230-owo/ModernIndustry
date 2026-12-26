@@ -104,11 +104,77 @@ final class BlockCompiler {
         else out.read(register);
     }
 
+    private void moveHalf(RiscWord w) {
+        boolean upper = w.op() == RiscOp.MOVT;
+        out.read(w.rd());
+        out.number(upper ? 0xffff : 0xffff0000);
+        out.and();
+        out.number(upper ? w.immediate() << 16 : w.immediate());
+        out.or();
+        out.write(w.rd());
+    }
+
+    private boolean riscStack(RiscWord w) {
+        int mask = w.regList(), count = Integer.bitCount(mask), bytes = count * 4;
+        boolean push = w.op() == RiscOp.PUSH;
+        // Updating SP from the frame, validating a restored LR and saving PC
+        // use the interpreter. Other frames move full words on every SKU.
+        if (count == 0 || (mask & (1 << 13)) != 0 || (mask & (push ? 0x8000 : 0x4000)) != 0)
+            return false;
+        // No partial frame can escape: for multiple words this proves every
+        // access below will succeed before the first register or RAM update.
+        if (count > 1) out.guardFrame(count, push);
+        if ((mask & 0x8000) != 0) {
+            // PC is the final word. Check it first while all caller registers
+            // and SP still have their original values, even for a bad link.
+            out.read(13);
+            out.number(bytes - 4);
+            out.add();
+            load(4, 13, bytes - 4);
+            stackReturn();
+            mask &= 0x7fff;
+        }
+        int offset = push ? -bytes : 0;
+        for (int m = mask; m != 0; m &= m - 1, offset += 4) {
+            int register = Integer.numberOfTrailingZeros(m);
+            out.read(13);
+            if (offset != 0) { out.number(offset); out.add(); }
+            if (push) store(register, 4);
+            else {
+                load(4, 13, offset);
+                out.scratch();
+                out.write(register);
+            }
+        }
+        if (push) out.forgetWords();
+        out.read(13);
+        out.number(push ? -bytes : bytes);
+        out.add();
+        out.write(13);
+        accountStack(13);
+        retire(w.op(), 4, w.word(), bytes, schedule.execute(w.op(), bits, true, false, 0));
+        return true;
+    }
+
+    private void stackReturn() {
+        link = HotBlock.RETURN;
+        out.cpu();
+        out.scratch();
+        out.call("jitReturn", "(I)Z");
+        out.guard();
+    }
+
     private boolean risc(RiscWord w, int base) {
         if (w.condition() != RiscCondition.AL) {
-            if ((w.op() == RiscOp.MOVW || w.op() == RiscOp.MOVT) && w.rd() < 13) {
+            boolean move = w.op() == RiscOp.MOV && !w.setFlags() && w.shiftCount() == 0;
+            if ((move || w.op() == RiscOp.MOVW || w.op() == RiscOp.MOVT) && w.rd() < 13) {
                 long active = schedule.execute(w.op(), bits, true, false, 0);
-                out.moveHalf(w.word(), w.rd(), w.immediate(), w.op() == RiscOp.MOVT, active == 1);
+                int skip = out.beginMove(w.word(), active == 1);
+                if (move) {
+                    readOperand(w.rm());
+                    out.write(w.rd());
+                } else moveHalf(w);
+                out.endMove(skip);
                 retire(w.op(), 4, w.word(), 0, active);
                 return true;
             }
@@ -142,40 +208,10 @@ final class BlockCompiler {
                 out.number(pc + 4);
                 out.write(14);
             }
-            case PUSH, POP -> {
-                // The integer helpers on narrow boards save one general register.
-                // Multi-register transfers still require a full atomic preflight.
-                int register = Integer.numberOfTrailingZeros(w.regList());
-                if (Integer.bitCount(w.regList()) != 1 || register >= 13) return false;
-                out.read(13);
-                if (op == RiscOp.PUSH) {
-                    out.number(4);
-                    out.sub();
-                    store(register, 4);
-                    out.forgetWords(); // the old SP no longer identifies the address
-                    out.scratch();
-                } else {
-                    load(4, 13, 0);
-                    out.scratch();
-                    out.write(register);
-                    out.read(13);
-                    out.number(4);
-                    out.add();
-                }
-                out.write(13);
-                accountStack(13);
-                // Stack ops use the non-memory execution tariff plus one data transfer.
-                retire(op, 4, w.word(), 4, schedule.execute(op, bits, true, false, 0));
-                return true;
-            }
+            case PUSH, POP -> { return riscStack(w); }
             case MOVW, MOVT -> {
                 if (rd >= 13) return false;
-                out.read(rd);
-                out.number(op == RiscOp.MOVW ? 0xffff0000 : 0xffff);
-                out.and();
-                out.number(op == RiscOp.MOVW ? w.immediate() : w.immediate() << 16);
-                out.or();
-                out.write(rd);
+                moveHalf(w);
             }
             case LDR, LDRH, LDRB, STR, STRH, STRB -> {
                 if (rd >= 13) return false;
@@ -416,13 +452,8 @@ final class BlockCompiler {
             out.scratch();
         } else {
             load(slot, 4, 0);
-            if (ret) {
-                link = HotBlock.RETURN;
-                out.cpu();
-                out.scratch();
-                out.call("jitReturn", "(I)Z");
-                out.guard();
-            } else {
+            if (ret) stackReturn();
+            else {
                 out.scratch();
                 writeCisc(i.reg());
             }

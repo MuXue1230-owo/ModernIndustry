@@ -833,6 +833,80 @@ class BlockCompilerTest {
     }
 
     @Test
+    void riscFramesReturnToTheSavedLinkWithOnePricePerTransfer() throws ReflectiveOperationException {
+        String source = """
+                MOVW R4, #1
+                MOVW R11, #2
+                BL helper
+                HLT
+                helper:
+                PUSH {R4, R11, LR}
+                MOV.EQ R4, R0
+                MOV.NE R11, R0
+                MOV R2, R4
+                MOV R3, R11
+                POP {R4, R11, PC}
+                """;
+        for (var t : new io.github.muxue1230.mi.plc.Target[]{R1, R2, R3}) {
+            var ref = load(t, source);
+            var jit = load(t, source);
+            ref.acceleration(false);
+            for (var cpu : new Processor[]{ref, jit}) {
+                cpu.bus().write(0xf380, 4, 16_000_000);
+                cpu.setRegister(0, 0x12345678);
+                cpu.flags(Arithmetic.Z, t == R1 ? 0 : Arithmetic.Z);
+            }
+            var initial = ref.save();
+            var blocks = prime(jit);
+            assertEquals(HotBlock.RETURN, blocks.at(jit.pc() + 16).layout.link());
+            long cost = ref.run(4096);
+            assertEquals(cost, jit.run(4096));
+            JitDifferential.compare(ref, jit);
+            assertEquals(9, jit.compiledInstructions());
+            assertEquals(1, jit.register(4));
+            assertEquals(2, jit.register(11));
+            assertEquals(0x12345678, jit.register(t == R1 ? 3 : 2));
+            assertEquals(12, jit.stackUsed());
+            assertEquals(0, jit.callDepth());
+            for (long n = 0; n <= cost; n++) {
+                ref.restore(initial);
+                jit.restore(initial);
+                assertEquals(ref.run(n), jit.run(n));
+                JitDifferential.compare(ref, jit);
+            }
+        }
+    }
+
+    @Test
+    void framesCannotPartlyWriteACrossingRangeOrPartlyRestoreAnInvalidPc()
+            throws ReflectiveOperationException {
+        for (boolean push : new boolean[]{true, false}) {
+            String source = "NOP\nNOP\n" + (push ? "PUSH {R1, R2, LR}" : "POP {R1, R2, PC}") + "\nHLT";
+            var ref = load(R3, source);
+            var jit = load(R3, source);
+            ref.acceleration(false);
+            prime(jit);
+            for (var cpu : new Processor[]{ref, jit}) {
+                cpu.setRegister(13, push ? 0x8008 : 0x8000);
+                cpu.setRegister(1, 123);
+                cpu.setRegister(2, 456);
+                cpu.bus().supply(0x8000, 4, 789);
+                cpu.bus().supply(0x8004, 4, 987);
+                cpu.bus().supply(0x8008, 4, 0x1003);
+            }
+            assertEquals(ref.run(512), jit.run(512));
+            JitDifferential.compare(ref, jit);
+            assertEquals(CpuFault.Code.FAULT_SEGFAULT, jit.fault().code());
+            assertEquals(2, jit.compiledInstructions());
+            assertEquals(push ? 0x8008 : 0x8000, jit.stackPointer());
+            assertEquals(123, jit.register(1));
+            assertEquals(456, jit.register(2));
+            assertEquals(789, jit.bus().read(0x8000, 4));
+            assertEquals(987, jit.bus().read(0x8004, 4));
+        }
+    }
+
+    @Test
     void linkedHelpersPreserveStackTrafficAndEveryWatchdogBoundary() throws ReflectiveOperationException {
         String source = """
                 MOVW R0, #4660

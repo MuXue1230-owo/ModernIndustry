@@ -109,6 +109,15 @@ final class BlockCode {
         code.u2(entry(10, clazz(owner.getName().replace('.', '/')), entry(12, utf(name), utf(descriptor))));
     }
 
+    void guardFrame(int count, boolean push) {
+        code.emit(0x19, RAM);
+        read(13);
+        if (push) { number(count * 4); sub(); }
+        number(count);
+        invoke(MemoryBus.RamPort.class, "containsWords", "(II)Z");
+        guard();
+    }
+
     void loadWord() {
         code.emit(0x19, RAM);
         scratch();
@@ -287,20 +296,21 @@ final class BlockCode {
         exitIf(0x9a);
     }
 
-    /** Fixed-price predicated MOVW/MOVT: skip only the register write, not
-     * retirement. For split prices the inactive case exits before the op. */
-    void moveHalf(int instruction, int rd, int immediate, boolean upper, boolean fixedPrice) {
+    /** For a one-cycle predicated move, skip only the write, not retirement.
+     * For split prices the inactive case exits before the operation. */
+    int beginMove(int instruction, boolean fixedPrice) {
         predicate(instruction);
+        if (!fixedPrice) {
+            guard();
+            return -1;
+        }
         int skip = code.size();
-        if (fixedPrice) code.emit(0x99, 0, 0); // ifeq
-        else guard();
-        read(rd);
-        number(upper ? 0xffff : 0xffff0000);
-        and();
-        number(upper ? immediate << 16 : immediate);
-        or();
-        write(rd);
-        if (fixedPrice) code.patch(skip, code.size() - skip);
+        code.emit(0x99, 0, 0); // ifeq
+        return skip;
+    }
+
+    void endMove(int skip) {
+        if (skip >= 0) code.patch(skip, code.size() - skip);
     }
 
     // Keep the one-bit result of logic outside the arithmetic flags.

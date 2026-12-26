@@ -306,6 +306,13 @@ public final class MemoryBus {
 
         private RamPort(boolean direct) { this.direct = direct; }
 
+        /** Multi-register transfers may only start when the whole frame is
+         * aligned, directly accessible and free of observers or MMIO. */
+        public boolean containsWords(int start, int count) {
+            return direct && count > 0 && count <= 16 && (start & 3) == 0
+                    && start >= LOW_RAM.base && start <= LOW_RAM.end - count * Integer.BYTES;
+        }
+
         public long readWord(int address) {
             if (!direct) return tryReadRam(address, 4);
             if ((address & WORD_MASK) != LOW_RAM.base) return -1L;
