@@ -1,0 +1,58 @@
+{
+  "type": "mi:process",
+  "process": "mi:wafer_fab",
+  "item_inputs": [
+    {
+      "ingredient": {
+        "item": "mi:ram_3"
+      },
+      "count": 1
+    },
+    {
+      "ingredient": {
+        "item": "mi:silicon_wafer"
+      },
+      "count": 3
+    },
+    {
+      "ingredient": {
+        "item": "mi:gold_bonding_wire"
+      },
+      "count": 3
+    },
+    {
+      "ingredient": {
+        "item": "mi:superconducting_wire"
+      },
+      "count": 1
+    },
+    {
+      "ingredient": {
+        "type": "neoforge:components",
+        "items": "mi:technical_dossier",
+        "components": {
+          "mi:research_topic": "mi:memory_bus"
+        }
+      },
+      "count": 1,
+      "consumed": false
+    }
+  ],
+  "item_outputs": [
+    {
+      "result": {
+        "id": "mi:ram_1m",
+        "count": 1
+      },
+      "byproduct": false
+    }
+  ],
+  "conditions": {
+    "cleanliness": 4
+  },
+  "duration": 960,
+  "energy": {
+    "medium": "mi:electric",
+    "power": 40000
+  }
+}

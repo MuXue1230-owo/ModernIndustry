@@ -127,6 +127,67 @@ public final class PlcMemoryGameTests {
     }
 
     @GameTest(template = TEMPLATE)
+    public static void clockWaitStatesAndTopPageSurviveAFullBackplane(GameTestHelper h) {
+        var level = h.getLevel();
+        var host = withChip(h, 3, new ItemStack(MiItems.FRAM_8.get()));
+        host.setItem(host.cpuSlot(), new ItemStack(MiItems.RISC_CPU_3.get()));
+        host.setItem(host.mainRomSlot(), new ItemStack(MiItems.ROM_2.get()));
+        String test = """
+                #!MI-PLC 2
+                #@language risc_asm
+                #@isa risc
+                .global main
+                main:
+                    MOV R1, #0xf380
+                    MOV R2, #16000000
+                    STR R2, [R1]
+                    MOV R1, #0x9000
+                    LDR R0, [R1]
+                    STR R0, [R1]
+                    HLT
+                """;
+        int[] speeds = {1, 4, 8, 16};
+        int[] cycles = new int[speeds.length];
+        int i = 0;
+        for (var ram : java.util.List.of(MiItems.RAM_3, MiItems.RAM_1M, MiItems.RAM_8M, MiItems.RAM_64M)) {
+            host.setItem(host.ramSlot1(), new ItemStack(ram.get()));
+            check(h, host.writeProgramToRom(test), host.buildError());
+            check(h, host.step(level) && host.step(level) && host.fault() == null, "运行测速程序 " + host.fault());
+            var machine = host.runtime().machine();
+            var bus = machine.bios().cpu().bus();
+            check(h, bus.read(0xf380, 4) == 16_000_000 && bus.read(0xf388, 4) == speeds[i] * 1_000_000
+                    && host.instructionLimit() == 800_000 * machine.layout().scanTicks(), "16 MHz 与总线频率");
+            cycles[i] = host.lastUsed();
+            check(h, cycles[i] > 0 && (i == 0 || cycles[i - 1] > cycles[i]), "同一对读写等待周期应递减 "
+                    + java.util.Arrays.toString(cycles));
+            i++;
+        }
+        System.out.println("[MI-BOARD-CLOCK] RISC III 16 MHz, SRAM 1/4/8/16 MHz cycles "
+                + java.util.Arrays.toString(cycles));
+        check(h, host.insertHardware(new ItemStack(MiItems.RAM_1M.get()))
+                && host.runtime().machine().bios().cpu().bus().read(0xf388, 4) == 4_000_000, "混装以最慢的条为准");
+        host.setItem(host.upsSlot() + 1, new ItemStack(MiItems.RAM_64M.get()));
+        check(h, host.insertHardware(new ItemStack(MiItems.RAM_64M.get()))
+                && host.insertHardware(new ItemStack(MiItems.RAM_64M.get()))
+                && !host.insertHardware(new ItemStack(MiItems.RAM_64M.get()))
+                && host.ramCapacity() == 256 * 1024 * 1024, "背板满配 4 × 64 MiB");
+        var bus = host.runtime().machine().bios().cpu().bus();
+        bus.write(0x9000, 4, 0x1ffff003);
+        bus.write(0xf300, 4, 0x9000);
+        bus.write(0xf304, 4, 0xa000);
+        bus.write(0xf308, 4, 1);
+        bus.write(0xafff, 1, 221);
+        var regs = level.registryAccess();
+        var saved = host.saveWithFullMetadata(regs);
+        bus.write(0xafff, 1, 42);
+        host.loadWithComponents(saved, regs);
+        var restored = host.runtime().machine().bios().cpu().bus();
+        check(h, host.ramCapacity() == 256 * 1024 * 1024 && restored.read(0xafff, 1) == 221
+                && restored.read(0xf388, 4) == 16_000_000, "重载后恢复最后一个字节和页表");
+        h.succeed();
+    }
+
+    @GameTest(template = TEMPLATE)
     public static void backplaneCapacityAndShiftClickRespectPhysicalSlots(GameTestHelper h) {
         var plc = withChip(h, 3, new ItemStack(MiItems.FRAM_8.get()));
         check(h, plc.mainRomSlot() == 0 && plc.ramSlot1() == 1 && plc.cpuSlot() == 2, "原主槽索引应稳定");

@@ -25,7 +25,7 @@ record LabScope(LabCanvas c, LabDraft d, int x, int y, int w, int h) {
 
     private int threshold() {
         return switch (d.subject) {
-            case CASTING, POLYMER, WIRE, RECOVERY -> d.trace.readings().get(d.probe).bound();
+            case CASTING, POLYMER, WIRE, RECOVERY, MEMORY -> d.trace.readings().get(d.probe).bound();
             case CELL -> 160;
             case IGBT -> d.probe == 0 ? 1 : d.probe == 3 ? (d.mode == io.github.muxue1230.mi.machines.research.Prototype.Mode.FAST ? 16 : 14) : -1;
             case SPINDLE -> d.probe == 2 ? 0 : d.trace.readings().get(d.probe + 1).bound();

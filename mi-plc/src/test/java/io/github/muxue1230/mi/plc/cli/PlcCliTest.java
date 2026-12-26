@@ -29,6 +29,37 @@ class PlcCliTest {
     }
 
     @Test
+    void cFirmwareControlsClockAndPagesOnTheActualCli() throws IOException {
+        var source = dir.resolve("board.c");
+        Files.writeString(source, """
+                #!MI-PLC 2
+                #@target bios
+                #@language c
+                #include <miplcstd.h>
+                void scan(void) {
+                    mi_reg_write(MI_CPU_HZ, mi_reg_read(MI_CPU_MAX));
+                    mi_reg_write(0x9000, MI_RAM_BASE + mi_reg_read(MI_RAM_BYTES) - MI_PAGE_SIZE + 3);
+                    mi_reg_write(MI_MMU, 0x9000);
+                    mi_reg_write(MI_MMU + MI_PAGE_FIRST, 0xa000);
+                    mi_reg_write(MI_MMU + MI_PAGE_COUNT, 1);
+                    volatile uint8_t *last = (volatile uint8_t *)0xafff;
+                    *last = 83;
+                    mi_bios_hold(*last);
+                }
+                """);
+        for (var id : List.of("risc_3", "cisc_3", "cisc_2", "risc_2", "risc_1")) {
+            var text = run(0, "test", source.toString(), "--cpu", id, "--ram", "268435456",
+                    "--expect", "@HOLD=83", "--expect", "@RAM_BYTES=268435456",
+                    "--expect", "@RAM_HZ=16000000", "--expect", "@CPU_HZ="
+                            + (id.endsWith("3") ? 16000000 : id.endsWith("2") ? 4000000 : 1000000));
+            assertTrue(text.contains("POST=HOLD"));
+        }
+        run(0, "test", source.toString(), "--cpu", "risc_3", "--ram", "67108864,1048576,8388608",
+                "--expect", "@RAM_HZ=4000000", "--expect", "@HOLD=83");
+        run(1, "test", source.toString(), "--ram", "268451840", "--expect", "@HOLD=83");
+    }
+
+    @Test
     void outputIsMirmAndFailuresLeaveSourceAndOldBinaryAlone() throws IOException {
         Path src = dir.resolve("控制.st");
         String text = "VAR x : INT := 16777216; END_VAR\ny := 0.1;\n";

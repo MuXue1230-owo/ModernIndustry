@@ -1,5 +1,6 @@
 package io.github.muxue1230.mi.machines;
 
+import io.github.muxue1230.mi.plc.bus.BoardBridge;
 import io.github.muxue1230.mi.core.registry.MiRegistries;
 import io.github.muxue1230.mi.machines.control.plc.PlcHardware;
 import io.github.muxue1230.mi.machines.control.plc.PlcSpiItem;
@@ -272,6 +273,9 @@ public final class MiItems {
     public static final RegistryRef<Item> RAM_1 = ram("ram_1", PlcHardware.RAM_1);
     public static final RegistryRef<Item> RAM_2 = ram("ram_2", PlcHardware.RAM_2);
     public static final RegistryRef<Item> RAM_3 = ram("ram_3", PlcHardware.RAM_3);
+    public static final RegistryRef<Item> RAM_1M = ram("ram_1m", PlcHardware.RAM_1M);
+    public static final RegistryRef<Item> RAM_8M = ram("ram_8m", PlcHardware.RAM_8M);
+    public static final RegistryRef<Item> RAM_64M = ram("ram_64m", PlcHardware.RAM_64M);
 
     public static final RegistryRef<Item> CPU_1 = cpu("cpu_1", PlcHardware.CPU_RISC_1);
     public static final RegistryRef<Item> RISC_CPU_2 = cpu("risc_cpu_2", PlcHardware.CPU_RISC_2);
@@ -284,7 +288,8 @@ public final class MiItems {
         return register(name, () -> new Item(new Item.Properties().stacksTo(16)) {
             @Override
             public void appendHoverText(net.minecraft.world.item.ItemStack stack, TooltipContext ctx, java.util.List<net.minecraft.network.chat.Component> tip, net.minecraft.world.item.TooltipFlag flag) {
-                tip.add(net.minecraft.network.chat.Component.translatable("mi.plc.ram.tip", spec.bytes(), spec.maxTasks())
+                tip.add(net.minecraft.network.chat.Component.translatable("mi.plc.ram.tip",
+                        spec.bytes(), spec.maxTasks(), BoardBridge.memoryHz(spec.bytes()) / 1_000_000)
                         .withStyle(net.minecraft.ChatFormatting.GRAY));
             }
         });
@@ -297,7 +302,8 @@ public final class MiItems {
                 tip.add(net.minecraft.network.chat.Component.translatable("mi.plc.cpu.tip",
                         spec.isa().id.toUpperCase(java.util.Locale.ROOT), spec.plcBudget(), spec.centralBudget(),
                         String.format(java.util.Locale.ROOT, "%.1f", spec.idleWatts() / 1000.0),
-                        String.format(java.util.Locale.ROOT, "%.1f", spec.fullWatts() / 1000.0))
+                        String.format(java.util.Locale.ROOT, "%.1f", spec.fullWatts() / 1000.0),
+                        BoardBridge.maximum(4 << spec.tier()) / 1_000_000)
                         .withStyle(net.minecraft.ChatFormatting.GRAY));
             }
         });

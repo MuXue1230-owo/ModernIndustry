@@ -16,10 +16,13 @@ import static io.github.muxue1230.mi.machines.research.Prototype.Subject.*;
  * Production still checks actual dossier stacks, including copies from other labs. */
 record LabRoutes(LabCanvas c, CompoundTag lab, int x, int y, int w, int h, boolean industry,
                  BiConsumer<Subject, Mode> open) {
-    private static final List<Subject> CORE = List.of(CELL, IGBT, SPINDLE, CPU, NETWORK);
+    private static final List<Subject> CORE = List.of(CELL, IGBT, SPINDLE, CPU, NETWORK, MEMORY);
     private static final List<Subject> PLANT = List.of(CASTING, RECOVERY, POLYMER, WIRE);
 
+    static List<Subject> subjects(boolean industry) { return industry ? PLANT : CORE; }
+
     static String label(Subject s, Mode m) {
+        if (s == MEMORY) return m == STANDARD ? "4 MHz" : m == BURST ? "8 MHz" : "16 MHz";
         if (s == NETWORK) return tr(m == STANDARD ? "network.wired" : "network.radio");
         return tr("mode." + (s == CPU && !m.pressure() ? "ii_" : "") + id(m));
     }
@@ -67,7 +70,12 @@ record LabRoutes(LabCanvas c, CompoundTag lab, int x, int y, int w, int h, boole
                     b -> open.accept(s, STANDARD));
             boolean base = passed(s, STANDARD);
             int fork = (root + width + branch) / 2;
-            if (s == NETWORK) {
+            if (s == MEMORY) {
+                rail(root + width, branch, mid, base);
+                node(s, BURST, branch, mid, width, height);
+                rail(branch + width, last, mid, passed(s, BURST));
+                node(s, DENSE, last, mid, width, height);
+            } else if (s == NETWORK) {
                 rail(root + width, branch, mid, base);
                 node(s, FAST, branch, mid, width, height);
             } else {
@@ -82,7 +90,8 @@ record LabRoutes(LabCanvas c, CompoundTag lab, int x, int y, int w, int h, boole
             if (s == CPU) {
                 rail(branch + width, last, mid + dy, passed(s, STRESS));
                 node(s, STRESS_ECO, last, mid + dy, width, height);
-            } else if (!industry) {
+            } else if (s == MEMORY) continue;
+            else if (!industry) {
                 int count = Integer.bitCount(lab.getCompound(s.id).getInt("passed"));
                 c.center(count + " / " + s.modes().size(), last + width / 2, mid - 4, count > 0 ? GREEN : GRAY);
             } else if (i % 2 == 1) {

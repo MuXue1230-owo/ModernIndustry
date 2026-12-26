@@ -221,17 +221,15 @@ public final class ResearchScreen extends Screen {
 
         // Keep room for the item, the caption and the progress lamp at minimum GUI size.
         boolean industry = d.subject.industrial();
-        Subject[] subjects = Subject.values();
-        int split = Subject.CASTING.ordinal();
-        int first = industry ? split : 0, end = industry ? subjects.length : split;
+        var subjects = LabRoutes.subjects(industry);
         int page = Math.clamp(w / 7, 44, 70);
-        int step = (w - 12 - page) / (end - first);
+        int step = (w - 12 - page) / subjects.size();
         String next = industry ? "page.core" : "page.industry";
         c.button(x + w - page - 6, y + 23, page, 21, tr(next), tr(next + ".tip"), 0xFF365569,
                 () -> select(industry ? Subject.CELL : Subject.CASTING));
-        for (int i = first; i < end; i++) {
-            Subject s = subjects[i];
-            int at = x + 6 + step * (i - first), ty = y + 23;
+        for (int i = 0; i < subjects.size(); i++) {
+            Subject s = subjects.get(i);
+            int at = x + 6 + step * i, ty = y + 23;
             String label = tr("subject." + id(s));
             boolean selected = s == d.subject;
             int color = c.over(at, ty, step - 1, 21) ? 0xFF616E96 : selected ? ACTIVE : BUTTON;

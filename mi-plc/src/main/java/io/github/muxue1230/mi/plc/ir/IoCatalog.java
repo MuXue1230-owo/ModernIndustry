@@ -88,7 +88,7 @@ public final class IoCatalog {
             case "X0", "X1", "Z0", "Z1" -> new Point(INT, true, true, -16, 16, 0);
             case "YMIN", "YMAX" -> new Point(INT, true, true, Integer.MIN_VALUE, Integer.MAX_VALUE, 0);
             case "MODE" -> new Point(INT, true, true, 0, 1, 0);
-            case "LAB_TEST" -> new Point(INT, true, true, 0, 27, 0);
+            case "LAB_TEST" -> new Point(INT, true, true, 0, 30, 0);
             case "LAB_PASS" -> Point.input(BOOL);
             case "LAB_RUN", "LAB_STEP", "LAB_PROBE", "LAB_VALUE", "LAB_METRIC" -> Point.input(INT);
             case "SP", "COIL_SP", "TOWER_SP", "SETPOINT_RPM", "EXCITATION", "OVERSPEED",

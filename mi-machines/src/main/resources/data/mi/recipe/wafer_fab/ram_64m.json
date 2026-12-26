@@ -1,0 +1,58 @@
+{
+  "type": "mi:process",
+  "process": "mi:wafer_fab",
+  "item_inputs": [
+    {
+      "ingredient": {
+        "item": "mi:ram_8m"
+      },
+      "count": 1
+    },
+    {
+      "ingredient": {
+        "item": "mi:silicon_wafer"
+      },
+      "count": 5
+    },
+    {
+      "ingredient": {
+        "item": "mi:gold_bonding_wire"
+      },
+      "count": 7
+    },
+    {
+      "ingredient": {
+        "item": "mi:superconducting_wire"
+      },
+      "count": 3
+    },
+    {
+      "ingredient": {
+        "type": "neoforge:components",
+        "items": "mi:technical_dossier",
+        "components": {
+          "mi:research_topic": "mi:memory_bus_64"
+        }
+      },
+      "count": 1,
+      "consumed": false
+    }
+  ],
+  "item_outputs": [
+    {
+      "result": {
+        "id": "mi:ram_64m",
+        "count": 1
+      },
+      "byproduct": false
+    }
+  ],
+  "conditions": {
+    "cleanliness": 4
+  },
+  "duration": 1680,
+  "energy": {
+    "medium": "mi:electric",
+    "power": 48000
+  }
+}

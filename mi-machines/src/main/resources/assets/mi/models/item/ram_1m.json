@@ -1,0 +1,7 @@
+{
+  "parent": "mi:item/sram_module",
+  "textures": {
+    "edge": "minecraft:block/copper_block",
+    "label": "minecraft:block/smooth_quartz"
+  }
+}

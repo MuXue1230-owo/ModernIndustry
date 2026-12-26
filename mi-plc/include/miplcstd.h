@@ -88,8 +88,62 @@ mi_spi_reply mi_spi(int slot, int frame);
 #define MI_HID_RELEASE_ALL 0x6000
 #define MI_HID_RESYNC 0x6001
 
-/* Basic board information. Selectors 10 through 13, Main and LIB access and the boot
- * decision are only available to a factory controller's B-bank firmware. */
+/* The board exposes little-endian 32-bit registers. Firmware owns every mapping.
+ * PTE = 4 KiB physical page base | flags. Write COUNT last, zero disables it.
+ * RAM_BASE is a physical address for PTEs, DMA and scanout, never a C pointer. */
+#define MI_MMU 0xf300
+#define MI_IOMMU_COPY 0xf310
+#define MI_IOMMU_DISPLAY 0xf320
+#define MI_IOMMU_X0 0xf330
+#define MI_IOMMU_X1 0xf340
+#define MI_PAGE_TABLE 0
+#define MI_PAGE_FIRST 4
+#define MI_PAGE_COUNT 8
+#define MI_PAGE_SIZE 4096
+#define MI_PAGE_R 1
+#define MI_PAGE_W 2
+#define MI_PAGE_X 4
+#define MI_FAULT_ADDR 0xf350
+#define MI_FAULT_INFO 0xf354
+#define MI_EPC 0xf358
+#define MI_SERVICE 0xf35c
+#define MI_DMA_SRC 0xf360
+#define MI_DMA_DST 0xf364
+#define MI_DMA_DESC 0xf368
+#define MI_DMA_GO 0xf36c
+#define MI_DMA_X0_TX 0x10002
+#define MI_DMA_X0_RX 0x20002
+#define MI_DMA_X1_TX 0x30002
+#define MI_DMA_X1_RX 0x40002
+#define MI_VIDEO_FORMAT 0xf370
+#define MI_VIDEO_BASE 0xf374
+#define MI_VIDEO_AUTO 0
+#define MI_VIDEO_MONO 1
+#define MI_VIDEO_GBR888 2
+#define MI_VIDEO_OFF 3
+#define MI_CPU_HZ 0xf380
+#define MI_CPU_MAX 0xf384
+#define MI_RAM_HZ 0xf388
+#define MI_RAM_BYTES 0xf38c
+#define MI_BOARD_CONTROL 0xf390
+#define MI_RESIDENT 1
+#define MI_KEEP_BOARD 2
+#define MI_MEDIA_LENGTH 0xf3a0
+#define MI_MEDIA_MAIN 0x01000000
+#define MI_MEDIA_LIB 0x01040000
+#define MI_MEDIA_BOOT 0x01080000
+#define MI_MEDIA_RESCUE 0x010c0000
+#define MI_RAM_BASE 0x10000000
+
+static inline uint32_t mi_reg_read(int address) {
+    return *(volatile uint32_t *)address;
+}
+static inline void mi_reg_write(int address, uint32_t value) {
+    *(volatile uint32_t *)address = value;
+}
+
+/* Basic board information. Selectors 10 through 13 and the handoff commands
+ * describe the removable B-bank reset ABI. Chip windows remain physical. */
 #define MI_HW_ISA 0
 #define MI_HW_BITS 1
 #define MI_HW_FPU 2

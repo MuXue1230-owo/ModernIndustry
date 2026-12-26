@@ -56,10 +56,12 @@ public final class PlcCli {
             C       -I INCLUDE_DIR  --header NAME=PATH
             C/ASM   --module FILE.mrasm|FILE.mcasm
             Machine --central  --rom BYTES  --ram BYTES  --nvram BYTES  --rescue-rom FILE
-            B chip  #@target bios runs one POST. --main-rom FILE  --main-capacity BYTES
+                    --ram accepts a total up to 268435456 or up to four comma-separated chip sizes
+            B chip  #@target bios, --scans N powers N more board ticks. --main-rom FILE  --main-capacity BYTES
                     --lib-rom FILE or --rescue-rom FILE
                     --x0 hid|nic|fast-nic|adc=0..15  --x1 hid|nic|fast-nic|adc=0..15
                     --expect @HOLD=0 --expect @VIDEO=1 --expect @TTY_BYTES=0 --expect @FRAMES=3 --expect @INPUT_MASK=0
+                    --expect @RESIDENT=1 --expect @CPU_HZ=16000000 --expect @RAM_BYTES=268435456
             """;
     private final Options options = new Options();
     private final CpuProfiles profiles = CpuProfiles.defaults();
@@ -262,7 +264,7 @@ public final class PlcCli {
     }
 
     private Bios post(CpuModel model, byte[] image) throws IOException {
-        var hw = new Hardware(model.hardware, options.rom, List.of(options.ram),
+        var hw = new Hardware(model.hardware, options.rom, options.chips(),
                 options.nvram == 0 ? List.of() : List.of(options.nvram));
         var rescue = options.rescueRom == null ? null : Options.bytes(options.rescueRom, 262144);
         var post = Bios.post(hw, image, null, new byte[2048], new Bios.Options(f -> true, f -> true, rescue,

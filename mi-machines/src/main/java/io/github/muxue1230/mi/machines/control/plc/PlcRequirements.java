@@ -40,7 +40,7 @@ record PlcRequirements(boolean central, int risc, int cisc, int rom, int ram, in
         var r = new PlcRequirements(t.getBoolean("central"), t.getInt("risc"), t.getInt("cisc"),
                 t.getInt("rom"), t.getInt("ram"), t.getInt("retain"), t.getString("digest"));
         if (!width(r.risc) || !width(r.cisc) || (r.risc | r.cisc) == 0 || r.rom < 1 || r.rom > Mirm.MAX_BYTES
-                || r.ram < 0 || r.ram > 656 * 1024 || r.retain < 0 || r.retain > 8192
+                || r.ram < 0 || r.ram > io.github.muxue1230.mi.plc.bus.MemoryLayout.MAX_RAM || r.retain < 0 || r.retain > 8192
                 || !r.digest.matches("[a-f0-9]{64}")) return null;
         return r;
     }

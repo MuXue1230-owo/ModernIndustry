@@ -17,6 +17,7 @@ record LabDiagram(LabCanvas c, LabDraft d, int x, int y, int w, int h) {
             case SPINDLE -> spindle();
             case CPU -> cpu();
             case NETWORK -> network();
+            case MEMORY -> memory();
             case CASTING, POLYMER, WIRE, RECOVERY -> industrial();
         }
     }
@@ -97,6 +98,28 @@ record LabDiagram(LabCanvas c, LabDraft d, int x, int y, int w, int h) {
         c.box(left, top, width, height, GRID);
         int fill = (height - 4) * Math.min(value, max) / max;
         if (fill > 0) c.box(left + 2, top + height - fill - 2, width - 4, fill, color);
+    }
+
+    private void memory() {
+        int slot = (w - 8) / 3, bar = Math.clamp(h / 5, 13, 19);
+        for (int i = 0; i < 6; i++) {
+            part(x + 3 + (i % 3) * (slot + 1), i < 3 ? y + 3 : y + h - bar - 3, slot, bar,
+                    i, tr("memory.part" + i), Integer.toString(d.work.dial(i)),
+                    i < 3 ? 0xFF365569 : 0xFF52694B, tr("memory.tip" + i));
+        }
+        int mid = y + h / 2, pitch = (w - 12) / 14;
+        int open = d.trace.a(d.step), close = d.trace.b(d.step), sample = d.trace.strobe(d.step);
+        int slack = d.trace.sample(d.step, 0);
+        for (int i = 0; i < 14; i++) {
+            int tick = x + 6 + i * pitch;
+            int color = i > open && i < close ? 0xFF317557 : GRID;
+            c.box(tick, mid - 5, pitch - 1, 11, color);
+            if (i == sample) c.box(tick + pitch / 2 - 1, mid - 8, 2, 17, slack >= 1 ? YELLOW : RED);
+            if (h - 2 * bar >= 50) c.center(Integer.toString(i), tick + pitch / 2, mid + 9, GRAY);
+        }
+        String hint = tr("memory.eye", open, sample, close, slack);
+        if (h - 2 * bar >= 50) c.center(c.fit(hint, w - 10), x + w / 2, mid - 19, WHITE);
+        c.zone(x + 5, mid - 7, w - 10, 15, hint, b -> d.probe = 0);
     }
 
     private void network() {

@@ -538,7 +538,7 @@ public class PlcBlock extends Block implements EntityBlock {
         public int ramCapacity() { return countRam(null); }
 
         public int maxTasks() {
-            return installedRam().stream().mapToInt(Integer::intValue).max().orElse(0) / 16384;
+            return hardware().taskLimit();
         }
 
         public @Nullable CpuModel model() { return PlcHardware.modelOf(hw.get(cpuSlot())); }

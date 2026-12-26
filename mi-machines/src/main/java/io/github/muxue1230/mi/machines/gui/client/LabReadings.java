@@ -82,6 +82,11 @@ record LabReadings(LabCanvas c, LabDraft d, int x, int y, int w, int h) {
                 case 1 -> tr(key, e.sample(t, 1), e.sample(t, 2));
                 default -> tr(key, e.sample(t, 0), e.sample(t, 3), e.readings().get(3).bound());
             };
+            case MEMORY -> switch (d.tool) {
+                case 0 -> tr(key, (t >> 1) & 1, e.a(t), e.b(t));
+                case 1 -> tr(key, e.strobe(t), e.sample(t, 0));
+                default -> tr(key, e.sample(t, 2), e.readings().get(2).bound(), e.sample(t, 3), e.readings().get(3).bound());
+            };
             case NETWORK -> switch (d.tool) {
                 case 0 -> tr(key, e.a(t), e.b(t), e.sample(t, 1));
                 case 1 -> tr(key, e.sample(t, 3), e.stalls(), e.sample(t, 0));

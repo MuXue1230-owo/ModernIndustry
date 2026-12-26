@@ -93,7 +93,7 @@ public final class ResearchLabLogic implements StructureLogic, ControlWritable {
         context = null;
     }
 
-    /** LAB_TEST 1..27 selects a saved draft and condition. There is no inventory operation here. */
+    /** LAB_TEST 1..30 selects a saved draft and condition. There is no inventory operation here. */
     @Override
     public boolean writeControl(String field, double value) {
         if (!"LAB_TEST".equals(field)) return false;

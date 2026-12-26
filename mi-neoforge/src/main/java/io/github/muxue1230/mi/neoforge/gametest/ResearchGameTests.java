@@ -130,6 +130,31 @@ public final class ResearchGameTests {
         }));
     }
 
+    @GameTest(template = TEMPLATE, timeoutTicks = 2160)
+    public static void waferFabUsesTheDenseMemoryDossierWithoutConsumingIt(GameTestHelper h) {
+        var ctrl = new BlockPos(4, 1, 1);
+        var be = build(h, "wafer_fab", ctrl, F, new int[]{4});
+        var in = itemIn(h, ctrl, -2, 0, 0);
+        var out = itemOut(h, ctrl, -1, 0, 0);
+        power(h, ctrl, MiPower.MV_ENERGY_PORT.get(), 2, 0, 0, 2, 0, -1);
+        for (int i = 0; i < 4; i++)
+            put(h, at(h, ctrl, F, 0, 1, 2 + i), MiBlocks.HEPA_FILTER.get().defaultBlockState());
+        form(h, be, "四级洁净晶圆线");
+        in.setItem(0, new ItemStack(MiItems.RAM_8M.get()));
+        in.setItem(1, new ItemStack(MiItems.SILICON_WAFER.get(), 5));
+        in.setItem(2, new ItemStack(MiItems.GOLD_BONDING_WIRE.get(), 7));
+        in.setItem(3, new ItemStack(MiItems.SUPERCONDUCTING_WIRE.get(), 3));
+        in.setItem(4, dossier("memory_bus_8"));
+        h.runAfterDelay(60, () -> {
+            check(h, in.getItem(0).is(MiItems.RAM_8M.get()) && out.isEmpty(), "上一档资料不能投产 64 MiB");
+            in.setItem(4, dossier("memory_bus_64"));
+        });
+        h.succeedWhen(() -> check(h, out.count(s -> s.is(MiItems.RAM_64M.get())) == 1
+                && in.getItem(0).isEmpty() && in.getItem(1).isEmpty() && in.getItem(2).isEmpty()
+                && in.getItem(3).isEmpty() && ItemStack.matches(in.getItem(4), dossier("memory_bus_64")),
+                "消耗一条 8 MiB 和整套辅料，保留 64 MiB 资料 " + reason(be)));
+    }
+
     /** 储能站：全换成高能量密度电池模块，1 段容量翻倍。 */
     @GameTest(template = TEMPLATE, timeoutTicks = 40)
     public static void highDensityBatteryDoublesCapacity(GameTestHelper h) {

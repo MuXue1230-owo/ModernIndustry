@@ -27,7 +27,8 @@ final class Upgrade {
     private static final String[] TRANSIENT = {"memory", "arrays", "call_states", "task_states", "forced",
             "stack", "pc", "frames", "handles", "budget", "plc_boundary", "plc_requests", "scan_count", "plc_fault"};
     private static final Map<String, Integer> SRAM = Map.of("mi:ram_1", 16, "mi:ram_32", 32, "mi:ram_2", 64,
-            "mi:ram_128", 128, "mi:ram_3", 256);
+            "mi:ram_128", 128, "mi:ram_3", 256,
+            "mi:ram_1m", 1024, "mi:ram_8m", 8192, "mi:ram_64m", 65536);
     private static final Map<String, Integer> ROM = Map.of("mi:rom_1", 16, "mi:rom_2", 32, "mi:rom_3", 64,
             "mi:rom_4", 128, "mi:rom_5", 256);
     private static final CpuProfiles PROFILES = CpuProfiles.defaults();

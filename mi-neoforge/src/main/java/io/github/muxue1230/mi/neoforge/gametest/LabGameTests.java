@@ -112,7 +112,7 @@ public final class LabGameTests {
     }
 
     @GameTest(template = TEMPLATE)
-    public static void allTrialsShareNineSamplesAndConsumeSixtyOneKits(GameTestHelper h) {
+    public static void allTrialsShareTenSamplesAndConsumeSixtySevenKits(GameTestHelper h) {
         Bench b = bench(h, 2);
         long before = b.power.buffer().stored();
         int kits = 0;
@@ -133,7 +133,7 @@ public final class LabGameTests {
                 check(h, b.out.isEmpty(), "不得附带试件或回收料");
             }
         }
-        check(h, kits == 61 && before - b.power.buffer().stored() == 7_000_000, "九个课题总投料与电量");
+        check(h, kits == 67 && before - b.power.buffer().stored() == 7_700_000, "十个课题总投料与电量");
         h.succeed();
     }
 
@@ -410,7 +410,7 @@ public final class LabGameTests {
         for (var s : java.util.List.of(CASTING, POLYMER, WIRE, RECOVERY)) b.start(s);
         b.kit(RECOVERY, FAST);
         long energy = b.power.buffer().stored();
-        check(h, !b.lab.writeControl("LAB_TEST", 28) && !b.lab.writeControl("LAB_TEST", 16.5), "非法工况编号");
+        check(h, !b.lab.writeControl("LAB_TEST", 31) && !b.lab.writeControl("LAB_TEST", 16.5), "非法工况编号");
         var plc = PlcGameTests.plc(h, CTRL.offset(0, 0, -1), """
                 SCAN 2
                 VAR n : INT; END_VAR
@@ -428,6 +428,35 @@ public final class LabGameTests {
                     "LAB_TEST 16–27 " + plc.variables() + " " + plc.fault());
             check(h, energy == b.power.buffer().stored() && b.in.getItem(0).getCount() == 12
                     && b.out.isEmpty() && b.lab.project(RECOVERY).passed() == 0, "PLC 模拟不能扣料或授予资料");
+        });
+    }
+
+    @GameTest(template = TEMPLATE, batch = IndustrialGameTests.BATCH, timeoutTicks = 160)
+    public static void plcCanDiagnoseAllMemoryTimingsButCannotUnlockThem(GameTestHelper h) {
+        Bench b = bench(h, 2);
+        b.be.setLabel("bench");
+        b.start(MEMORY);
+        b.confirm(b.request(VERIFY, solved(MEMORY, BURST), BURST), "locked");
+        b.confirm(b.request(VERIFY, solved(MEMORY, DENSE), DENSE), "locked");
+        b.kit(MEMORY, DENSE);
+        long energy = b.power.buffer().stored();
+        var plc = PlcGameTests.plc(h, CTRL.offset(0, 0, -1), """
+                SCAN 2
+                VAR n : INT; END_VAR
+                n := bench.LAB_RUN;
+                IF n < 3 THEN
+                  bench.LAB_TEST := n + 28;
+                END_IF;
+                """);
+        h.succeedWhen(() -> {
+            var failure = Experiment.run(MEMORY.original(), DENSE).failure();
+            check(h, plc.variables().getOrDefault("n", 0d) == 3 && plc.fault() == null
+                    && PlcBlock.PlcBlockEntity.dataPoint(b.be, "lab_test") == 30
+                    && PlcBlock.PlcBlockEntity.dataPoint(b.be, "lab_metric") == failure.metric().ordinal() + 1
+                    && PlcBlock.PlcBlockEntity.dataPoint(b.be, "lab_value") == failure.observed(),
+                    "LAB_TEST 28–30 " + plc.variables() + " " + plc.fault());
+            check(h, energy == b.power.buffer().stored() && b.in.getItem(0).getCount() == 12
+                    && b.out.isEmpty() && b.lab.project(MEMORY).passed() == 0, "内存总线试跑不可投料或跳级");
         });
     }
 

@@ -17,7 +17,8 @@ public final class Experiment {
         FILL(true), SPILL(false), UNEVEN(false), PREHEAT(false),
         CONVERSION(true), HOTSPOT(false), RESIDUE(false), DUTY(false),
         CHARGE(true), HEAT_A(false), HEAT_B(false), STABILIZER(false),
-        ZINC(true), IMPURITIES(false), PRESSURE(false), ACID(false);
+        ZINC(true), IMPURITIES(false), PRESSURE(false), ACID(false),
+        MARGIN(true), WORDS(true), THERMAL(false), ROUTING(false);
 
         public final boolean minimum;
         Metric(boolean minimum) { this.minimum = minimum; }
@@ -57,6 +58,7 @@ public final class Experiment {
             case SPINDLE -> new Experiment(design, mode, 19).spindle();
             case CPU -> new Experiment(design, mode, 201).processor();
             case NETWORK -> new Experiment(design, mode, 48).network();
+            case MEMORY -> new Experiment(design, mode, 16).memory();
             case CASTING, POLYMER, WIRE, RECOVERY -> IndustrialTrials.run(new Experiment(design, mode, 12));
         };
     }
@@ -231,6 +233,51 @@ public final class Experiment {
     }
 
     /** Send 64 KiB through a finite FIFO. Lost KiB never count towards a successful delivery. */
+    public int strobe(int t) { return design.dial(2) + ((t >> 1) & 1) * design.dial(3); }
+
+    /** Sixteen alternating near/far bursts. Bounds are in tap intervals, delivered
+     * words, heat units and routing cost. The clock narrows the eye as density
+     * increases the flight time of the far bank. No host timing or random outcomes. */
+    private Experiment memory() {
+        int tier = mode == Mode.STANDARD ? 0 : mode == Mode.BURST ? 1 : 2;
+        int target = tier == 0 ? 52 : tier == 1 ? 102 : 148;
+        int cooling = 10 + tier * 5, limit = 28 - tier * 3;
+        int drive = design.dial(0), termination = design.dial(1);
+        int trim = design.dial(3);
+        int burst = design.dial(4), banks = design.dial(5);
+        int reflections = Math.abs(termination + 1 - drive);
+        int parts = 2 * banks + drive + termination + burst + (trim >= 3 ? 1 : 0);
+        int heat = 0, hottest = 0, delivered = 0, margin = Integer.MAX_VALUE;
+        int eyeStep = -1, heatStep = -1;
+        for (int t = 0; t < 16; t++) {
+            int far = (t >> 1) & 1;
+            boolean turn = t % 5 == 0 || t % 5 == 3;
+            boolean toggling = t % 4 == 1 || t % 4 == 2;
+            int skew = far * (tier + 1);
+            int open = 5 - drive + Math.max(0, tier + 1 - drive) + reflections + skew
+                    + (toggling && burst + banks >= 5 ? 1 : 0);
+            int close = 10 - tier - reflections + skew - (turn ? 1 : 0) - (toggling && banks == 4 ? 1 : 0);
+            int sample = strobe(t);
+            int slack = Math.min(sample - open, close - sample);
+            int words = (turn && burst > 1 ? burst - 1 : burst) * banks;
+            if (slack >= 1) delivered += words;
+            else if (eyeStep < 0) eyeStep = t;
+            margin = Math.min(margin, slack);
+            heat = Math.max(0, heat - cooling) + drive * 2 + termination + banks
+                    + (toggling ? burst : 0) + words / 2;
+            if (heat > limit && heatStep < 0) heatStep = t;
+            hottest = Math.max(hottest, heat);
+            frame(open, close, slack, delivered, heat, parts);
+        }
+        if (eyeStep < 0) eyeStep = size - 1;
+        if (heatStep < 0) heatStep = size - 1;
+        check(MARGIN, margin, 1, eyeStep, 0, sample(eyeStep, 0));
+        check(WORDS, delivered, target, size - 1, 1, delivered);
+        check(THERMAL, hottest, limit, heatStep, 2, sample(heatStep, 2));
+        check(ROUTING, parts, 10 + tier * 3, 0, 3, parts);
+        return this;
+    }
+
     private Experiment network() {
         int ingress = 2 << design.get(0), capacity = 2 * (1 + design.get(1)), speed = 2 << design.get(2);
         boolean flow = design.get(3) != 0, diversity = design.get(4) != 0, radio = mode == Mode.FAST;

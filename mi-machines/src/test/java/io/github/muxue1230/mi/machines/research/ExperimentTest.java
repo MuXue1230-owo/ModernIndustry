@@ -10,7 +10,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class ExperimentTest {
     @Test void allFiniteControlsAndAcceptanceEnvelopesMatchTheBench() {
         int[][] expected = {{44828, 122, 5804}, {14, 2, 4}, {113, 25, 4}, {48, 5, 5, 3}, {3, 6},
-                {307, 47, 100}, {885, 118, 206}, {980, 149, 172}, {79, 25, 38}};
+                {307, 47, 100}, {885, 118, 206}, {980, 149, 172}, {79, 25, 38}, {77, 39, 11}};
         for (var subject : Prototype.Subject.values()) {
             var modes = subject.modes();
             int[] pass = new int[modes.size()];

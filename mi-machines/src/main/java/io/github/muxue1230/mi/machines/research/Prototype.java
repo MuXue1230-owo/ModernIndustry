@@ -16,7 +16,8 @@ public record Prototype(Subject subject, int code) {
         CASTING("blade_casting", "superalloy_turbine_blade", new int[]{1, 5, 1, 5, 2, 6, 10, 14, 0, 3, 0, 2}),
         POLYMER("rubber_reactor", "synthetic_rubber", new int[]{3, 7, 3, 7, 3, 7, 1, 4, 6, 11, 0, 4}),
         WIRE("wire_stabilization", "superconducting_wire", new int[]{0, 3, 0, 3, 5, 10, 2, 6, 2, 9, 1, 4}),
-        RECOVERY("dust_recovery", "eaf_dust", new int[]{4, 8, 1, 4, 2, 5, 0, 1, 1, 4, 0, 2});
+        RECOVERY("dust_recovery", "eaf_dust", new int[]{4, 8, 1, 4, 2, 5, 0, 1, 1, 4, 0, 2}),
+        MEMORY("memory_bus", "ram_3", 4, 4 * 4 * 9 * 5 * 4 * 4);
 
         public final String id, sample;
         public final int probes, combinations;
@@ -44,6 +45,7 @@ public record Prototype(Subject subject, int code) {
         }
 
         public List<Mode> modes() {
+            if (this == MEMORY) return List.of(Mode.STANDARD, Mode.BURST, Mode.DENSE);
             if (this == NETWORK) return List.of(Mode.STANDARD, Mode.FAST);
             return this == CPU ? List.of(Mode.STANDARD, Mode.STRESS, Mode.ECO, Mode.STRESS_ECO)
                     : List.of(Mode.STANDARD, Mode.ECO, Mode.FAST);
@@ -55,6 +57,7 @@ public record Prototype(Subject subject, int code) {
                 case SPINDLE -> of(this, 1, 1, 0, 0, 1, 1);
                 case CPU -> of(this, 0, 2, 0, 0, 0);
                 case NETWORK -> of(this, 2, 1, 0, 0, 0);
+                case MEMORY -> of(this, 0, 0, 2, 0, 0, 0);
                 case CASTING -> dials(3, 3, 5, 10, 0, 0);
                 case POLYMER -> dials(6, 6, 5, 1, 6, 0);
                 case WIRE -> dials(0, 0, 5, 2, 2, 1);
@@ -74,6 +77,7 @@ public record Prototype(Subject subject, int code) {
                 case CASTING, POLYMER, WIRE, RECOVERY -> ranges.length / 2;
                 case CELL -> 14; // Six cell types, six taps, two busbars.
                 case IGBT -> 4; // Two gaps, common driver, compensation.
+                case MEMORY -> 6; // Drive, termination, strobe, skew trim, burst length and parallel banks.
                 case SPINDLE -> 6; // Clamps, route, lift, feed for both zones.
                 case NETWORK -> 5; // Ingress, FIFO, egress, flow control, radio diversity.
                 case CPU -> 5; // Pipeline, interval, queue, backpressure, forwarding.
@@ -89,12 +93,14 @@ public record Prototype(Subject subject, int code) {
                 case SPINDLE -> index == 2 || index == 3 ? 2 : 3;
                 case NETWORK -> index == 1 ? 6 : index < 3 ? 3 : 2;
                 case CPU -> index == 1 ? 3 : index == 2 ? 7 : 2;
+                case MEMORY -> index == 2 ? 9 : index == 3 ? 5 : 4;
             };
         }
     }
 
     public enum Mode {
-        STANDARD("", 1), ECO("_eco", 3), FAST("_fast", 3), STRESS("_3", 1), STRESS_ECO("_3_eco", 3);
+        STANDARD("", 1), ECO("_eco", 3), FAST("_fast", 3), STRESS("_3", 1), STRESS_ECO("_3_eco", 3),
+        BURST("_8", 2), DENSE("_64", 3);
 
         public final String suffix;
         public final int sets;
@@ -106,6 +112,7 @@ public record Prototype(Subject subject, int code) {
             return switch (this) {
                 case STANDARD -> 0;
                 case STRESS_ECO -> STRESS.bit();
+                case DENSE -> BURST.bit();
                 default -> STANDARD.bit();
             };
         }
@@ -132,6 +139,7 @@ public record Prototype(Subject subject, int code) {
 
     /** Physical setting shown to the player. Saved designs still use zero-based digits. */
     public int dial(int index) {
+        if (subject == Subject.MEMORY) return get(index) + (index == 1 || index == 3 ? 0 : 1);
         return get(index) + (subject.industrial() ? subject.ranges[2 * index] : 0);
     }
 

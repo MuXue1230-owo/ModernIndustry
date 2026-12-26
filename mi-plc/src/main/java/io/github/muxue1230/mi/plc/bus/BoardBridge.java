@@ -66,15 +66,19 @@ public final class BoardBridge {
         }
     }
 
-    private static int maximum(int bits) {
+    public static int maximum(int bits) {
         return switch (bits) { case 8 -> 1_000_000; case 16 -> 4_000_000; default -> MAX_HZ; };
     }
 
     public void connect(IntConsumer irq, int slowestChip, int processorBits) {
         maxHz = maximum(processorBits);
         this.irq = irq;
-        ramHz = slowestChip >= (64 << 20) ? 16_000_000 : slowestChip >= (8 << 20) ? 8_000_000
-                : slowestChip >= (1 << 20) ? 4_000_000 : 1_000_000;
+        ramHz = memoryHz(slowestChip);
+    }
+
+    public static int memoryHz(int bytes) {
+        return bytes >= (64 << 20) ? 16_000_000 : bytes >= (8 << 20) ? 8_000_000
+                : bytes >= (1 << 20) ? 4_000_000 : 1_000_000;
     }
 
     private void latch(int address) {

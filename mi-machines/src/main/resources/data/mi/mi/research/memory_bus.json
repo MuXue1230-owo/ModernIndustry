@@ -1,0 +1,13 @@
+{
+  "field": "automation",
+  "icon": "mi:ram_1m",
+  "unlocks": [
+    "mi:ram_1m"
+  ],
+  "sample": "mi:ram_3",
+  "trial": {
+    "mi:silicon_wafer": 2,
+    "mi:integrated_circuit": 3,
+    "mi:gold_bonding_wire": 2
+  }
+}

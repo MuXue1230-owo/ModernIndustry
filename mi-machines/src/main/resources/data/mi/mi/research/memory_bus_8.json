@@ -1,0 +1,15 @@
+{
+  "field": "automation",
+  "icon": "mi:ram_8m",
+  "unlocks": [
+    "mi:ram_8m"
+  ],
+  "sample": "mi:ram_3",
+  "trial": {
+    "mi:silicon_wafer": 3,
+    "mi:integrated_circuit": 4,
+    "mi:gold_bonding_wire": 3,
+    "mi:frequency_reference": 1
+  },
+  "requires": "mi:memory_bus"
+}

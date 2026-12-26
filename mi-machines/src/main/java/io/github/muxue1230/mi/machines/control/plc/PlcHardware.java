@@ -50,6 +50,9 @@ public final class PlcHardware {
     public static final RamSpec RAM_2 = new RamSpec(2, 64 * 1024, 4);
     public static final RamSpec RAM_128 = new RamSpec(2, 128 * 1024, 8);
     public static final RamSpec RAM_3 = new RamSpec(3, 256 * 1024, 16);
+    public static final RamSpec RAM_1M = new RamSpec(4, 1 << 20, 16);
+    public static final RamSpec RAM_8M = new RamSpec(5, 8 << 20, 16);
+    public static final RamSpec RAM_64M = new RamSpec(6, 64 << 20, 16);
 
     public static CpuSpec describe(io.github.muxue1230.mi.plc.profile.CpuProfile profile) {
         var model = profile.model();
@@ -78,6 +81,9 @@ public final class PlcHardware {
         if (it == MiItems.RAM_1.get()) return RAM_1;
         if (it == MiItems.RAM_2.get()) return RAM_2;
         if (it == MiItems.RAM_3.get()) return RAM_3;
+        if (it == MiItems.RAM_1M.get()) return RAM_1M;
+        if (it == MiItems.RAM_8M.get()) return RAM_8M;
+        if (it == MiItems.RAM_64M.get()) return RAM_64M;
         if (it == MiItems.RAM_32.get()) return RAM_32;
         if (it == MiItems.RAM_128.get()) return RAM_128;
         return null;

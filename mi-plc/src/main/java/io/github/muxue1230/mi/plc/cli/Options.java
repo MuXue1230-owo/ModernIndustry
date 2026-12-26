@@ -25,7 +25,22 @@ final class Options {
     SourceLanguage language;
     boolean central;
     boolean scanCountSpecified;
-    int scans = 1, rom = 262144, ram = 65536, nvram = 8192;
+    int scans = 1, rom = 262144, nvram = 8192;
+    private String ram = "65536";
+
+    List<Integer> chips() {
+        if (ram.contains(",")) return java.util.Arrays.stream(ram.split(",", -1)).map(Integer::parseInt).toList();
+        int bytes = Integer.parseInt(ram);
+        List<Integer> chips = new java.util.ArrayList<>(4);
+        for (int capacity : new int[]{64 << 20, 8 << 20, 1 << 20, 262144, 131072, 65536, 32768, 16384}) {
+            while (bytes >= capacity && chips.size() < 4) {
+                chips.add(capacity);
+                bytes -= capacity;
+            }
+        }
+        if (bytes != 0 || chips.isEmpty()) throw new IllegalArgumentException("Cannot fit --ram in four SRAM slots");
+        return chips;
+    }
 
     void parse(String[] args, EditorBridge editor) throws IOException {
         for (int i = 1; i < args.length; i++) {
@@ -92,7 +107,7 @@ final class Options {
                     }
                     expectedText.put(value.substring(0, eq), text);
                 }
-                case "--ram" -> ram = Integer.parseInt(value);
+                case "--ram" -> ram = value;
                 case "--nvram" -> nvram = Integer.parseInt(value);
                 case "--param", "--input", "--expect", "--lib", "--external", "--header" -> {
                     int eq = value.indexOf('=');

@@ -1,0 +1,7 @@
+{
+  "parent": "mi:item/sram_module",
+  "textures": {
+    "edge": "minecraft:block/diamond_block",
+    "label": "minecraft:block/light_blue_terracotta"
+  }
+}

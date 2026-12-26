@@ -1,0 +1,7 @@
+{
+  "parent": "mi:item/sram_module",
+  "textures": {
+    "edge": "minecraft:block/gold_block",
+    "label": "minecraft:block/yellow_terracotta"
+  }
+}
