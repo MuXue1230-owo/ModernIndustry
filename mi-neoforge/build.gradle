@@ -75,6 +75,9 @@ neoForge {
             def plcClock = project.hasProperty('mi_plc_clock')
             def plcPaced = project.hasProperty('mi_plc_paced')
             def plcPrime = project.hasProperty('mi_plc_prime')
+            def plcIce = project.hasProperty('mi_plc_ice')
+            if (plcIce && !(plcRoom && plcClock))
+                throw new GradleException('Use -Pmi_plc_ice only with -Pmi_plc_room and -Pmi_plc_clock')
             if (plcPrime && !(plcRoom && plcClock))
                 throw new GradleException('Use -Pmi_plc_prime only with -Pmi_plc_room and -Pmi_plc_clock')
             if (plcPaced && plcTicks == null) throw new GradleException('Use -Pmi_plc_paced with -Pmi_plc_ticks=<ticks>')
@@ -90,6 +93,7 @@ neoForge {
                 if (plcClock && !cpu.endsWith('_3')) throw new GradleException('The 16 MHz sample requires a tier III CPU')
                 systemProperty 'mi.plcLoadClock', plcClock.toString()
                 systemProperty 'mi.plcLoadPrime', plcPrime.toString()
+                systemProperty 'mi.plcLoadIce', plcIce.toString()
                 systemProperty 'mi.plcLoadPaced', plcPaced.toString()
                 def defaults = plcRoom ? (cpu == 'risc_1' ? '8' : '16') :
                         (cpu == 'risc_1' ? '4' : cpu.endsWith('_2') ? '16' : '512')

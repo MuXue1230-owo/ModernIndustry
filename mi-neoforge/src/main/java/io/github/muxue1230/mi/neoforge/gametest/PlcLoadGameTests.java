@@ -42,6 +42,7 @@ import java.util.function.Consumer;
  * Select the actual installed CPU and a sum from the player's SCAN 1 example with
  * -Pmi_plc_cpu=cisc_3 -Pmi_plc_terms=1190. The default remains 512 terms on RISC III.
  * Use -Pmi_plc_clock for a 16 MHz C program and 64 MiB SRAM per tier III board.
+ * Add -Pmi_plc_ice to put one real packed ice block over every 16 MHz room station.
  * Add -Pmi_plc_paced to sample at 20 TPS instead of running GameTest ticks back to back.
  * Add -Pmi_plc_room for 64 T5 stations. With -Pmi_plc_clock they start on the same
  * tick and each run the full SCAN 1 workload. Without it they keep staggered SCAN 5.
@@ -51,6 +52,7 @@ public final class PlcLoadGameTests {
     private PlcLoadGameTests() {}
 
     private static final boolean CLOCK = Boolean.getBoolean("mi.plcLoadClock");
+    private static final boolean ICE = Boolean.getBoolean("mi.plcLoadIce");
     private static final boolean PACED = Boolean.getBoolean("mi.plcLoadPaced");
     private static final long PERIOD_NS = 1_000_000_000L / 20;
     private static final boolean ROOM = Boolean.getBoolean("mi.plcLoadRoom");
@@ -148,6 +150,7 @@ public final class PlcLoadGameTests {
             operator.setPos(Vec3.atCenterOf(center));
             for (int i = 0; i < STATIONS; i++) {
                 var pos = new BlockPos(4 + i % 8, 70, 4 + i / 8);
+                if (CLOCK) level.setBlockAndUpdate(pos.above(), (ICE ? Blocks.PACKED_ICE : Blocks.AIR).defaultBlockState());
                 level.setBlockAndUpdate(pos, MiControl.PLC.get().defaultBlockState());
                 var p = (PlcBlockEntity) level.getBlockEntity(pos);
                 p.setItem(p.mainRomSlot(), new ItemStack(MiItems.ROM_2.get()));
@@ -248,6 +251,8 @@ public final class PlcLoadGameTests {
         long minCycles, maxCycles;
         int fullTicks;
         long deliveredCycles;
+        double peakWatts, peakTemperature;
+        int firstThrottle, throttledBoardTicks;
         long nextTick, sampleStart;
         byte[] program;
         Room room;
@@ -279,6 +284,8 @@ public final class PlcLoadGameTests {
             maxCycles = 0;
             fullTicks = 0;
             deliveredCycles = 0;
+            peakWatts = peakTemperature = 0;
+            firstThrottle = throttledBoardTicks = 0;
             int count = COUNTS[phase];
             String label = count == 0 ? "idle" : "plc-" + count;
             if (ROOM && count > 0) room = new Room(level, source, boards);
@@ -357,6 +364,16 @@ public final class PlcLoadGameTests {
                 boolean warming = warmup.count() < WARMUP;
                 var current = warming ? warmup : measured;
                 current.record(event.getServer(), batch);
+                if (CLOCK) {
+                    for (var board : boards) {
+                        peakWatts = Math.max(peakWatts, board.currentWatts());
+                        peakTemperature = Math.max(peakTemperature, board.temperatureC());
+                        if (board.temperatureC() > 85 && board.instructionLimit() < CYCLES_PER_TICK) {
+                            if (firstThrottle == 0) firstThrottle = warmup.count() + measured.count();
+                            throttledBoardTicks++;
+                        }
+                    }
+                }
                 if (CLOCK && !warming && !boards.isEmpty()) {
                     // Count only a scan actually committed on this tick. A tripped
                     // station may otherwise report a stale, perfectly valid lastUsed.
@@ -425,10 +442,19 @@ public final class PlcLoadGameTests {
                     failures.add("Incomplete batch " + sample.report().lines().findFirst().orElseThrow());
             }
             int completed = 0;
+            long boundaryBytes = 0;
+            int saved = 0;
             for (int i = 0; i < boards.size(); i++) {
                 var board = boards.get(i);
                 int expected = expected(i, WARMUP + ticks);
                 var memory = board.variables();
+                if (CLOCK && board.running() && board.fault() == null) {
+                    // Exercise the actual block save after stopping the measurement clock.
+                    var tag = board.saveWithFullMetadata(level.registryAccess());
+                    var chunks = tag.getList("plc_boundary", Tag.TAG_BYTE_ARRAY);
+                    if (!chunks.isEmpty()) saved++;
+                    for (var chunk : chunks) boundaryBytes += ((net.minecraft.nbt.ByteArrayTag) chunk).getAsByteArray().length;
+                }
                 String line = "plcs=" + boards.size() + " pos=" + board.getBlockPos().toShortString()
                         + (ROOM ? " startup=" + expected(i, 0) : "")
                         + " scans=" + board.scans() + " sum=" + memory.get("sum") + " frames=" + memory.get("frames")
@@ -446,6 +472,12 @@ public final class PlcLoadGameTests {
             // Include idle ticks in the simulated rate and exclude failed scans.
             if (CLOCK && !boards.isEmpty()) {
                 checks.add("min_cycles=" + minCycles + " max_cycles=" + maxCycles);
+                checks.add(String.format(Locale.ROOT,
+                        "rated_hz=%d cooling=%s peak_watts=%.2f peak_c=%.3f first_throttle=%d throttled_board_ticks=%d"
+                                + " saved_boards=%d boundary_bytes=%d",
+                        MODEL.ratedHz(), ICE ? "packed_ice" : "ambient", peakWatts, peakTemperature,
+                        firstThrottle, throttledBoardTicks, saved, boundaryBytes));
+                if (saved != boards.size()) failures.add("PLC boundary save coverage " + saved + "/" + boards.size());
                 checks.add(String.format(Locale.ROOT,
                         "demand_boards=%d completed_boards=%d full_ticks=%d/%d delivered_cycles=%d"
                                 + " over_50ms=%d elapsed_ns=%d observed_tps=%.6f",
