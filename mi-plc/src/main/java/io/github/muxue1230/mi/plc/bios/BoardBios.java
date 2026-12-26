@@ -66,6 +66,7 @@ public final class BoardBios {
         private byte[] carry;
         private final MemoryBus.Media media;
         private MemoryBus.State board;
+        private int clock = -1;
         private Peripherals.State devices;
 
         private Result(Session run, boolean waiting) {
@@ -85,10 +86,15 @@ public final class BoardBios {
             address = ctl.address;
             media = waiting ? null : cpu.bus().media();
             if (!waiting && hold == 0) {
-                if ((cpu.bus().bridge().control() & BoardBridge.KEEP_BOARD) != 0) {
+                var bridge = cpu.bus().bridge();
+                if ((bridge.control() & BoardBridge.KEEP_BOARD) != 0) {
                     board = cpu.bus().save();
                     devices = bios.devices().save();
-                } else if (ctl.length != 0) carry = cpu.bus().snapshot(address, ctl.length);
+                } else {
+                    // A clock-only handoff leaves MAIN's DATA, IVT and mappings intact.
+                    if ((bridge.control() & BoardBridge.KEEP_CLOCK) != 0) clock = bridge.clock();
+                    if (ctl.length != 0) carry = cpu.bus().snapshot(address, ctl.length);
+                }
             }
         }
 
@@ -177,6 +183,10 @@ public final class BoardBios {
                 primary.devices().restore(devices);
                 board = null;
                 devices = null;
+            }
+            if (clock >= 0) {
+                bus.bridge().programClock(clock);
+                clock = -1;
             }
             if (carry == null) return;
             if (!bus.layout().inRam(address, carry.length)) throw new IllegalArgumentException("BIOS_SRAM_RANGE");

@@ -110,6 +110,7 @@ final class BiosPreview {
             int actual = switch (e.getKey()) {
                 case "@RESIDENT" -> result.waiting() ? 1 : 0;
                 case "@PC" -> loaded.cpu().pc();
+                case "@BOARD_CONTROL" -> bridge.control();
                 case "@CPU_HZ" -> bridge.clock();
                 case "@RAM_HZ" -> bridge.ramClock();
                 case "@RAM_BYTES" -> loaded.cpu().bus().layout().ramBytes();

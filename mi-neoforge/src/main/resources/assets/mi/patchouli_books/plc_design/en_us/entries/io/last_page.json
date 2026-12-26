@@ -24,7 +24,17 @@
     },
     {
       "type": "patchouli:text",
-      "text": "Tiers I, II and III top out at 1, 4 and 16 MHz. At 16 MHz a scan every tick gets 800000 cycles. Above 85 °C the budget halves."
+      "text": "Tiers I, II and III top out at 1, 4 and 16 MHz. At 16 MHz a scan every tick gets 800000 cycles. Above 85 °C the budget halves.$(br2)$(l)Speed up an existing program$()$(br2)On a spare tier II PLC, fit a MAIN chip that scans every two ticks. Note its cycle budget. Stop the PLC and burn this C program into B. Leave MAIN in place."
+    },
+    {
+      "type": "mi:plc_code",
+      "language": "c",
+      "source": "#!MI-PLC 2\n#@target bios\n#@language c\n#include <miplcstd.h>\n\n// Player firmware for a spare B chip. MAIN keeps its own initial data.\n// Other clock values in Hz are allowed. Zero restores the stock budget.\nvoid scan(void) {\n    mi_reg_write(MI_CPU_HZ, mi_reg_read(MI_CPU_MAX));\n    mi_reg_write(MI_BOARD_CONTROL, MI_KEEP_CLOCK);\n}\n",
+      "trace": ""
+    },
+    {
+      "type": "patchouli:text",
+      "text": "At 4 MHz the very first scan has 400000 cycles. Step once, check the initial variable values and watch the temperature. Stop and remove B to restore the original budget.$(br2)MI_KEEP_CLOCK retains only the selected clock. MI_KEEP_BOARD transfers the entire RAM of the B program, which can overwrite initial values in MAIN. Use it only when the two programs agree on a memory layout."
     }
   ]
 }

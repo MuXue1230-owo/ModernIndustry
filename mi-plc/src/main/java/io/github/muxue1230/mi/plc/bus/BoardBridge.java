@@ -21,7 +21,7 @@ public final class BoardBridge {
     public static final int VIDEO = 0xf370, FRAME = 0xf374;
     public static final int CPU_HZ = 0xf380, CPU_MAX = 0xf384, RAM_HZ = 0xf388, RAM_SIZE = 0xf38c;
     public static final int CONTROL = 0xf390, PANEL_PINS = 0xf394;
-    public static final int RESIDENT = 1, KEEP_BOARD = 2;
+    public static final int RESIDENT = 1, KEEP_BOARD = 2, KEEP_CLOCK = 4;
     public static final int MEDIA_LENGTH = 0xf3a0;
     public static final int MAIN = 0x0100_0000, LIB = 0x0104_0000, BOOT = 0x0108_0000, RESCUE = 0x010c_0000;
     public static final int CHIP_SIZE = 1 << 18;
@@ -110,7 +110,8 @@ public final class BoardBridge {
     public boolean paged() { return get(MMU + 8) != 0; }
     public int waits() { return waitStates; }
 
-    private void programClock(int value) {
+    /** Same oscillator input for a register write and a latched warm-start clock. */
+    public void programClock(int value) {
         set(CPU_HZ, Math.clamp(value, 0, maxHz));
         updateTiming();
     }

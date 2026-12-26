@@ -459,6 +459,48 @@ class BoardBiosTest {
         assertThrows(IllegalArgumentException.class, () -> risc("WFI\nHLT").resumeBoundary(saved));
     }
 
+    @TestFactory
+    Stream<DynamicTest> clockLatchDoesNotCarryTheBootStackOrEraseTheApplicationData() {
+        return Arrays.stream(values()).map(model -> DynamicTest.dynamicTest(model.id, () -> {
+            var hw = hardware(model);
+            var profiles = CpuProfiles.defaults();
+            var image = PlcToolchain.compile(model.hardware, SourceLanguage.MIXED, """
+                    VAR a := 1, b := 1, c := 0, d := 1, e := 1, f := 0
+                    [a] [b] [/c] [d] [e] [/f] -> (ok)
+                    out := ok;
+                    """).image();
+            var firmware = PlcToolchain.compile(model.hardware, SourceLanguage.C, """
+                    #!MI-PLC 2
+                    #@target bios
+                    #@language c
+                    #include <miplcstd.h>
+                    void scan(void) {
+                        mi_reg_write(0x8000, 0);
+                        mi_reg_write(0x9000, 42);
+                        mi_bios_keep(0x9000, 4);
+                        mi_reg_write(MI_CPU_HZ, mi_reg_read(MI_CPU_MAX));
+                        mi_reg_write(MI_VIDEO_FORMAT, MI_VIDEO_OFF);
+                        mi_reg_write(MI_BOARD_CONTROL, MI_KEEP_CLOCK);
+                    }
+                    """).image();
+            var b = BoardBios.reset(hw, 16384, firmware, image, Bios.Options.BARE, profiles);
+            var primary = Bios.post(hw, image).machine();
+            var bus = primary.cpu().bus();
+            int max = bus.read(0xf384, 4);
+            assertEquals(0, bus.bridge().clock());
+            b.handoff(primary);
+            assertEquals(max, bus.bridge().clock());
+            assertEquals(0, bus.bridge().video());
+            assertEquals(0, bus.bridge().control());
+            assertEquals(42, bus.inspect(0x9000, 4));
+            var plc = new PlcMachine(primary, profiles, false);
+            var scan = plc.scan(plc.layout().scanTicks(), Map.of(), profiles);
+            assertTrue(scan.success(), () -> String.valueOf(scan.fault()));
+            assertEquals(max / 20 * plc.layout().scanTicks(), scan.budget());
+            assertEquals(1, plc.inspect("out"));
+        }));
+    }
+
     @Test void requestedHandoffKeepsBoardIncludingVectorsPagingAndClock() {
         var b = risc("""
                 MOVW R1, #0xf390

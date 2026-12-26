@@ -61,7 +61,7 @@ public final class PlcCli {
                     --lib-rom FILE or --rescue-rom FILE
                     --x0 hid|nic|fast-nic|adc=0..15  --x1 hid|nic|fast-nic|adc=0..15
                     --expect @HOLD=0 --expect @VIDEO=1 --expect @TTY_BYTES=0 --expect @FRAMES=3 --expect @INPUT_MASK=0
-                    --expect @RESIDENT=1 --expect @CPU_HZ=16000000 --expect @RAM_BYTES=268435456
+                    --expect @RESIDENT=1 --expect @CPU_HZ=16000000 --expect @RAM_BYTES=268435456 --expect @BOARD_CONTROL=4
                     --expect @RAM_HZ=4000000 --expect @VIDEO_FORMAT=2 --expect @VIDEO_BASE=268500992 --expect @PC=4096
             """;
     private final Options options = new Options();

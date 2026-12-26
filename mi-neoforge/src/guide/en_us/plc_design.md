@@ -494,6 +494,16 @@ Stop and fit a 64 MiB chip. Its 16 MHz bus removes three wait cycles per transfe
 
 Write zero to MI_CPU_HZ for the default profile. Tiers I, II and III top out at 1, 4 and 16 MHz. At 16 MHz a scan every tick gets 800000 cycles. Above 85 °C the budget halves.
 
+**Speed up an existing program**
+
+On a spare tier II PLC, fit a MAIN chip that scans every two ticks. Note its cycle budget. Stop the PLC and burn this C program into B. Leave MAIN in place.
+
+@example boot-clock.c
+
+At 4 MHz the very first scan has 400000 cycles. Step once, check the initial variable values and watch the temperature. Stop and remove B to restore the original budget.
+
+MI_KEEP_CLOCK retains only the selected clock. MI_KEEP_BOARD transfers the entire RAM of the B program, which can overwrite initial values in MAIN. Use it only when the two programs agree on a memory layout.
+
 ### gbr mi:dot_matrix_display Draw Color Bars
 
 The stock BIOS always uses monochrome output. For color, fit a spare PLC with RISC III, at least 1 MiB of SRAM, a blank B chip and a dot matrix display. Leave MAIN empty. Open BIOS, choose C and burn this program.

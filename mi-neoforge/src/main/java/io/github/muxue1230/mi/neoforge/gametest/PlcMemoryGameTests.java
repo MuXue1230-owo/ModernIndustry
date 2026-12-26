@@ -4,6 +4,7 @@ import io.github.muxue1230.mi.api.MiConstants;
 import io.github.muxue1230.mi.machines.MiItems;
 import io.github.muxue1230.mi.machines.control.plc.PlcBlock.PlcBlockEntity;
 import io.github.muxue1230.mi.machines.control.plc.PlcNvramItem;
+import io.github.muxue1230.mi.machines.control.plc.PlcRomItem;
 import io.github.muxue1230.mi.machines.gui.DeviceMenu;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
@@ -124,6 +125,49 @@ public final class PlcMemoryGameTests {
             check(h, fast.insertHardware(chip) && n(fast) == 6, "EEPROM 实体应携带已提交数据");
             h.succeed();
         });
+    }
+
+    @GameTest(template = TEMPLATE)
+    public static void optionalClockBChipRunsTheSameMainWithoutOverwritingInitialValues(GameTestHelper h) {
+        var level = h.getLevel();
+        var host = PlcGameTests.plc(h, new BlockPos(4, 1, 3), "test := 1;");
+        host.setRunning(false);
+        host.setItem(host.cpuSlot(), new ItemStack(MiItems.RISC_CPU_2.get()));
+        host.setItem(host.ramSlot1(), new ItemStack(MiItems.RAM_1M.get()));
+        host.setItem(host.mainRomSlot(), new ItemStack(MiItems.ROM_2.get()));
+        var bank = new StringBuilder("SCAN 2\nVAR initial := 5\n");
+        for (int i = 1; i <= 20; i++)
+            bank.append("p").append(i).append(" := PID(PV := 90, SP := 100, KP := 1, KI := 0.1)\n");
+        bank.append("out := p1.OUT + p20.OUT;\n");
+        check(h, host.writeProgramToRom(bank.toString()), host.buildError());
+        byte[] before = PlcRomItem.readImage(host.getItem(host.mainRomSlot()));
+        int nominal = host.instructionLimit();
+        check(h, host.step(level) && "mi.plc.fault.watchdog".equals(host.fault()), "Stock RISC II watchdog");
+        host.setItem(host.biosSlot(), new ItemStack(MiItems.ROM_2.get()));
+        String error = host.installBios("""
+                #!MI-PLC 2
+                #@target bios
+                #@language c
+                #include <miplcstd.h>
+                void scan(void) {
+                    mi_reg_write(MI_CPU_HZ, mi_reg_read(MI_CPU_MAX));
+                    mi_reg_write(MI_BOARD_CONTROL, MI_KEEP_CLOCK);
+                }
+                """);
+        check(h, error.isEmpty(), "B " + error);
+        check(h, host.instructionLimit() == 400_000 && host.step(level) && host.fault() == null
+                        && host.lastUsed() > nominal && host.variables().getOrDefault("initial", -1d) == 5,
+                "Clock-only 20 PID scan " + host.fault() + " " + host.lastUsed() + "/" + host.instructionLimit());
+        System.out.println("[MI-CLOCK-HANDOFF] RISC II stock=" + nominal + " 4MHz=" + host.instructionLimit()
+                + " cycles=" + host.lastUsed() + " initial=" + host.variables().get("initial"));
+        var regs = level.registryAccess();
+        host.loadWithComponents(host.saveWithFullMetadata(regs), regs);
+        check(h, host.instructionLimit() == 400_000 && host.step(level) && host.fault() == null,
+                "Warm clock lost after restore");
+        host.removeItem(host.biosSlot(), 1);
+        check(h, host.instructionLimit() == nominal && java.util.Arrays.equals(before,
+                PlcRomItem.readImage(host.getItem(host.mainRomSlot()))), "Removing B changed MAIN or kept the clock");
+        h.succeed();
     }
 
     @GameTest(template = TEMPLATE)

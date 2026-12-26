@@ -131,6 +131,7 @@ mi_spi_reply mi_spi(int slot, int frame);
 #define MI_DEBUG_PIN 2
 #define MI_RESIDENT 1
 #define MI_KEEP_BOARD 2
+#define MI_KEEP_CLOCK 4
 #define MI_MEDIA_LENGTH 0xf3a0
 #define MI_MEDIA_MAIN 0x01000000
 #define MI_MEDIA_LIB 0x01040000

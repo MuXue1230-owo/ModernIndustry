@@ -181,6 +181,14 @@ java -jar build/libs/mi-plc-cli.jar test examples/clock-page.c --cpu "risc_3,cis
 
 `--ram` 可以填总字节数，也可用逗号分隔的 1 至 4 个实际芯片容量。混插时总线以最慢的芯片为准。第一次扫描选频后，第二次扫描应显示 `/800000` 的周期预算。写 `MI_CPU_HZ=0` 可恢复机型默认预算。
 
+**给现有程序升频。** 主片需要按自己的初值启动时，使用 [boot-clock.c](examples/boot-clock.c)。它把 CPU 设为该型号的最高频率，只把时钟交给主片。用下面的命令试启动一片 RISC II 或 CISC II 固件。
+
+```sh
+java -jar build/libs/mi-plc-cli.jar test examples/boot-clock.c --cpu "risc_2,cisc_2" --expect "@CPU_HZ=4000000" --expect "@BOARD_CONTROL=4" --expect "@HOLD=0"
+```
+
+在游戏里先给备用机装上每两刻扫描一次的主片，记下周期上限和变量初值。停机，把上面的程序烧进 B 槽。两种 II 级 CPU 在正常温度下都应从第一轮起显示 400,000 周期，主片初值应保持不变。观察温度和负载，停机取出 B 片可恢复出厂预算。整板交接 `MI_KEEP_BOARD` 会覆盖主片的数据区，单纯选频请用 `MI_KEEP_CLOCK`。
+
 原厂 BIOS 只输出单色。要试自制固件的彩色直出，运行以下命令。它用 B 片和 1 MiB SRAM 独立生成 640 × 360 的画面，无需主片。
 
 ```sh
