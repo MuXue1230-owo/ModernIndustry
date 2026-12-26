@@ -65,7 +65,10 @@
   "machine.transformer_hum": {
     "subtitle": "subtitles.mi.machine.transformer_hum",
     "sounds": [
-      "mi:machine/transformer_hum"
+      {
+        "name": "mi:machine/transformer_hum",
+        "preload": true
+      }
     ]
   },
   "machine.crusher": {
@@ -95,7 +98,10 @@
   "machine.clean_hum": {
     "subtitle": "subtitles.mi.machine.clean_hum",
     "sounds": [
-      "mi:machine/clean_hum"
+      {
+        "name": "mi:machine/clean_hum",
+        "preload": true
+      }
     ]
   },
   "machine.hand_crusher": {
@@ -202,6 +208,69 @@
     "sounds": [
       {
         "name": "mi:machine/blower_stop",
+        "preload": true
+      }
+    ]
+  },
+  "machine.transformer_hum_start": {
+    "subtitle": "subtitles.mi.machine.transformer_hum_start",
+    "sounds": [
+      {
+        "name": "mi:machine/transformer_hum_start",
+        "preload": true
+      }
+    ]
+  },
+  "machine.transformer_hum_stop": {
+    "subtitle": "subtitles.mi.machine.transformer_hum_stop",
+    "sounds": [
+      {
+        "name": "mi:machine/transformer_hum_stop",
+        "preload": true
+      }
+    ]
+  },
+  "machine.clean_hum_start": {
+    "subtitle": "subtitles.mi.machine.clean_hum_start",
+    "sounds": [
+      {
+        "name": "mi:machine/clean_hum_start",
+        "preload": true
+      }
+    ]
+  },
+  "machine.clean_hum_stop": {
+    "subtitle": "subtitles.mi.machine.clean_hum_stop",
+    "sounds": [
+      {
+        "name": "mi:machine/clean_hum_stop",
+        "preload": true
+      }
+    ]
+  },
+  "machine.chemical_loop": {
+    "subtitle": "subtitles.mi.machine.chemical_loop",
+    "sounds": [
+      {
+        "name": "mi:machine/chemical_loop",
+        "preload": true
+      }
+    ]
+  },
+  "machine.chemical_loop_start": {
+    "subtitle": "subtitles.mi.machine.chemical_loop_start",
+    "sounds": [
+      {
+        "name": "mi:machine/chemical_loop_start",
+        "preload": true
+      }
+    ]
+  },
+  "machine.chemical_loop_stop": {
+    "subtitle": "subtitles.mi.machine.chemical_loop_stop",
+    "sounds": [
+      {
+        "name": "mi:machine/chemical_loop_stop",
         "preload": true
       }
     ]

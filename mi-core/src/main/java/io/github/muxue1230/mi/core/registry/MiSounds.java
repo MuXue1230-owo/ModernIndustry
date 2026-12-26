@@ -25,23 +25,27 @@ public final class MiSounds {
     public static final Cycle MOTOR_RUN_SOUNDS = cycle("machine.motor_run", 7);
     public static final Cycle PUMP_SOUNDS = cycle("machine.pump", 8);
     public static final Cycle BLOWER_SOUNDS = cycle("machine.blower", 9);
+    public static final Cycle TRANSFORMER_HUM_SOUNDS = cycle("machine.transformer_hum", 4);
+    public static final Cycle CLEAN_HUM_SOUNDS = cycle("machine.clean_hum", 9);
+    public static final Cycle CHEMICAL_LOOP_SOUNDS = cycle("machine.chemical_loop", 8);
 
     // Keep the original run-event references available to callers.
     public static final RegistryRef<SoundEvent> MOTOR_RUN = MOTOR_RUN_SOUNDS.run();
     public static final RegistryRef<SoundEvent> PUMP = PUMP_SOUNDS.run();
     public static final RegistryRef<SoundEvent> BLOWER = BLOWER_SOUNDS.run();
+    public static final RegistryRef<SoundEvent> TRANSFORMER_HUM = TRANSFORMER_HUM_SOUNDS.run();
+    public static final RegistryRef<SoundEvent> CLEAN_HUM = CLEAN_HUM_SOUNDS.run();
+    public static final RegistryRef<SoundEvent> CHEMICAL_LOOP = CHEMICAL_LOOP_SOUNDS.run();
     public static final RegistryRef<SoundEvent> FURNACE_ROAR = register("machine.furnace_roar");
     public static final RegistryRef<SoundEvent> ARC_FURNACE = register("machine.arc_furnace");
     public static final RegistryRef<SoundEvent> STEAM_TURBINE = register("machine.steam_turbine");
     public static final RegistryRef<SoundEvent> STEAM_ENGINE = register("machine.steam_engine");
     public static final RegistryRef<SoundEvent> STEAM_HAMMER = register("machine.steam_hammer");
     public static final RegistryRef<SoundEvent> GAS_TURBINE = register("machine.gas_turbine");
-    public static final RegistryRef<SoundEvent> TRANSFORMER_HUM = register("machine.transformer_hum");
     public static final RegistryRef<SoundEvent> CRUSHER = register("machine.crusher");
     public static final RegistryRef<SoundEvent> ROLLING_MILL = register("machine.rolling_mill");
     public static final RegistryRef<SoundEvent> MACHINING = register("machine.machining");
     public static final RegistryRef<SoundEvent> PUMPJACK = register("machine.pumpjack");
-    public static final RegistryRef<SoundEvent> CLEAN_HUM = register("machine.clean_hum");
     public static final RegistryRef<SoundEvent> HAND_CRUSHER = register("machine.hand_crusher");
     public static final RegistryRef<SoundEvent> STRUCTURE_FORMED = register("machine.structure_formed");
     public static final RegistryRef<SoundEvent> ARM_MOVE = register("machine.arm_move");

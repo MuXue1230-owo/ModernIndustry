@@ -151,9 +151,7 @@ public final class MachineEffects {
             case BOILER -> amb(MiSounds.FURNACE_ROAR, 2, 0.7f, 0.85f);
             case STEAM -> amb(MiSounds.STEAM_TURBINE, 2, 0.6f, 1f);
             case GAS_TURBINE -> amb(MiSounds.GAS_TURBINE, 1, 0.8f, 1f);
-            case ELECTRIC -> amb(MiSounds.TRANSFORMER_HUM, 2, 0.5f, 1f);
             case MECHANICAL -> amb(MiSounds.ROLLING_MILL, 2, 0.7f, 1f);
-            case CLEAN -> amb(MiSounds.CLEAN_HUM, 2, 0.4f, 1f);
             default -> null;
         };
     }
@@ -161,7 +159,6 @@ public final class MachineEffects {
     private static void ambient(Kind kind, String controllerName, Level level, BlockPos pos, RandomSource r) {
         switch (kind) {
             // 化工的气泡和火炬的火声原版就很像，继续用原版
-            case CHEMICAL -> sound(level, pos, r, SoundEvents.BUBBLE_COLUMN_UPWARDS_AMBIENT, 30, 0.3f, 1.2f);
             case FLARE -> sound(level, pos, r, SoundEvents.FIRE_AMBIENT, 12, 0.6f, 0.9f);
             default -> {
                 Ambient a = AMBIENT_BY_NAME.getOrDefault(controllerName, ambientOf(kind));
