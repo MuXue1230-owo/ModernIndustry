@@ -23,6 +23,7 @@ final class BlockCompiler {
     private final BlockCode out;
     private final List<HotBlock.Exit> exits = new ArrayList<>();
     private long total;
+    private boolean compare32;
     private int pc, backEdge = -1, link = HotBlock.NO_LINK;
 
     BlockCompiler(Target target, Processor.Schedule schedule, int waits) {
@@ -473,6 +474,8 @@ final class BlockCompiler {
         var op = i.op();
         var form = op.form();
         int code = op.code();
+        boolean afterCompare = compare32;
+        compare32 = false;
         if (op.conditionalJump() || code == 0x0f8c || code == 0x0f8d) {
             // CISC prices the untaken edge from the active profile. A taken edge
             // resumes in Tier 0 before the branch and its target checks.
@@ -490,7 +493,7 @@ final class BlockCompiler {
         }
         if (code >= 0x50 && code <= 0x5f || code >= 0xc2 && code <= 0xc4) return ciscStack(i);
         if (code == 0x0f8b) {
-            out.setCondition(i.immediate());
+            out.setCondition(i.immediate(), afterCompare);
             retire(op, i.length(), i.immediate(), 0);
             return true;
         }
@@ -567,7 +570,11 @@ final class BlockCompiler {
             }
             switch (group) {
                 case 0, 1 -> add(group == 1);
-                case 2, 3, 7 -> subtract(group == 3);
+                case 2, 3, 7 -> {
+                    compare32 = group == 7 && bits == 32;
+                    if (compare32) out.compareInputs();
+                    subtract(group == 3);
+                }
                 case 4, 5, 6 -> {
                     if (group == 4) out.and();
                     if (group == 5) out.or();

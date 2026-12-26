@@ -473,6 +473,37 @@ class BlockCompilerTest {
     }
 
     @Test
+    void adjacentCompareAndSetccPreserveOverflowBorrowAndFaultBoundaries() throws ReflectiveOperationException {
+        int[] values = {Integer.MIN_VALUE, -1, 0, 1, 0x7fffffff};
+        for (var condition : CiscCondition.values()) {
+            String source = "CMP EAX, EBX\nSETCC " + condition
+                    + "\nRLO.ST CL\nMOV EDX, [ESI]\nXOR EAX, EAX\nSETCC E\nHLT";
+            var ref = load(C3, source);
+            var jit = load(C3, source);
+            ref.acceleration(false);
+            var initial = ref.save();
+            var blocks = prime(jit);
+            var ops = blocks.at(jit.pc()).layout.symbols();
+            assertEquals(6, ops.size());
+            blocks.populate(ops.get(4).pc()); // Pin coverage after the unaligned fallback.
+            for (int a : values) for (int b : values) for (int address : new int[]{0x8000, 0x8001, -1}) {
+                for (var cpu : new Processor[]{ref, jit}) {
+                    cpu.restore(initial);
+                    cpu.setRegister(0, a);
+                    cpu.setRegister(3, b);
+                    cpu.setRegister(6, address);
+                }
+                long prior = jit.compiledInstructions();
+                assertEquals(ref.run(128), jit.run(128));
+                JitDifferential.compare(ref, jit);
+                // Unaligned CISC reads retire in the interpreter, then resume the block.
+                assertEquals(address == -1, jit.fault() != null);
+                assertEquals(address == -1 ? 3 : address == 0x8001 ? 5 : 6, jit.compiledInstructions() - prior);
+            }
+        }
+    }
+
+    @Test
     void setccAndBothByteLanesRetireTogetherWithTheLoopTest() throws ReflectiveOperationException {
         for (var condition : CiscCondition.values()) {
             String source = "SETCC " + condition + "\nMOV EBX, 0x33445566\nRLO.ST BL\nRLO.ST AH\nOR EAX, EAX\nHLT";

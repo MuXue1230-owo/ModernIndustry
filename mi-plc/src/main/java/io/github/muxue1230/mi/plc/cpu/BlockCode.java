@@ -30,8 +30,10 @@ final class BlockCode {
     private static final int REPEATS = 3, TOKEN = 4, RAM = 5, COUNT = 6, FLAGS = 7, SCRATCH = 9, FIRST = 10;
     private static final int CONSTRUCTOR_BYTES = 6;
     private static final int SAVED = FIRST + 16, WORDS = 4;
-    private static final int RLO = SAVED + WORDS, LOCALS = RLO + 1;
+    private static final int RLO = SAVED + WORDS, LEFT = RLO + 1, RIGHT = LEFT + 1, LOCALS = RIGHT + 1;
     private static final int MAX_STACK = 12;
+    // Bit f is set iff flag i is present in the five-bit combination f.
+    private static final int[] SINGLE_FLAG = {0xaaaaaaaa, 0xcccccccc, 0xf0f0f0f0, 0xff00ff00, 0xffff0000};
     private final Map<Object, Integer> ids = new HashMap<>();
     private final Bytes pool = new Bytes();
     private final Bytes code = new Bytes();
@@ -285,6 +287,18 @@ final class BlockCode {
             long flags = (long) f << 32;
             if (risc ? taken(flags, instruction) : ciscTaken(flags, instruction)) table |= 1 << f;
         }
+        // A single flag needs no data-dependent shift. This also lets the
+        // host drop dead parity/overflow computations before a later flag write.
+        for (int i = 0; i < SINGLE_FLAG.length; i++) {
+            int ones = SINGLE_FLAG[i];
+            if (table == ones || table == ~ones) {
+                previous();
+                number(32 + i);
+                code.emit(0x7d, 0x88, 0x04, 0x7e);
+                if (table != ones) { number(1); xor(); }
+                return;
+            }
+        }
         number(table);
         previous();
         number(32);
@@ -313,9 +327,28 @@ final class BlockCode {
         if (skip >= 0) code.patch(skip, code.size() - skip);
     }
 
-    // Keep the one-bit result of logic outside the arithmetic flags.
-    void setCondition(int condition) {
-        predicate(condition);
+    // Preserve CMP operands for one adjacent SETCC. CMP still produces the
+    // architectural flags on every exit, including faults after SETCC.
+    void compareInputs() {
+        code.emit(0x5c, 0x36, RIGHT, 0x36, LEFT); // dup2, istore, istore
+    }
+
+    void setCondition(int condition, boolean afterCompare) {
+        int branch = !afterCompare ? 0 : switch (CiscCondition.of(condition)) {
+            case E -> 0x9f;
+            case NE -> 0xa0;
+            case L -> 0xa1;
+            case GE -> 0xa2;
+            case G -> 0xa3;
+            case LE -> 0xa4;
+            default -> 0;
+        };
+        if (branch == 0) predicate(condition);
+        else {
+            code.emit(0x15, LEFT, 0x15, RIGHT);
+            // if_icmp* true; iconst_0; goto done; true: iconst_1
+            code.emit(branch, 0, 7, 0x03, 0xa7, 0, 4, 0x04);
+        }
         writeRlo();
     }
 
