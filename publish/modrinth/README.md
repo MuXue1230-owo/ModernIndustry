@@ -1,22 +1,22 @@
-# Industrial Continuum (InCon) 0.7.0 · Modrinth
+# Industrial Continuum (InCon) 0.8.0 · Modrinth
 
 [现有项目](https://modrinth.com/mod/industrial-continuum) 的 ID 为 `fB8IEdjj`。沿用原项目、版本历史和审核状态。
 
-- 版本为 `0.7.0`，频道为 Release。上传 [GitHub Release](https://github.com/MuXue1230-owo/IndustrialContinuum/releases/tag/v0.7.0) 中的 `modern-industry-neoforge-0.7.0.jar`（下一版起包名为 `industrial-continuum-neoforge-<版本>.jar`）。核对文件校验和，游戏端只装模组 JAR。
+- 版本为 `0.8.0`，频道为 Release。上传 [GitHub Release](https://github.com/MuXue1230-owo/IndustrialContinuum/releases/tag/v0.8.0) 中的 `industrial-continuum-neoforge-0.8.0.jar`。核对文件校验和，游戏端只装模组 JAR。
 - 游戏版本为 Minecraft Java 1.21.1，加载器为 NeoForge 21.1.268+，Java 21。客户端和服务端都需要安装。许可证沿用 LGPL-3.0-only。
 - [简介](summary.txt) 分中英两行，项目页按同一栏目并列展示[英文正文](description.en.md)和[中文正文](description.zh.md)，截图和链接各保留一份。升级、迁移、当版变化和已知限制放在[版本更新记录](version-changelog.md)及 GitHub 发行说明。
-- 项目链接包括[源码](https://github.com/MuXue1230-owo/IndustrialContinuum)、[问题反馈](https://github.com/MuXue1230-owo/IndustrialContinuum/issues)与[玩家手册](https://github.com/MuXue1230-owo/IndustrialContinuum/blob/v0.7.0/docs/manual.en.md)。
+- 项目链接包括[源码](https://github.com/MuXue1230-owo/IndustrialContinuum)、[问题反馈](https://github.com/MuXue1230-owo/IndustrialContinuum/issues)与[玩家手册](https://github.com/MuXue1230-owo/IndustrialContinuum/blob/v0.8.0/docs/manual.en.md)。
 - 保留代码、资产和文本的 AI 内容披露。游戏内的控制器不依赖生成式 AI。图库使用游戏原始截图。
 
 ## 发布与校验
 
-在公开仓库的 `main` 提交通过 CI 后，从该分支运行 [Release 工作流](https://github.com/MuXue1230-owo/IndustrialContinuum/actions/workflows/release.yml)，版本填 `0.7.0`。工作流构建并验证模组、离线工具和清单，检查标签与提交一致，逐文件核对草稿下载后才公开。
+在公开仓库的 `main` 提交通过 CI 后，从该分支运行 [Release 工作流](https://github.com/MuXue1230-owo/IndustrialContinuum/actions/workflows/release.yml)，版本填 `0.8.0`。工作流构建并验证模组、离线工具和清单，检查标签与提交一致，逐文件核对草稿下载后才公开。
 
 依照[玩家验证步骤](../../README.md#下载与验证)检查发行版下载。Modrinth 只上传校验过的模组 JAR，使用版本更新记录作为该版的变更说明。上传后核对下载件与 GitHub 上的 JAR 一致。离线工具和清单留在 GitHub。
 
 ## 可选依赖
 
-MI 可独立运行。JEI、EMI、Jade、Patchouli、KubeJS、Create、Mekanism、Immersive Engineering、Applied Energistics 2 和 Refined Storage 均为可选。请按[兼容说明](../../docs/compat.md)核对版本，尤其是 Create 需要 6.0.11 及以上的 6.x 版本。Ponder 由本版本的 Create 内置，避免选择无关的同名项目。
+InCon 可独立运行。JEI、EMI、Jade、Patchouli、KubeJS、Create、Mekanism、Immersive Engineering、Applied Energistics 2 和 Refined Storage 均为可选。请按[兼容说明](../../docs/compat.md)核对版本，尤其是 Create 需要 6.0.11 及以上的 6.x 版本。Ponder 由本版本的 Create 内置，避免选择无关的同名项目。
 
 ## 0.5.0 游戏截图
 

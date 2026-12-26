@@ -4,7 +4,7 @@
 
 Install the same version on the client and server. No other mods are required.
 
-[Player manual](https://github.com/MuXue1230-owo/IndustrialContinuum/blob/v0.7.0/docs/manual.en.md) · [中文玩家手册](https://github.com/MuXue1230-owo/IndustrialContinuum/blob/v0.7.0/docs/manual.md) · [Facility reference](https://github.com/MuXue1230-owo/IndustrialContinuum/blob/v0.7.0/docs/manual-reference.en.md) · [设施参考](https://github.com/MuXue1230-owo/IndustrialContinuum/blob/v0.7.0/docs/manual-reference.md)
+[Player manual](https://github.com/MuXue1230-owo/IndustrialContinuum/blob/v0.8.0/docs/manual.en.md) · [中文玩家手册](https://github.com/MuXue1230-owo/IndustrialContinuum/blob/v0.8.0/docs/manual.md) · [Facility reference](https://github.com/MuXue1230-owo/IndustrialContinuum/blob/v0.8.0/docs/manual-reference.en.md) · [PLC guide](https://github.com/MuXue1230-owo/IndustrialContinuum/blob/v0.8.0/docs/plc.md)
 
 ## Getting Started
 
@@ -20,9 +20,11 @@ A blast furnace gives you molten pig iron, slag and gas. Pipe the iron to a conv
 
 ![Blast furnace between two hot blast stoves](https://cdn.modrinth.com/data/fB8IEdjj/images/fa7425ad5e83a5e59b536dd54af4f845ad79cead.png)
 
-## Power and automation
+## Power, materials and automation
 
-Run a steam turbine, then match voltage, frequency and phase on the synchroscope before closing the breaker. For a first control circuit, let a level sensor switch a pump. Later, program a PLC to coordinate conveyors, robot arms and machines. In a larger factory, pair the controllers with a central station. Test a program on one line before sending it to the rest over copper, fiber or radio.
+Run a steam turbine, then match voltage, frequency and phase on the synchroscope before closing the breaker. Pair Core with optional **MI-P** to inspect product grades, craft and re-core cables, heat pipes, shafts, gearboxes, motors and turbines, and recover waste heat. Every machine, turbine, arm and breaker now plays independent, position-aware start/run/stop audio with full bilingual subtitles.
+
+For automation, start with a level sensor switching a pump—then program PLCs in LD, FBD, SFC, ST, MI-C, MI-CISC or MI-RISC. Pair up to 64 stations with a Factory Controller over copper, fiber or radio, scale Tier III CPUs up to **16 MHz** with **256 MiB** paged SRAM and rated/overclocked thermal budgets, drive **640 × 360 GBR888** true-color displays, and flash custom resident B-slot BIOS firmware.
 
 ![Checking an AC generator on the synchroscope](https://cdn.modrinth.com/data/fB8IEdjj/images/a53210c96944f25c46846b81d9c84bbd7565e327.png)
 
@@ -30,10 +32,10 @@ Run a steam turbine, then match voltage, frequency and phase on the synchroscope
 
 Distill crude oil and turn it into plastics. Grow silicon crystals and process wafers in a cleanroom. Give your factory room for scrubbers, water treatment and tailings storage, and keep spare rolls and furnace linings nearby.
 
-At the reverse engineering bench, trace a fault through a prototype before spending real materials. A hotter mold might fill a turbine blade properly. A different cooling schedule might keep a wire stable under load. Qualify a design, then decide whether your factory needs faster batches or lower material costs.
+At the reverse engineering lab, tackle **10 independent R&D projects**—from energy cells, IGBTs and processors to high-speed memory buses—diagnosing bottlenecks on probe traces before spending real materials.
 
-## Optional integrations
+## Optional integrations & 7-book in-game encyclopedia
 
-Patchouli adds in-game guides. Use JEI or EMI for recipes and structure previews, Jade for live machine readings and Create for shaft power.
+**Patchouli** adds **seven bilingual in-game books** (first book gifted on join, all seven recipes unlocked automatically): *Industrial Foundations*, *Senior Engineer’s Guide* (55 3D multiblock projections), *PLC Fundamentals*, *PLC Advanced Control*, *Mastering MI-C*, *Mastering MI-CISC* (204 opcodes), and *Mastering MI-RISC* (53 opcodes). Use JEI or EMI for recipes and structure previews, Jade for live machine readings, and Create for shaft power.
 
-[Compatibility](https://github.com/MuXue1230-owo/IndustrialContinuum/blob/v0.7.0/docs/compat.md) · [PLC examples](https://github.com/MuXue1230-owo/IndustrialContinuum/tree/v0.7.0/mi-plc/examples) · [Gallery](https://modrinth.com/mod/industrial-continuum/gallery) · [Source](https://github.com/MuXue1230-owo/IndustrialContinuum) · [Report an issue](https://github.com/MuXue1230-owo/IndustrialContinuum/issues)
+[Compatibility](https://github.com/MuXue1230-owo/IndustrialContinuum/blob/v0.8.0/docs/compat.md) · [MI-P guide](https://github.com/MuXue1230-owo/IndustrialContinuum/blob/v0.8.0/docs/mi-p.md) · [PLC examples](https://github.com/MuXue1230-owo/IndustrialContinuum/tree/v0.8.0/mi-plc/examples) · [Gallery](https://modrinth.com/mod/industrial-continuum/gallery) · [Source](https://github.com/MuXue1230-owo/IndustrialContinuum) · [Report an issue](https://github.com/MuXue1230-owo/IndustrialContinuum/issues)

@@ -4,7 +4,7 @@
 
 客户端和服务端安装同一版本，无需其他前置模组。
 
-[Player manual](https://github.com/MuXue1230-owo/IndustrialContinuum/blob/v0.7.0/docs/manual.en.md) · [中文玩家手册](https://github.com/MuXue1230-owo/IndustrialContinuum/blob/v0.7.0/docs/manual.md) · [Facility reference](https://github.com/MuXue1230-owo/IndustrialContinuum/blob/v0.7.0/docs/manual-reference.en.md) · [设施参考](https://github.com/MuXue1230-owo/IndustrialContinuum/blob/v0.7.0/docs/manual-reference.md)
+[中文玩家手册](https://github.com/MuXue1230-owo/IndustrialContinuum/blob/v0.8.0/docs/manual.md) · [English manual](https://github.com/MuXue1230-owo/IndustrialContinuum/blob/v0.8.0/docs/manual.en.md) · [设施参考](https://github.com/MuXue1230-owo/IndustrialContinuum/blob/v0.8.0/docs/manual-reference.md) · [PLC 编程全书](https://github.com/MuXue1230-owo/IndustrialContinuum/blob/v0.8.0/docs/plc.md)
 
 ## 首次游玩
 
@@ -20,20 +20,20 @@
 
 ![高炉与两座热风炉](https://cdn.modrinth.com/data/fB8IEdjj/images/fa7425ad5e83a5e59b536dd54af4f845ad79cead.png)
 
-## 供电与自动化
+## 供电、选材、音效与自动化
 
-让蒸汽推动汽轮机，看同期表核对电压、频率和相位，再合闸并网。自动化可以从一台按液位启停的水泵开始，之后再用 PLC 协调传送带、机械臂和整条产线。厂区扩大后，把各条线的 PLC 与工厂中控配对。先在一条线上试车，再通过铜缆、光纤或无线网桥给其余产线更新程序。
+让蒸汽推动汽轮机，看同期表核对电压、频率和相位再合闸并网。搭配可选 **MI-P** 扩展即可启用全产线生产质检，还能为电缆、热管、传动轴、齿轮箱、电机与透平选材装配或现场换芯，按实测阻热与寿命运行并回收余热。全厂机器、机组、机械臂与断路器均拥有独立位置启停/运行音效与中英双语字幕。
+
+自动化从一台液位联锁水泵起步，一路进阶到 LD、FBD、SFC、ST、MI-C 与 MI-CISC / MI-RISC 汇编：用工厂中控配对 64 台副机、铺设光纤与无线网桥，将 III 级 CPU 按额定/超频温控模型升频至 **16 MHz**、挂载最高 **256 MiB** 分页高速 SRAM，驱动 **640 × 360 GBR888** 真彩点阵屏并编写常驻 B 槽自制 BIOS。
 
 ![用同期表检查交流发电机的并网条件](https://cdn.modrinth.com/data/fB8IEdjj/images/a53210c96944f25c46846b81d9c84bbd7565e327.png)
 
-## 从钢铁到电子工业
+## 从钢铁到电子与逆向研发
 
-从原油蒸馏、裂解做到塑料，再拉制硅单晶，在洁净室里加工晶圆。规划厂区时也要给烟气洗涤、污水处理和尾矿存放留出位置，给轧机和高炉备好轧辊与炉衬。
+从原油蒸馏、裂解做到塑料，再拉制硅单晶、在洁净室里加工晶圆；同时为烟气洗涤、污水处理、尾矿库与备件检修留出空间。在逆向工程实验室挑战 **10 项独立研发课题**（储能电芯、IGBT、主轴、处理器、高速网络、四项工业工艺与高速内存总线），先看曲线调原型、再投真料验证。
 
-在逆向工程实验室里，先改原型、看曲线，再用真材料打样。透平叶片浇不满，试着预热模具。超导线遇到重载就过热，看看能否重新分配冷却液。解决瓶颈后，再决定这条线更缺产能还是原料。
+## 可选联动与七本游戏内百科全书
 
-## 可选联动
+选装 **Patchouli** 即可在游戏内获赠绿皮《工业基础入门》并自动解锁**全部七本中英双语手册**：《工业基础入门》、《高级工程师指南》（55 座设施 3D 投影与 10 大研发）、《PLC基础入门》、《PLC高阶控制指南》、《PLC编程：MI-C语言精通》、《PLC编程：MI-CISC语言精通》（204 条指令表）、《PLC编程：MI-RISC语言精通》（53 条指令表）。搭配 JEI / EMI 查配方与结构，Jade 看实时参数，机械动力接入轴功率。
 
-Patchouli 提供游戏内手册，JEI 或 EMI 可查配方和结构，Jade 显示设备读数，机械动力可接入轴功率。
-
-[兼容说明](https://github.com/MuXue1230-owo/IndustrialContinuum/blob/v0.7.0/docs/compat.md) · [PLC 示例](https://github.com/MuXue1230-owo/IndustrialContinuum/tree/v0.7.0/mi-plc/examples) · [图库](https://modrinth.com/mod/industrial-continuum/gallery) · [源码](https://github.com/MuXue1230-owo/IndustrialContinuum) · [问题反馈](https://github.com/MuXue1230-owo/IndustrialContinuum/issues)
+[兼容说明](https://github.com/MuXue1230-owo/IndustrialContinuum/blob/v0.8.0/docs/compat.md) · [MI-P 选材与质检](https://github.com/MuXue1230-owo/IndustrialContinuum/blob/v0.8.0/docs/mi-p.md) · [PLC 示例](https://github.com/MuXue1230-owo/IndustrialContinuum/tree/v0.8.0/mi-plc/examples) · [图库](https://modrinth.com/mod/industrial-continuum/gallery) · [源码](https://github.com/MuXue1230-owo/IndustrialContinuum) · [问题反馈](https://github.com/MuXue1230-owo/IndustrialContinuum/issues)
